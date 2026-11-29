@@ -199,6 +199,8 @@ import {
   normalizeSigImageUrlStored,
 } from "@/lib/constants";
 import { donorRowDedupeKey } from "@/domain/dedupe/donation-dedupe.pipeline";
+import { resolveMemberContributionTotal } from "@/domain/sync/sync-repair-1pass";
+import { isRestoredContributionLog } from "@/lib/overlay-donation-aggregate";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -13837,23 +13839,38 @@ function AdminPageInner() {
                   <div className="lg:col-span-3 rounded-lg border border-white/10 bg-neutral-900/50 px-4 py-8 text-center text-sm text-neutral-400">
                     서버에서 멤버를 불러오는 중…
                   </div>
-                ) : (                  state.members.map((m: Member) => (
-                  <MemberRow
-                    key={m.id}
-                    member={m}
-                    onChange={updateMember}
-                    onRename={renameMember}
-                    onReset={resetMemberAmounts}
-                    onDelete={deleteMember}
-                    onRestroomAdjust={(id, delta, amount = 1) => applyRestroomChange(id, delta, amount, "멤버 보드")}
-                    onRestroomSet={(id, value) => setMemberRestroomValue(id, value, "멤버 보드")}
-                    donationLinkActive={
-                      mealParticipants.find((p) => p.memberId === m.id)?.donationLinkActive ?? null
-                    }
-                    onToggleDonationLink={() => toggleMealDonationLink(m.id)}
-                  />
-                  ))
-                )}
+                ) : (() => {
+                  const allContribLogs = state.contributionLogs || [];
+                  const hasRestoredContrib = allContribLogs.some(isRestoredContributionLog);
+                  const currentSessionContribLogs = allContribLogs.filter(
+                    (log) => !isRestoredContributionLog(log)
+                  );
+                  return state.members.map((m: Member) => {
+                    const sessionContrib = resolveMemberContributionTotal(m.id, {
+                      donors: state.donors || [],
+                      contributionLogs: currentSessionContribLogs,
+                      contributionFormula: state.contributionFormula,
+                    });
+                    return (
+                      <MemberRow
+                        key={m.id}
+                        member={m}
+                        sessionContribution={sessionContrib}
+                        hasRestoredContribution={hasRestoredContrib}
+                        onChange={updateMember}
+                        onRename={renameMember}
+                        onReset={resetMemberAmounts}
+                        onDelete={deleteMember}
+                        onRestroomAdjust={(id, delta, amount = 1) => applyRestroomChange(id, delta, amount, "멤버 보드")}
+                        onRestroomSet={(id, value) => setMemberRestroomValue(id, value, "멤버 보드")}
+                        donationLinkActive={
+                          mealParticipants.find((p) => p.memberId === m.id)?.donationLinkActive ?? null
+                        }
+                        onToggleDonationLink={() => toggleMealDonationLink(m.id)}
+                      />
+                    );
+                  });
+                })()}
               </div>
               <AdminCollapsibleBlock
                 id="block-member-positions"

@@ -170,20 +170,24 @@ function ZubzubOverlayInner() {
       ? themeParam
       : overlaySettings?.layoutTheme || "pill";
 
+  const isZubzubEnabled = overlaySettings ? overlaySettings.enabled !== false : remoteState?.zubzubSettings ? remoteState.zubzubSettings.enabled !== false : true;
+
   return (
     <div className="w-full h-full min-h-screen bg-transparent overflow-hidden select-none">
-      <ZubzubOverlayBanner
-        waitingItems={effectiveWaitingItems}
-        claimedEvent={zubzubClaimedEvent}
-        onClearClaimedEvent={() => setZubzubClaimedEvent(null)}
-        position={position}
-        align={align}
-        alwaysShowWaiting={alwaysShowWaiting}
-        scale={bannerScale}
-        maxVisibleItems={maxVisibleItems}
-        rollIntervalSec={rollIntervalSec}
-        layoutTheme={layoutTheme}
-      />
+      {(isZubzubEnabled || isDemoParam) && (
+        <ZubzubOverlayBanner
+          waitingItems={effectiveWaitingItems}
+          claimedEvent={zubzubClaimedEvent}
+          onClearClaimedEvent={() => setZubzubClaimedEvent(null)}
+          position={position}
+          align={align}
+          alwaysShowWaiting={alwaysShowWaiting}
+          scale={bannerScale}
+          maxVisibleItems={maxVisibleItems}
+          rollIntervalSec={rollIntervalSec}
+          layoutTheme={layoutTheme}
+        />
+      )}
 
       {/* 브라우저 직접 접속 테스트 전용 하단 툴바 (OBS 방송 브라우저 소스에서는 자동 숨김) */}
       {isBrowserPreview && (

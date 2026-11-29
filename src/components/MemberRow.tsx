@@ -12,6 +12,10 @@ type Props = {
   onRestroomSet?: (id: string, value: number) => void;
   donationLinkActive?: boolean | null;
   onToggleDonationLink?: () => void;
+  /** 현재 방송(세션)에서 발생한 회차 기여도 (불러온 과거 누적 기여도 제외) */
+  sessionContribution?: number;
+  /** 과거 회차 기여도 불러오기/복원 이력 존재 여부 */
+  hasRestoredContribution?: boolean;
 };
 
 export default function MemberRow({
@@ -24,6 +28,8 @@ export default function MemberRow({
   onRestroomSet,
   donationLinkActive = null,
   onToggleDonationLink,
+  sessionContribution,
+  hasRestoredContribution = false,
 }: Props) {
   const [localRestroom, setLocalRestroom] = useState(String(Math.max(0, member.restroom || 0)));
   const [localGoal, setLocalGoal] = useState(member.goal ? String(member.goal) : "");
@@ -147,11 +153,27 @@ export default function MemberRow({
           </div>
         </div>
         <div className="flex items-center justify-between">
-          <label className="text-xs text-neutral-400">기여도</label>
-          <div className="w-32 px-2 py-1 rounded bg-neutral-800/80 border border-white/10 text-right text-sm text-neutral-200">
+          <label className="text-xs text-neutral-400">
+            {hasRestoredContribution ? "누적 기여도" : "기여도"}
+          </label>
+          <div
+            className="w-32 px-2 py-1 rounded bg-neutral-800/80 border border-white/10 text-right text-sm text-neutral-200"
+            title="불러온 이전 회차 기여도 + 현재 방송 기여도 합계"
+          >
             {formatManThousand(Math.max(0, Number(member.contribution) || 0))}
           </div>
         </div>
+        {sessionContribution !== undefined && (
+          <div className="flex items-center justify-between">
+            <label className="text-xs text-cyan-300/90">현재방송 회차 기여도</label>
+            <div
+              className="w-32 px-2 py-1 rounded bg-cyan-950/35 border border-cyan-500/25 text-right text-sm font-semibold text-cyan-200"
+              title="이번 방송에서 새로 적립된 회차 기여도"
+            >
+              {formatManThousand(Math.max(0, Number(sessionContribution) || 0))}
+            </div>
+          </div>
+        )}
         <p className="text-[10px] text-neutral-500">계좌·투네·기여도는 후원 동기화로만 반영됩니다.</p>
       </div>
 
@@ -226,8 +248,18 @@ export default function MemberRow({
           표시:
           <span className="ml-1 font-mono text-neutral-200">
             {formatManThousand(member.account)}(
-            <span className="text-neutral-300">{formatManThousand(member.toon)}</span>) / 기여도{" "}
-            {formatManThousand((member.account || 0) + (member.toon || 0))}
+            <span className="text-neutral-300">{formatManThousand(member.toon)}</span>) /{" "}
+            {hasRestoredContribution ? "누적" : "기여도"}{" "}
+            {formatManThousand(Math.max(0, Number(member.contribution) || 0))}
+            {sessionContribution !== undefined && (
+              <>
+                {" "}
+                · 회차{" "}
+                <span className="text-cyan-300">
+                  {formatManThousand(Math.max(0, Number(sessionContribution) || 0))}
+                </span>
+              </>
+            )}
             <span className="text-neutral-500 mx-1">·</span>
             화장실 {Math.max(0, member.restroom || 0)}
           </span>

@@ -6988,7 +6988,7 @@ function OverlayInner() {
                 </div>
                 </div>
               </div>
-              {(rawSp.get("zubzub") === "1" || Boolean(s?.zubzubSettings?.embedInMainOverlay)) ? (
+              {(rawSp.get("zubzub") === "1" || (Boolean(s?.zubzubSettings?.embedInMainOverlay) && s?.zubzubSettings?.enabled !== false)) ? (
                 <ZubzubOverlayBanner
                   embedded
                   waitingItems={s?.zubzubWaitingItems}
@@ -7169,7 +7169,7 @@ function OverlayInner() {
         ) : null}
           </main>
         </div>
-        {!(showMembers && (ready || isPreviewGuide || demoMode)) && (rawSp.get("zubzub") === "1" || Boolean(s?.zubzubSettings?.embedInMainOverlay)) ? (
+        {!(showMembers && (ready || isPreviewGuide || demoMode)) && (rawSp.get("zubzub") === "1" || (Boolean(s?.zubzubSettings?.embedInMainOverlay) && s?.zubzubSettings?.enabled !== false)) ? (
           <ZubzubOverlayBanner
             waitingItems={s?.zubzubWaitingItems}
             claimedEvent={zubzubClaimedEvent}
