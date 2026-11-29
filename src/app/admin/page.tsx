@@ -12654,7 +12654,22 @@ function AdminPageInner() {
           resetInProgressRef.current = false;
           return;
         }
-        const cleared = data.state;
+        const rawCleared = data.state;
+        const cleared: AppState =
+          mode === "keep" && previousState.memberPositionMode === "fixed"
+            ? {
+                ...rawCleared,
+                memberPositionMode: "fixed",
+                memberPositions:
+                  Object.keys(rawCleared.memberPositions || {}).length > 0
+                    ? rawCleared.memberPositions
+                    : { ...(previousState.memberPositions || {}) },
+                fixedPositionMemberIds:
+                  (rawCleared.fixedPositionMemberIds || []).length > 0
+                    ? rawCleared.fixedPositionMemberIds
+                    : [...(previousState.fixedPositionMemberIds || [])],
+              }
+            : rawCleared;
         const clearedPresets = (Array.isArray(cleared.overlayPresets)
           ? cleared.overlayPresets
           : resetPresets) as OverlayPreset[];
