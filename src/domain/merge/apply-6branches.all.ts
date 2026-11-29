@@ -184,22 +184,33 @@ export function mergeDonationApplyBase(
       ? hint.donorRankingsFullTheme
       : (hint.donorRankingsFullTheme ?? fresh.donorRankingsFullTheme);
 
+  const effectiveResetAt = Math.max(
+    Number(fresh.settlementResetAt || 0),
+    Number(hint?.settlementResetAt || 0),
+    Number(fresh.intentionalDonationClearAt || 0),
+    Number(hint?.intentionalDonationClearAt || 0)
+  );
   const freshLogs = Array.isArray(fresh.contributionLogs) ? fresh.contributionLogs : [];
   const hintLogs = Array.isArray(hint?.contributionLogs) ? hint!.contributionLogs : [];
   const deletedLogIds = new Set<string>([
     ...(Array.isArray(fresh.deletedContributionLogIds) ? fresh.deletedContributionLogIds : []),
     ...(Array.isArray(hint?.deletedContributionLogIds) ? hint!.deletedContributionLogIds : []),
   ]);
+  const isBeforeReset = (l: { at?: number | string } | null | undefined) => {
+    if (effectiveResetAt <= 0) return false;
+    const at = Number(l?.at || 0);
+    return Number.isFinite(at) && at > 0 && at < effectiveResetAt;
+  };
   let mergedContributionLogs: (typeof hintLogs);
   if (hintLogs.length > 0 || freshLogs.length > 0) {
     const logMap = new Map<string, (typeof hintLogs)[number]>();
     for (const l of hintLogs) {
-      if (l && l.id && !deletedLogIds.has(String(l.id))) {
+      if (l && l.id && !deletedLogIds.has(String(l.id)) && !isBeforeReset(l)) {
         logMap.set(String(l.id), l);
       }
     }
     for (const l of freshLogs) {
-      if (l && l.id && !deletedLogIds.has(String(l.id))) {
+      if (l && l.id && !deletedLogIds.has(String(l.id)) && !isBeforeReset(l)) {
         logMap.set(String(l.id), l);
       }
     }

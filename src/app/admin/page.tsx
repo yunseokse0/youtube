@@ -5104,9 +5104,22 @@ function AdminPageInner() {
    *   ② next에만 있는 완전 신규 로그 → 뒤에 붙어서 반영 (정상 후원 반영 ✅)
    *   ③ 양쪽 다 있는 로그 → prev 버전 그대로 유지 (유저 편집값 우선 ✅)
    */
-  const mergeContributionLogsPreferLocal = (prevLogs: ContributionLog[] | undefined | null, nextLogs: ContributionLog[] | undefined | null): ContributionLog[] => {
-    const prev = Array.isArray(prevLogs) ? prevLogs : [];
-    const next = Array.isArray(nextLogs) ? nextLogs : [];
+  const mergeContributionLogsPreferLocal = (
+    prevLogs: ContributionLog[] | undefined | null,
+    nextLogs: ContributionLog[] | undefined | null,
+    resetAtMs?: number
+  ): ContributionLog[] => {
+    const effectiveResetAt = Math.max(
+      Number(resetAtMs || 0),
+      Number(stateRef.current?.settlementResetAt || 0)
+    );
+    const isBeforeReset = (l: ContributionLog | null | undefined) => {
+      if (effectiveResetAt <= 0) return false;
+      const at = Number(l?.at || 0);
+      return Number.isFinite(at) && at > 0 && at < effectiveResetAt;
+    };
+    const prev = (Array.isArray(prevLogs) ? prevLogs : []).filter((l) => !isBeforeReset(l));
+    const next = (Array.isArray(nextLogs) ? nextLogs : []).filter((l) => !isBeforeReset(l));
     const prevIds = new Set<string>();
     for (const l of prev) {
       if (l?.id != null) prevIds.add(String(l.id));
@@ -5118,7 +5131,7 @@ function AdminPageInner() {
     );
     // next에서 새로 가져올 로그:
     // 1) prev에 이미 있는 로그는 제외 (prev 버전 유지)
-    // 2) 유저가 삭제한 로그(deletedIds)는 절대 부활 금지!
+    // 2) 유저가 삭제한 로그(deletedIds) 및 리셋 이전(effectiveResetAt) 로그는 절대 부활 금지!
     // 3) 오직 서버에서 새로 발생한 Zubzub 보너스 로그만 허용 (수동 로그 부활 방지)
     const freshOnlyFromNext = next.filter((l) => {
       if (!l || l.id == null) return false;
@@ -5291,7 +5304,7 @@ function AdminPageInner() {
           next = {
             ...next,
             donors: reapplyUserEditedDonorFieldsFromPrev(prevDonorsSnapshot, next.donors),
-            contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, next.contributionLogs),
+            contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, next.contributionLogs, Number(next.settlementResetAt || 0)),
           };
         }
         const fingerprintNext = (() => {
@@ -5352,7 +5365,7 @@ function AdminPageInner() {
             next = {
               ...next,
               donors: reapplyUserEditedDonorFieldsFromPrev(prevDonorsSnapshot, next.donors),
-              contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, next.contributionLogs),
+              contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, next.contributionLogs, Number(next.settlementResetAt || 0)),
             };
           }
           const fingerprintNext = (() => {
@@ -5715,7 +5728,7 @@ function AdminPageInner() {
         toApply = {
           ...toApply,
           donors: reapplyUserEditedDonorFieldsFromPrev(prevDonorsSnapshot, toApply.donors),
-          contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, toApply.contributionLogs),
+          contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, toApply.contributionLogs, Number(toApply.settlementResetAt || 0)),
         };
       }
       const fingerprintNext = (() => {
