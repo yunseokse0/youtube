@@ -777,7 +777,7 @@ export default function SettlementDetailPage() {
       !window.confirm(
         `[${record.title}] 회차의 기여도를 현재 방송에 불러오시겠습니까?\n\n` +
           `· 대상 멤버: ${count}명\n` +
-          `· 기여도 합계: ${total.toLocaleString("ko-KR")}원\n\n` +
+          `· 기여도 합계: ${total.toLocaleString("ko-KR")}점\n\n` +
           `적용 시 현재 방송의 기존 엑셀표 멤버별 기여도에 즉시 반영됩니다. (퐁당퐁당 표는 독립 유지)`
       )
     ) {
@@ -793,7 +793,7 @@ export default function SettlementDetailPage() {
       const { nextState, restoredTotal } = applyRoundContributionToState(currentState, record);
       saveState(nextState, user.id);
       await saveStateAsync(nextState, user.id, { omitDonationFields: true });
-      showAppToast(`[${record.title}] 회차 기여도(${restoredTotal.toLocaleString("ko-KR")}원)를 현재 방송에 성공적으로 불러왔습니다.`);
+      showAppToast(`[${record.title}] 회차 기여도(${restoredTotal.toLocaleString("ko-KR")}점)를 현재 방송에 성공적으로 불러왔습니다.`);
     } catch {
       window.alert("기여도를 불러오는 중 오류가 발생했습니다.");
     }

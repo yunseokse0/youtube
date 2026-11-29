@@ -210,6 +210,7 @@ import {
   applyRoundContributionToState,
   applyLastResetContributionToState,
   saveLastResetContributionSnapshot,
+  updateLastResetContributionSnapshot,
   loadLastResetContributionSnapshot,
   getRoundContributionSnapshot,
   hasSavedRoundContribution,
@@ -1982,6 +1983,8 @@ function AdminPageInner() {
   const [saveRoundContribution, setSaveRoundContribution] = useState(true);
   const [contributionRestoreModalOpen, setContributionRestoreModalOpen] = useState(false);
   const [lastResetSnapshot, setLastResetSnapshot] = useState<LastResetContributionSnapshot | null>(null);
+  const [editingLastResetSnapshot, setEditingLastResetSnapshot] = useState(false);
+  const [lastResetDraftMap, setLastResetDraftMap] = useState<Record<string, string>>({});
   const [restoreActiveTab, setRestoreActiveTab] = useState<"lastReset" | "history">("lastReset");
   const [restoreToStandardExcel, setRestoreToStandardExcel] = useState(true);
   const [restoreToPongdangExcel, setRestoreToPongdangExcel] = useState(true);
@@ -12101,7 +12104,7 @@ function AdminPageInner() {
       !window.confirm(
         `정산 리셋 직전 기여도를 복원하시겠습니까?\n\n` +
           `· 대상 멤버: ${restoredCount}명\n` +
-          `· 복원 기여도 합계: ${restoredTotal.toLocaleString("ko-KR")}원\n` +
+          `· 복원 기여도 합계: ${restoredTotal.toLocaleString("ko-KR")}점\n` +
           `· 적용 대상: ${targetNames}\n\n` +
           `확인을 누르면 즉시 화면과 오버레이에 반영됩니다.`
       )
@@ -12117,7 +12120,7 @@ function AdminPageInner() {
     setState(result.nextState);
     persistState(result.nextState, { omitDonationFields: true, membersAuthoritative: true });
     setContributionRestoreModalOpen(false);
-    showAppToast(`정산 리셋 직전 기여도(${result.restoredTotal.toLocaleString("ko-KR")}원)를 성공적으로 복원했습니다.`);
+    showAppToast(`정산 리셋 직전 기여도(${result.restoredTotal.toLocaleString("ko-KR")}점)를 성공적으로 복원했습니다.`);
   }, [lastResetSnapshot, restoreToStandardExcel, restoreToPongdangExcel, persistState]);
 
   const executeRoundContributionRestore = useCallback(() => {
@@ -12151,7 +12154,7 @@ function AdminPageInner() {
         !window.confirm(
           `[${targetRec.title}] 회차의 기여도를 현재 방송에 불러오시겠습니까?\n\n` +
             `· 대상 멤버: ${restoredCount}명\n` +
-            `· 복원 기여도 합계: ${restoredTotal.toLocaleString("ko-KR")}원\n` +
+            `· 복원 기여도 합계: ${restoredTotal.toLocaleString("ko-KR")}점\n` +
             `· 적용 대상: ${targetNames}\n\n` +
             `적용 시 선택한 표의 기여도에 즉시 반영됩니다.`
         )
@@ -12168,7 +12171,7 @@ function AdminPageInner() {
     setState(result.nextState);
     persistState(result.nextState, { omitDonationFields: true, membersAuthoritative: true });
     setContributionRestoreModalOpen(false);
-    showAppToast(`[${targetRec.title}] 회차 기여도(${result.restoredTotal.toLocaleString("ko-KR")}원)를 성공적으로 불러왔습니다.`);
+    showAppToast(`[${targetRec.title}] 회차 기여도(${result.restoredTotal.toLocaleString("ko-KR")}점)를 성공적으로 불러왔습니다.`);
   }, [restoreSettlementRecords, selectedRestoreRecordId, restoreToStandardExcel, restoreToPongdangExcel, persistState]);
 
   const togglePongdangExcludedMember = useCallback((memberId: string) => {
@@ -28410,28 +28413,113 @@ function AdminPageInner() {
                   </div>
                 ) : (
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between text-xs text-neutral-300 px-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-300 px-1">
                       <span>
                         ⏱️ 리셋 시각: {new Date(lastResetSnapshot.resetAt).toLocaleString("ko-KR")}
                       </span>
-                      <span className="font-bold text-amber-300">
-                        합계: {lastResetSnapshot.total.toLocaleString("ko-KR")}원
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-amber-300">
+                          합계: {lastResetSnapshot.total.toLocaleString("ko-KR")}점
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (editingLastResetSnapshot) {
+                              const nextContributions: Record<string, number> = {
+                                ...lastResetSnapshot.contributions,
+                              };
+                              const nextMemberNames: Record<string, string> = {
+                                ...lastResetSnapshot.memberNames,
+                              };
+                              for (const [k, rawStr] of Object.entries(lastResetDraftMap)) {
+                                const cleaned = Number(String(rawStr || "").replace(/[^\d]/g, "")) || 0;
+                                nextContributions[k] = cleaned;
+                              }
+                              for (const m of state.members || []) {
+                                if (!nextMemberNames[m.id]) nextMemberNames[m.id] = m.name;
+                              }
+                              const savedSnap = updateLastResetContributionSnapshot(
+                                {
+                                  ...lastResetSnapshot,
+                                  contributions: nextContributions,
+                                  memberNames: nextMemberNames,
+                                },
+                                overlayUserId || user?.id
+                              );
+                              setLastResetSnapshot(savedSnap);
+                              setEditingLastResetSnapshot(false);
+                              showAppToast(`스냅샷이 수정되었습니다 (합계: ${savedSnap.total.toLocaleString("ko-KR")}점)`);
+                            } else {
+                              const draft: Record<string, string> = {};
+                              for (const [k, v] of Object.entries(lastResetSnapshot.contributions)) {
+                                draft[k] = String(v);
+                              }
+                              for (const m of state.members || []) {
+                                if (draft[m.id] === undefined) {
+                                  draft[m.id] = "0";
+                                }
+                              }
+                              setLastResetDraftMap(draft);
+                              setEditingLastResetSnapshot(true);
+                            }
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                            editingLastResetSnapshot
+                              ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                              : "bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-white/15"
+                          }`}
+                        >
+                          {editingLastResetSnapshot ? "💾 수정 저장" : "✏️ 스냅샷 수정"}
+                        </button>
+                        {editingLastResetSnapshot && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingLastResetSnapshot(false)}
+                            className="px-2 py-1 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-[11px] text-neutral-300"
+                          >
+                            취소
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="max-h-48 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-2 text-xs divide-y divide-white/5">
-                      {Object.entries(lastResetSnapshot.contributions).map(([key, val]) => {
-                        const mMatch = (state.members || []).find((m) => m.id === key || m.name === key);
-                        const name = mMatch ? mMatch.name : (lastResetSnapshot.memberNames[key] || key);
-                        return (
-                          <div key={key} className="flex items-center justify-between py-1.5 px-2">
-                            <span className="font-medium text-neutral-200">{name}</span>
-                            <span className="font-bold text-emerald-400 font-mono">
-                              {val.toLocaleString("ko-KR")}원
-                            </span>
-                          </div>
-                        );
-                      })}
+                    <div className="max-h-56 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-2 text-xs divide-y divide-white/5">
+                      {editingLastResetSnapshot
+                        ? (state.members || []).map((m) => {
+                            const draftVal = lastResetDraftMap[m.id] ?? String(lastResetSnapshot.contributions[m.id] || 0);
+                            return (
+                              <div key={m.id} className="flex items-center justify-between gap-2 py-1.5 px-2">
+                                <span className="font-medium text-neutral-200">{m.name}</span>
+                                <div className="flex items-center gap-1">
+                                  <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={draftVal}
+                                    onChange={(e) =>
+                                      setLastResetDraftMap((prev) => ({
+                                        ...prev,
+                                        [m.id]: e.target.value.replace(/[^\d]/g, ""),
+                                      }))
+                                    }
+                                    className="w-28 px-2 py-1 rounded bg-neutral-900 border border-cyan-500/40 text-right font-mono font-bold text-emerald-300 focus:outline-none focus:border-cyan-400"
+                                  />
+                                  <span className="text-neutral-400">점</span>
+                                </div>
+                              </div>
+                            );
+                          })
+                        : Object.entries(lastResetSnapshot.contributions).map(([key, val]) => {
+                            const mMatch = (state.members || []).find((m) => m.id === key || m.name === key);
+                            const name = mMatch ? mMatch.name : (lastResetSnapshot.memberNames[key] || key);
+                            return (
+                              <div key={key} className="flex items-center justify-between py-1.5 px-2">
+                                <span className="font-medium text-neutral-200">{name}</span>
+                                <span className="font-bold text-emerald-400 font-mono">
+                                  {val.toLocaleString("ko-KR")}점
+                                </span>
+                              </div>
+                            );
+                          })}
                     </div>
 
                     <div className="pt-2 flex items-center justify-end gap-2 border-t border-white/10">
@@ -28483,7 +28571,7 @@ function AdminPageInner() {
                           const dateStr = r.createdAt ? new Date(r.createdAt).toLocaleDateString("ko-KR") : "";
                           return (
                             <option key={r.id} value={r.id}>
-                              {r.title} ({dateStr}) — {memberCount}명, {total.toLocaleString("ko-KR")}원
+                              {r.title} ({dateStr}) — {memberCount}명, {total.toLocaleString("ko-KR")}점
                             </option>
                           );
                         })}
@@ -28502,7 +28590,7 @@ function AdminPageInner() {
                           <div className="flex items-center justify-between text-xs text-neutral-300 px-1">
                             <span>회차 기여도 미리보기 ({entries.length}명)</span>
                             <span className="font-bold text-amber-300">
-                              합계: {total.toLocaleString("ko-KR")}원
+                              합계: {total.toLocaleString("ko-KR")}점
                             </span>
                           </div>
                           <div className="max-h-48 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-2 text-xs divide-y divide-white/5">
@@ -28513,7 +28601,7 @@ function AdminPageInner() {
                                 <div key={key} className="flex items-center justify-between py-1.5 px-2">
                                   <span className="font-medium text-neutral-200">{name}</span>
                                   <span className="font-bold text-cyan-300 font-mono">
-                                    {val.toLocaleString("ko-KR")}원
+                                    {val.toLocaleString("ko-KR")}점
                                   </span>
                                 </div>
                               );

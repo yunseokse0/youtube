@@ -111,6 +111,37 @@ export function saveLastResetContributionSnapshot(
 }
 
 /**
+ * 수정된 직전 정산 리셋 기여도 스냅샷을 브라우저에 저장합니다.
+ */
+export function updateLastResetContributionSnapshot(
+  snapshot: LastResetContributionSnapshot,
+  userId?: string | null
+): LastResetContributionSnapshot {
+  const contributions: Record<string, number> = {};
+  let total = 0;
+  for (const [k, v] of Object.entries(snapshot.contributions || {})) {
+    const num = Math.max(0, Math.round(Number(v) || 0));
+    if (num > 0) {
+      contributions[k] = num;
+      total += num;
+    }
+  }
+  const next: LastResetContributionSnapshot = {
+    ...snapshot,
+    contributions,
+    total,
+  };
+  if (typeof window !== "undefined") {
+    try {
+      const key = userId ? `${LAST_RESET_CONTRIBUTION_KEY}_${userId}` : LAST_RESET_CONTRIBUTION_KEY;
+      window.localStorage.setItem(key, JSON.stringify(next));
+      window.localStorage.setItem(LAST_RESET_CONTRIBUTION_KEY, JSON.stringify(next));
+    } catch {}
+  }
+  return next;
+}
+
+/**
  * 직전 정산 리셋 시 보관된 기여도 스냅샷을 불러옵니다.
  */
 export function loadLastResetContributionSnapshot(
