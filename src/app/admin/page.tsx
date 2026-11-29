@@ -13599,7 +13599,7 @@ function AdminPageInner() {
               </button>
             </div>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div
               className="rounded-2xl border border-blue-300/15 px-4 py-3"
               style={{ background: "linear-gradient(135deg, rgba(59,130,246,0.12) 0%, rgba(30,64,175,0.10) 100%)", boxShadow: "0 8px 24px rgba(30,64,175,0.15)" }}
@@ -13613,6 +13613,19 @@ function AdminPageInner() {
             >
               <div className="text-xs font-semibold text-indigo-200/85">후원 건수</div>
               <div className="text-2xl font-extrabold text-white mt-0.5">{uiReady ? normalizeDonorsArray(state.donors).length.toLocaleString("ko-KR") : "—"}</div>
+            </div>
+            <div
+              className="rounded-2xl border border-amber-300/20 px-4 py-3"
+              style={{ background: "linear-gradient(135deg, rgba(245,158,11,0.14) 0%, rgba(180,83,9,0.10) 100%)", boxShadow: "0 8px 24px rgba(180,83,9,0.15)" }}
+            >
+              <div className="text-xs font-semibold text-amber-200/85">누적 기여도</div>
+              <div className="text-2xl font-extrabold text-amber-300 mt-0.5">
+                {uiReady
+                  ? formatManThousand(
+                      state.members.reduce((s, m) => s + Math.max(0, Number(m.contribution) || 0), 0)
+                    )
+                  : "—"}
+              </div>
             </div>
             <div
               className="rounded-2xl border border-emerald-300/15 px-4 py-3"
@@ -13769,7 +13782,7 @@ function AdminPageInner() {
                     <span className="text-neutral-500 mx-1">·</span>
                     {formatManThousand(state.members.reduce((s,m)=>s+(m.toon||0),0))}
                     <span className="text-neutral-500 mx-1">·</span>
-                    {formatManThousand(state.members.reduce((s,m)=>s+((m.account||0)+(m.toon||0)),0))}
+                    {formatManThousand(state.members.reduce((s,m)=>s+Math.max(0, Number(m.contribution)||0),0))}
                     <span className="text-neutral-500 mx-1">·</span>
                     {formatManThousand(state.members.reduce((s,m)=>s+(m.account||0)+(m.toon||0),0))}
                   </div>
