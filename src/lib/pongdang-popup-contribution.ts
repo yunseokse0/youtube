@@ -1,5 +1,5 @@
 import type { AppState } from "@/types";
-import { parseOverlayContributionNumber } from "@/lib/overlay-donation-aggregate";
+import { isDay777ShotAmount, parseOverlayContributionNumber } from "@/lib/overlay-donation-aggregate";
 
 /** Calculates the automatic contribution totals shown in the dedicated admin popup. */
 export function collectPongdangPopupAutoContributionByMember(
@@ -95,7 +95,7 @@ export function collectPongdangPopupAutoContributionByMember(
       value = Math.floor(Math.abs(contributionPoints));
     } else if (
       contributionPoints !== 0 &&
-      Math.abs(amount) !== 777000 &&
+      !isDay777ShotAmount(amount) &&
       Math.abs(contributionPoints) !== Math.abs(amount)
     ) {
       value = Math.floor(Math.abs(contributionPoints));

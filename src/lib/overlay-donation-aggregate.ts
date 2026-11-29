@@ -142,6 +142,19 @@ export function collectAppearedSigPricesFromAppState(
 /** 777데이에 흔히 쏘는 금액 — 계좌/투네에는 남기고 기여도로는 쓰지 않는다 */
 export const DAY777_SHOT_AMOUNT = 777_000;
 
+/** 777 샷(777,000원, 77,700원) 및 7770 샷(7,770,000원 등)을 포함한 777데이 랜덤 후원 금액 판별 */
+export function isDay777ShotAmount(amount: number | null | undefined): boolean {
+  const n = Math.abs(Math.floor(Number(amount) || 0));
+  if (n <= 0) return false;
+  return (
+    n === DAY777_SHOT_AMOUNT ||
+    n === 7_770_000 ||
+    n === 77_700 ||
+    n === 7_770 ||
+    /^7{3,}0*$/.test(String(n))
+  );
+}
+
 function appearedSigUnitPrice(
   sig: { id?: string; name?: string; price?: number } | null | undefined
 ): number {
@@ -241,7 +254,7 @@ export function resolveDay777SigCreditFallbackMemberId(
     if (d.memberAutoAssigned === true) continue;
     const mid = String(d.memberId || "").trim();
     if (mid) memberIds.add(mid);
-    if (Math.max(0, Math.floor(Number(d.amount) || 0)) !== DAY777_SHOT_AMOUNT) continue;
+    if (!isDay777ShotAmount(d.amount)) continue;
     if (!latestShot || Number(d.at || 0) >= Number(latestShot.at || 0)) latestShot = d;
   }
   const shotMember = String(latestShot?.memberId || "").trim();
@@ -386,7 +399,7 @@ export function collectDay777SigContributionByMember(
       byMember.set(mid, (byMember.get(mid) || 0) + mult * explicitSigPrice);
     } else if (isCredit && cp > 0) {
       byMember.set(mid, (byMember.get(mid) || 0) + mult * cp);
-    } else if (cp > 0 && amt !== DAY777_SHOT_AMOUNT && cp !== amt) {
+    } else if (cp > 0 && !isDay777ShotAmount(amt) && cp !== amt) {
       // 랜덤 후원 금액(amt)과 전달된 기여도(cp)가 다르면 나온 시그 단가로 간주
       byMember.set(mid, (byMember.get(mid) || 0) + mult * cp);
     } else if (cp > 0 && hasSigInMessage) {
