@@ -175,7 +175,7 @@ export function applyLastResetContributionToState(
   const newLogs: ContributionLog[] = [];
 
   const applyStandard = opts?.applyToStandardExcel !== false;
-  const applyPongdang = opts?.applyToPongdangExcel !== false;
+  const applyPongdang = opts?.applyToPongdangExcel === true;
 
   const nextPongdangManual: Record<string, number> = {
     ...(state.pongdangManualContributions || {}),

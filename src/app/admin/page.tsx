@@ -1986,8 +1986,8 @@ function AdminPageInner() {
   const [editingLastResetSnapshot, setEditingLastResetSnapshot] = useState(false);
   const [lastResetDraftMap, setLastResetDraftMap] = useState<Record<string, string>>({});
   const [restoreActiveTab, setRestoreActiveTab] = useState<"lastReset" | "history">("lastReset");
-  const [restoreToStandardExcel, setRestoreToStandardExcel] = useState(true);
-  const [restoreToPongdangExcel, setRestoreToPongdangExcel] = useState(true);
+  const [restoreToStandardExcel] = useState(true);
+  const [restoreToPongdangExcel] = useState(false);
   const [restoreSettlementRecords, setRestoreSettlementRecords] = useState<import("@/types").SettlementRecord[]>([]);
   const [selectedRestoreRecordId, setSelectedRestoreRecordId] = useState<string>("");
   const [useMemberRatioOverrides, setUseMemberRatioOverrides] = useState(false);
@@ -28343,31 +28343,10 @@ function AdminPageInner() {
               정산 리셋 실행 직전의 기여도 스냅샷이나 과거 방송 회차의 기여도를 선택하여 현재 방송 엑셀표에 즉시 다시 불러옵니다.
             </p>
 
-            {/* 복원 대상 선택 (체크박스) */}
-            <div className="p-3 rounded-xl border border-white/10 bg-black/30 space-y-2">
-              <div className="text-xs font-semibold text-neutral-200 flex items-center gap-1.5">
-                <span>🎯</span> 기여도 복원 적용 대상:
-              </div>
-              <div className="flex flex-wrap items-center gap-4 text-xs text-neutral-300">
-                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={restoreToStandardExcel}
-                    onChange={(e) => setRestoreToStandardExcel(e.target.checked)}
-                    className="rounded border-white/20 text-indigo-600 focus:ring-0"
-                  />
-                  <span>일반 엑셀표 기여도 열</span>
-                </label>
-                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={restoreToPongdangExcel}
-                    onChange={(e) => setRestoreToPongdangExcel(e.target.checked)}
-                    className="rounded border-white/20 text-indigo-600 focus:ring-0"
-                  />
-                  <span>퐁당퐁당 777 엑셀표 기여도 열</span>
-                </label>
-              </div>
+            {/* 복원 대상 안내 (일반 엑셀표 전용 — 퐁당퐁당 777 엑셀표 독립 유지) */}
+            <div className="px-3 py-2 rounded-xl border border-white/10 bg-black/30 text-xs text-neutral-300 flex items-center gap-2">
+              <span>🎯</span>
+              <span>적용 대상: <strong className="text-white">일반 엑셀표 누적 기여도 열</strong> <span className="text-neutral-400">(퐁당퐁당 777 엑셀표는 영향 없이 독립 유지)</span></span>
             </div>
 
             {/* 탭 전환 (직전 리셋 vs 과거 회차) */}
