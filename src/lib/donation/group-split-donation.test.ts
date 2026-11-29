@@ -315,4 +315,58 @@ describe("group split donation", () => {
       ).length
     ).toBeGreaterThan(0);
   });
+
+  it("splits automatically among members with a specific position (e.g. 실장, 공주)", () => {
+    const state: AppState = {
+      ...defaultState(),
+      members: [
+        { id: "m1", name: "태호", account: 0, toon: 0, contribution: 0 },
+        { id: "m2", name: "수린", account: 0, toon: 0, contribution: 0 },
+        { id: "m3", name: "지나", account: 0, toon: 0, contribution: 0 },
+        { id: "m4", name: "유나", account: 0, toon: 0, contribution: 0 },
+        { id: "m5", name: "민지", account: 0, toon: 0, contribution: 0 },
+        { id: "op", name: "운영비", account: 0, toon: 0, contribution: 0, operating: true },
+      ],
+      memberPositions: {
+        m1: "대표",
+        m2: "실장",
+        m3: "실장",
+        m4: "공주",
+        m5: "공주",
+        op: "운영비",
+      },
+    };
+
+    // 1. 단체 분배 시 대표, 실장, 공주 모두 포함 (운영비만 제외)
+    const allEligible = resolveGroupSplitEligibleMembers(state, state.groupSplitDonationSettings, null);
+    expect(allEligible.map((m) => m.id)).toEqual(["m1", "m2", "m3", "m4", "m5"]);
+
+    // 2. 실장 타겟 분배 시 실장들만 포함
+    const siljangEligible = resolveGroupSplitEligibleMembers(state, state.groupSplitDonationSettings, "실장");
+    expect(siljangEligible.map((m) => m.id)).toEqual(["m2", "m3"]);
+
+    // 3. 실시간 후원 적용: "실장들 n빵"
+    const applied = applyGroupSplitDonationToAppState(
+      state,
+      {
+        id: "toonation:siljang-split-1",
+        provider: "toonation",
+        externalId: "ext-siljang-1",
+        donorName: "후원자",
+        amount: 100000,
+        message: "실장들 회식비 n빵",
+        at: new Date().toISOString(),
+        target: "toon",
+        status: "processed",
+      },
+      state.groupSplitDonationSettings,
+      "실장"
+    );
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+    expect(applied.donors).toHaveLength(2);
+    expect(applied.state.members.find((m) => m.id === "m2")?.toon).toBe(50000);
+    expect(applied.state.members.find((m) => m.id === "m3")?.toon).toBe(50000);
+    expect(applied.state.members.find((m) => m.id === "m1")?.toon).toBe(0);
+  });
 });

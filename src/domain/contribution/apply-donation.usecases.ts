@@ -14,6 +14,10 @@ import { computeContributionPoints, normalizeContributionFormula } from "@/lib/c
 import { mapToMember, extractSeparatedDonorAndMember } from "@/lib/donation/mapper";
 import type { DonationEvent, DonorAlias } from "@/lib/donation/types";
 import {
+  applyGroupSplitFromEventOnState,
+  resolveGroupSplitIntent,
+} from "@/lib/donation/group-split-donation";
+import {
   dedupeDonorRows,
   donationQueueIdsForDonor,
   isDuplicateDonationEvent,
@@ -72,9 +76,38 @@ export function applyDonationToAppState(
   }
 
   const manualMemberId = String((rawEvent as { manualAssignMemberId?: string }).manualAssignMemberId || "").trim();
+
+  if (!manualMemberId) {
+    const splitIntent = resolveGroupSplitIntent(rawEvent, currentState);
+    if (splitIntent.shouldSplit) {
+      const splitResult = applyGroupSplitFromEventOnState(
+        currentState,
+        rawEvent,
+        currentState.groupSplitDonationSettings,
+        splitIntent.targetPosition
+      );
+      if (splitResult.ok) {
+        return {
+          ok: true,
+          state: splitResult.state,
+          event: splitResult.event,
+        };
+      }
+      if (splitResult.reason === "duplicate") {
+        return { ok: false, reason: "duplicate", event: rawEvent };
+      }
+    } else if (splitIntent.singleMemberId) {
+      (rawEvent as { manualAssignMemberId?: string }).manualAssignMemberId = splitIntent.singleMemberId;
+    }
+  }
+
+  const effectiveManualMemberId =
+    manualMemberId ||
+    String((rawEvent as { manualAssignMemberId?: string }).manualAssignMemberId || "").trim();
+
   let processedEvent: DonationEvent;
-  if (manualMemberId) {
-    const exists = (currentState.members || []).some((m) => m.id === manualMemberId);
+  if (effectiveManualMemberId) {
+    const exists = (currentState.members || []).some((m) => m.id === effectiveManualMemberId);
     if (!exists) {
       return {
         ok: false,
@@ -84,10 +117,10 @@ export function applyDonationToAppState(
     }
     const separated = extractSeparatedDonorAndMember(rawEvent.donorName || "", currentState.members || [], aliases);
     const rawMsg = String(rawEvent.message || "").trim();
-    const assignedMember = (currentState.members || []).find((m) => m.id === manualMemberId);
+    const assignedMember = (currentState.members || []).find((m) => m.id === effectiveManualMemberId);
     processedEvent = {
       ...rawEvent,
-      memberId: manualMemberId,
+      memberId: effectiveManualMemberId,
       status: "processed",
       ...(separated
         ? {

@@ -259,6 +259,8 @@ export default function AdminDonorListPopupPanel() {
       showAppToast(`나누기 실패: ${applied.reason}`, { variant: "error" });
       return;
     }
+    const count = applied.preview?.eligibleMembers?.length || 0;
+    showAppToast(`${count}명에게 균등 분배 완료`, { variant: "success" });
     await persistReplace(applied.state, live);
   };
 

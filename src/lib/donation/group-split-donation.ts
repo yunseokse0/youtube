@@ -3,7 +3,8 @@ import { computeContributionPoints, normalizeContributionFormula } from "@/lib/c
 import { isOperatingSettlementMember } from "@/lib/settlement-utils";
 import { buildMemberCreationOrderIndex, compareMembersByDonationTotal } from "@/lib/utils";
 import type { AppState, ContributionFormula, Donor, GroupSplitDonationSettings, Member } from "@/types";
-import { normalizeDonationEventId, syncMemberTotalsFromDonors } from "./apply-donation-state";
+import { normalizeDonationEventId } from "@/domain/dedupe/donation-dedupe.rules";
+import { syncMemberTotalsFromDonors } from "@/domain/sync/sync-repair-1pass";
 import type { DonationEvent } from "./types";
 
 export type GroupSplitPreview = {
@@ -27,14 +28,110 @@ export function normalizeGroupSplitDonationSettings(input: unknown): GroupSplitD
 }
 
 /** 후원자명·메시지 자동 분배 키워드 — 「단체」는 단체짠 등도 포함 */
-export const GROUP_SPLIT_AUTO_KEYWORDS = ["단체", "단짠"] as const;
+export const GROUP_SPLIT_AUTO_KEYWORDS = [
+  "단체",
+  "단짠",
+  "전원",
+  "모두",
+  "다같이",
+  "n빵",
+  "1/n",
+  "엔빵",
+  "나눔",
+] as const;
+
+export const COMMON_POSITIONS = [
+  "대표",
+  "실장",
+  "공주",
+  "부장",
+  "과장",
+  "팀장",
+  "매니저",
+  "이사",
+] as const;
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 /** 후원자명·메시지에 단체짠 키워드 포함 여부 */
 export function isGroupSplitDonationKeyword(
-  event: Pick<DonationEvent, "donorName" | "message">
+  event: Partial<Pick<DonationEvent, "donorName" | "message" | "playerName" | "recipientName">>
 ): boolean {
-  const text = `${String(event.donorName || "")} ${String(event.message || "")}`;
-  return GROUP_SPLIT_AUTO_KEYWORDS.some((keyword) => text.includes(keyword));
+  const text = `${String(event.donorName || "")} ${String(event.message || "")} ${String(event.playerName || "")} ${String(event.recipientName || "")}`.toLowerCase();
+  return GROUP_SPLIT_AUTO_KEYWORDS.some((keyword) => text.includes(keyword.toLowerCase()));
+}
+
+/**
+ * 후원 텍스트(후원자명, 메시지, 플레이어명 등)에서 직급 타겟을 감지합니다.
+ * - 직급 뒤에 복수/분배 접미사(들, 님들, 즈, 단, 팀, 라인, n빵, 1/n 등)가 붙은 경우 우선 매칭 (예: "실장들", "실장 n빵", "공주들", "공주 1/n")
+ * - 괄호/대괄호 표기: [실장], (공주) 등
+ * - 특정 멤버명이 명시되지 않은 상태에서 직급 호칭(실장, 공주, 대표, 대표님 등)이 단독/토큰으로 들어온 경우
+ */
+export function findTargetPositionFromDonationText(
+  rawText: string,
+  memberPositions?: Record<string, string> | null,
+  options?: {
+    members?: Member[];
+    hasExplicitMemberName?: boolean;
+  }
+): string | null {
+  const text = String(rawText || "").trim();
+  if (!text) return null;
+
+  const positions = memberPositions || {};
+  // memberPositions에 등록된 직급들 중 운영비/국고 제외
+  const configured = Object.values(positions)
+    .map((p) => String(p || "").trim())
+    .filter((p) => p && !/운영비/i.test(p) && !/국고/i.test(p));
+
+  const activeCandidates = Array.from(new Set([...configured, ...COMMON_POSITIONS]))
+    .filter((pos) => {
+      // 실제로 해당 직급을 가진 멤버가 1명 이상 있는지 확인
+      return Object.values(positions).some((p) => String(p || "").trim() === pos);
+    })
+    .sort((a, b) => b.length - a.length);
+
+  if (activeCandidates.length === 0) return null;
+
+  // 1단계: 명시적 복수/분배 표현 매칭 (예: "실장들", "실장 n빵", "공주 1/n", "대표님들")
+  for (const pos of activeCandidates) {
+    const esc = escapeRegex(pos);
+    const explicitPattern = new RegExp(
+      `${esc}(?:님들|들|즈|단|팀|라인|\\s*(?:n빵|1\\s*\\/\\s*n|n\\s*\\/\\s*1|엔빵|나눠|분배))`,
+      "i"
+    );
+    if (explicitPattern.test(text)) {
+      return pos;
+    }
+  }
+
+  // 2단계: 괄호 표기 매칭 (예: "[실장]", "(공주)", "<대표>")
+  for (const pos of activeCandidates) {
+    const esc = escapeRegex(pos);
+    const bracketPattern = new RegExp(`[\\(\\[\\{<]\\s*${esc}\\s*[\\)\\]\\}>]`, "i");
+    if (bracketPattern.test(text)) {
+      return pos;
+    }
+  }
+
+  // 3단계: 특정 멤버명이 명시되지 않은 경우 직급 단독/호칭 매칭 (예: "실장 회식비", "대표님 화이팅")
+  if (!options?.hasExplicitMemberName) {
+    for (const pos of activeCandidates) {
+      const esc = escapeRegex(pos);
+      // 단어 경계 또는 조사 결합 형태: 실장, 실장님, 실장에게, 실장한테, 실장은, 실장이 등
+      const wordPattern = new RegExp(
+        `(?:^|[\\s,._/+\\-~:;!?])${esc}(?:님)?(?:에게|한테|은|는|이|가|도|만|을|를|몫|조)?(?=[\\s,._/+\\-~:;!?]|$)`,
+        "i"
+      );
+      if (wordPattern.test(text)) {
+        return pos;
+      }
+    }
+  }
+
+  return null;
 }
 
 /** 자동 스플릿 실패 시 — 대표(지정) → 없으면 후원 순위 1위 */
@@ -59,28 +156,122 @@ export function resolveGroupSplitFallbackMemberId(state: AppState): string | nul
   return sorted[0]?.id || null;
 }
 
+export type GroupSplitIntent = {
+  shouldSplit: boolean;
+  targetPosition?: string | null;
+  singleMemberId?: string;
+  eligibleMembers: Member[];
+};
+
+export function resolveGroupSplitIntent(
+  event: Partial<Pick<DonationEvent, "donorName" | "message" | "playerName" | "recipientName">>,
+  state: AppState
+): GroupSplitIntent {
+  const settings = normalizeGroupSplitDonationSettings(state.groupSplitDonationSettings);
+  if (!settings.autoSplitOnKeyword) {
+    return { shouldSplit: false, eligibleMembers: [] };
+  }
+
+  const text = `${String(event.donorName || "")} ${String(event.message || "")} ${String(event.playerName || "")} ${String(event.recipientName || "")}`.trim();
+  if (!text) {
+    return { shouldSplit: false, eligibleMembers: [] };
+  }
+
+  // Check if any specific member name is mentioned in text
+  const memberNames = (state.members || [])
+    .map((m) => String(m.name || "").trim())
+    .filter((n) => n.length >= 2);
+  const hasExplicitMemberName = memberNames.some((name) => text.includes(name));
+
+  const targetPosition = findTargetPositionFromDonationText(text, state.memberPositions, {
+    members: state.members,
+    hasExplicitMemberName,
+  });
+
+  if (targetPosition) {
+    const eligible = resolveGroupSplitEligibleMembers(state, settings, targetPosition);
+    if (eligible.length >= 2) {
+      return {
+        shouldSplit: true,
+        targetPosition,
+        eligibleMembers: eligible,
+      };
+    }
+    if (eligible.length === 1) {
+      return {
+        shouldSplit: false,
+        targetPosition,
+        singleMemberId: eligible[0].id,
+        eligibleMembers: eligible,
+      };
+    }
+    return { shouldSplit: false, eligibleMembers: [] };
+  }
+
+  // General group split keywords (단체, 단짠, 전원, n빵, 1/n, 모두 등)
+  if (isGroupSplitDonationKeyword(event)) {
+    const eligible = resolveGroupSplitEligibleMembers(state, settings, null);
+    if (eligible.length >= 2) {
+      return {
+        shouldSplit: true,
+        targetPosition: null,
+        eligibleMembers: eligible,
+      };
+    }
+    if (eligible.length === 1) {
+      return {
+        shouldSplit: false,
+        singleMemberId: eligible[0].id,
+        eligibleMembers: eligible,
+      };
+    }
+  }
+
+  return { shouldSplit: false, eligibleMembers: [] };
+}
+
 export function shouldAutoGroupSplitDonation(
-  event: Pick<DonationEvent, "donorName" | "message">,
-  settings?: GroupSplitDonationSettings | null
+  event: Partial<Pick<DonationEvent, "donorName" | "message" | "playerName" | "recipientName">>,
+  stateOrSettings?: AppState | GroupSplitDonationSettings | null
 ): boolean {
-  const cfg = normalizeGroupSplitDonationSettings(settings);
+  if (!stateOrSettings) {
+    return isGroupSplitDonationKeyword(event);
+  }
+  if ("members" in stateOrSettings) {
+    const intent = resolveGroupSplitIntent(event, stateOrSettings as AppState);
+    return intent.shouldSplit;
+  }
+  const cfg = normalizeGroupSplitDonationSettings(stateOrSettings);
   if (!cfg.autoSplitOnKeyword) return false;
   return isGroupSplitDonationKeyword(event);
 }
 
 export function resolveGroupSplitEligibleMembers(
   state: AppState,
-  settings?: GroupSplitDonationSettings | null
+  settings?: GroupSplitDonationSettings | null,
+  targetPosition?: string | null
 ): Member[] {
   const normalized = normalizeGroupSplitDonationSettings(settings);
   const excluded = new Set(normalized.excludedMemberIds);
+  const posFilter = targetPosition ? String(targetPosition).trim() : null;
+  const positions = state.memberPositions || {};
+
   return (state.members || []).filter((member) => {
     if (!member?.id) return false;
     if (excluded.has(member.id)) return false;
-    return !isOperatingSettlementMember(
-      { id: member.id, name: member.name, operating: member.operating, realName: member.realName },
-      state.memberPositions || null
-    );
+    if (
+      isOperatingSettlementMember(
+        { id: member.id, name: member.name, operating: member.operating, realName: member.realName },
+        positions
+      )
+    ) {
+      return false;
+    }
+    if (posFilter) {
+      const memberPos = String(positions[member.id] || "").trim();
+      return memberPos === posFilter;
+    }
+    return true;
   });
 }
 
@@ -97,9 +288,10 @@ export function computeGroupSplitAmounts(totalAmount: number, memberCount: numbe
 export function previewGroupSplitDonation(
   state: AppState,
   amount: number,
-  settings?: GroupSplitDonationSettings | null
+  settings?: GroupSplitDonationSettings | null,
+  targetPosition?: string | null
 ): GroupSplitPreview {
-  const eligibleMembers = resolveGroupSplitEligibleMembers(state, settings);
+  const eligibleMembers = resolveGroupSplitEligibleMembers(state, settings, targetPosition);
   const totalAmount = Math.max(0, Math.round(Number(amount) || 0));
   const count = eligibleMembers.length;
   const sharePerMember = count > 0 ? Math.floor(totalAmount / count) : 0;
@@ -205,11 +397,12 @@ export function findDonorRowForGroupSplitEvent(
   return null;
 }
 
-/** 단체짠 — 신규 행 추가 vs 기존 1행 나누기 자동 선택 */
+/** 단체짠/직급분배 — 신규 행 추가 vs 기존 1행 나누기 자동 선택 */
 export function applyGroupSplitFromEventOnState(
   state: AppState,
   event: DonationEvent,
-  settings?: GroupSplitDonationSettings | null
+  settings?: GroupSplitDonationSettings | null,
+  targetPosition?: string | null
 ): ApplyGroupSplitDonationResult {
   if (hasGroupSplitSignatureForDonation(state, event)) {
     return { ok: false, reason: "duplicate", event };
@@ -219,9 +412,9 @@ export function applyGroupSplitFromEventOnState(
     if (isGroupSplitDonationApplied(state, existing.id)) {
       return { ok: false, reason: "duplicate", event };
     }
-    return splitExistingDonorInAppState(state, existing.id, settings);
+    return splitExistingDonorInAppState(state, existing.id, settings, targetPosition);
   }
-  return applyGroupSplitDonationToAppState(state, event, settings);
+  return applyGroupSplitDonationToAppState(state, event, settings, targetPosition);
 }
 
 export function isGroupSplitSourceDonor(state: AppState, donor: Donor): boolean {
@@ -355,7 +548,8 @@ function applyMealBattleForGroupSplit(
 export function splitExistingDonorInAppState(
   currentState: AppState,
   donorId: string,
-  settings?: GroupSplitDonationSettings | null
+  settings?: GroupSplitDonationSettings | null,
+  targetPosition?: string | null
 ): ApplyGroupSplitDonationResult {
   const rawId = String(donorId || "").trim();
   if (!rawId || rawId.includes(":split:")) {
@@ -371,7 +565,15 @@ export function splitExistingDonorInAppState(
     return { ok: false, reason: "duplicate", event: donationEventFromDonor(donor) };
   }
 
-  const preview = previewGroupSplitDonation(currentState, donor.amount, settings);
+  const resolvedPosition =
+    targetPosition !== undefined
+      ? targetPosition
+      : findTargetPositionFromDonationText(
+          `${donor.name || ""} ${donor.message || ""}`,
+          currentState.memberPositions
+        );
+
+  const preview = previewGroupSplitDonation(currentState, donor.amount, settings, resolvedPosition);
   if (preview.eligibleMembers.length === 0) {
     return { ok: false, reason: "no_eligible", event: donationEventFromDonor(donor), preview };
   }
@@ -450,17 +652,26 @@ export function splitExistingDonorInAppState(
   };
 }
 
-/** 단체짠 — 후원 총액 유지, 멤버 배분만 변경(운영비·제외 멤버 제외) */
+/** 단체짠/직급분배 — 후원 총액 유지, 멤버 배분만 변경(운영비·제외 멤버 제외) */
 export function applyGroupSplitDonationToAppState(
   currentState: AppState,
   rawEvent: DonationEvent,
-  settings?: GroupSplitDonationSettings | null
+  settings?: GroupSplitDonationSettings | null,
+  targetPosition?: string | null
 ): ApplyGroupSplitDonationResult {
   if (isGroupSplitDonationApplied(currentState, rawEvent.id)) {
     return { ok: false, reason: "duplicate", event: rawEvent };
   }
 
-  const preview = previewGroupSplitDonation(currentState, rawEvent.amount, settings);
+  const resolvedPosition =
+    targetPosition !== undefined
+      ? targetPosition
+      : findTargetPositionFromDonationText(
+          `${rawEvent.donorName || ""} ${rawEvent.message || ""} ${rawEvent.playerName || ""} ${rawEvent.recipientName || ""}`,
+          currentState.memberPositions
+        );
+
+  const preview = previewGroupSplitDonation(currentState, rawEvent.amount, settings, resolvedPosition);
   if (preview.eligibleMembers.length === 0) {
     return { ok: false, reason: "no_eligible", event: rawEvent, preview };
   }
