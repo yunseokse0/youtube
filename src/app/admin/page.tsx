@@ -13599,7 +13599,7 @@ function AdminPageInner() {
               </button>
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div
               className="rounded-2xl border border-blue-300/15 px-4 py-3"
               style={{ background: "linear-gradient(135deg, rgba(59,130,246,0.12) 0%, rgba(30,64,175,0.10) 100%)", boxShadow: "0 8px 24px rgba(30,64,175,0.15)" }}
@@ -13623,6 +13623,36 @@ function AdminPageInner() {
                 {uiReady
                   ? formatManThousand(
                       state.members.reduce((s, m) => s + Math.max(0, Number(m.contribution) || 0), 0)
+                    )
+                  : "—"}
+              </div>
+            </div>
+            <div
+              className="rounded-2xl border border-cyan-300/20 px-4 py-3"
+              style={{ background: "linear-gradient(135deg, rgba(6,182,212,0.14) 0%, rgba(14,116,144,0.10) 100%)", boxShadow: "0 8px 24px rgba(14,116,144,0.15)" }}
+            >
+              <div className="text-xs font-semibold text-cyan-200/85">현재회차 기여도</div>
+              <div className="text-2xl font-extrabold text-cyan-300 mt-0.5">
+                {uiReady
+                  ? formatManThousand(
+                      (() => {
+                        const resetAtMs = Math.max(0, Number(state.settlementResetAt) || 0);
+                        const sessionLogs = (state.contributionLogs || []).filter(
+                          (log) =>
+                            !isRestoredContributionLog(log) &&
+                            !(resetAtMs > 0 && Number(log.at || 0) > 0 && Number(log.at) < resetAtMs)
+                        );
+                        return state.members.reduce(
+                          (sum, m) =>
+                            sum +
+                            resolveMemberContributionTotal(m.id, {
+                              donors: state.donors || [],
+                              contributionLogs: sessionLogs,
+                              contributionFormula: state.contributionFormula,
+                            }),
+                          0
+                        );
+                      })()
                     )
                   : "—"}
               </div>
@@ -13776,13 +13806,38 @@ function AdminPageInner() {
               className={panelCardClass}
               headerAside={
                 <div className="text-right">
-                  <div className="text-xs text-neutral-400">계좌 · 투네 · 기여도 · 전체</div>
+                  <div className="text-xs text-neutral-400">계좌 · 투네 · 누적기여 · 회차기여 · 전체</div>
                   <div className="text-2xl font-bold">
                     {formatManThousand(state.members.reduce((s,m)=>s+(m.account||0),0))}
                     <span className="text-neutral-500 mx-1">·</span>
                     {formatManThousand(state.members.reduce((s,m)=>s+(m.toon||0),0))}
                     <span className="text-neutral-500 mx-1">·</span>
-                    {formatManThousand(state.members.reduce((s,m)=>s+Math.max(0, Number(m.contribution)||0),0))}
+                    <span className="text-amber-300">
+                      {formatManThousand(state.members.reduce((s,m)=>s+Math.max(0, Number(m.contribution)||0),0))}
+                    </span>
+                    <span className="text-neutral-500 mx-1">·</span>
+                    <span className="text-cyan-300">
+                      {formatManThousand(
+                        (() => {
+                          const resetAtMs = Math.max(0, Number(state.settlementResetAt) || 0);
+                          const sessionLogs = (state.contributionLogs || []).filter(
+                            (log) =>
+                              !isRestoredContributionLog(log) &&
+                              !(resetAtMs > 0 && Number(log.at || 0) > 0 && Number(log.at) < resetAtMs)
+                          );
+                          return state.members.reduce(
+                            (sum, m) =>
+                              sum +
+                              resolveMemberContributionTotal(m.id, {
+                                donors: state.donors || [],
+                                contributionLogs: sessionLogs,
+                                contributionFormula: state.contributionFormula,
+                              }),
+                            0
+                          );
+                        })()
+                      )}
+                    </span>
                     <span className="text-neutral-500 mx-1">·</span>
                     {formatManThousand(state.members.reduce((s,m)=>s+(m.account||0)+(m.toon||0),0))}
                   </div>
@@ -13854,9 +13909,16 @@ function AdminPageInner() {
                   </div>
                 ) : (() => {
                   const allContribLogs = state.contributionLogs || [];
-                  const hasRestoredContrib = allContribLogs.some(isRestoredContributionLog);
+                  const resetAtMs = Math.max(0, Number(state.settlementResetAt) || 0);
+                  const hasRestoredContrib = allContribLogs.some(
+                    (log) =>
+                      isRestoredContributionLog(log) ||
+                      (resetAtMs > 0 && Number(log.at || 0) > 0 && Number(log.at) < resetAtMs)
+                  );
                   const currentSessionContribLogs = allContribLogs.filter(
-                    (log) => !isRestoredContributionLog(log)
+                    (log) =>
+                      !isRestoredContributionLog(log) &&
+                      !(resetAtMs > 0 && Number(log.at || 0) > 0 && Number(log.at) < resetAtMs)
                   );
                   return state.members.map((m: Member) => {
                     const sessionContrib = resolveMemberContributionTotal(m.id, {

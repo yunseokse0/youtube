@@ -14,11 +14,17 @@ export function parseOverlayContributionNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-export function isRestoredContributionLog(log: Pick<ContributionLog, "note">): boolean {
+export function isRestoredContributionLog(
+  log: Pick<ContributionLog, "note"> & { id?: string }
+): boolean {
+  const id = String(log?.id || "");
   const note = String(log?.note || "");
   return (
+    id.startsWith("cl_rst_") ||
     note.includes("[정산 리셋 기여도 복원]") ||
-    note.includes("[회차 기여도 불러오기:")
+    note.includes("[회차 기여도 불러오기:") ||
+    note.includes("회차 기여도 불러오기") ||
+    note.includes("기여도 복원")
   );
 }
 
