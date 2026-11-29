@@ -28,16 +28,24 @@ export function normalizeGroupSplitDonationSettings(input: unknown): GroupSplitD
 }
 
 /** 후원자명·메시지 자동 분배 키워드 — 「단체」는 단체짠 등도 포함 */
-export const GROUP_SPLIT_AUTO_KEYWORDS = [
+export const GROUP_SPLIT_STRONG_KEYWORDS = [
   "단체",
   "단짠",
-  "전원",
-  "모두",
-  "다같이",
   "n빵",
   "1/n",
   "엔빵",
+] as const;
+
+export const GROUP_SPLIT_SOFT_KEYWORDS = [
+  "전원",
+  "모두",
+  "다같이",
   "나눔",
+] as const;
+
+export const GROUP_SPLIT_AUTO_KEYWORDS = [
+  ...GROUP_SPLIT_STRONG_KEYWORDS,
+  ...GROUP_SPLIT_SOFT_KEYWORDS,
 ] as const;
 
 export const COMMON_POSITIONS = [
@@ -55,12 +63,25 @@ function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** 후원자명·메시지에 단체짠 키워드 포함 여부 */
+/** 후원자명·메시지에 단체짠 키워드 포함 여부 (후원자 닉네임 오탐 방지) */
 export function isGroupSplitDonationKeyword(
   event: Partial<Pick<DonationEvent, "donorName" | "message" | "playerName" | "recipientName">>
 ): boolean {
-  const text = `${String(event.donorName || "")} ${String(event.message || "")} ${String(event.playerName || "")} ${String(event.recipientName || "")}`.toLowerCase();
-  return GROUP_SPLIT_AUTO_KEYWORDS.some((keyword) => text.includes(keyword.toLowerCase()));
+  const donorText = String(event.donorName || "").toLowerCase();
+  const msgText = `${String(event.message || "")} ${String(event.playerName || "")} ${String(event.recipientName || "")}`.toLowerCase();
+  const fullText = `${donorText} ${msgText}`;
+
+  if (GROUP_SPLIT_STRONG_KEYWORDS.some((kw) => fullText.includes(kw.toLowerCase()))) {
+    return true;
+  }
+  if (GROUP_SPLIT_SOFT_KEYWORDS.some((kw) => msgText.includes(kw.toLowerCase()))) {
+    return true;
+  }
+  // 후원자 닉네임에 "모두", "전원", "나눔" 등이 부분 문자열("모두의마블", "나눔천사")로 들어간 경우는 제외하고 단독 토큰일 때만 허용
+  return GROUP_SPLIT_SOFT_KEYWORDS.some((kw) => {
+    const pattern = new RegExp(`(?:^|[\\s,._/+\\-~:;!?])${escapeRegex(kw)}(?=[\\s,._/+\\-~:;!?]|$)`, "i");
+    return pattern.test(donorText);
+  });
 }
 
 /**

@@ -6995,13 +6995,13 @@ function OverlayInner() {
                   claimedEvent={zubzubClaimedEvent}
                   onClearClaimedEvent={() => setZubzubClaimedEvent(null)}
                   alwaysShowWaiting={s?.zubzubSettings?.alwaysShowWaiting !== false && rawSp.get("zubzubAlways") !== "0"}
-                  layoutTheme={
-                    (rawSp.get("zubzubTheme") as any) ||
-                    s?.zubzubSettings?.layoutTheme ||
-                    "pill"
-                  }
-                  scale={Number(s?.zubzubSettings?.overlayScale) || 1}
-                  maxVisibleItems={Number(s?.zubzubSettings?.maxVisibleItems) || 3}
+                    layoutTheme={
+                      (rawSp.get("zubzubTheme") as any) ||
+                      s?.zubzubSettings?.layoutTheme ||
+                      "pill"
+                    }
+                    scale={1}
+                    maxVisibleItems={Number(s?.zubzubSettings?.maxVisibleItems) || 3}
                   rollIntervalSec={Number(s?.zubzubSettings?.rollIntervalSec) || 2.5}
                   align={s?.zubzubSettings?.align || "center"}
                 />

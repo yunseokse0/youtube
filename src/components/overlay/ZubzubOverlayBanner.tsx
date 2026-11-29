@@ -240,7 +240,7 @@ export function ZubzubOverlayBanner({
       const h = itemRef.current.offsetHeight;
       if (h > 20) setMeasuredItemHeight(h + 6); // 높이 + gap-1.5(6px)
     }
-  }, [isRolling, displayItems.length]);
+  }, [isRolling, displayItems.length, layoutTheme, embedded]);
 
   // 롤링 타이머 (2.5초마다 1칸씩 자연스럽게 슬라이드)
   useEffect(() => {

@@ -76,6 +76,7 @@ export function applyDonationToAppState(
   }
 
   const manualMemberId = String((rawEvent as { manualAssignMemberId?: string }).manualAssignMemberId || "").trim();
+  let resolvedSingleMemberId = "";
 
   if (!manualMemberId) {
     const splitIntent = resolveGroupSplitIntent(rawEvent, currentState);
@@ -97,13 +98,11 @@ export function applyDonationToAppState(
         return { ok: false, reason: "duplicate", event: rawEvent };
       }
     } else if (splitIntent.singleMemberId) {
-      (rawEvent as { manualAssignMemberId?: string }).manualAssignMemberId = splitIntent.singleMemberId;
+      resolvedSingleMemberId = splitIntent.singleMemberId;
     }
   }
 
-  const effectiveManualMemberId =
-    manualMemberId ||
-    String((rawEvent as { manualAssignMemberId?: string }).manualAssignMemberId || "").trim();
+  const effectiveManualMemberId = manualMemberId || resolvedSingleMemberId;
 
   let processedEvent: DonationEvent;
   if (effectiveManualMemberId) {
