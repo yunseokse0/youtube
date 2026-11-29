@@ -243,25 +243,7 @@ export function resolveGroupSplitIntent(
     return { shouldSplit: false, eligibleMembers: [] };
   }
 
-  // General group split keywords (단체, 단짠, 전원, n빵, 1/n, 모두 등)
-  if (isGroupSplitDonationKeyword(event)) {
-    const eligible = resolveGroupSplitEligibleMembers(state, settings, null);
-    if (eligible.length >= 2) {
-      return {
-        shouldSplit: true,
-        targetPosition: null,
-        eligibleMembers: eligible,
-      };
-    }
-    if (eligible.length === 1) {
-      return {
-        shouldSplit: false,
-        singleMemberId: eligible[0].id,
-        eligibleMembers: eligible,
-      };
-    }
-  }
-
+  // 전체 멤버 나누기("단체", "모두", "전원" 등)는 수동('✂ 나누기')으로만 진행 — 자동 분배하지 않음
   return { shouldSplit: false, eligibleMembers: [] };
 }
 
