@@ -1,7 +1,78 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import type { ZubZubQueueItem } from "@/types";
+import type { ZubzubLayoutTheme, ZubZubQueueItem } from "@/types";
+
+const ZUBZUB_CLAIM_FX_CSS = `
+@keyframes zubzub-claim-pop {
+  0% { opacity: 0; transform: scale(0.65) translateY(10px); }
+  55% { opacity: 1; transform: scale(1.06) translateY(-2px); }
+  78% { transform: scale(0.98) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes zubzub-claim-shimmer {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  100% { transform: translateX(260%) skewX(-20deg); }
+}
+@keyframes zubzub-claim-glow-gold {
+  0%, 100% { box-shadow: 0 0 14px rgba(245, 158, 11, 0.55), 0 0 32px rgba(245, 158, 11, 0.25); }
+  50% { box-shadow: 0 0 24px rgba(251, 191, 36, 0.9), 0 0 48px rgba(245, 158, 11, 0.45); }
+}
+@keyframes zubzub-claim-glow-neon {
+  0%, 100% { box-shadow: 0 0 14px rgba(34, 211, 238, 0.55), 0 0 32px rgba(217, 70, 239, 0.25); }
+  50% { box-shadow: 0 0 26px rgba(34, 211, 238, 0.95), 0 0 50px rgba(217, 70, 239, 0.45); }
+}
+@keyframes zubzub-particle-burst {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4) rotate(0deg); }
+  20% { opacity: 1; transform: translate(calc(var(--tx) * 0.45), calc(var(--ty) * 0.45)) scale(1.15) rotate(25deg); }
+  100% { opacity: 0; transform: translate(var(--tx), var(--ty)) scale(0.6) rotate(90deg); }
+}
+@keyframes zubzub-icon-bounce {
+  0%, 100% { transform: scale(1) rotate(-6deg); }
+  50% { transform: scale(1.22) rotate(8deg); }
+}
+.zubzub-claim-card-enter {
+  animation: zubzub-claim-pop 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.zubzub-claim-glow-gold {
+  animation: zubzub-claim-glow-gold 1.2s ease-in-out infinite;
+}
+.zubzub-claim-glow-neon {
+  animation: zubzub-claim-glow-neon 1.2s ease-in-out infinite;
+}
+.zubzub-claim-shimmer-bar {
+  animation: zubzub-claim-shimmer 1.6s ease-in-out infinite;
+}
+.zubzub-claim-particle {
+  animation: zubzub-particle-burst 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.zubzub-claim-icon {
+  animation: zubzub-icon-bounce 0.7s ease-in-out infinite;
+}
+`;
+
+const ZUBZUB_PARTICLES = [
+  { icon: "✨", tx: "-68px", ty: "-34px", delay: "0ms" },
+  { icon: "🎉", tx: "72px", ty: "-36px", delay: "60ms" },
+  { icon: "💎", tx: "-86px", ty: "6px", delay: "120ms" },
+  { icon: "⭐", tx: "86px", ty: "8px", delay: "90ms" },
+  { icon: "🔥", tx: "-44px", ty: "-48px", delay: "150ms" },
+  { icon: "✨", tx: "46px", ty: "-46px", delay: "180ms" },
+  { icon: "🎊", tx: "-52px", ty: "30px", delay: "110ms" },
+  { icon: "💫", tx: "54px", ty: "28px", delay: "140ms" },
+];
+
+export const ZUBZUB_LAYOUT_THEME_OPTIONS: Array<{
+  id: ZubzubLayoutTheme;
+  label: string;
+  desc: string;
+}> = [
+  { id: "pill", label: "기본 뱃지형", desc: "기존 둥근 골드 필 배너" },
+  { id: "card-neon", label: "네온 카드형", desc: "줍줍 타이틀 + 시그 썸네일 카드 (추천)" },
+  { id: "card-gold", label: "골드 카드형", desc: "골드 엑셀표와 어울리는 프리미엄 카드" },
+  { id: "card-minimal", label: "미니멀 카드형", desc: "깔끔한 다크 슬레이트 카드" },
+  { id: "banner-bar", label: "슬림 바형", desc: "엑셀표 하단 폭에 맞춘 1줄 바" },
+];
 
 export type ZubzubClaimedEvent = {
   type: "zubzub_claimed";
@@ -82,6 +153,10 @@ type Props = {
   maxVisibleItems?: number;
   /** 10개 이상 밀렸을 때 롤링 간격/속도 (초 단위, 기본 2.5초) */
   rollIntervalSec?: number;
+  /** 레이아웃 테마 */
+  layoutTheme?: ZubzubLayoutTheme;
+  /** 우측 엑셀표 하단 등에 인라인으로 배치할지 여부 (true면 fixed 대신 인라인 흐름 배치) */
+  embedded?: boolean;
 };
 
 export function ZubzubOverlayBanner({
@@ -96,9 +171,13 @@ export function ZubzubOverlayBanner({
   scale = 1,
   maxVisibleItems = 3,
   rollIntervalSec = 2.5,
+  layoutTheme = "pill",
+  embedded = false,
 }: Props) {
   const [activeClaim, setActiveClaim] = useState<ZubzubClaimedEvent | null>(null);
+  const [claimExiting, setClaimExiting] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 10개 이상 밀렸을 때 무한 롤링 상태
   const isRolling = waitingItems.length >= 10;
@@ -115,14 +194,21 @@ export function ZubzubOverlayBanner({
   useEffect(() => {
     if (!claimedEvent) return;
     setActiveClaim(claimedEvent);
+    setClaimExiting(false);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    // 간결하고 깔끔하게 4초간 축하 후 자동 닫힘
+    if (exitTimeoutRef.current) clearTimeout(exitTimeoutRef.current);
+    // 3.8초간 축하 연출 후 0.4초 페이드아웃, 총 4.2초 뒤 자동 닫힘
+    exitTimeoutRef.current = setTimeout(() => {
+      setClaimExiting(true);
+    }, 3800);
     timeoutRef.current = setTimeout(() => {
       setActiveClaim(null);
+      setClaimExiting(false);
       onClearClaimedEvent?.();
-    }, 4000);
+    }, 4200);
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (exitTimeoutRef.current) clearTimeout(exitTimeoutRef.current);
     };
   }, [claimedEvent, onClearClaimedEvent]);
 
@@ -227,42 +313,342 @@ export function ZubzubOverlayBanner({
   }
 
   const claimInfo = activeClaim ? formatZubzubSimpleClaimed(activeClaim) : null;
+  const theme: ZubzubLayoutTheme = layoutTheme || "pill";
+  const isCardTheme = theme === "card-neon" || theme === "card-gold" || theme === "card-minimal";
+  const isFullWidthBar = embedded && (isCardTheme || theme === "banner-bar");
+
+  const renderWaitingRow = (
+    item: ZubZubQueueItem,
+    idx: number,
+    itemNumber: number,
+    refProp?: React.Ref<HTMLDivElement>
+  ) => {
+    const waitingInfo = formatZubzubSimpleWaiting(item, 1);
+
+    if (theme === "card-neon") {
+      return (
+        <div
+          key={`${item.id}_${idx}`}
+          ref={refProp}
+          className={`flex items-center gap-3 rounded-xl border border-cyan-400/45 bg-gradient-to-r from-slate-950/95 via-neutral-950/95 to-slate-900/95 px-3 py-2 shadow-[0_4px_22px_rgba(6,182,212,0.28)] backdrop-blur-md ${isFullWidthBar ? "w-full justify-between" : "min-w-[260px]"}`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-gradient-to-br from-fuchsia-600/90 via-rose-500/85 to-amber-500/85 px-2.5 py-1 min-w-[78px] max-w-[104px] border border-white/25 shadow-inner">
+              <span className="text-[9px] font-black text-white/95 uppercase truncate max-w-full leading-tight">
+                {item.sigName}
+              </span>
+              <span className="text-[11px] font-black text-amber-200 font-mono leading-tight mt-0.5">
+                {item.bonusAmount.toLocaleString()}
+              </span>
+            </div>
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-1.5">
+                {sortedWaitings.length > 1 && (
+                  <span className="rounded bg-cyan-500/20 px-1 py-0.2 text-[9px] font-black text-cyan-300 border border-cyan-400/30">
+                    #{itemNumber}
+                  </span>
+                )}
+                <span className="text-xs sm:text-sm font-black text-white truncate leading-tight">
+                  {item.sigName}
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1 mt-0.5">
+                <span className="font-mono text-sm sm:text-base font-black text-amber-300 leading-tight">
+                  + {item.bonusAmount.toLocaleString()}
+                </span>
+                <span className="text-[10px] font-bold text-neutral-300">기여도</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (theme === "card-gold") {
+      return (
+        <div
+          key={`${item.id}_${idx}`}
+          ref={refProp}
+          className={`flex items-center justify-between gap-3 rounded-xl border border-amber-400/60 bg-gradient-to-r from-neutral-950/95 via-amber-950/35 to-neutral-950/95 px-3 py-2 shadow-[0_4px_20px_rgba(245,158,11,0.3)] backdrop-blur-md ${isFullWidthBar ? "w-full" : "min-w-[250px]"}`}
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex shrink-0 flex-col items-center justify-center rounded-lg bg-gradient-to-br from-amber-500/30 to-yellow-700/35 border border-amber-400/50 px-2.5 py-1 min-w-[74px] max-w-[100px]">
+              <span className="text-[9px] font-black text-amber-200 truncate max-w-full leading-tight">
+                {sortedWaitings.length > 1 ? `#${itemNumber} ` : ""}🎁
+              </span>
+              <span className="text-[11px] font-black text-amber-300 font-mono leading-tight mt-0.5">
+                {item.bonusAmount.toLocaleString()}
+              </span>
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="text-xs sm:text-sm font-black text-white truncate leading-tight">
+                {item.sigName}
+              </span>
+              <div className="flex items-baseline gap-1 mt-0.5">
+                <span className="font-mono text-sm font-black text-emerald-400 leading-tight">
+                  +{item.bonusAmount.toLocaleString()}
+                </span>
+                <span className="text-[10px] font-bold text-amber-200/80">기여도</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (theme === "card-minimal") {
+      return (
+        <div
+          key={`${item.id}_${idx}`}
+          ref={refProp}
+          className={`flex items-center justify-between gap-3 rounded-lg border border-white/15 bg-neutral-950/90 px-3 py-2 shadow-lg backdrop-blur-md ${isFullWidthBar ? "w-full" : "min-w-[240px]"}`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="h-6 w-1 shrink-0 rounded-full bg-emerald-400" />
+            <div className="flex flex-col min-w-0">
+              <span className="text-[10px] font-semibold text-neutral-400 leading-tight">
+                대표 줍줍 {sortedWaitings.length > 1 ? `#${itemNumber}` : ""}
+              </span>
+              <span className="text-xs font-bold text-white truncate leading-tight">
+                {item.sigName}
+              </span>
+            </div>
+          </div>
+          <div className="flex items-baseline gap-1 shrink-0">
+            <span className="font-mono text-xs sm:text-sm font-black text-emerald-400">
+              +{item.bonusAmount.toLocaleString()}
+            </span>
+            <span className="text-[10px] text-neutral-400">기여도</span>
+          </div>
+        </div>
+      );
+    }
+
+    if (theme === "banner-bar") {
+      return (
+        <div
+          key={`${item.id}_${idx}`}
+          ref={refProp}
+          className={`flex items-center justify-between gap-3 rounded-md border border-white/20 bg-black/85 px-3 py-1.5 shadow-md backdrop-blur-md ${isFullWidthBar ? "w-full" : "min-w-[240px]"}`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs">🎁</span>
+            <span className="text-[11px] font-bold text-amber-300 shrink-0">
+              {sortedWaitings.length > 1 ? `#${itemNumber}` : "대표 줍줍"}
+            </span>
+            <span className="text-xs font-bold text-white truncate">
+              [{item.sigName}]
+            </span>
+          </div>
+          <div className="flex items-baseline gap-1 shrink-0">
+            <span className="font-mono text-xs font-black text-emerald-400">
+              +{item.bonusAmount.toLocaleString()}
+            </span>
+            <span className="text-[10px] text-neutral-400">기여도</span>
+          </div>
+        </div>
+      );
+    }
+
+    // default: "pill"
+    return (
+      <div
+        key={`${item.id}_${idx}`}
+        ref={refProp}
+        className="inline-flex items-center gap-2 rounded-full border border-amber-400/60 bg-neutral-950/85 px-3.5 py-1.5 shadow-[0_2px_15px_rgba(245,158,11,0.3)] backdrop-blur-md whitespace-nowrap"
+      >
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/20 text-xs">
+          🎁
+        </span>
+        <span className="text-[11px] font-bold text-amber-300">
+          {idx === 0 && !isRolling ? waitingInfo.badgeLabel : `#${itemNumber}`}
+        </span>
+        <span className="text-xs font-bold text-white">
+          {waitingInfo.sigName}
+        </span>
+        <span className="font-mono text-xs font-black text-emerald-400">
+          {waitingInfo.bonusText}
+        </span>
+      </div>
+    );
+  };
+
+  const renderCardHeader = () => {
+    if (theme === "card-neon") {
+      return (
+        <div className="flex items-center justify-center gap-2 pb-1">
+          <span
+            className="text-sm font-black tracking-[0.28em] text-cyan-300"
+            style={{ textShadow: "0 0 10px rgba(34,211,238,0.85), 0 1px 3px rgba(0,0,0,0.9)" }}
+          >
+            줍줍
+          </span>
+          {sortedWaitings.length > 1 && (
+            <span className="rounded-full bg-cyan-500/20 border border-cyan-400/40 px-1.5 py-0.2 text-[10px] font-bold text-cyan-200">
+              {sortedWaitings.length}
+            </span>
+          )}
+        </div>
+      );
+    }
+    if (theme === "card-gold") {
+      return (
+        <div className="flex items-center justify-center gap-1.5 pb-1">
+          <span
+            className="text-xs font-black tracking-wider text-amber-300"
+            style={{ textShadow: "0 0 8px rgba(245,158,11,0.6), 0 1px 2px rgba(0,0,0,0.9)" }}
+          >
+            🎁 대표 줍줍
+          </span>
+          {sortedWaitings.length > 1 && (
+            <span className="rounded-full bg-amber-500/20 border border-amber-400/40 px-1.5 py-0.2 text-[10px] font-bold text-amber-200">
+              {sortedWaitings.length}
+            </span>
+          )}
+        </div>
+      );
+    }
+    return null;
+  };
+
+  const renderEmptyState = () => {
+    if (theme === "card-neon") {
+      return (
+        <div className={`flex flex-col ${isFullWidthBar ? "w-full" : ""}`}>
+          {renderCardHeader()}
+          <div className={`flex items-center justify-center gap-2 rounded-xl border border-cyan-400/30 bg-slate-950/85 px-3.5 py-2 shadow-[0_2px_14px_rgba(6,182,212,0.18)] backdrop-blur-md ${isFullWidthBar ? "w-full" : "min-w-[220px]"}`}>
+            <span className="text-xs font-bold text-cyan-300/90">대표 줍줍 :</span>
+            <span className="text-xs font-semibold text-neutral-400">{emptyText}</span>
+          </div>
+        </div>
+      );
+    }
+    if (theme === "card-gold") {
+      return (
+        <div className={`flex flex-col ${isFullWidthBar ? "w-full" : ""}`}>
+          {renderCardHeader()}
+          <div className={`flex items-center justify-center gap-2 rounded-xl border border-amber-400/35 bg-neutral-950/85 px-3.5 py-2 shadow-md backdrop-blur-md ${isFullWidthBar ? "w-full" : "min-w-[220px]"}`}>
+            <span className="text-xs font-bold text-amber-300/90">대표 줍줍 :</span>
+            <span className="text-xs font-semibold text-neutral-400">{emptyText}</span>
+          </div>
+        </div>
+      );
+    }
+    if (theme === "card-minimal" || theme === "banner-bar") {
+      return (
+        <div className={`flex items-center justify-between gap-2 rounded-lg border border-white/15 bg-neutral-950/85 px-3 py-1.5 shadow-md backdrop-blur-md ${isFullWidthBar ? "w-full" : "min-w-[210px]"}`}>
+          <span className="text-[11px] font-bold text-neutral-300">🎁 대표 줍줍</span>
+          <span className="text-xs font-semibold text-neutral-400">{emptyText}</span>
+        </div>
+      );
+    }
+    return (
+      <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-neutral-950/80 px-3.5 py-1.5 shadow-[0_2px_15px_rgba(0,0,0,0.5)] backdrop-blur-md">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/15 text-xs">
+          🎁
+        </span>
+        <span className="text-[11px] font-bold text-amber-300/90">대표 줍줍 :</span>
+        <span className="text-xs font-semibold text-neutral-400">{emptyText}</span>
+      </div>
+    );
+  };
+
+  const outerContainerClass = embedded
+    ? `pointer-events-none w-full mt-2 flex flex-col ${
+        align === "center" ? "items-center" : align === "right" ? "items-end" : "items-start"
+      } select-none transition-all duration-300 ${className}`
+    : `pointer-events-none fixed inset-x-0 ${posClass} z-[9999] flex items-center ${alignClass} select-none transition-all duration-300 ${className}`;
 
   return (
-    <div
-      className={`pointer-events-none fixed inset-x-0 ${posClass} z-[9999] flex items-center ${alignClass} select-none transition-all duration-300 ${className}`}
-    >
-      <div className="inline-flex" style={scaleStyle}>
-        {/* 1. 줍줍 성공 축하 알림 (간결한 1줄 뱃지) */}
+    <div className={outerContainerClass}>
+      <style>{ZUBZUB_CLAIM_FX_CSS}</style>
+      <div className={isFullWidthBar ? "w-full" : "inline-flex"} style={scaleStyle}>
+        {/* 1. 줍줍 성공 축하 연출 (파티클 버스트 + 글로우 + 쉬머 카드) */}
         {claimInfo ? (
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/80 bg-neutral-950/90 px-4 py-1.5 shadow-[0_4px_25px_rgba(245,158,11,0.45)] backdrop-blur-md animate-in fade-in zoom-in-95 duration-200">
-            <span className="text-sm">{claimInfo.icon}</span>
-            <span className="text-xs font-black text-amber-300">
-              {claimInfo.memberName}
-            </span>
-            <span className="text-xs font-bold text-white">
-              {claimInfo.actionText}
-            </span>
-            <span className="text-xs font-bold text-neutral-300">
-              {claimInfo.sigName}
-            </span>
-            <span className="font-mono text-xs font-black text-emerald-400">
-              {claimInfo.bonusText}
-            </span>
+          <div
+            key={`claim_${activeClaim?.timestamp || "now"}`}
+            className={`relative zubzub-claim-card-enter transition-opacity duration-400 ${
+              claimExiting ? "opacity-0 scale-95" : "opacity-100"
+            } ${isFullWidthBar ? "w-full" : ""}`}
+          >
+            {/* 주변 폭죽/스파클 파티클 */}
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-visible">
+              {ZUBZUB_PARTICLES.map((p, i) => (
+                <span
+                  key={i}
+                  className="zubzub-claim-particle absolute text-sm sm:text-base drop-shadow-[0_0_6px_rgba(255,255,255,0.8)]"
+                  style={
+                    {
+                      "--tx": p.tx,
+                      "--ty": p.ty,
+                      animationDelay: p.delay,
+                    } as React.CSSProperties
+                  }
+                >
+                  {p.icon}
+                </span>
+              ))}
+            </div>
+
+            {/* 축하 메인 카드 */}
+            <div
+              className={`relative overflow-hidden border px-4 py-2.5 backdrop-blur-md ${
+                theme === "card-neon"
+                  ? "rounded-xl border-cyan-300/90 bg-gradient-to-r from-slate-950/95 via-fuchsia-950/65 to-slate-950/95 zubzub-claim-glow-neon"
+                  : isCardTheme || theme === "banner-bar"
+                    ? "rounded-xl border-amber-300/90 bg-gradient-to-r from-neutral-950/95 via-amber-950/60 to-neutral-950/95 zubzub-claim-glow-gold"
+                    : "rounded-2xl border-amber-300/90 bg-gradient-to-r from-neutral-950/95 via-amber-950/55 to-neutral-950/95 zubzub-claim-glow-gold"
+              } ${isFullWidthBar ? "w-full" : "min-w-[260px]"}`}
+            >
+              {/* 대각선 빛 반사 쉬머 효과 */}
+              <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                <div className="zubzub-claim-shimmer-bar h-full w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+              </div>
+
+              <div className="relative z-10 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="zubzub-claim-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-400/20 border border-amber-300/50 text-base shadow-inner">
+                    {claimInfo.icon}
+                  </span>
+                  <div className="flex flex-col min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="rounded bg-amber-400/25 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-200 border border-amber-300/40">
+                        줍줍 성공!
+                      </span>
+                      <span className="text-xs font-bold text-neutral-300 truncate">
+                        {claimInfo.sigName}
+                      </span>
+                    </div>
+                    <div className="flex items-baseline gap-1.5 mt-0.5">
+                      <span className="text-sm sm:text-base font-black text-amber-300 drop-shadow-[0_1px_6px_rgba(251,191,36,0.6)] truncate">
+                        {claimInfo.memberName}
+                      </span>
+                      <span className="text-xs font-bold text-white">획득!</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-end shrink-0">
+                  <span className="font-mono text-base sm:text-lg font-black text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.7)] leading-tight">
+                    {claimInfo.bonusText}
+                  </span>
+                  <span className="text-[10px] font-bold text-amber-200/80">기여도 보너스</span>
+                </div>
+              </div>
+            </div>
           </div>
         ) : hasWaiting ? (
           isRolling ? (
             /* 2-A. 10개 이상 밀렸을 때: 자연스러운 순환 롤링 뷰포트 */
-            <div className={`flex flex-col gap-1.5 ${columnAlignClass}`}>
-              {/* 상단 밀림 안내 인디케이터 배지 */}
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-neutral-950/90 px-3 py-1 shadow-md text-[10px] font-bold text-amber-300 backdrop-blur-md animate-pulse">
+            <div className={`flex flex-col gap-1.5 ${isFullWidthBar ? "w-full" : columnAlignClass}`}>
+              {renderCardHeader()}
+              <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-amber-400/50 bg-neutral-950/90 px-3 py-1 shadow-md text-[10px] font-bold text-amber-300 backdrop-blur-md animate-pulse">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
                 <span>🎁 대표 줍줍 대기열 ({sortedWaitings.length}개 밀림 · 순환 롤링 중)</span>
               </div>
 
-              {/* 고정 높이 롤링 마스크 창 */}
               <div
-                className="relative overflow-hidden"
+                className={`relative overflow-hidden ${isFullWidthBar ? "w-full" : ""}`}
                 style={{
                   height: `${visibleCount * measuredItemHeight - 6}px`,
                 }}
@@ -281,71 +667,23 @@ export function ZubzubOverlayBanner({
                       (item as any)._originalIndex !== undefined
                         ? (item as any)._originalIndex + 1
                         : idx + 1;
-                    return (
-                      <div
-                        key={`${item.id}_${idx}`}
-                        ref={idx === 0 ? itemRef : undefined}
-                        className="inline-flex items-center gap-2 rounded-full border border-amber-400/60 bg-neutral-950/85 px-3.5 py-1.5 shadow-[0_2px_15px_rgba(245,158,11,0.3)] backdrop-blur-md whitespace-nowrap"
-                      >
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/20 text-xs">
-                          🎁
-                        </span>
-                        <span className="text-[11px] font-bold text-amber-300">
-                          #{itemNumber}
-                        </span>
-                        <span className="text-xs font-bold text-white">
-                          [{item.sigName}]
-                        </span>
-                        <span className="font-mono text-xs font-black text-emerald-400">
-                          +{item.bonusAmount.toLocaleString()}
-                        </span>
-                      </div>
-                    );
+                    return renderWaitingRow(item, idx, itemNumber, idx === 0 ? itemRef : undefined);
                   })}
                 </div>
               </div>
             </div>
           ) : (
-            /* 2-B. 10개 미만 일반 대기 목록 (정적 순서대로 표시) */
-            <div className={`flex flex-col gap-1.5 ${columnAlignClass}`}>
-              {displayItems.map((item, idx) => {
-                const waitingInfo = formatZubzubSimpleWaiting(item, 1);
-                return (
-                  <div
-                    key={item.id}
-                    ref={idx === 0 ? itemRef : undefined}
-                    className="inline-flex items-center gap-2 rounded-full border border-amber-400/60 bg-neutral-950/85 px-3.5 py-1.5 shadow-[0_2px_15px_rgba(245,158,11,0.3)] backdrop-blur-md"
-                  >
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/20 text-xs">
-                      🎁
-                    </span>
-                    <span className="text-[11px] font-bold text-amber-300">
-                      {idx === 0 ? waitingInfo.badgeLabel : `#${idx + 1}`}
-                    </span>
-                    <span className="text-xs font-bold text-white">
-                      {waitingInfo.sigName}
-                    </span>
-                    <span className="font-mono text-xs font-black text-emerald-400">
-                      {waitingInfo.bonusText}
-                    </span>
-                  </div>
-                );
-              })}
+            /* 2-B. 10개 미만 일반 대기 목록 */
+            <div className={`flex flex-col gap-1.5 ${isFullWidthBar ? "w-full" : columnAlignClass}`}>
+              {renderCardHeader()}
+              {displayItems.map((item, idx) =>
+                renderWaitingRow(item, idx, idx + 1, idx === 0 ? itemRef : undefined)
+              )}
             </div>
           )
         ) : alwaysShowWaiting ? (
-          /* 3. 대기 중인 시그가 없을 때 방송에 항상 유지되는 뱃지 */
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-neutral-950/80 px-3.5 py-1.5 shadow-[0_2px_15px_rgba(0,0,0,0.5)] backdrop-blur-md">
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/15 text-xs">
-              🎁
-            </span>
-            <span className="text-[11px] font-bold text-amber-300/90">
-              대표 줍줍 :
-            </span>
-            <span className="text-xs font-semibold text-neutral-400">
-              {emptyText}
-            </span>
-          </div>
+          /* 3. 대기 중인 시그가 없을 때 */
+          renderEmptyState()
         ) : null}
       </div>
     </div>

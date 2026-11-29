@@ -64,21 +64,19 @@ export function isGroupSplitDonationKeyword(
 }
 
 /**
- * 후원 텍스트(후원자명, 메시지, 플레이어명 등)에서 직급 타겟을 감지합니다.
- * - 직급 뒤에 복수/분배 접미사(들, 님들, 즈, 단, 팀, 라인, n빵, 1/n 등)가 붙은 경우 우선 매칭 (예: "실장들", "실장 n빵", "공주들", "공주 1/n")
- * - 괄호/대괄호 표기: [실장], (공주) 등
- * - 특정 멤버명이 명시되지 않은 상태에서 직급 호칭(실장, 공주, 대표, 대표님 등)이 단독/토큰으로 들어온 경우
+ * 후원 텍스트(후원자명, 메시지, 플레이어명 등)에서 직급 타겟 목록을 모두 감지합니다.
+ * 예: "실장 공주 n빵" -> ["실장", "공주"], "대표님" -> ["대표"]
  */
-export function findTargetPositionFromDonationText(
+export function findTargetPositionsFromDonationText(
   rawText: string,
   memberPositions?: Record<string, string> | null,
   options?: {
     members?: Member[];
     hasExplicitMemberName?: boolean;
   }
-): string | null {
+): string[] {
   const text = String(rawText || "").trim();
-  if (!text) return null;
+  if (!text) return [];
 
   const positions = memberPositions || {};
   // memberPositions에 등록된 직급들 중 운영비/국고 제외
@@ -93,7 +91,9 @@ export function findTargetPositionFromDonationText(
     })
     .sort((a, b) => b.length - a.length);
 
-  if (activeCandidates.length === 0) return null;
+  if (activeCandidates.length === 0) return [];
+
+  const matched = new Set<string>();
 
   // 1단계: 명시적 복수/분배 표현 매칭 (예: "실장들", "실장 n빵", "공주 1/n", "대표님들")
   for (const pos of activeCandidates) {
@@ -103,7 +103,7 @@ export function findTargetPositionFromDonationText(
       "i"
     );
     if (explicitPattern.test(text)) {
-      return pos;
+      matched.add(pos);
     }
   }
 
@@ -112,26 +112,40 @@ export function findTargetPositionFromDonationText(
     const esc = escapeRegex(pos);
     const bracketPattern = new RegExp(`[\\(\\[\\{<]\\s*${esc}\\s*[\\)\\]\\}>]`, "i");
     if (bracketPattern.test(text)) {
-      return pos;
+      matched.add(pos);
     }
   }
 
-  // 3단계: 특정 멤버명이 명시되지 않은 경우 직급 단독/호칭 매칭 (예: "실장 회식비", "대표님 화이팅")
+  // 3단계: 특정 멤버명이 명시되지 않은 경우 직급 단독/호칭 매칭 (예: "실장 회식비", "실장 공주", "대표님 화이팅")
   if (!options?.hasExplicitMemberName) {
     for (const pos of activeCandidates) {
       const esc = escapeRegex(pos);
-      // 단어 경계 또는 조사 결합 형태: 실장, 실장님, 실장에게, 실장한테, 실장은, 실장이 등
       const wordPattern = new RegExp(
-        `(?:^|[\\s,._/+\\-~:;!?])${esc}(?:님)?(?:에게|한테|은|는|이|가|도|만|을|를|몫|조)?(?=[\\s,._/+\\-~:;!?]|$)`,
+        `(?:^|[\\s,._/+\\-~:;!?])${esc}(?:님)?(?:에게|한테|은|는|이|가|도|만|을|를|몫|조|과|와)?(?=[\\s,._/+\\-~:;!?]|$)`,
         "i"
       );
       if (wordPattern.test(text)) {
-        return pos;
+        matched.add(pos);
       }
     }
   }
 
-  return null;
+  return Array.from(matched);
+}
+
+/**
+ * 후원 텍스트에서 첫 번째 직급 타겟을 감지합니다.
+ */
+export function findTargetPositionFromDonationText(
+  rawText: string,
+  memberPositions?: Record<string, string> | null,
+  options?: {
+    members?: Member[];
+    hasExplicitMemberName?: boolean;
+  }
+): string | null {
+  const list = findTargetPositionsFromDonationText(rawText, memberPositions, options);
+  return list[0] ?? null;
 }
 
 /** 자동 스플릿 실패 시 — 대표(지정) → 없으면 후원 순위 1위 */
@@ -158,7 +172,7 @@ export function resolveGroupSplitFallbackMemberId(state: AppState): string | nul
 
 export type GroupSplitIntent = {
   shouldSplit: boolean;
-  targetPosition?: string | null;
+  targetPosition?: string | string[] | null;
   singleMemberId?: string;
   eligibleMembers: Member[];
 };
@@ -183,24 +197,24 @@ export function resolveGroupSplitIntent(
     .filter((n) => n.length >= 2);
   const hasExplicitMemberName = memberNames.some((name) => text.includes(name));
 
-  const targetPosition = findTargetPositionFromDonationText(text, state.memberPositions, {
+  const targetPositions = findTargetPositionsFromDonationText(text, state.memberPositions, {
     members: state.members,
     hasExplicitMemberName,
   });
 
-  if (targetPosition) {
-    const eligible = resolveGroupSplitEligibleMembers(state, settings, targetPosition);
+  if (targetPositions.length > 0) {
+    const eligible = resolveGroupSplitEligibleMembers(state, settings, targetPositions);
     if (eligible.length >= 2) {
       return {
         shouldSplit: true,
-        targetPosition,
+        targetPosition: targetPositions.length === 1 ? targetPositions[0] : targetPositions,
         eligibleMembers: eligible,
       };
     }
     if (eligible.length === 1) {
       return {
         shouldSplit: false,
-        targetPosition,
+        targetPosition: targetPositions.length === 1 ? targetPositions[0] : targetPositions,
         singleMemberId: eligible[0].id,
         eligibleMembers: eligible,
       };
@@ -249,11 +263,16 @@ export function shouldAutoGroupSplitDonation(
 export function resolveGroupSplitEligibleMembers(
   state: AppState,
   settings?: GroupSplitDonationSettings | null,
-  targetPosition?: string | null
+  targetPosition?: string | string[] | null
 ): Member[] {
   const normalized = normalizeGroupSplitDonationSettings(settings);
   const excluded = new Set(normalized.excludedMemberIds);
-  const posFilter = targetPosition ? String(targetPosition).trim() : null;
+  const posList = Array.isArray(targetPosition)
+    ? targetPosition.map((p) => String(p || "").trim()).filter(Boolean)
+    : targetPosition
+      ? [String(targetPosition).trim()].filter(Boolean)
+      : [];
+  const posSet = posList.length > 0 ? new Set(posList) : null;
   const positions = state.memberPositions || {};
 
   return (state.members || []).filter((member) => {
@@ -267,9 +286,9 @@ export function resolveGroupSplitEligibleMembers(
     ) {
       return false;
     }
-    if (posFilter) {
+    if (posSet) {
       const memberPos = String(positions[member.id] || "").trim();
-      return memberPos === posFilter;
+      return posSet.has(memberPos);
     }
     return true;
   });
@@ -289,7 +308,7 @@ export function previewGroupSplitDonation(
   state: AppState,
   amount: number,
   settings?: GroupSplitDonationSettings | null,
-  targetPosition?: string | null
+  targetPosition?: string | string[] | null
 ): GroupSplitPreview {
   const eligibleMembers = resolveGroupSplitEligibleMembers(state, settings, targetPosition);
   const totalAmount = Math.max(0, Math.round(Number(amount) || 0));
@@ -402,7 +421,7 @@ export function applyGroupSplitFromEventOnState(
   state: AppState,
   event: DonationEvent,
   settings?: GroupSplitDonationSettings | null,
-  targetPosition?: string | null
+  targetPosition?: string | string[] | null
 ): ApplyGroupSplitDonationResult {
   if (hasGroupSplitSignatureForDonation(state, event)) {
     return { ok: false, reason: "duplicate", event };
@@ -549,7 +568,7 @@ export function splitExistingDonorInAppState(
   currentState: AppState,
   donorId: string,
   settings?: GroupSplitDonationSettings | null,
-  targetPosition?: string | null
+  targetPosition?: string | string[] | null
 ): ApplyGroupSplitDonationResult {
   const rawId = String(donorId || "").trim();
   if (!rawId || rawId.includes(":split:")) {
@@ -568,7 +587,7 @@ export function splitExistingDonorInAppState(
   const resolvedPosition =
     targetPosition !== undefined
       ? targetPosition
-      : findTargetPositionFromDonationText(
+      : findTargetPositionsFromDonationText(
           `${donor.name || ""} ${donor.message || ""}`,
           currentState.memberPositions
         );
@@ -657,7 +676,7 @@ export function applyGroupSplitDonationToAppState(
   currentState: AppState,
   rawEvent: DonationEvent,
   settings?: GroupSplitDonationSettings | null,
-  targetPosition?: string | null
+  targetPosition?: string | string[] | null
 ): ApplyGroupSplitDonationResult {
   if (isGroupSplitDonationApplied(currentState, rawEvent.id)) {
     return { ok: false, reason: "duplicate", event: rawEvent };
@@ -666,7 +685,7 @@ export function applyGroupSplitDonationToAppState(
   const resolvedPosition =
     targetPosition !== undefined
       ? targetPosition
-      : findTargetPositionFromDonationText(
+      : findTargetPositionsFromDonationText(
           `${rawEvent.donorName || ""} ${rawEvent.message || ""} ${rawEvent.playerName || ""} ${rawEvent.recipientName || ""}`,
           currentState.memberPositions
         );

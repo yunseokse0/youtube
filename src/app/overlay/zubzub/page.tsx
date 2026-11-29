@@ -9,7 +9,7 @@ import {
   ZubzubOverlayBanner,
   type ZubzubClaimedEvent,
 } from "@/components/overlay/ZubzubOverlayBanner";
-import type { ZubZubQueueItem, ZubZubSettings } from "@/types";
+import type { ZubzubLayoutTheme, ZubZubQueueItem, ZubZubSettings } from "@/types";
 
 function ZubzubOverlayInner() {
   const sp = useSearchParams();
@@ -160,6 +160,15 @@ function ZubzubOverlayInner() {
 
   const isBrowserPreview = isClient && !isObs;
   const rollIntervalSec = Number(overlaySettings?.rollIntervalSec || 2.5);
+  const themeParam = sp.get("theme") || sp.get("zubzubTheme");
+  const layoutTheme: ZubzubLayoutTheme =
+    themeParam === "card-neon" ||
+    themeParam === "card-gold" ||
+    themeParam === "card-minimal" ||
+    themeParam === "banner-bar" ||
+    themeParam === "pill"
+      ? themeParam
+      : overlaySettings?.layoutTheme || "pill";
 
   return (
     <div className="w-full h-full min-h-screen bg-transparent overflow-hidden select-none">
@@ -173,6 +182,7 @@ function ZubzubOverlayInner() {
         scale={bannerScale}
         maxVisibleItems={maxVisibleItems}
         rollIntervalSec={rollIntervalSec}
+        layoutTheme={layoutTheme}
       />
 
       {/* 브라우저 직접 접속 테스트 전용 하단 툴바 (OBS 방송 브라우저 소스에서는 자동 숨김) */}

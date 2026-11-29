@@ -111,6 +111,7 @@ export async function POST(req: NextRequest) {
         applyDoubleContributionToPongdang,
         align,
         rollIntervalSec,
+        layoutTheme,
       } = body;
       const parsedOverlayScale = Number(overlayScale);
       const parsedMaxVisibleItems = Number(maxVisibleItems);
@@ -122,11 +123,16 @@ export async function POST(req: NextRequest) {
       const parsedRollInterval = Math.max(1, Math.min(10, Number(rollIntervalSec) || 2.5));
       const parsedAlign: "left" | "center" | "right" =
         align === "center" ? "center" : align === "right" ? "right" : "left";
+      const validThemes = ["pill", "card-neon", "card-gold", "card-minimal", "banner-bar"] as const;
+      const parsedLayoutTheme = validThemes.includes(layoutTheme)
+        ? (layoutTheme as (typeof validThemes)[number])
+        : "pill";
       const nextSettings = {
         enabled: Boolean(enabled),
         minSigPrice: Math.max(0, Math.round(Number(minSigPrice) || 0)),
         priorityMode: priorityMode === "highest" ? ("highest" as const) : ("fifo" as const),
         embedInMainOverlay: Boolean(embedInMainOverlay),
+        layoutTheme: parsedLayoutTheme,
         alwaysShowWaiting: alwaysShowWaiting !== false,
         overlayScale: Number.isFinite(parsedOverlayScale) && parsedOverlayScale > 0
           ? Math.round(Math.min(4, Math.max(0.5, parsedOverlayScale)) * 100) / 100

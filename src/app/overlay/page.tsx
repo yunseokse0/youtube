@@ -6358,9 +6358,10 @@ function OverlayInner() {
                   <DonorTicker donors={donors} theme={tickerBaseTheme} fontSize={dSize} color={donorsColor} bgColor={donorsBgColor} bgOpacity={donorsBgOpacity} full={donorsFormat ? donorsFormat === "full" : currencyFull} duration={donorsSpeed} gap={donorsGap} limit={donorsLimit} unit={donorsUnit} locale={currencyLocale} />
                 </div>
               )}
+              <div className={`flex flex-col ${effectiveNameGrow ? "shrink-0" : "min-w-0 flex-1"}`}>
               <div
                 ref={memberTableClampRef}
-                className={`relative overflow-visible ${effectiveNameGrow ? "shrink-0" : "min-w-0 flex-1"}`}
+                className="relative overflow-visible"
                 style={{
                   borderRadius: 0,
                   opacity: memberTableLayoutStable ? 1 : 0,
@@ -6987,6 +6988,25 @@ function OverlayInner() {
                 </div>
                 </div>
               </div>
+              {(rawSp.get("zubzub") === "1" || Boolean(s?.zubzubSettings?.embedInMainOverlay)) ? (
+                <ZubzubOverlayBanner
+                  embedded
+                  waitingItems={s?.zubzubWaitingItems}
+                  claimedEvent={zubzubClaimedEvent}
+                  onClearClaimedEvent={() => setZubzubClaimedEvent(null)}
+                  alwaysShowWaiting={s?.zubzubSettings?.alwaysShowWaiting !== false && rawSp.get("zubzubAlways") !== "0"}
+                  layoutTheme={
+                    (rawSp.get("zubzubTheme") as any) ||
+                    s?.zubzubSettings?.layoutTheme ||
+                    "pill"
+                  }
+                  scale={Number(s?.zubzubSettings?.overlayScale) || 1}
+                  maxVisibleItems={Number(s?.zubzubSettings?.maxVisibleItems) || 3}
+                  rollIntervalSec={Number(s?.zubzubSettings?.rollIntervalSec) || 2.5}
+                  align={s?.zubzubSettings?.align || "center"}
+                />
+              ) : null}
+              </div>
             </div>
           </div>
         )}
@@ -7149,12 +7169,21 @@ function OverlayInner() {
         ) : null}
           </main>
         </div>
-        {(rawSp.get("zubzub") === "1" || Boolean(s?.zubzubSettings?.embedInMainOverlay)) ? (
+        {!(showMembers && (ready || isPreviewGuide || demoMode)) && (rawSp.get("zubzub") === "1" || Boolean(s?.zubzubSettings?.embedInMainOverlay)) ? (
           <ZubzubOverlayBanner
             waitingItems={s?.zubzubWaitingItems}
             claimedEvent={zubzubClaimedEvent}
             onClearClaimedEvent={() => setZubzubClaimedEvent(null)}
             alwaysShowWaiting={s?.zubzubSettings?.alwaysShowWaiting !== false && rawSp.get("zubzubAlways") !== "0"}
+            layoutTheme={
+              (rawSp.get("zubzubTheme") as any) ||
+              s?.zubzubSettings?.layoutTheme ||
+              "pill"
+            }
+            scale={Number(s?.zubzubSettings?.overlayScale) || 1}
+            maxVisibleItems={Number(s?.zubzubSettings?.maxVisibleItems) || 3}
+            rollIntervalSec={Number(s?.zubzubSettings?.rollIntervalSec) || 2.5}
+            align={s?.zubzubSettings?.align || "left"}
           />
         ) : null}
       </div>

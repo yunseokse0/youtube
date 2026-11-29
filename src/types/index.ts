@@ -107,6 +107,13 @@ export type ZubZubQueueItem = {
   claimedAt?: number;
 };
 
+export type ZubzubLayoutTheme =
+  | "pill"
+  | "card-neon"
+  | "card-gold"
+  | "card-minimal"
+  | "banner-bar";
+
 export type ZubZubSettings = {
   enabled: boolean;
   minSigPrice: number;
@@ -114,6 +121,8 @@ export type ZubZubSettings = {
   representativeMemberId?: string;
   autoExpireMinutes?: number;
   embedInMainOverlay?: boolean;
+  /** 우측 엑셀표 하단 / 독립 줍줍 오버레이 레이아웃 테마 */
+  layoutTheme?: ZubzubLayoutTheme;
   /** 대기 중인 시그가 없을 때도 '🎁 대표 줍줍 : 대기 없음' 뱃지를 항상 화면에 표시 (기본 true) */
   alwaysShowWaiting?: boolean;
   /** 독립 줍줍 오버레이 배너 크기 배율 (기본 1, 범위 0.5~4) */

@@ -244,6 +244,13 @@ export async function POST(req: Request) {
   finalState = reloaded;
 
   await publishSseEvent({
+    type: "zubzub_canceled_all" as const,
+    userId: stateUserId,
+    canceledCount: 0,
+    timestamp: Date.now(),
+  });
+
+  await publishSseEvent({
     type: "state_updated" as const,
     updatedAt: finalState.updatedAt,
     donorRankingsUpdatedAt: finalState.donorRankingsUpdatedAt,

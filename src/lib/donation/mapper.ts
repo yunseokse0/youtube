@@ -9,6 +9,7 @@ import {
   stripHonorificSuffix,
 } from "./name-similarity";
 import type { DonationEvent, DonorAlias } from "./types";
+import { findTargetPositionsFromDonationText } from "./group-split-donation";
 
 /**
  * 소액 후원(1천원 이하) — 멤버 힌트 없이 자동 배치 시 운영비 우선.
@@ -660,6 +661,27 @@ export function mapToMember(
         memberFuzzyMatched: true,
         status: "processed",
       };
+    }
+  }
+
+  // 5. 직급 단독 매칭 (예: "실장", "공주", "대표" 등 직급이 겹치지 않는 경우 해당 직급 멤버로 매칭)
+  if (opts?.memberPositions) {
+    const posText = `${String(event.donorName || "")} ${String(event.message || "")} ${String(event.playerName || "")} ${String(event.recipientName || "")}`.trim();
+    const matchedPositions = findTargetPositionsFromDonationText(posText, opts.memberPositions, {
+      members,
+    });
+    if (matchedPositions.length === 1) {
+      const targetPos = matchedPositions[0]!;
+      const posMembers = members.filter(
+        (m) => m?.id && String(opts.memberPositions?.[m.id] || "").trim() === targetPos
+      );
+      if (posMembers.length === 1) {
+        return {
+          ...event,
+          memberId: posMembers[0]!.id,
+          status: "processed",
+        };
+      }
     }
   }
 

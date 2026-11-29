@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import type { AppState, Member, ZubZubQueueItem, ZubZubSettings } from "@/types";
-import type { ZubzubClaimedEvent } from "@/components/overlay/ZubzubOverlayBanner";
+import type { AppState, Member, ZubzubLayoutTheme, ZubZubQueueItem, ZubZubSettings } from "@/types";
+import {
+  ZUBZUB_LAYOUT_THEME_OPTIONS,
+  type ZubzubClaimedEvent,
+} from "@/components/overlay/ZubzubOverlayBanner";
 
 type ZubzubBonusHistoryItem = {
   id: string;
@@ -78,6 +81,12 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
       console.error("[ZubzubAdminPanel] fetch error:", err);
     }
   };
+
+  useEffect(() => {
+    if (Array.isArray(state.zubzubWaitingItems)) {
+      setWaitingItems(state.zubzubWaitingItems);
+    }
+  }, [state.zubzubWaitingItems]);
 
   useEffect(() => {
     fetchWaitingItems();
@@ -458,17 +467,72 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
           </div>
         </div>
 
-        {/* 항상 줍줍 대기 뱃지 표시 토글 */}
-        <label className="flex items-center gap-2 text-neutral-300 cursor-pointer pt-2 border-t border-white/5">
-          <input
-            type="checkbox"
-            className="rounded bg-neutral-900 border-white/20 text-amber-500 focus:ring-0"
-            checked={settings.alwaysShowWaiting !== false}
-            onChange={(e) => updateSettings({ alwaysShowWaiting: e.target.checked })}
-          />
-          <span className="font-semibold text-white">🎁 줍줍 대기 뱃지 항상 표시</span>
-          <span className="text-neutral-500 text-[10px]">(대기 중인 시그가 없을 때도 방송에 '🎁 대표 줍줍 : 대기 없음' 뱃지를 항상 유지합니다)</span>
-        </label>
+        {/* 항상 줍줍 대기 뱃지 표시 토글 + 우측 엑셀표 하단 통합 표시 */}
+        <div className="pt-2 border-t border-white/5 space-y-2">
+          <label className="flex items-center gap-2 text-neutral-300 cursor-pointer">
+            <input
+              type="checkbox"
+              className="rounded bg-neutral-900 border-white/20 text-indigo-500 focus:ring-0"
+              checked={Boolean(settings.embedInMainOverlay)}
+              onChange={(e) => updateSettings({ embedInMainOverlay: e.target.checked })}
+            />
+            <span className="font-semibold text-white">📊 우측 엑셀표 하단에 대표 줍줍 함께 표시</span>
+            <span className="text-neutral-500 text-[10px]">(체크 시 메인 오버레이 엑셀표 바로 아래에 줍줍 배너가 자동으로 붙습니다)</span>
+          </label>
+
+          <label className="flex items-center gap-2 text-neutral-300 cursor-pointer">
+            <input
+              type="checkbox"
+              className="rounded bg-neutral-900 border-white/20 text-amber-500 focus:ring-0"
+              checked={settings.alwaysShowWaiting !== false}
+              onChange={(e) => updateSettings({ alwaysShowWaiting: e.target.checked })}
+            />
+            <span className="font-semibold text-white">🎁 줍줍 대기 뱃지 항상 표시</span>
+            <span className="text-neutral-500 text-[10px]">(대기 중인 시그가 없을 때도 방송에 '🎁 대표 줍줍 : 대기 없음' 뱃지를 항상 유지합니다)</span>
+          </label>
+        </div>
+
+        {/* 대표 줍줍 레이아웃 테마 선택 */}
+        <div className="pt-2.5 border-t border-white/5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="font-semibold text-white">🎨 우측 엑셀표 하단 / 대표 줍줍 레이아웃 테마</span>
+              <span className="ml-2 text-neutral-400 text-[10px]">
+                (선택 즉시 OBS 오버레이에 실시간 반영됩니다)
+              </span>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            {ZUBZUB_LAYOUT_THEME_OPTIONS.map((opt) => {
+              const activeTheme: ZubzubLayoutTheme = settings.layoutTheme || "pill";
+              const isSelected = activeTheme === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => updateSettings({ layoutTheme: opt.id })}
+                  className={`flex flex-col items-start gap-1 rounded-lg border p-2.5 text-left transition cursor-pointer ${
+                    isSelected
+                      ? "border-cyan-400 bg-cyan-950/40 ring-1 ring-cyan-400/50 shadow-[0_0_14px_rgba(34,211,238,0.2)]"
+                      : "border-white/10 bg-neutral-900/70 hover:bg-neutral-800/80 hover:border-white/20"
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between gap-1">
+                    <span className={`text-xs font-bold ${isSelected ? "text-cyan-300" : "text-white"}`}>
+                      {opt.label}
+                    </span>
+                    {isSelected && (
+                      <span className="rounded bg-cyan-500/20 px-1.5 py-0.5 text-[9px] font-black text-cyan-200">
+                        적용중
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[10px] text-neutral-400 leading-snug">{opt.desc}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* 줍줍 배율 조절 및 기여도 지급 설정 */}
         <div className="pt-2.5 border-t border-white/5 space-y-2">
