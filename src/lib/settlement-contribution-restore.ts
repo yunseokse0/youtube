@@ -1,4 +1,5 @@
 import type { AppState, ContributionLog, Member, SettlementRecord } from "@/types";
+import { resolveMemberContributionTotal } from "@/domain/sync/sync-repair-1pass";
 
 /**
  * 정산 레코드에서 회차 기여도 스냅샷 맵(memberId/name -> 금액)을 추출합니다.
@@ -78,10 +79,15 @@ export function saveLastResetContributionSnapshot(
   for (const m of state.members || []) {
     memberNames[m.id] = m.name;
     const baseContrib = Math.max(0, Number(m.contribution) || 0);
+    const resolvedContrib = resolveMemberContributionTotal(m.id, {
+      donors: state.donors || [],
+      contributionLogs: state.contributionLogs || [],
+      contributionFormula: state.contributionFormula,
+    });
     const manualPongdang = Math.max(0, Number(state.pongdangManualContributions?.[m.id]) || 0);
     const autoPongdang = autoSigContribMap?.get(m.id) || 0;
     const pongdangTotal = manualPongdang + autoPongdang;
-    const val = Math.max(baseContrib, pongdangTotal);
+    const val = Math.max(baseContrib, resolvedContrib, pongdangTotal);
     if (val > 0) {
       contributions[m.id] = val;
       total += val;

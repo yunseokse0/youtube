@@ -13162,16 +13162,22 @@ function AdminPageInner() {
       const manualVal = snapshot.pongdangManualContributions?.[m.id] || 0;
       const pongdangTotal = autoVal + manualVal;
       const baseContrib = Number(m.contribution) || 0;
-      const finalVal = isPongdangActive && (autoVal !== 0 || manualVal !== 0) ? pongdangTotal : Math.max(baseContrib, pongdangTotal);
+      const resolvedContrib = resolveMemberContributionTotal(m.id, {
+        donors: settleDonors,
+        contributionLogs: snapshot.contributionLogs || [],
+        contributionFormula: snapshot.contributionFormula,
+      });
+      const finalVal =
+        isPongdangActive && (autoVal !== 0 || manualVal !== 0)
+          ? pongdangTotal
+          : Math.max(baseContrib, resolvedContrib, pongdangTotal);
       roundContribSnapshot[m.id] = finalVal;
     }
 
-    const settlementMembers = isPongdangActive
-      ? (snapshot.members || []).map((m) => ({
-          ...m,
-          contribution: roundContribSnapshot[m.id] !== undefined ? roundContribSnapshot[m.id] : m.contribution,
-        }))
-      : snapshot.members;
+    const settlementMembers = (snapshot.members || []).map((m) => ({
+      ...m,
+      contribution: roundContribSnapshot[m.id] !== undefined ? roundContribSnapshot[m.id] : m.contribution,
+    }));
 
     const rec = await appendSettlementRecordAndSync(
       title,
