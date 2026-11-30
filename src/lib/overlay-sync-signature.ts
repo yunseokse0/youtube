@@ -233,6 +233,7 @@ export function buildOverlaySyncSignature(state: AppState | null): string {
     rollingInv,
     rollingMeta,
     sigSalesExcludedIds: state.sigSalesExcludedIds || [],
+    tickerSettings: state.tickerSettings || {},
   });
 }
 

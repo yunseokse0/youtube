@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import type { AppState, TickerSettings } from "@/types";
 import { MarqueeTickerOverlay } from "@/components/overlay/MarqueeTickerOverlay";
 
@@ -28,8 +28,20 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
   const [text, setText] = useState(settings.text);
   const [speedSec, setSpeedSec] = useState(settings.speedSec || 35);
   const [fontSizePx, setFontSizePx] = useState(settings.fontSizePx || 14);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
 
-  const updateSettings = (patch: Partial<TickerSettings>) => {
+  // 원격/외부 상태 변경 시 로컬 입력폼 동기화
+  useEffect(() => {
+    if (state.tickerSettings) {
+      if (state.tickerSettings.badgeText !== undefined) setBadgeText(state.tickerSettings.badgeText);
+      if (state.tickerSettings.badgeBgColor !== undefined) setBadgeBgColor(state.tickerSettings.badgeBgColor);
+      if (state.tickerSettings.text !== undefined) setText(state.tickerSettings.text);
+      if (state.tickerSettings.speedSec !== undefined) setSpeedSec(state.tickerSettings.speedSec);
+      if (state.tickerSettings.fontSizePx !== undefined) setFontSizePx(state.tickerSettings.fontSizePx);
+    }
+  }, [state.tickerSettings]);
+
+  const updateSettings = async (patch: Partial<TickerSettings>) => {
     const nextSettings: TickerSettings = {
       ...settings,
       ...patch,
@@ -39,7 +51,35 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
       tickerSettings: nextSettings,
     };
     onUpdateState(nextState);
+
+    if (userId) {
+      try {
+        setSaveStatus("saving");
+        await fetch("/api/ticker", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId,
+            settings: nextSettings,
+          }),
+        });
+        setSaveStatus("saved");
+        setTimeout(() => setSaveStatus("idle"), 2500);
+      } catch (err) {
+        console.error("[TickerAdminPanel] api update error:", err);
+        setSaveStatus("idle");
+      }
+    }
   };
+
+  // 텍스트 입력 디바운스 자동 저장 (입력 멈춘 후 600ms 뒤 자동 전송)
+  useEffect(() => {
+    if (text === settings.text) return;
+    const timer = setTimeout(() => {
+      updateSettings({ text });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [text]);
 
   // 현재 등록된 시그니처 목록에서 텍스트 자동 채우기
   const handleAutoFillFromSigs = () => {
@@ -211,17 +251,37 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
 
       {/* 3. 티커 본문 텍스트 편집 & 자동 생성 버튼 */}
       <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="text-[11px] font-medium text-neutral-400">
             📝 전광판 본문 문구 (우측에서 좌측으로 흐를 내용)
           </label>
-          <button
-            type="button"
-            onClick={handleAutoFillFromSigs}
-            className="rounded bg-indigo-600 hover:bg-indigo-500 px-2.5 py-1 text-[11px] text-white font-bold flex items-center gap-1 shadow-sm"
-          >
-            🪄 시그 목록에서 자동 채우기
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => updateSettings({ badgeText, badgeBgColor, text, speedSec, fontSizePx })}
+              disabled={saveStatus === "saving"}
+              className={`rounded px-3 py-1 text-[11px] font-bold flex items-center gap-1 shadow-sm transition-all cursor-pointer ${
+                saveStatus === "saved"
+                  ? "bg-emerald-600 text-white"
+                  : saveStatus === "saving"
+                  ? "bg-amber-600 text-white animate-pulse"
+                  : "bg-red-600 hover:bg-red-500 text-white"
+              }`}
+            >
+              {saveStatus === "saved"
+                ? "✅ 저장 및 송출 완료!"
+                : saveStatus === "saving"
+                ? "⏳ 저장 중..."
+                : "💾 전광판 설정 저장 및 즉시 송출"}
+            </button>
+            <button
+              type="button"
+              onClick={handleAutoFillFromSigs}
+              className="rounded bg-indigo-600 hover:bg-indigo-500 px-2.5 py-1 text-[11px] text-white font-bold flex items-center gap-1 shadow-sm cursor-pointer"
+            >
+              🪄 시그 목록에서 자동 채우기
+            </button>
+          </div>
         </div>
 
         <textarea
@@ -232,6 +292,10 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
           onBlur={() => updateSettings({ text })}
           placeholder="✦ 시그니처 1 30000원 ✦ 시그니처 2 50000원 ✦ 후원 감사드립니다 ✦ ..."
         />
+        <div className="flex items-center justify-between text-[10px] text-neutral-500">
+          <span>* 텍스트를 입력하면 0.6초 뒤 자동 저장되거나 [💾 전광판 설정 저장]을 눌러 즉시 오버레이에 송출할 수 있습니다.</span>
+          {saveStatus === "saved" && <span className="text-emerald-400 font-semibold">오버레이 실시간 송출됨</span>}
+        </div>
       </div>
 
       {/* 4. 실시간 미리보기 (Admin Live Preview) */}

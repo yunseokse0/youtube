@@ -14622,7 +14622,7 @@ function AdminPageInner() {
                     setState(next);
                     persistState(next, { omitDonationFields: true });
                   }}
-                  userId={user?.id || ""}
+                  userId={overlayUserId || user?.id || ""}
                 />
               </AdminCollapsibleBlock>
               <AdminCollapsibleBlock
