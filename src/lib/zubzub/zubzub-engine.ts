@@ -69,7 +69,7 @@ export function isZubzubEnabled(state: AppState): boolean {
   return Boolean(state?.zubzubSettings?.enabled);
 }
 
-/** 대표 멤버 식별 (설정값 우선, 없으면 직급 맵에서 대표 판정, 없으면 첫 번째 멤버) */
+/** 대표 멤버 식별 (설정값 우선, 없으면 직급 맵에서 대표 판정(id 및 name), 없으면 첫 번째 멤버) */
 export function findRepresentativeMember(state: AppState): Member | undefined {
   if (state?.zubzubSettings?.representativeMemberId) {
     const specified = (state.members || []).find(
@@ -78,7 +78,11 @@ export function findRepresentativeMember(state: AppState): Member | undefined {
     if (specified) return specified;
   }
   const fromPos = (state.members || []).find((m) => {
-    const pos = String(state.memberPositions?.[m.id] || "").trim();
+    const pos = String(
+      state.memberPositions?.[m.id] ||
+      (m.name ? state.memberPositions?.[m.name] : "") ||
+      ""
+    ).trim();
     if (pos === "대표") return true;
     if (pos.includes("부대표")) return false;
     return pos.includes("대표");
@@ -192,7 +196,7 @@ export function isEligibleSigDonation(
   if (matchedSigName) {
     const normMatched = matchedSigName.toLowerCase().replace(/\s+/g, "");
     if (msg) {
-      // 메시지가 존재하는 경우: 메시지에 실제 matchedSigName이 포함되어 있어야 시그로 인정!
+      // 메시지에 실제 matchedSigName 또는 핵심 키워드가 포함되어 있는 경우 시그 인정
       if (normMatched && msg.includes(normMatched)) {
         return {
           isSig: true,
@@ -212,21 +216,21 @@ export function isEligibleSigDonation(
           sigImageUrl: event.matchedSigImageUrl || undefined,
         };
       }
-      // 메시지가 존재하지만 시그명이 포함되어 있지 않음 (예: "자키", "이나", "화이팅" 등)
-      // -> 금액만으로 자동 추정된 단순 텍스트 후원이므로 줍줍 대상에서 제외!
-      return { isSig: false, sigName: "" };
     }
-    // 메시지가 아예 없는 경우:
-    // 금액만으로 자동 추정(isAutoMatched)된 무메시지 후원이면 텍스트 후원이므로 제외!
-    if ((event as { isAutoMatched?: boolean }).isAutoMatched) {
-      return { isSig: false, sigName: "" };
+
+    // 금액 검증: 시그 인벤토리에 해당 후원 금액(단가)을 가진 시그가 실제로 존재하고 최소 금액 이상인 경우 인정
+    // (메시지가 없거나 일반 응원 문구가 있더라도 시그 단가 매칭 시그 후원은 정상 인정)
+    const hasPriceMatchInInv =
+      inv.length === 0 || inv.some((s) => Math.round(Number(s.price) || 0) === amount);
+    if (hasPriceMatchInInv && amount >= minPrice) {
+      return {
+        isSig: true,
+        sigName: matchedSigName,
+        sigImageUrl: event.matchedSigImageUrl || undefined,
+      };
     }
-    // 테스트 등에서 mock 이벤트로 직접 matchedSigName을 부여한 경우 허용
-    return {
-      isSig: true,
-      sigName: matchedSigName,
-      sigImageUrl: event.matchedSigImageUrl || undefined,
-    };
+
+    return { isSig: false, sigName: "" };
   }
 
   // 시그명이 전혀 없는 단순 텍스트/금액 후원은 줍줍 대상 제외

@@ -80,12 +80,18 @@ describe("[AUDIT] 줍줍 - 대표 멤버 식별 경계값", () => {
     expect(findRepresentativeMember(state)?.id).toBe("m_rep");
   });
 
-  it("설정 대표 ID가 무효하면 직급 '대표' 멤버로 폴백한다", () => {
+  it("설정 대표 ID가 무효하면 직급 '대표' 멤버로 폴백한다 (ID 키 및 닉네임 키 지원)", () => {
     const state = makeState({
       zubzubSettings: { enabled: true, minSigPrice: 0, representativeMemberId: "m_ghost" },
       memberPositions: { m_jina: "대표", m_rep: "부장" },
     } as any);
     expect(findRepresentativeMember(state)?.id).toBe("m_jina");
+
+    const stateByName = makeState({
+      zubzubSettings: { enabled: true, minSigPrice: 0, representativeMemberId: "m_ghost" },
+      memberPositions: { "진아": "대표", "자키": "부장" },
+    } as any);
+    expect(findRepresentativeMember(stateByName)?.id).toBe("m_jina");
   });
 
   it("'부대표'는 대표로 오인하지 않는다", () => {
@@ -162,14 +168,22 @@ describe("[AUDIT] 줍줍 - 시그 후원 판정 경계값", () => {
     const textRes4 = isEligibleSigDonation(makeEvent({ amount: 50000, message: "화이팅!" }), state, 0);
     expect(textRes4.isSig).toBe(false);
 
-    // 3) isSigCredit 당첨 건 -> 시그 인정
-    const creditRes = isEligibleSigDonation(
-      makeEvent({ amount: 50000, isSigCredit: true, sigPrice: 50000 }),
+    // 4) 투네이션 등에서 시그 금액으로 자동 매칭된 건(isAutoMatched)은 무메시지나 응원 문구여도 시그 인정
+    const autoMatchedNoMsg = isEligibleSigDonation(
+      makeEvent({ amount: 50000, matchedSigName: "러브다이브", isAutoMatched: true }),
       state,
       0
     );
-    expect(creditRes.isSig).toBe(true);
-    expect(creditRes.sigName).toBe("러브다이브");
+    expect(autoMatchedNoMsg.isSig).toBe(true);
+    expect(autoMatchedNoMsg.sigName).toBe("러브다이브");
+
+    const autoMatchedCheerMsg = isEligibleSigDonation(
+      makeEvent({ amount: 50000, matchedSigName: "러브다이브", isAutoMatched: true, message: "대표님 화이팅!" }),
+      state,
+      0
+    );
+    expect(autoMatchedCheerMsg.isSig).toBe(true);
+    expect(autoMatchedCheerMsg.sigName).toBe("러브다이브");
   });
 
   it("최소 금액 이상이어도 시그 정보가 없으면 메시지를 시그명으로 만들지 않는다", async () => {
