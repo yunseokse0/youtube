@@ -4,6 +4,7 @@ import {
   hasMeaningfulMemberRoster,
   isDefaultLikeDonorRankingsTheme,
   isIntentionalDonorListShrink,
+  mergeMemberPositions,
   normalizeDonorsArray,
   pickOverlayPresetsPreferCustom,
   shouldBlockAccidentalEmptyOverwrite,
@@ -225,7 +226,7 @@ export function mergeDonationApplyBase(
     contributionLogs: mergedContributionLogs,
     deletedContributionLogIds: Array.from(deletedLogIds),
     members: rosterBase.members,
-    memberPositions: fresh.memberPositions !== undefined ? fresh.memberPositions : (hint.memberPositions ?? {}),
+    memberPositions: mergeMemberPositions(fresh.memberPositions, hint.memberPositions),
     memberPositionMode: fresh.memberPositionMode ?? hint.memberPositionMode,
     rankPositionLabels: fresh.rankPositionLabels !== undefined ? fresh.rankPositionLabels : hint.rankPositionLabels,
     memberCustomCells: fresh.memberCustomCells !== undefined ? fresh.memberCustomCells : hint.memberCustomCells,
@@ -321,7 +322,7 @@ export function mergeStatePreservingDonorsUntilSettlementReset(
       return {
         ...incoming,
         members: existing.members,
-        memberPositions: existing.memberPositions ?? incoming.memberPositions,
+        memberPositions: mergeMemberPositions(existing.memberPositions, incoming.memberPositions),
         donors: filteredDonors,
         settlementResetAt: existing.settlementResetAt,
         updatedAt: Math.max(Number(incoming.updatedAt || 0), Number(existing.updatedAt || 0)) || Date.now(),
@@ -405,7 +406,7 @@ export function mergeDonationReplaceForPersist(
           settlementResetAt: wiped.settlementResetAt ?? shell.settlementResetAt,
           members: hasMeaningfulMemberRoster(incoming) ? incoming.members : shell.members,
           memberPositions: hasMeaningfulMemberRoster(incoming)
-            ? incoming.memberPositions ?? shell.memberPositions
+            ? mergeMemberPositions(incoming.memberPositions, shell.memberPositions)
             : shell.memberPositions,
         },
         existing,
@@ -437,7 +438,7 @@ export function mergeDonationReplaceForPersist(
         {
           ...incoming,
           members: hasMeaningfulMemberRoster(existing) ? existing.members : incoming.members,
-          memberPositions: existing.memberPositions ?? incoming.memberPositions,
+          memberPositions: mergeMemberPositions(existing.memberPositions, incoming.memberPositions),
           donors: filteredDonors,
           settlementResetAt: existing.settlementResetAt,
         },
@@ -475,7 +476,7 @@ export function mergeDonationReplaceForPersist(
     donors: filteredDonors,
     members: useIncomingRoster ? incoming.members : shell.members,
     memberPositions: useIncomingRoster
-      ? incoming.memberPositions ?? shell.memberPositions
+      ? mergeMemberPositions(incoming.memberPositions, shell.memberPositions)
       : shell.memberPositions,
     settlementResetAt: effReset || shell.settlementResetAt,
     updatedAt:

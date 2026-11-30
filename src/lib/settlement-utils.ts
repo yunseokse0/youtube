@@ -61,7 +61,9 @@ export function isOperatingSettlementMember(
   m: Pick<Member, "id" | "name" | "operating"> & { realName?: string },
   memberPositions?: Record<string, string> | null
 ): boolean {
-  const pos = String(memberPositions?.[m.id] || "").trim();
+  const pos = String(
+    memberPositions?.[m.id] || (m.name ? memberPositions?.[m.name] : "") || ""
+  ).trim();
   return (
     Boolean(m.operating) ||
     /운영비/i.test(String(m.name || "")) ||
@@ -76,7 +78,11 @@ export function isTreasurySettlementMember(
   memberPositions?: Record<string, string> | null
 ): boolean {
   const memberId = String(m.id || m.memberId || "").trim();
-  const pos = String(memberPositions?.[memberId] || "").trim();
+  const pos = String(
+    (memberId ? memberPositions?.[memberId] : "") ||
+      (m.name ? memberPositions?.[m.name] : "") ||
+      ""
+  ).trim();
   return (
     /국고/i.test(String(m.name || "")) ||
     /국고/i.test(String(m.realName || "")) ||

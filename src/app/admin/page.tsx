@@ -142,6 +142,7 @@ import {
   normalizeSigRolling,
   normalizeRouletteState,
   normalizeMemberPositions,
+  mergeMemberPositions,
   fitRankPositionLabelsToMemberCount,
   DONOR_RANKINGS_COMPACT_TOP_MAX,
   DONOR_RANKINGS_OUTLINE_MAX_PX,
@@ -4001,7 +4002,10 @@ function AdminPageInner() {
             ...incoming,
             ...local,
             members: local.members,
-            memberPositions: normalizeMemberPositions(local.memberPositions, local.members),
+            memberPositions: normalizeMemberPositions(
+              mergeMemberPositions(local.memberPositions, incoming.memberPositions),
+              local.members
+            ),
             donors: normalizeDonorsArray(local.donors),
             settlementResetAt: local.settlementResetAt,
             updatedAt: Math.max(incoming.updatedAt || 0, local.updatedAt || 0) || Date.now(),
@@ -4043,7 +4047,10 @@ function AdminPageInner() {
               ...incoming,
               ...local,
               members: local.members,
-              memberPositions: normalizeMemberPositions(local.memberPositions, local.members),
+              memberPositions: normalizeMemberPositions(
+                mergeMemberPositions(local.memberPositions, incoming.memberPositions),
+                local.members
+              ),
               donors: [],
               settlementResetAt: Math.max(localResetAt, remoteResetAt) || local.settlementResetAt,
               mealBattle: local.mealBattle ?? incoming.mealBattle,
@@ -4063,7 +4070,7 @@ function AdminPageInner() {
             ...incoming,
             members: rosterMembers,
             memberPositions: normalizeMemberPositions(
-              local.memberPositions ?? incoming.memberPositions,
+              mergeMemberPositions(local.memberPositions, incoming.memberPositions),
               rosterMembers
             ),
             donors: incomingDonorsNorm,
@@ -4087,7 +4094,10 @@ function AdminPageInner() {
         ...incoming,
         ...local,
         members: local.members,
-        memberPositions: normalizeMemberPositions(local.memberPositions, local.members),
+        memberPositions: normalizeMemberPositions(
+          mergeMemberPositions(local.memberPositions, incoming.memberPositions),
+          local.members
+        ),
         updatedAt: Math.max(incoming.updatedAt || 0, local.updatedAt || 0) || Date.now(),
       };
       if (localDonorsNorm.length === 0 && incomingDonorsNorm.length > 0) {
@@ -4126,7 +4136,10 @@ function AdminPageInner() {
       ? {
           ...incoming,
           members: local.members,
-          memberPositions: normalizeMemberPositions(local.memberPositions, local.members),
+          memberPositions: normalizeMemberPositions(
+            mergeMemberPositions(local.memberPositions, incoming.memberPositions),
+            local.members
+          ),
           rankPositionLabels: local.rankPositionLabels ?? incoming.rankPositionLabels,
           updatedAt: Math.max(incoming.updatedAt || 0, local.updatedAt || 0) || Date.now(),
         }
@@ -5289,7 +5302,7 @@ function AdminPageInner() {
           members: Array.isArray(remote.members) && remote.members.length > 0
             ? remote.members
             : themeMerged.merged.members,
-          memberPositions: remote.memberPositions ?? themeMerged.merged.memberPositions,
+          memberPositions: mergeMemberPositions(remote.memberPositions, themeMerged.merged.memberPositions),
           settlementResetAt:
             remote.settlementResetAt ?? themeMerged.merged.settlementResetAt,
           updatedAt: remoteUpdatedAt,
@@ -5608,7 +5621,7 @@ function AdminPageInner() {
           settlementResetAt: remoteResetAt,
           donors: normalizeDonorsArray(remote.donors),
           members: remote.members,
-          memberPositions: remote.memberPositions ?? toApply.memberPositions,
+          memberPositions: mergeMemberPositions(remote.memberPositions, toApply.memberPositions),
         };
         toApply = syncMemberTotalsFromDonors(toApply);
         didPreserve = false;
@@ -5651,7 +5664,7 @@ function AdminPageInner() {
                 Array.isArray(remote.members) && remote.members.length > 0
                   ? remote.members
                   : toApply.members,
-              memberPositions: remote.memberPositions ?? toApply.memberPositions,
+              memberPositions: mergeMemberPositions(remote.memberPositions, toApply.memberPositions),
               updatedAt: Math.max(Number(toApply.updatedAt || 0), remoteUpdatedAt),
             });
           } else {
@@ -6019,7 +6032,7 @@ function AdminPageInner() {
               ...live,
               members: lsSnap.members,
               donors: lsDonorsFiltered,
-              memberPositions: lsSnap.memberPositions ?? live.memberPositions,
+              memberPositions: mergeMemberPositions(lsSnap.memberPositions, live.memberPositions),
               settlementResetAt: Math.max(liveResetAt, lsResetAt) || live.settlementResetAt || lsSnap.settlementResetAt,
             }
           : live;
@@ -6963,9 +6976,20 @@ function AdminPageInner() {
   const renameMember = (id: string, name: string) => {
     const cleaned = (name || "무명").trim() || "무명";
     setState((prev: AppState) => {
+      const oldMember = prev.members.find((m) => m.id === id);
+      const nextPositions = { ...(prev.memberPositions || {}) };
+      const currentRole = nextPositions[id] || (oldMember?.name ? nextPositions[oldMember.name] : "");
+      if (currentRole) {
+        nextPositions[id] = currentRole;
+        nextPositions[cleaned] = currentRole;
+        if (oldMember?.name && oldMember.name !== cleaned) {
+          delete nextPositions[oldMember.name];
+        }
+      }
       let next: AppState = {
         ...prev,
         members: prev.members.map((x: Member) => (x.id === id ? { ...x, name: cleaned } : x)),
+        memberPositions: nextPositions,
         updatedAt: Date.now(),
       };
       const richestDonors = resolveRichestDonorsFromSources(
@@ -7119,11 +7143,14 @@ function AdminPageInner() {
         const prevLinks = prev.sigMatchSettings?.donationLinks || {};
         const nextLinks = { ...prevLinks };
         delete nextLinks[id];
+        const targetMember = prev.members.find((m) => m.id === id);
         let next: AppState = {
           ...prev,
           members,
           memberPositions: Object.fromEntries(
-            Object.entries(prev.memberPositions || {}).filter(([k]) => k !== id)
+            Object.entries(prev.memberPositions || {}).filter(
+              ([k]) => k !== id && (!targetMember?.name || k !== targetMember.name)
+            )
           ),
           rankPositionLabels: fitRankPositionLabelsToMemberCount(
             prev.rankPositionLabels,
@@ -7341,12 +7368,22 @@ function AdminPageInner() {
   /** blur 커밋 전용 — 타이핑 중 setState/trim/persist 금지(한글 IME·원격 덮어쓰기) */
   const updateMemberPosition = (memberId: string, position: string) => {
     setState((prev: AppState) => {
+      const targetMember = prev.members.find((m) => m.id === memberId || m.name === memberId);
+      const actualId = targetMember?.id || memberId;
+      const actualName = targetMember?.name;
       const cleaned = (position || "").trim();
-      const prevVal = String(prev.memberPositions?.[memberId] || "").trim();
+      const prevVal = String(
+        prev.memberPositions?.[actualId] || (actualName ? prev.memberPositions?.[actualName] : "") || ""
+      ).trim();
       if (cleaned === prevVal) return prev;
       const nextMap = { ...(prev.memberPositions || {}) };
-      if (cleaned) nextMap[memberId] = cleaned;
-      else delete nextMap[memberId];
+      if (cleaned) {
+        nextMap[actualId] = cleaned;
+        if (actualName) nextMap[actualName] = cleaned;
+      } else {
+        delete nextMap[actualId];
+        if (actualName) delete nextMap[actualName];
+      }
       const next: AppState = { ...prev, memberPositions: nextMap };
       persistState(next, { omitDonationFields: true, membersAuthoritative: true });
       return next;
@@ -7466,8 +7503,15 @@ function AdminPageInner() {
       const nextMap = { ...(prev.memberPositions || {}) };
       for (const m of prev.members) {
         if (nextMap[m.id] === "대표") delete nextMap[m.id];
+        if (m.name && nextMap[m.name] === "대표") delete nextMap[m.name];
       }
-      if (memberId) nextMap[memberId] = "대표";
+      if (memberId) {
+        const targetMember = prev.members.find((m) => m.id === memberId || m.name === memberId);
+        const actualId = targetMember?.id || memberId;
+        const actualName = targetMember?.name;
+        nextMap[actualId] = "대표";
+        if (actualName) nextMap[actualName] = "대표";
+      }
       const next: AppState = { ...prev, memberPositions: nextMap };
       persistState(next, { omitDonationFields: true, membersAuthoritative: true });
       return next;
@@ -12314,7 +12358,7 @@ function AdminPageInner() {
   }, [state.members, sigPresetMemberId]);
 
   const isOperatingMember = useCallback((m: Member) => {
-    const position = state.memberPositions?.[m.id] || "";
+    const position = state.memberPositions?.[m.id] || (m.name ? state.memberPositions?.[m.name] : "") || "";
     return Boolean(m.operating) || /운영비/i.test(m.name) || /운영비/i.test(position);
   }, [state.memberPositions]);
   const total = useMemo(
@@ -14336,15 +14380,19 @@ function AdminPageInner() {
                 })()}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                   {state.members.map((m) => {
-                    const isRep = state.memberPositions?.[m.id] === "대표";
-                    const isFixed = (state.fixedPositionMemberIds || []).includes(m.id);
+                    const isRep =
+                      state.memberPositions?.[m.id] === "대표" ||
+                      state.memberPositions?.[m.name] === "대표";
+                    const isFixed =
+                      (state.fixedPositionMemberIds || []).includes(m.id) ||
+                      (m.name && (state.fixedPositionMemberIds || []).includes(m.name));
                     const isLockedByRank = state.memberPositionMode === "rankLinked" && !isRep && !isFixed;
                     return (
                       <MemberPositionInput
                         key={`pos-${m.id}`}
                         memberId={m.id}
                         memberName={m.name}
-                        savedValue={state.memberPositions?.[m.id] || ""}
+                        savedValue={state.memberPositions?.[m.id] || state.memberPositions?.[m.name] || ""}
                         disabled={isLockedByRank}
                         placeholder={
                           isRep
@@ -14368,7 +14416,13 @@ function AdminPageInner() {
                       </label>
                       <select
                         className="w-full rounded bg-neutral-900/80 border border-white/10 px-2 py-1.5 text-sm"
-                        value={state.members.find((m) => state.memberPositions?.[m.id] === "대표")?.id || ""}
+                        value={
+                          state.members.find(
+                            (m) =>
+                              state.memberPositions?.[m.id] === "대표" ||
+                              (m.name && state.memberPositions?.[m.name] === "대표")
+                          )?.id || ""
+                        }
                         onChange={(e) => updateRepresentativeMember(e.target.value)}
                       >
                         <option value="">미지정(순위 1위가 대표)</option>
@@ -14393,10 +14447,19 @@ function AdminPageInner() {
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1">
                         {state.members
-                          .filter((m) => state.memberPositions?.[m.id] !== "대표")
+                          .filter(
+                            (m) =>
+                              state.memberPositions?.[m.id] !== "대표" &&
+                              (!m.name || state.memberPositions?.[m.name] !== "대표")
+                          )
                           .map((m) => {
-                            const isFixed = (state.fixedPositionMemberIds || []).includes(m.id);
-                            const currentPos = state.memberPositions?.[m.id] || "";
+                            const isFixed =
+                              (state.fixedPositionMemberIds || []).includes(m.id) ||
+                              (m.name && (state.fixedPositionMemberIds || []).includes(m.name));
+                            const currentPos =
+                              state.memberPositions?.[m.id] ||
+                              (m.name ? state.memberPositions?.[m.name] : "") ||
+                              "";
                             return (
                               <div
                                 key={`fixed-pos-${m.id}`}

@@ -260,17 +260,68 @@ export function mergePartialState(
     }
   }
   if ("memberPositions" in patch) {
-    next.memberPositions = patch.memberPositions as AppState["memberPositions"];
+    const patchPositions = patch.memberPositions as AppState["memberPositions"];
+    const basePositions = base.memberPositions;
+    const patchHasKeys =
+      patchPositions &&
+      typeof patchPositions === "object" &&
+      !Array.isArray(patchPositions) &&
+      Object.keys(patchPositions).length > 0;
+    const baseHasKeys =
+      basePositions &&
+      typeof basePositions === "object" &&
+      !Array.isArray(basePositions) &&
+      Object.keys(basePositions).length > 0;
+    if (!patchSettlementReset && !patchHasKeys && baseHasKeys) {
+      next.memberPositions = basePositions;
+      logger.warn("memberPositions empty wipe blocked", { userId });
+    } else if (patchHasKeys && baseHasKeys) {
+      next.memberPositions = { ...basePositions, ...patchPositions };
+    } else {
+      next.memberPositions = patchPositions;
+    }
   } else {
     next.memberPositions = base.memberPositions;
   }
-  if ("memberPositionMode" in patch) {
+  if ("memberPositionMode" in patch && patch.memberPositionMode) {
     next.memberPositionMode = patch.memberPositionMode as AppState["memberPositionMode"];
   } else {
-    next.memberPositionMode = base.memberPositionMode;
+    next.memberPositionMode = base.memberPositionMode || "fixed";
+  }
+  if ("fixedPositionMemberIds" in patch) {
+    const patchFixed = Array.isArray(patch.fixedPositionMemberIds) ? patch.fixedPositionMemberIds : [];
+    const baseFixed = Array.isArray(base.fixedPositionMemberIds) ? base.fixedPositionMemberIds : [];
+    if (!patchSettlementReset && patchFixed.length === 0 && baseFixed.length > 0) {
+      next.fixedPositionMemberIds = baseFixed;
+      logger.warn("fixedPositionMemberIds empty wipe blocked", { userId });
+    } else {
+      next.fixedPositionMemberIds = patchFixed;
+    }
+  } else {
+    next.fixedPositionMemberIds = base.fixedPositionMemberIds;
+  }
+  if ("contributionExcludedMemberIds" in patch) {
+    const patchExcluded = Array.isArray(patch.contributionExcludedMemberIds) ? patch.contributionExcludedMemberIds : [];
+    const baseExcluded = Array.isArray(base.contributionExcludedMemberIds) ? base.contributionExcludedMemberIds : [];
+    if (!patchSettlementReset && patchExcluded.length === 0 && baseExcluded.length > 0) {
+      next.contributionExcludedMemberIds = baseExcluded;
+      logger.warn("contributionExcludedMemberIds empty wipe blocked", { userId });
+    } else {
+      next.contributionExcludedMemberIds = patchExcluded;
+    }
+  } else {
+    next.contributionExcludedMemberIds = base.contributionExcludedMemberIds;
   }
   if ("memberCustomCells" in patch) {
-    next.memberCustomCells = patch.memberCustomCells as AppState["memberCustomCells"];
+    const patchCustom = patch.memberCustomCells as AppState["memberCustomCells"];
+    const baseCustom = base.memberCustomCells;
+    const patchHasKeys = patchCustom && typeof patchCustom === "object" && Object.keys(patchCustom).length > 0;
+    const baseHasKeys = baseCustom && typeof baseCustom === "object" && Object.keys(baseCustom).length > 0;
+    if (!patchSettlementReset && !patchHasKeys && baseHasKeys) {
+      next.memberCustomCells = baseCustom;
+    } else {
+      next.memberCustomCells = patchCustom;
+    }
   } else {
     next.memberCustomCells = base.memberCustomCells;
   }
@@ -280,19 +331,41 @@ export function mergePartialState(
     next.memberCustomHeaderLabel = base.memberCustomHeaderLabel;
   }
   if ("rankPositionLabels" in patch) {
-    next.rankPositionLabels = patch.rankPositionLabels as AppState["rankPositionLabels"];
+    const patchLabels = Array.isArray(patch.rankPositionLabels) ? patch.rankPositionLabels : [];
+    const baseLabels = Array.isArray(base.rankPositionLabels) ? base.rankPositionLabels : [];
+    const patchHasValues = patchLabels.some((x) => String(x || "").trim().length > 0);
+    const baseHasValues = baseLabels.some((x) => String(x || "").trim().length > 0);
+    if (!patchSettlementReset && !patchHasValues && baseHasValues) {
+      next.rankPositionLabels = baseLabels;
+    } else {
+      next.rankPositionLabels = patchLabels;
+    }
   } else {
     next.rankPositionLabels = base.rankPositionLabels;
   }
   if ("rankCustomCells" in patch) {
-    next.rankCustomCells = patch.rankCustomCells as AppState["rankCustomCells"];
+    const patchRankCells = patch.rankCustomCells as AppState["rankCustomCells"];
+    const baseRankCells = base.rankCustomCells;
+    const patchHasValues =
+      Array.isArray(patchRankCells)
+        ? patchRankCells.some((x) => String(x || "").trim().length > 0)
+        : patchRankCells && typeof patchRankCells === "object" && Object.keys(patchRankCells).length > 0;
+    const baseHasValues =
+      Array.isArray(baseRankCells)
+        ? baseRankCells.some((x) => String(x || "").trim().length > 0)
+        : baseRankCells && typeof baseRankCells === "object" && Object.keys(baseRankCells).length > 0;
+    if (!patchSettlementReset && !patchHasValues && baseHasValues) {
+      next.rankCustomCells = baseRankCells;
+    } else {
+      next.rankCustomCells = patchRankCells;
+    }
   } else {
     next.rankCustomCells = base.rankCustomCells;
   }
-  if ("customCellMode" in patch) {
+  if ("customCellMode" in patch && patch.customCellMode) {
     next.customCellMode = patch.customCellMode as AppState["customCellMode"];
   } else {
-    next.customCellMode = base.customCellMode;
+    next.customCellMode = base.customCellMode || "rankLinked";
   }
   if (!("donorRankingsTheme" in patch)) next.donorRankingsTheme = base.donorRankingsTheme;
   else if (

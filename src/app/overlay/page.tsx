@@ -4237,9 +4237,11 @@ function OverlayInner() {
         .map((x) => String(x || "").trim())
         .filter(Boolean)
     );
+    const getPos = (m: Member) =>
+      (memberPositionsMap[m.id] || (m.name ? memberPositionsMap[m.name] : "") || "").trim();
     const representative =
       members.find((m) => {
-        const pos = (memberPositionsMap[m.id] || "").trim();
+        const pos = getPos(m);
         if (pos === "대표") return true;
         if (pos.includes("부대표")) return false;
         return pos.includes("대표");
@@ -4249,16 +4251,21 @@ function OverlayInner() {
     if (representative) {
       nonDynamicIds.add(representative.id);
       roleMap[representative.id] = "대표";
+      if (representative.name) roleMap[representative.name] = "대표";
     }
 
     // 대표 외 고정 직급 멤버 반영
     for (const m of members) {
       if (nonDynamicIds.has(m.id)) continue;
-      const customPos = (memberPositionsMap[m.id] || "").trim();
-      const isFixed = fixedIds.has(m.id) || customPos.includes("실장");
+      const customPos = getPos(m);
+      const isFixed =
+        fixedIds.has(m.id) ||
+        (m.name ? fixedIds.has(m.name) : false) ||
+        customPos.includes("실장");
       if (isFixed && customPos) {
         nonDynamicIds.add(m.id);
         roleMap[m.id] = customPos;
+        if (m.name) roleMap[m.name] = customPos;
       }
     }
 
@@ -4266,8 +4273,11 @@ function OverlayInner() {
     for (const m of members) {
       if (isContributionExcluded(m)) {
         nonDynamicIds.add(m.id);
-        const existingRole = (memberPositionsMap[m.id] || "").trim();
-        if (existingRole) roleMap[m.id] = existingRole;
+        const existingRole = getPos(m);
+        if (existingRole) {
+          roleMap[m.id] = existingRole;
+          if (m.name) roleMap[m.name] = existingRole;
+        }
       }
     }
 
@@ -4294,7 +4304,10 @@ function OverlayInner() {
       const label = hasLegacyRepInLabels
         ? String(rankPositionLabels[idx + 1] || "").trim()
         : String(rankPositionLabels[idx] || "").trim();
-      if (label) roleMap[m.id] = label;
+      if (label) {
+        roleMap[m.id] = label;
+        if (m.name) roleMap[m.name] = label;
+      }
     });
     return roleMap;
   }, [
@@ -4307,7 +4320,10 @@ function OverlayInner() {
     s,
     isContributionExcluded,
   ]);
-  const getMemberRole = useCallback((m: Member) => resolvedMemberRoles[m.id] || "", [resolvedMemberRoles]);
+  const getMemberRole = useCallback(
+    (m: Member) => resolvedMemberRoles[m.id] || (m.name ? resolvedMemberRoles[m.name] : "") || "",
+    [resolvedMemberRoles]
+  );
   const pinnedFilter = useCallback(
     (m: Member) => Boolean(m.operating) || /운영비/i.test(m.name) || /운영비/i.test(getMemberRole(m)),
     [getMemberRole]
@@ -6629,7 +6645,9 @@ function OverlayInner() {
                           {showRankColumn && (
                             <td className={`${effectiveRowCls} overlay-col-rank text-center overlay-rank-cell`}>
                               {(() => {
-                                const role = (memberPositionsMap[m.id] || "").trim() || getMemberRole(m).trim();
+                                const role =
+                                  (memberPositionsMap[m.id] || (m.name ? memberPositionsMap[m.name] : "") || "").trim() ||
+                                  getMemberRole(m).trim();
                                 const isRep = !role.includes("부대표") && role.includes("대표");
                                 const shouldHideRank = rank == null || isRep;
                                 if (shouldHideRank) {
@@ -6681,7 +6699,9 @@ function OverlayInner() {
 
                                 const rankVal = String(rankCustomCells[effectiveRank - 1] || "").trim();
                                 const memberVal = String(memberCustomCellsMap[m.id] || "").trim();
-                                const role = (memberPositionsMap[m.id] || "").trim() || getMemberRole(m).trim();
+                                const role =
+                                  (memberPositionsMap[m.id] || (m.name ? memberPositionsMap[m.name] : "") || "").trim() ||
+                                  getMemberRole(m).trim();
                                 const isRep = !role.includes("부대표") && role.includes("대표");
                                 const repFallback =
                                   (!rowRank && isRep && Array.isArray(rankCustomCells) && rankCustomCells.length > 0)

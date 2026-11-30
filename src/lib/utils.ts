@@ -407,6 +407,7 @@ export function buildRankLinkedMemberPositions(
     rankingMetric?: MemberRankingMetric;
     getContribution?: MemberContributionGetter;
     fixedPositionMemberIds?: string[];
+    includeNames?: boolean;
   }
 ): Record<string, string> {
   const metric = normalizeMemberRankingMetric(options?.rankingMetric);
@@ -421,7 +422,7 @@ export function buildRankLinkedMemberPositions(
   const orderIndex = buildMemberCreationOrderIndex(list);
   const representative =
     list.find((m) => {
-      const pos = String(memberPositions?.[m.id] || "").trim();
+      const pos = String(memberPositions?.[m.id] || (m.name ? memberPositions?.[m.name] : "") || "").trim();
       if (pos === "대표") return true;
       if (pos.includes("부대표")) return false;
       return pos.includes("대표");
@@ -431,16 +432,18 @@ export function buildRankLinkedMemberPositions(
   if (representative) {
     nonDynamicIds.add(representative.id);
     roleMap[representative.id] = "대표";
+    if (options?.includeNames && representative.name) roleMap[representative.name] = "대표";
   }
 
   // 대표 외 고정 직급 멤버 반영
   for (const m of list) {
     if (nonDynamicIds.has(m.id)) continue;
-    const customPos = String(memberPositions?.[m.id] || "").trim();
-    if (fixedIds.has(m.id) || customPos.includes("실장")) {
+    const customPos = String(memberPositions?.[m.id] || (m.name ? memberPositions?.[m.name] : "") || "").trim();
+    if (fixedIds.has(m.id) || (m.name && fixedIds.has(m.name)) || customPos.includes("실장")) {
       if (customPos) {
         nonDynamicIds.add(m.id);
         roleMap[m.id] = customPos;
+        if (options?.includeNames && m.name) roleMap[m.name] = customPos;
       }
     }
   }
@@ -461,7 +464,10 @@ export function buildRankLinkedMemberPositions(
     const label = hasLegacyRepInLabels
       ? String(labels[idx + 1] || "").trim()
       : String(labels[idx] || "").trim();
-    if (label) roleMap[m.id] = label;
+    if (label) {
+      roleMap[m.id] = label;
+      if (options?.includeNames && m.name) roleMap[m.name] = label;
+    }
   });
   return roleMap;
 }

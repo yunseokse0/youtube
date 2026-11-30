@@ -11,6 +11,7 @@ import {
   applySettlementResetDonorPipeline,
   hasExpandedSigInventory,
   mergeDonorsForMultiTabSave,
+  mergeMemberPositions,
   isIntentionalDonorListShrink,
   isDonorListMemberReassignment,
   membersDifferByIds,
@@ -818,7 +819,7 @@ export async function POST(req: Request) {
           memNext = {
             ...next,
             members: memExisting.members,
-            memberPositions: memExisting.memberPositions ?? next.memberPositions,
+            memberPositions: mergeMemberPositions(memExisting.memberPositions, next.memberPositions),
             donors: memExisting.donors,
             settlementResetAt: memExisting.settlementResetAt,
           };
@@ -954,7 +955,7 @@ export async function POST(req: Request) {
         ? {
             ...next,
             members: memExisting.members,
-            memberPositions: memExisting.memberPositions ?? next.memberPositions,
+            memberPositions: mergeMemberPositions(memExisting.memberPositions, next.memberPositions),
             donors: memExisting.donors,
             settlementResetAt: memExisting.settlementResetAt,
           }

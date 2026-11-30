@@ -1195,26 +1195,64 @@ function normalizeMember(m: Member): Member {
   };
 }
 
-/** 직급은 멤버와 분리 저장: memberId -> 직급 */
+/** memberPositions 병합: 빈 객체({})가 존재하는 직급 맵을 덮어써 날리는 현상 방지 */
+export function mergeMemberPositions(
+  primary?: Record<string, string> | null,
+  fallback?: Record<string, string> | null
+): Record<string, string> {
+  const p = primary && typeof primary === "object" && !Array.isArray(primary) ? primary : {};
+  const f = fallback && typeof fallback === "object" && !Array.isArray(fallback) ? fallback : {};
+  const pKeys = Object.keys(p);
+  const fKeys = Object.keys(f);
+  if (pKeys.length === 0) return { ...f };
+  if (fKeys.length === 0) return { ...p };
+  return { ...f, ...p };
+}
+
+/** 직급은 멤버와 분리 저장: memberId/name -> 직급 */
 export function normalizeMemberPositions(
   raw: unknown,
   members: Member[]
 ): Record<string, string> {
-  const validIds = new Set((members || []).map((m) => m.id));
+  const memberList = Array.isArray(members) ? members : [];
+  const validIds = new Set(memberList.map((m) => m.id));
+  const memberByName = new Map(memberList.map((m) => [m.name, m]));
+  const memberById = new Map(memberList.map((m) => [m.id, m]));
   const out: Record<string, string> = {};
+
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
-    for (const [id, val] of Object.entries(raw as Record<string, unknown>)) {
-      if (!validIds.has(id)) continue;
+    for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
       const role = String(val ?? "").trim();
       if (!role) continue;
-      out[id] = role;
+      if (validIds.has(key)) {
+        out[key] = role;
+        const m = memberById.get(key);
+        if (m?.name) out[m.name] = role;
+      } else if (memberByName.has(key)) {
+        const m = memberByName.get(key)!;
+        out[m.id] = role;
+        out[key] = role;
+      } else if (validIds.size === 0) {
+        // members가 아직 로드되지 않았거나 부분 전달 시 직급 손실 방지
+        out[key] = role;
+      }
     }
   }
   // 하위호환: 기존 member.role 값이 있으면 초기 직급으로 채움
-  for (const m of members || []) {
-    if (out[m.id]) continue;
+  for (const m of memberList) {
+    if (out[m.id]) {
+      if (m.name && !out[m.name]) out[m.name] = out[m.id];
+      continue;
+    }
+    if (m.name && out[m.name]) {
+      out[m.id] = out[m.name];
+      continue;
+    }
     const legacy = String((m as unknown as { role?: string }).role || "").trim();
-    if (legacy) out[m.id] = legacy;
+    if (legacy) {
+      out[m.id] = legacy;
+      if (m.name) out[m.name] = legacy;
+    }
   }
   return out;
 }
@@ -1223,24 +1261,50 @@ export function normalizeFixedPositionMemberIds(
   raw: unknown,
   members: Member[]
 ): string[] {
-  const validIds = new Set((members || []).map((m) => m.id));
+  const memberList = Array.isArray(members) ? members : [];
+  const validIds = new Set(memberList.map((m) => m.id));
+  const memberByName = new Map(memberList.map((m) => [m.name, m]));
   if (!Array.isArray(raw)) return [];
-  return raw
-    .map((x) => String(x || "").trim())
-    .filter((id) => id && validIds.has(id));
+  const out = new Set<string>();
+  for (const item of raw) {
+    const s = String(item || "").trim();
+    if (!s) continue;
+    if (validIds.has(s)) {
+      out.add(s);
+    } else if (memberByName.has(s)) {
+      out.add(memberByName.get(s)!.id);
+    } else if (validIds.size === 0) {
+      out.add(s);
+    }
+  }
+  return Array.from(out);
 }
 
 export function normalizeContributionExcludedMemberIds(
   raw: unknown,
   members: Member[]
 ): string[] {
-  const validIds = new Set((members || []).map((m) => m.id));
+  const memberList = Array.isArray(members) ? members : [];
+  const validIds = new Set(memberList.map((m) => m.id));
+  const memberByName = new Map(memberList.map((m) => [m.name, m]));
   const list: string[] = Array.isArray(raw)
     ? raw.map((x) => String(x || "").trim())
     : typeof raw === "string"
     ? raw.split(",").map((s) => s.trim())
     : [];
-  return list.filter((id) => id && validIds.has(id));
+  const out = new Set<string>();
+  for (const item of list) {
+    const s = String(item || "").trim();
+    if (!s) continue;
+    if (validIds.has(s)) {
+      out.add(s);
+    } else if (memberByName.has(s)) {
+      out.add(memberByName.get(s)!.id);
+    } else if (validIds.size === 0) {
+      out.add(s);
+    }
+  }
+  return Array.from(out);
 }
 
 function normalizeMemberPositionMode(input: unknown): AppState["memberPositionMode"] {
@@ -3065,6 +3129,10 @@ export function appStatePayloadForApi(
         memberPositionMode: next.memberPositionMode,
         rankPositionLabels: next.rankPositionLabels,
         rankCustomCells: next.rankCustomCells,
+        fixedPositionMemberIds: next.fixedPositionMemberIds,
+        contributionExcludedMemberIds: next.contributionExcludedMemberIds,
+        memberCustomCells: next.memberCustomCells,
+        memberCustomHeaderLabel: next.memberCustomHeaderLabel,
         customCellMode: next.customCellMode,
         membersRosterUpdatedAt: rosterAt,
         membersAuthoritative: true as const,
@@ -3085,6 +3153,10 @@ export function appStatePayloadForApi(
       memberPositions: _mp,
       memberPositionMode: _mpm,
       rankPositionLabels: _rpl,
+      rankCustomCells: _rcc,
+      fixedPositionMemberIds: _fpm,
+      contributionExcludedMemberIds: _cem,
+      memberCustomCells: _mcc,
       settlementResetAt: _sra,
       ...restSafe
     } = payload;
@@ -3100,6 +3172,10 @@ export function appStatePayloadForApi(
           ...(_mp !== undefined ? { memberPositions: _mp } : {}),
           ...(_mpm !== undefined ? { memberPositionMode: _mpm } : {}),
           ...(_rpl !== undefined ? { rankPositionLabels: _rpl } : {}),
+          ...(_rcc !== undefined ? { rankCustomCells: _rcc } : {}),
+          ...(_fpm !== undefined ? { fixedPositionMemberIds: _fpm } : {}),
+          ...(_cem !== undefined ? { contributionExcludedMemberIds: _cem } : {}),
+          ...(_mcc !== undefined ? { memberCustomCells: _mcc } : {}),
           ...(options?.membersAuthoritative ? { membersAuthoritative: true as const } : {}),
         }
       : restSafe;
@@ -3382,7 +3458,7 @@ export async function saveStateAsync(
         ...guarded,
         members: local.members,
         donors: normalizeDonorsArray(local.donors),
-        memberPositions: local.memberPositions ?? guarded.memberPositions,
+        memberPositions: mergeMemberPositions(local.memberPositions, guarded.memberPositions),
         settlementResetAt: local.settlementResetAt ?? guarded.settlementResetAt,
       };
       if (normalizeDonorsArray(guarded.donors).length > 0) {
@@ -3404,8 +3480,8 @@ export async function saveStateAsync(
         members: preferLocalDonations ? local.members : guarded.members,
         donors: preferLocalDonations ? localDonorsForOmit : nextDonors,
         memberPositions: preferLocalDonations
-          ? local.memberPositions ?? guarded.memberPositions
-          : guarded.memberPositions ?? local.memberPositions,
+          ? mergeMemberPositions(local.memberPositions, guarded.memberPositions)
+          : mergeMemberPositions(guarded.memberPositions, local.memberPositions),
         settlementResetAt:
           Math.max(guardedResetAt, localResetAt) ||
           local.settlementResetAt ||
@@ -3793,7 +3869,10 @@ export async function saveVisualSettingsPatchAsync(
     timerDisplayStyles:
       patch.timerDisplayStyles ??
       resolveTimerDisplayStylesForVisualSave(foundation, local, base),
-    memberPositions: foundation?.memberPositions ?? local?.memberPositions ?? base.memberPositions,
+    memberPositions: mergeMemberPositions(
+      foundation?.memberPositions,
+      mergeMemberPositions(local?.memberPositions, base.memberPositions)
+    ),
     settlementResetAt: foundation?.settlementResetAt ?? local?.settlementResetAt ?? base.settlementResetAt,
     updatedAt: now,
   });
@@ -5025,7 +5104,7 @@ export function buildUiStateFromServerDonorPull(
       ...remote,
       members,
       memberPositions: normalizeMemberPositions(
-        local.memberPositions ?? remote.memberPositions,
+        mergeMemberPositions(local.memberPositions, remote.memberPositions),
         members
       ),
       donors: surviving,
@@ -5070,7 +5149,7 @@ export function buildUiStateFromServerDonorPull(
     ...remote,
     members,
     memberPositions: normalizeMemberPositions(
-      local.memberPositions ?? remote.memberPositions,
+      mergeMemberPositions(local.memberPositions, remote.memberPositions),
       members
     ),
     donors,
@@ -5113,7 +5192,7 @@ export function mergeBroadcastSessionPreservingDonations(
     return {
       ...patch,
       donors: normalizeDonorsArray(patch.donors),
-      memberPositions: patch.memberPositions ?? existing.memberPositions,
+      memberPositions: mergeMemberPositions(patch.memberPositions, existing.memberPositions),
       settlementResetAt: Math.max(patchResetAt, existingResetAt),
       highSocietySettings: patch.highSocietySettings ?? existing.highSocietySettings,
       territoryLogs: Array.isArray(patch.territoryLogs) ? patch.territoryLogs : existing.territoryLogs,
@@ -5123,7 +5202,7 @@ export function mergeBroadcastSessionPreservingDonations(
     ...patch,
     donors: normalizeDonorsArray(existing.donors),
     members: mergeMemberRosterPreservingAmounts(existing.members || [], patch.members || []),
-    memberPositions: existing.memberPositions ?? patch.memberPositions,
+    memberPositions: mergeMemberPositions(existing.memberPositions, patch.memberPositions),
     settlementResetAt: existing.settlementResetAt ?? patch.settlementResetAt,
     highSocietySettings: patch.highSocietySettings ?? existing.highSocietySettings,
     territoryLogs: Array.isArray(patch.territoryLogs) ? patch.territoryLogs : existing.territoryLogs,
