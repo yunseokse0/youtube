@@ -7,7 +7,7 @@ import {
   type OverlayPresetLike,
 } from "@/lib/overlay-params";
 import { buildOverlaySyncSignature } from "@/lib/overlay-sync-signature";
-import { pickOverlayState } from "@/lib/state-api-pick";
+import { projectStateForGetPick, STATE_PICK_OVERLAY_DONORS } from "@/lib/state-api-pick";
 
 describe("기여도 제외 멤버 퐁당퐁당 전용 표시 검증", () => {
   const mockMembers: Member[] = [
@@ -119,7 +119,7 @@ describe("기여도 제외 멤버 퐁당퐁당 전용 표시 검증", () => {
       pongdangShowContributionExcluded: true,
     };
 
-    const picked = pickOverlayState(base);
+    const picked = projectStateForGetPick(base, STATE_PICK_OVERLAY_DONORS);
     expect((picked as any).pongdangShowContributionExcluded).toBe(true);
 
     const sigTrue = buildOverlaySyncSignature(base);

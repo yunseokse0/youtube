@@ -113,18 +113,19 @@ describe("퐁당퐁당 엑셀표 줍줍 적용 여부 (pongdangIncludeZubzub) �
     const nonPdPreset = { theme: "default", day777Calc: false, pongdangIncludeZubzub: true };
     expect(resolvePongdangIncludeZubzub(new URLSearchParams(), nonPdPreset as any, opts)).toBe(false);
 
-    // 퐁당 테마에서 URL 파라미터 우선
-    const pdPreset = { theme: "excelPongdang", day777Calc: true, pongdangIncludeZubzub: false };
+    // 퐁당 테마에서 프리셋에 명시되지 않은 경우 URL 파라미터 적용
+    const pdPresetNoZubzub = { theme: "excelPongdang", day777Calc: true };
     const spTrue = new URLSearchParams("theme=excelPongdang&pongdangIncludeZubzub=true");
-    expect(resolvePongdangIncludeZubzub(spTrue, pdPreset as any, opts)).toBe(true);
+    expect(resolvePongdangIncludeZubzub(spTrue, pdPresetNoZubzub as any, opts)).toBe(true);
 
     const spFalse = new URLSearchParams("theme=excelPongdang&pongdangIncludeZubzub=false");
-    const pdPresetTrue = { theme: "excelPongdang", day777Calc: true, pongdangIncludeZubzub: true };
-    expect(resolvePongdangIncludeZubzub(spFalse, pdPresetTrue as any, opts)).toBe(false);
+    expect(resolvePongdangIncludeZubzub(spFalse, pdPresetNoZubzub as any, opts)).toBe(false);
 
     // 프리셋 설정 해석
+    const pdPresetTrue = { theme: "excelPongdang", day777Calc: true, pongdangIncludeZubzub: true };
+    const pdPresetFalse = { theme: "excelPongdang", day777Calc: true, pongdangIncludeZubzub: false };
     expect(resolvePongdangIncludeZubzub(new URLSearchParams("theme=excelPongdang"), pdPresetTrue as any, opts)).toBe(true);
-    expect(resolvePongdangIncludeZubzub(new URLSearchParams("theme=excelPongdang"), pdPreset as any, opts)).toBe(false);
+    expect(resolvePongdangIncludeZubzub(new URLSearchParams("theme=excelPongdang"), pdPresetFalse as any, opts)).toBe(false);
 
     // 전역 상태 fallback 해석
     const emptyPreset = { theme: "excelPongdang" };

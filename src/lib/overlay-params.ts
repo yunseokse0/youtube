@@ -578,6 +578,8 @@ export function presetToParams(preset: OverlayPresetLike | null): URLSearchParam
   else if (preset.day777Calc === false) q.set("day777Calc", "false");
   if (preset.pongdangManualMode === true) q.set("pongdangManualMode", "true");
   else if (preset.pongdangManualMode === false) q.set("pongdangManualMode", "false");
+  if (preset.pongdangIncludeZubzub === true) q.set("pongdangIncludeZubzub", "true");
+  else if (preset.pongdangIncludeZubzub === false) q.set("pongdangIncludeZubzub", "false");
   if (Array.isArray(preset.excludedMemberIds) && preset.excludedMemberIds.length > 0) {
     q.set("excludedMemberIds", preset.excludedMemberIds.map((x) => String(x || "").trim()).filter(Boolean).join(","));
   } else if (typeof preset.excludedMemberIds === "string" && preset.excludedMemberIds.trim()) {
@@ -1452,8 +1454,6 @@ const PRESET_EMPTY_USES_THEME_DEFAULT_KEYS = new Set([
   "pongdangManualMode",
   "excludedMemberIds",
   "contributionExcludedMemberIds",
-  "pongdangIncludeZubzub",
-  "pongdangShowContributionExcluded",
   "rankingMetric",
   "memberRankingMetric",
   "tableRowEvenBg",
