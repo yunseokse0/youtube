@@ -2004,7 +2004,7 @@ function AdminPageInner() {
   const PRESET_TEMPLATES: { name: string; preset: Partial<OverlayPreset> }[] = [
     { name: "바이올렛 럭셔리 (xplay 스타일)", preset: { theme: "excelViolet", membersTheme: "excelViolet", totalTheme: "excelViolet", showMembers: true, showTotal: true, tableOnly: true, showCustomColumn: true, showCombinedColumn: false, showContributionColumn: true, showRestroomColumn: false, tableBgOpacity: "85", tableGridLines: true, tableVerticalLines: false, tableBorderGlow: "neon", tableBorderRadius: "12", tablePanelBorderWidth: "1.5", tablePanelBorderColor: "#a855f7", tableHeaderBgColor: "#2e0854", tableRowEvenBg: "rgba(42, 12, 70, 0.60)", tableRowOddBg: "rgba(22, 6, 38, 0.60)", contributionColor: "#c084fc", accountHeaderLabel: "계좌후원", toonHeaderLabel: "웹후원", customHeaderLabel: "상벌금", tableFree: true, tableX: "80", tableY: "20", anchor: "tr" } },
     { name: "엑셀표만", preset: { theme: "excel", showMembers: true, showTotal: true, tableOnly: true, showRestroomColumn: true } },
-    { name: "방송 엑셀(계좌·투네)", preset: { theme: "excelLive", membersTheme: "excelLive", totalTheme: "excelLive", showMembers: true, showTotal: true, tableOnly: true, showCombinedColumn: false, showContributionColumn: false, showRestroomColumn: true, accountHeaderLabel: "계좌", toonHeaderLabel: "투네이션", restroomHeaderLabel: "화장실", tableBgOpacity: "85", donorsFormat: "full", tableFree: true, tableX: "3", tableY: "88", anchor: "bl" } },
+    { name: "방송 엑셀(계좌·투네)", preset: { theme: "excelLive", membersTheme: "excelLive", totalTheme: "excelLive", showMembers: true, showTotal: true, tableOnly: true, showCombinedColumn: false, showContributionColumn: true, showRestroomColumn: true, accountHeaderLabel: "계좌", toonHeaderLabel: "투네이션", restroomHeaderLabel: "화장실", tableBgOpacity: "85", donorsFormat: "full", tableFree: true, tableX: "3", tableY: "88", anchor: "bl" } },
     { name: "웹후원 골드 엑셀", preset: { theme: "excelGold", membersTheme: "excelGold", totalTheme: "excelGold", showMembers: true, showTotal: true, tableOnly: true, showCombinedColumn: true, showContributionColumn: true, showRestroomColumn: false, tableBgOpacity: "0", tableGridLines: false, tableVerticalLines: false, tableHeaderTextColor: "", tableTextColor: "", contributionColor: "", tablePanelBorderColor: "", accountHeaderLabel: "계좌", toonHeaderLabel: "투네", tableFree: true, tableX: "50", tableY: "50", anchor: "cc" } },
     {
       name: "퐁당퐁당 엑셀",
@@ -25600,7 +25600,7 @@ function AdminPageInner() {
                                     }}
                                   />
                                   <p className="text-[10px] text-neutral-500">
-                                    열 순서: 순위 → 커스텀 → 직급 → 이름 → 후원 → 투네 → (후원합계) → (기여도/복원 시 누적) → (화장실). 「후원합계」는 계좌+투네 합 열입니다.
+                                    열 순서: 순위 → 커스텀 → 직급 → 이름 → 후원 → 투네 → (후원합계) → (기여도) → (화장실). 「후원합계」는 계좌+투네 합 열입니다.
                                   </p>
                                 </div>
                                 {/* 🌈 행마다 컬러 / 배경 스타일 조절 (줄무늬 · 알약 · 1위~3위 하이라이트) */}
@@ -26724,7 +26724,7 @@ function AdminPageInner() {
                                   <label className="text-xs text-neutral-400">기여도 헤더</label>
                                   <input
                                     className="px-2 py-1 rounded bg-neutral-900/80 border border-white/10 text-sm"
-                                    placeholder="기여도 (복원분이 있으면 누적기여도)"
+                                    placeholder="기여도 (기본)"
                                     value={p.contributionHeaderLabel || ""}
                                     onChange={(e) => updatePreset(p.id, { contributionHeaderLabel: e.target.value })}
                                   />

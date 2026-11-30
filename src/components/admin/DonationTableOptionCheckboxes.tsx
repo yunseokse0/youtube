@@ -8,7 +8,7 @@ type DonationTableOptionCheckboxesProps = {
   onChange: (patch: DonationTableColumnsOptions) => void;
   /** 프리셋: 총합 행 미설정 시 showTotal 폴백 */
   sumRowFallback?: boolean;
-  /** 퐁당퐁당 엑셀표: 해당 방송 기여도이므로 '기여도'로 표기 (기본 '누적기여도') */
+  /** 엑셀표 기여도 열 라벨 (기본 '기여도') */
   isPongdang?: boolean;
   compact?: boolean;
   className?: string;
@@ -25,7 +25,7 @@ export default function DonationTableOptionCheckboxes({
   const resolved = resolveDonationTableColumnsOptions(value, {
     showTableSumRow: sumRowFallback,
   });
-  const contributionLabel = isPongdang ? "기여도" : "누적기여도";
+  const contributionLabel = "기여도";
   const labelClass = compact
     ? "flex items-center gap-2 text-xs text-neutral-200 cursor-pointer select-none"
     : "flex items-center gap-2 text-sm text-neutral-200 cursor-pointer select-none";

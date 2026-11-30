@@ -2957,23 +2957,11 @@ function OverlayInner() {
   const hasRestoredStandardContribution = restoredContributionMemberIds.size > 0;
   const toonHeaderLabel = resolvePresetLabel("toonHeaderLabel", "투네");
   const contributionHeaderLabel = (() => {
-    const defaultLabel =
-      !isPongdangTable && hasRestoredStandardContribution ? "누적기여도" : "기여도";
-    const resolved = resolvePresetLabel("contributionHeaderLabel", defaultLabel);
-    if (
-      (resolved === "기여도" || resolved === "누적기여도") &&
-      (isPongdangTable || !hasRestoredStandardContribution)
-    ) {
+    const resolved = resolvePresetLabel("contributionHeaderLabel", "기여도");
+    if (resolved === "기여도" || resolved === "누적기여도") {
       return "기여도";
     }
-    if (
-      !isPongdangTable &&
-      hasRestoredStandardContribution &&
-      (resolved === "기여도" || resolved === "누적기여도")
-    ) {
-      return "누적기여도";
-    }
-    return resolved;
+    return resolved || "기여도";
   })();
   const restroomHeaderLabel = resolvePresetLabel("restroomHeaderLabel", "화장실");
   const showGoal = (() => {
@@ -4187,17 +4175,7 @@ function OverlayInner() {
         (overlayContributionSource.contributionLogs || []).some(
           (log) => String(log.memberId || "").trim() === memberId
         ));
-    if (memberId && s && hasRestoredStandardContribution) {
-      const cumulativeTotal = resolveMemberContributionTotal(memberId, {
-        donors,
-        contributionLogs: overlayContributionSource.contributionLogs,
-        contributionFormula: s.contributionFormula,
-      });
-      return restoredContributionMemberIds.has(memberId)
-        ? Math.max(cumulativeTotal, Math.max(0, Math.floor(storedContribution)))
-        : getSessionContributionValueForMember(m);
-    }
-    if (memberId && s && hasContributionSource) {
+    if (memberId && s && (hasContributionSource || hasRestoredStandardContribution)) {
       return getSessionContributionValueForMember(m);
     }
     const total = Math.max(0, Number(m.account || 0) + Number(m.toon || 0));
@@ -6512,7 +6490,7 @@ function OverlayInner() {
                         <td
                           className={`${effectiveHeaderCls} overlay-col-contribution text-center`}
                           style={{ whiteSpace: "nowrap" }}
-                          title="기여도 기준. 이전 회차 복원값이 있을 때만 합산됩니다. 운영비 행은 —, 총합은 운영비 제외."
+                          title="기여도 기준. 운영비 행은 —, 총합은 운영비 제외."
                         >
                           {contributionHeaderLabel}
                         </td>

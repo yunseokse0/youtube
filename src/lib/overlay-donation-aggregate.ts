@@ -362,7 +362,7 @@ export function collectDay777SigContributionByMember(
       ? Boolean(opts.pongdangIncludeZubzub)
       : state?.pongdangIncludeZubzub !== undefined
       ? Boolean(state.pongdangIncludeZubzub)
-      : Boolean(state?.zubzubSettings?.applyContributionToPongdang);
+      : state?.zubzubSettings?.applyContributionToPongdang !== false;
   /** 퐁당퐁당 기여도에도 줍줍 2배 보너스를 적용할지 — 옵션(기본 true, false면 1배만 적용) */
   const applyDoubleToPongdang = state?.zubzubSettings?.applyDoubleContributionToPongdang !== false;
   const rawLogsForKeys = state?.contributionLogs || state?.zubzubContributionLogs || [];
