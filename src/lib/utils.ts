@@ -223,6 +223,7 @@ export type OverlayRankedMember = {
   rank: number | null;
   isRepresentative?: boolean;
   isFixedPosition?: boolean;
+  isContributionExcluded?: boolean;
 };
 
 /** 엑셀표·후원순위: 이 인원 초과(6명~)부터 좌우 스플릿 */
@@ -281,6 +282,7 @@ export function buildOverlayRankedMembers(
   options?: {
     fixedPositionMemberIds?: string[];
     memberPositionMode?: MemberPositionMode;
+    contributionExcludedMemberIds?: string[];
   }
 ): OverlayRankedMember[] {
   const metric = normalizeMemberRankingMetric(rankingMetric);
@@ -299,6 +301,18 @@ export function buildOverlayRankedMembers(
       .map((x) => String(x || "").trim())
       .filter(Boolean)
   );
+
+  const contribExcludedIds = new Set(
+    (options?.contributionExcludedMemberIds || [])
+      .map((x) => String(x || "").trim())
+      .filter(Boolean)
+  );
+  const isContribExcluded = (m: Member): boolean => {
+    if (contribExcludedIds.size === 0) return false;
+    const id = String(m.id || "").trim();
+    const name = String(m.name || "").trim();
+    return (Boolean(id) && contribExcludedIds.has(id)) || (Boolean(name) && contribExcludedIds.has(name));
+  };
 
   const getFixedRolePriority = (role: string): number => {
     const r = role.trim();
@@ -340,7 +354,19 @@ export function buildOverlayRankedMembers(
     return (orderIndex.get(a.id) ?? 999) - (orderIndex.get(b.id) ?? 999);
   });
 
-  const nonRankableIds = new Set(fixedMembers.map((m) => m.id));
+  // 기여도 제외 멤버 (대표/고정직급 외) 판별 — 순위 산정 제외
+  const excludedMembers = unpinnedMembers.filter(
+    (m) =>
+      (!representative || m.id !== representative.id) &&
+      !isFixedMember(m) &&
+      isContribExcluded(m)
+  );
+  excludedMembers.sort((a, b) => (orderIndex.get(a.id) ?? 999) - (orderIndex.get(b.id) ?? 999));
+
+  const nonRankableIds = new Set([
+    ...fixedMembers.map((m) => m.id),
+    ...excludedMembers.map((m) => m.id),
+  ]);
   if (representative) nonRankableIds.add(representative.id);
 
   const rankable = unpinnedMembers.filter((m) => !nonRankableIds.has(m.id));
@@ -358,9 +384,15 @@ export function buildOverlayRankedMembers(
     isFixedPosition: true,
   }));
 
+  const excludedRows: OverlayRankedMember[] = excludedMembers.map((m) => ({
+    m,
+    rank: null,
+    isContributionExcluded: true,
+  }));
+
   let currentRank = 1;
   const others = sorted.map((m) => ({ m, rank: currentRank++ }));
-  return [...repRow, ...fixedRows, ...others];
+  return [...repRow, ...fixedRows, ...excludedRows, ...others];
 }
 
 /**

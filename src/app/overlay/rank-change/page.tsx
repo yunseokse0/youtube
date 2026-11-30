@@ -183,6 +183,14 @@ function RankChangeOverlayInner() {
       const tpMembers = (tpSynced.members || (members as Member[])).filter((m) => !tpExcludedSet.has(m.id));
       const tpUnpinned = tpMembers.filter((m) => !pinnedFilter(m));
       const tpMetric = normalizeMemberRankingMetric(tp.rankingMetric || tp.memberRankingMetric || memberRankingMetric);
+      const tpContributionExcludedSet = new Set(
+        (Array.isArray(tp.contributionExcludedMemberIds)
+          ? tp.contributionExcludedMemberIds
+          : typeof tp.contributionExcludedMemberIds === "string"
+          ? String(tp.contributionExcludedMemberIds).split(",").map((s) => s.trim())
+          : []
+        ).concat(state?.contributionExcludedMemberIds || [])
+      );
       const tpRanked = buildOverlayRankedMembers(
         tpUnpinned,
         memberPositionsMap,
@@ -193,6 +201,7 @@ function RankChangeOverlayInner() {
         {
           fixedPositionMemberIds: (state as AppState | null)?.fixedPositionMemberIds,
           memberPositionMode: (state as AppState | null)?.memberPositionMode,
+          contributionExcludedMemberIds: Array.from(tpContributionExcludedSet),
         }
       );
       return {

@@ -2722,6 +2722,7 @@ function OverlayInner() {
     const merged = (fromPreset || rawSp.get(key) || presetParams.get(key) || fallback).trim() || fallback;
     /** 구 프리셋「캐쉬후원」→「계좌」 */
     if (key === "accountHeaderLabel" && (merged === "캐쉬후원" || merged === "캐시후원")) return "계좌";
+    if (key === "contributionHeaderLabel" && (merged === "누적기여도" || merged === "누적 기여도")) return "기여도";
     return merged;
   };
   const resolveThemeId = (key: string): ThemeId => {
@@ -4145,6 +4146,7 @@ function OverlayInner() {
     overlayContributionSource.donors,
     s?.contributionFormula,
     s,
+    isContributionExcluded,
   ]);
   /**
    * 기여도 숫자: donors contributionPoints + 기록부와 동일하게 계산.
@@ -4212,10 +4214,21 @@ function OverlayInner() {
     (m: Member) => getContributionValueForMember(m),
     [getContributionValueForMember]
   );
-  /** 순위 산정용 기여도 getter — '기여도(세션)'은 세션 기준, 그 외(누적)는 전체 기준 */
-  const rankingContributionGetter = memberRankingMetric === "sessionContribution"
-    ? getSessionContributionValueForMember
-    : getDisplayedContributionValueForMember;
+  /** 순위 산정용 기여도 getter — '기여도(세션)'은 세션 기준, 그 외(누적)는 전체 기준 (기여도 제외 대상은 0) */
+  const rankingContributionGetter = useCallback(
+    (m: Member) => {
+      if (isContributionExcluded(m)) return 0;
+      return memberRankingMetric === "sessionContribution"
+        ? getSessionContributionValueForMember(m)
+        : getDisplayedContributionValueForMember(m);
+    },
+    [
+      isContributionExcluded,
+      memberRankingMetric,
+      getSessionContributionValueForMember,
+      getDisplayedContributionValueForMember,
+    ]
+  );
   const resolvedMemberRoles = useMemo<Record<string, string>>(() => {
     if (memberPositionMode !== "rankLinked") return memberPositionsMap;
     const roleMap: Record<string, string> = {};
@@ -4246,6 +4259,15 @@ function OverlayInner() {
       if (isFixed && customPos) {
         nonDynamicIds.add(m.id);
         roleMap[m.id] = customPos;
+      }
+    }
+
+    // ⭐️ 기여도 제외 멤버는 순위 연동 직급(동적 1등~N등 직급) 대상에서 제외하고 기존 직급 유지
+    for (const m of members) {
+      if (isContributionExcluded(m)) {
+        nonDynamicIds.add(m.id);
+        const existingRole = (memberPositionsMap[m.id] || "").trim();
+        if (existingRole) roleMap[m.id] = existingRole;
       }
     }
 
@@ -4283,6 +4305,7 @@ function OverlayInner() {
     rankingContributionGetter,
     memberRankingMetric,
     s,
+    isContributionExcluded,
   ]);
   const getMemberRole = useCallback((m: Member) => resolvedMemberRoles[m.id] || "", [resolvedMemberRoles]);
   const pinnedFilter = useCallback(
@@ -4415,6 +4438,7 @@ function OverlayInner() {
         {
           fixedPositionMemberIds: (s as AppState | null)?.fixedPositionMemberIds,
           memberPositionMode,
+          contributionExcludedMemberIds: Array.from(contributionExcludedMemberIdsSet),
         }
       ),
     [
@@ -4426,6 +4450,7 @@ function OverlayInner() {
       memberRankingMetric,
       (s as AppState | null)?.fixedPositionMemberIds,
       memberPositionMode,
+      contributionExcludedMemberIdsSet,
     ]
   );
   const donorsForRankFx = useMemo(() => {
