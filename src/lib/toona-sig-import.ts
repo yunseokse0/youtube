@@ -129,6 +129,24 @@ export async function fetchToonaDefaultAlertImageUrl(
   }
 }
 
+export function extractRandomTierSignatureRows(sigJson: {
+  randomSignatureEnabled?: boolean;
+  randomSignatureTiers?: Array<{ id?: string; name?: string; amount?: number }>;
+}): ToonaSignatureRow[] {
+  if (!sigJson?.randomSignatureEnabled || !Array.isArray(sigJson.randomSignatureTiers)) {
+    return [];
+  }
+  return sigJson.randomSignatureTiers
+    .filter((tier) => Number(tier?.amount) > 0)
+    .map((tier, idx) => ({
+      id: tier.id ? `random_tier_${tier.id}` : `random_tier_${idx}`,
+      name: tier.name || RANDOM_SIG_DISPLAY_NAME,
+      triggerAmount: Number(tier.amount),
+      enabled: true,
+      isRandomSig: true,
+    }));
+}
+
 /**
  * toona 시그를 로컬 인벤에 반영.
  * - replace: 한방 시그만 유지하고 toona 목록으로 교체
@@ -194,6 +212,7 @@ export function applyToonaSigItemsToInventory(
       imageUrl: incoming.imageUrl || prev.imageUrl,
       isActive: incoming.isActive,
       isRolling: incoming.isActive ? (prev.isRolling !== false) : false,
+      ...(incoming.isRandomSig ? { isRandomSig: true } : {}),
     };
     updated += 1;
   }

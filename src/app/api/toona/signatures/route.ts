@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { resolveWriteUserId, writeUserIdErrorResponse } from "@/app/api/_shared/user-id";
 import { fetchToonaSignaturesViaHubSession } from "@/lib/toona-hub-client";
 import {
+  extractRandomTierSignatureRows,
   fetchToonaDefaultAlertImageUrl,
   mapToonaSignaturesToSigItems,
   normalizeToonaApiBaseUrl,
@@ -135,6 +136,8 @@ export async function POST(req: NextRequest) {
     activePresetId?: string | null;
     activePresetName?: string | null;
     activePresetEnabledSignatureIds?: string[] | null;
+    randomSignatureEnabled?: boolean;
+    randomSignatureTiers?: Array<{ id?: string; name?: string; amount?: number }>;
     error?: string;
   };
 
@@ -223,7 +226,7 @@ export async function POST(req: NextRequest) {
   }
 
   const items = mapToonaSignaturesToSigItems(
-    finalTargetSignatures,
+    [...finalTargetSignatures, ...extractRandomTierSignatureRows(sigJson)],
     baseUrl,
     defaultAlertImageUrl
   );

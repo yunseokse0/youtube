@@ -385,17 +385,18 @@ export function collectDay777SigContributionByMember(
     const amt = Math.floor(Math.abs(parseOverlayContributionNumber(d.amount)));
     const isCredit = Boolean((d as { isSigCredit?: boolean }).isSigCredit || d.isZubzubBonus);
     const hasSigInMessage = typeof d.message === "string" && (d.message.includes("시그") || d.message.includes("777"));
+    const isRandomOr777Shot = Boolean((d as { isRandomSig?: boolean }).isRandomSig || isDay777ShotAmount(amt));
 
     const isMinus = Boolean(d.pongdangMinus || parsedSigPrice < 0 || parsedContributionPoints < 0);
     const mult = !ignoreMinus && isMinus ? -1 : 1;
     if (explicitSigPrice > 0) {
       byMember.set(mid, (byMember.get(mid) || 0) + mult * explicitSigPrice);
-    } else if (isCredit && cp > 0) {
+    } else if (isCredit && cp > 0 && (!isRandomOr777Shot || cp !== amt)) {
       byMember.set(mid, (byMember.get(mid) || 0) + mult * cp);
     } else if (cp > 0 && !isDay777ShotAmount(amt) && cp !== amt) {
       // 랜덤 후원 금액(amt)과 전달된 기여도(cp)가 다르면 나온 시그 단가로 간주
       byMember.set(mid, (byMember.get(mid) || 0) + mult * cp);
-    } else if (cp > 0 && hasSigInMessage) {
+    } else if (cp > 0 && hasSigInMessage && !isRandomOr777Shot) {
       byMember.set(mid, (byMember.get(mid) || 0) + mult * cp);
     } else if (isMinus && amt > 0) {
       // 일반 후원 건도 pongdangMinus가 true면 음수로 차감

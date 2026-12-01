@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { defaultState } from "@/lib/state";
-import { mapToonaSignaturesToSigItems } from "@/lib/toona-sig-import";
+import { extractRandomTierSignatureRows, mapToonaSignaturesToSigItems } from "@/lib/toona-sig-import";
 import { toonaHubDonationToEvent } from "@/lib/toona-hub-donation-map";
 import { sanitizeDonationEventFromIngestBody } from "@/lib/donation/din-ingest";
 import {
@@ -278,5 +278,73 @@ describe("랜덤시그 표기 · 줍줍 적재/매칭 · 퐁당퐁당 실제 시
     );
     expect(normalClaimAttempt).toEqual({ action: "skipped", reason: "no_waiting_queue" });
     expect(getInMemoryZubZubQueueForTests(userId).filter((q) => q.status === "WAITING")).toHaveLength(1);
+  });
+
+  it("5. '777랜덤' 이름(77,700원)에 당첨 시그가 아직 없으면 sigPrice를 77,700으로 오적재하지 않고, 이후 동일 ID 재수신 시 당첨 시그 금액으로 보완된다", () => {
+    const state = makeState();
+
+    // 1) '777랜덤' 문구만으로 77,700원 유입 (sigPrice 미전달)
+    const initialRaw = sanitizeDonationEventFromIngestBody({
+      externalId: "rand_77700_delayed",
+      donorName: "팬C",
+      playerName: "이나",
+      amount: 77_700,
+      provider: "toonation",
+      target: "toon",
+      sigName: "777랜덤",
+      message: "이나님 777랜덤신청!",
+      at: "2026-12-01 18:00:00",
+    })!;
+    expect(initialRaw.isRandomSig).toBe(true);
+    expect(initialRaw.matchedSigName).toBe("랜덤시그");
+    expect(initialRaw.sigPrice).toBeUndefined();
+
+    const firstFold = foldIngestEventsIntoState(state, [initialRaw]);
+    expect(firstFold.applied).toHaveLength(1);
+    // 77,700원 자체가 퐁당퐁당 시그 단가로 잘못 들어가지 않아야 함
+    expect(firstFold.state.donors[0]?.sigPrice).toBeUndefined();
+    expect(collectDay777SigContributionByMember(firstFold.state).get("m_ina") ?? 0).toBe(0);
+
+    // 2) 동일 ID로 실제 당첨 시그(춤시그 50,000원)가 보완 재수신됨
+    const updatedRaw = sanitizeDonationEventFromIngestBody({
+      externalId: "rand_77700_delayed",
+      donorName: "팬C",
+      playerName: "이나",
+      amount: 77_700,
+      provider: "toonation",
+      target: "toon",
+      sigName: "777랜덤",
+      actualSigName: "춤시그",
+      sigPrice: 50_000,
+      isRandomSig: true,
+      at: "2026-12-01 18:00:00",
+    })!;
+
+    const secondFold = foldIngestEventsIntoState(firstFold.state, [updatedRaw]);
+    // 후원 행은 중복 추가되지 않고(현금 77,700원 유지), sigPrice만 50,000으로 보완됨
+    expect(secondFold.state.donors).toHaveLength(1);
+    expect(secondFold.state.donors[0]).toMatchObject({
+      amount: 77_700,
+      sigPrice: 50_000,
+      isRandomSig: true,
+      matchedSigName: "랜덤시그",
+      actualSigName: "춤시그",
+    });
+    expect(collectDay777SigContributionByMember(secondFold.state).get("m_ina")).toBe(50_000);
+    expect(collectPongdangPopupAutoContributionByMember(secondFold.state).get("m_ina")).toBe(50_000);
+  });
+
+  it("6. Toona randomSignatureTiers(777랜덤 77,700원)를 시그 인벤토리로 추출한다", () => {
+    const rows = extractRandomTierSignatureRows({
+      randomSignatureEnabled: true,
+      randomSignatureTiers: [{ id: "tier-1", name: "777랜덤", amount: 77_700 }],
+    });
+    const imported = mapToonaSignaturesToSigItems(rows, "https://sig.heyob.co.kr");
+    expect(imported).toHaveLength(1);
+    expect(imported[0]).toMatchObject({
+      name: "랜덤시그",
+      price: 77_700,
+      isRandomSig: true,
+    });
   });
 });

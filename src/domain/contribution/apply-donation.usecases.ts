@@ -179,9 +179,7 @@ export function applyDonationToAppState(
   const fallbackAmountSigPrice =
     hasExplicitZeroSigPrice ||
     !matchedSigName ||
-    (isRandom &&
-      isDay777ShotAmount(processedEvent.amount) &&
-      Math.round(Number(processedEvent.amount) || 0) >= 777_000)
+    (isRandom && isDay777ShotAmount(processedEvent.amount))
       ? 0
       : Math.max(0, Math.floor(Number(processedEvent.amount) || 0));
   const sigPrice =

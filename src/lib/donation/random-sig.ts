@@ -26,17 +26,21 @@ const RANDOM_SIG_TYPE_VALUES = new Set([
   "랜덤",
   "랜덤시그",
   "랜덤 시그",
+  "777랜덤",
+  "777 랜덤",
 ]);
 
 function isTruthyFlag(val: unknown): boolean {
   return val === true || val === 1 || val === "1" || val === "true";
 }
 
-/** 텍스트에 '랜덤시그' / '랜덤 시그' 키워드가 포함되었는지 확인 */
+const RANDOM_SIG_KEYWORD_RE = /(?:랜덤\s*시그|777\s*랜덤|랜덤\s*777)/i;
+
+/** 텍스트에 '랜덤시그' / '랜덤 시그' / '777랜덤' 키워드가 포함되었는지 확인 */
 export function hasRandomSigKeyword(text: unknown): boolean {
   const s = String(text ?? "").trim();
   if (!s) return false;
-  return /랜덤\s*시그/i.test(s);
+  return RANDOM_SIG_KEYWORD_RE.test(s);
 }
 
 /** 외부 페이로드(Toona Hub, Toonation 등)의 랜덤시그 명시 플래그 여부 */
@@ -46,11 +50,16 @@ export function isRandomSigPayloadFlag(raw: unknown): boolean {
   if (
     isTruthyFlag(o.isRandomSig) ||
     isTruthyFlag(o.is_random_sig) ||
+    isTruthyFlag(o.isRandomSignature) ||
+    isTruthyFlag(o.is_random_signature) ||
     isTruthyFlag(o.randomSig) ||
     isTruthyFlag(o.random_sig) ||
     isTruthyFlag(o.isRandom) ||
     isTruthyFlag(o.is_random)
   ) {
+    return true;
+  }
+  if (hasRandomSigKeyword(o.randomSignatureName) || hasRandomSigKeyword(o.random_signature_name)) {
     return true;
   }
   for (const key of ["sigType", "sig_type", "signatureType", "signature_type", "donationType", "donation_type", "sigCategory", "category"]) {
@@ -63,7 +72,7 @@ export function isRandomSigPayloadFlag(raw: unknown): boolean {
   return false;
 }
 
-/** '랜덤시그 (슈피 그럼요)' / '랜덤시그 - 슈피 그럼요' 등에서 실제 당첨 시그명을 추출 */
+/** '랜덤시그 (슈피 그럼요)' / '777랜덤 (춤시그)' / '랜덤시그 - 슈피 그럼요' 등에서 실제 당첨 시그명을 추출 */
 export function extractDrawnSigNameFromRandomSig(options: {
   rawSigName?: unknown;
   explicitDrawnName?: unknown;
@@ -79,12 +88,12 @@ export function extractDrawnSigNameFromRandomSig(options: {
     if (!hasRandomSigKeyword(rawSig)) {
       return rawSig;
     }
-    const parenMatch = rawSig.match(/랜덤\s*시그\s*\(([^)]+)\)/i);
+    const parenMatch = rawSig.match(/(?:랜덤\s*시그|777\s*랜덤|랜덤\s*777)\s*\(([^)]+)\)/i);
     if (parenMatch?.[1]) {
       const inner = parenMatch[1].trim();
       if (inner && !hasRandomSigKeyword(inner)) return inner;
     }
-    const colonOrDashMatch = rawSig.match(/랜덤\s*시그\s*[:：\-·/]\s*(.+)$/i);
+    const colonOrDashMatch = rawSig.match(/(?:랜덤\s*시그|777\s*랜덤|랜덤\s*777)\s*[:：\-·/]\s*(.+)$/i);
     if (colonOrDashMatch?.[1]) {
       const inner = colonOrDashMatch[1].trim();
       if (inner && !hasRandomSigKeyword(inner)) return inner;
@@ -93,7 +102,7 @@ export function extractDrawnSigNameFromRandomSig(options: {
 
   const msg = String(options.message ?? "").trim();
   if (msg) {
-    const msgParen = msg.match(/랜덤\s*시그\s*\(([^)]+)\)/i);
+    const msgParen = msg.match(/(?:랜덤\s*시그|777\s*랜덤|랜덤\s*777)\s*\(([^)]+)\)/i);
     if (msgParen?.[1]) {
       const inner = msgParen[1].trim();
       if (inner && !hasRandomSigKeyword(inner)) return inner;

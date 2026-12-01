@@ -7,8 +7,9 @@ import {
   normalizeDonationEventId,
 } from "@/domain/dedupe/donation-dedupe.rules";
 import { donationHubIdentity } from "@/domain/dedupe/donation-hub-identity";
+import { RANDOM_SIG_DISPLAY_NAME, resolveSigPriceFromInventory } from "@/lib/donation/random-sig";
 import type { DonationEvent, DonorAlias } from "@/lib/donation/types";
-import type { AppState } from "@/types";
+import type { AppState, Donor } from "@/types";
 
 const RESET_DISCARD_BUFFER_MS = 500;
 
@@ -73,6 +74,99 @@ export type FoldIngestResult = {
 };
 
 /** 정산표(AppState.donors)에 올리기 전: 리셋 폐기 → 중복 제거 → 순차 반영. 저장은 호출측에서 1회. */
+/** 기존 동일 ID 후원 행에 누락되어 있던 랜덤시그/당첨 시그 단가 메타 보완 */
+function mergeSigMetadataOnDuplicateDonor(
+  state: AppState,
+  event: DonationEvent
+): { state: AppState; enriched: boolean } {
+  const donors = state.donors || [];
+  if (donors.length === 0) return { state, enriched: false };
+  const evAny = event as DonationEvent & {
+    sigPrice?: number;
+    isSigCredit?: boolean;
+    isRandomSig?: boolean;
+    actualSigName?: string;
+    matchedSigName?: string;
+  };
+  const invPrice = evAny.actualSigName
+    ? resolveSigPriceFromInventory(evAny.actualSigName, state.sigInventory)
+    : 0;
+  const incomingSigPrice = Math.max(
+    0,
+    Math.floor(Number(evAny.sigPrice) || 0) || invPrice
+  );
+  const hasNewSigMeta =
+    incomingSigPrice > 0 ||
+    Boolean(evAny.isRandomSig) ||
+    Boolean(evAny.actualSigName) ||
+    Boolean(evAny.matchedSigName);
+  if (!hasNewSigMeta) return { state, enriched: false };
+
+  const eventId = String(event.id || "").trim();
+  const core = canonicalDonorUid(eventId);
+  const ext = String(event.externalId || "").trim().toLowerCase();
+  const eventHasStrongId = Boolean(eventId) && !isWeakToonationDonorId(eventId);
+
+  let enriched = false;
+  const nextDonors: Donor[] = donors.map((donor) => {
+    const id = String(donor.id || "").trim();
+    const donorCore = canonicalDonorUid(id);
+    const donorExt = String(donor.externalId || "").trim().toLowerCase();
+    const donorHasStrongId = Boolean(id) && !isWeakToonationDonorId(id);
+    const matches =
+      (core && donorCore && core === donorCore) ||
+      (!(eventHasStrongId && donorHasStrongId) &&
+        Boolean(
+          (ext && donorExt && ext === donorExt) ||
+            (ext && donorCore === ext) ||
+            (core && donorExt === core)
+        ));
+    if (!matches) return donor;
+
+    const existingSigPrice = Math.max(0, Math.floor(Number(donor.sigPrice) || 0));
+    const shouldUpdatePrice = incomingSigPrice > 0 && existingSigPrice === 0;
+    const shouldMarkRandom = Boolean(evAny.isRandomSig && !donor.isRandomSig);
+    const shouldSetActual = Boolean(evAny.actualSigName && !donor.actualSigName);
+    const shouldNormalizeMatched =
+      Boolean(evAny.isRandomSig) && donor.matchedSigName !== RANDOM_SIG_DISPLAY_NAME;
+    const shouldSetMatched = Boolean(evAny.matchedSigName && !donor.matchedSigName);
+
+    if (
+      !shouldUpdatePrice &&
+      !shouldMarkRandom &&
+      !shouldSetActual &&
+      !shouldNormalizeMatched &&
+      !shouldSetMatched
+    ) {
+      return donor;
+    }
+
+    enriched = true;
+    const updated: Donor = { ...donor };
+    if (shouldUpdatePrice) {
+      updated.sigPrice = incomingSigPrice;
+      updated.isSigCredit = true;
+    } else if (evAny.isSigCredit && !updated.isSigCredit && existingSigPrice > 0) {
+      updated.isSigCredit = true;
+    }
+    if (shouldMarkRandom) updated.isRandomSig = true;
+    if (shouldSetActual && evAny.actualSigName) updated.actualSigName = evAny.actualSigName;
+    if (evAny.isRandomSig) updated.matchedSigName = RANDOM_SIG_DISPLAY_NAME;
+    else if (shouldSetMatched && evAny.matchedSigName) updated.matchedSigName = evAny.matchedSigName;
+    return updated;
+  });
+
+  if (!enriched) return { state, enriched: false };
+  return {
+    state: {
+      ...state,
+      donors: nextDonors,
+      updatedAt: Date.now(),
+    },
+    enriched: true,
+  };
+}
+
 export function foldIngestEventsIntoState(
   currentState: AppState,
   events: DonationEvent[],
@@ -94,6 +188,8 @@ export function foldIngestEventsIntoState(
       continue;
     }
     if (isDuplicateDonationEvent(state, event)) {
+      const mergedSig = mergeSigMetadataOnDuplicateDonor(state, event);
+      state = mergedSig.state;
       duplicates += 1;
       continue;
     }

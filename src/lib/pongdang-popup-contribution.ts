@@ -89,9 +89,14 @@ export function collectPongdangPopupAutoContributionByMember(
     const amount = parseOverlayContributionNumber(donor.amount);
     const isCredit = Boolean(donor.isSigCredit || donor.isZubzubBonus);
     const hasSigInMessage = typeof donor.message === "string" && (donor.message.includes("시그") || donor.message.includes("777"));
+    const isRandomOr777Shot = Boolean((donor as { isRandomSig?: boolean }).isRandomSig || isDay777ShotAmount(amount));
     let value = 0;
     if (sigPrice !== 0) value = Math.floor(Math.abs(sigPrice));
-    else if (isCredit && contributionPoints !== 0) {
+    else if (
+      isCredit &&
+      contributionPoints !== 0 &&
+      (!isRandomOr777Shot || Math.abs(contributionPoints) !== Math.abs(amount))
+    ) {
       value = Math.floor(Math.abs(contributionPoints));
     } else if (
       contributionPoints !== 0 &&
@@ -99,7 +104,7 @@ export function collectPongdangPopupAutoContributionByMember(
       Math.abs(contributionPoints) !== Math.abs(amount)
     ) {
       value = Math.floor(Math.abs(contributionPoints));
-    } else if (contributionPoints !== 0 && hasSigInMessage) {
+    } else if (contributionPoints !== 0 && hasSigInMessage && !isRandomOr777Shot) {
       value = Math.floor(Math.abs(contributionPoints));
     }
 

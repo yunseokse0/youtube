@@ -1,4 +1,5 @@
 import {
+  extractRandomTierSignatureRows,
   fetchToonaDefaultAlertImageUrl,
   mapToonaSignaturesToSigItems,
   normalizeToonaApiBaseUrl,
@@ -244,6 +245,8 @@ export async function fetchToonaSignaturesViaHubSession(
       activePresetId?: string | null;
       activePresetName?: string | null;
       activePresetEnabledSignatureIds?: string[] | null;
+      randomSignatureEnabled?: boolean;
+      randomSignatureTiers?: Array<{ id?: string; name?: string; amount?: number }>;
       error?: string;
     };
     if (!sigRes.ok) {
@@ -336,7 +339,7 @@ export async function fetchToonaSignaturesViaHubSession(
     }
 
     const items = mapToonaSignaturesToSigItems(
-      finalTargetSignatures,
+      [...finalTargetSignatures, ...extractRandomTierSignatureRows(sigJson)],
       baseUrl,
       defaultAlertImageUrl
     );
