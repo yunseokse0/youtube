@@ -170,6 +170,7 @@ export function mergePartialState(
     clearSigSoldOutStamp?: boolean;
     clearSigInventory?: boolean;
     membersAuthoritative?: boolean;
+    overlayPresetsAuthoritative?: boolean;
   },
   userId: string
 ): AppState {
@@ -469,17 +470,26 @@ export function mergePartialState(
     next.overlayPresets = base.overlayPresets;
   } else if (isDonationInitGoalResetPatch(patch)) {
     next.overlayPresets = patch.overlayPresets as AppState["overlayPresets"];
-  } else if (
-    isDefaultLikeOverlayPresets(patch.overlayPresets) &&
-    !isDefaultLikeOverlayPresets(base.overlayPresets)
-  ) {
-    next.overlayPresets = base.overlayPresets;
-    logger.warn("overlayPresets default wipe blocked", { userId });
   } else {
-    next.overlayPresets = mergeOverlayPresetsPreservingEscalatedGoals(
-      base.overlayPresets,
-      patch.overlayPresets
-    ) as AppState["overlayPresets"];
+    const overlayPresetsAuthoritative = patch.overlayPresetsAuthoritative === true;
+    if (
+      !overlayPresetsAuthoritative &&
+      isDefaultLikeOverlayPresets(patch.overlayPresets) &&
+      !isDefaultLikeOverlayPresets(base.overlayPresets)
+    ) {
+      next.overlayPresets = base.overlayPresets;
+      logger.warn("overlayPresets default wipe blocked", { userId });
+    } else {
+      next.overlayPresets = mergeOverlayPresetsPreservingEscalatedGoals(
+        base.overlayPresets,
+        patch.overlayPresets,
+        {
+          preserveMissingBase:
+            !overlayPresetsAuthoritative &&
+            !isDefaultLikeOverlayPresets(base.overlayPresets),
+        }
+      ) as AppState["overlayPresets"];
+    }
   }
   if ("overlaySettings" in patch && patch.overlaySettings != null && typeof patch.overlaySettings === "object") {
     const baseOs =

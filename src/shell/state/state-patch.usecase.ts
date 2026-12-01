@@ -232,6 +232,7 @@ export async function POST(req: Request) {
       donorsReplace?: boolean;
       settlementReset?: boolean;
       membersAuthoritative?: boolean;
+      overlayPresetsAuthoritative?: boolean;
       clearSigInventory?: boolean;
       clearSigSoldOutStamp?: boolean;
       userConfirmed?: boolean;
@@ -305,6 +306,7 @@ export async function POST(req: Request) {
       );
     }
     const membersAuthoritative = body.membersAuthoritative === true;
+    const overlayPresetsAuthoritative = body.overlayPresetsAuthoritative === true;
     const clearSigInventory = body.clearSigInventory === true;
     logger.info("FIX18-PANIC15-READ", { uid: userId, kv: isPersistentKvConfigured() ? 1 : 0 });
     const kvOk = isPersistentKvConfigured();
@@ -569,6 +571,7 @@ export async function POST(req: Request) {
       donorsReplace?: boolean;
       settlementReset?: boolean;
       membersAuthoritative?: boolean;
+      overlayPresetsAuthoritative?: boolean;
       clearSigInventory?: boolean;
       clearSigSoldOutStamp?: boolean;
     } =
@@ -610,6 +613,7 @@ export async function POST(req: Request) {
       {
         ...bodyForMerge,
         ...(membersAuthoritative ? { membersAuthoritative: true as const } : {}),
+        ...(overlayPresetsAuthoritative ? { overlayPresetsAuthoritative: true as const } : {}),
         ...(settlementReset ? { settlementReset: true as const } : {}),
         ...(clearSigInventory ? { clearSigInventory: true as const } : {}),
       },

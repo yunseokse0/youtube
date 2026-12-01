@@ -28,6 +28,7 @@ export type BrowserPersistOptionsInput = {
   clearSigInventory?: boolean;
   highSocietySettingsOnly?: boolean;
   territoryLogsAuthoritative?: boolean;
+  overlayPresetsAuthoritative?: boolean;
 };
 
 /**

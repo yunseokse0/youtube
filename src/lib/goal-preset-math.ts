@@ -235,7 +235,8 @@ export function isDonationInitGoalResetPatch(patch: {
  */
 export function mergeOverlayPresetsPreservingEscalatedGoals(
   basePresets: unknown[] | undefined,
-  patchPresets: unknown[] | undefined
+  patchPresets: unknown[] | undefined,
+  opts?: { preserveMissingBase?: boolean }
 ): unknown[] {
   if (!Array.isArray(patchPresets)) return Array.isArray(basePresets) ? basePresets : [];
   const baseById = new Map<string, Record<string, unknown>>();
@@ -245,13 +246,15 @@ export function mergeOverlayPresetsPreservingEscalatedGoals(
     const id = String(p.id || "").trim();
     if (id) baseById.set(id, p);
   }
+  const patchIds = new Set<string>();
   const baselineStr = String(DEFAULT_DONATION_GOAL);
   const stepStr = String(GOAL_AUTO_INCREASE_STEP);
-  return patchPresets.map((raw) => {
+  const merged = patchPresets.map((raw) => {
     if (!raw || typeof raw !== "object") return raw;
     const p = { ...(raw as Record<string, unknown>) };
-    if (!presetShowsDonationGoal(p)) return p;
     const id = String(p.id || "").trim();
+    if (id) patchIds.add(id);
+    if (!presetShowsDonationGoal(p)) return p;
     const prev = id ? baseById.get(id) : undefined;
     const { baseline: patchBaseline, step: patchStep } = resolvePresetDonationGoalSettings(p);
     const prevSettings = prev ? resolvePresetDonationGoalSettings(prev) : { baseline: DEFAULT_DONATION_GOAL, step: GOAL_AUTO_INCREASE_STEP };
@@ -276,4 +279,14 @@ export function mergeOverlayPresetsPreservingEscalatedGoals(
     }
     return p;
   });
+  if (opts?.preserveMissingBase && Array.isArray(basePresets)) {
+    for (const raw of basePresets) {
+      if (!raw || typeof raw !== "object") continue;
+      const id = String((raw as Record<string, unknown>).id || "").trim();
+      if (id && !patchIds.has(id)) {
+        merged.push(raw);
+      }
+    }
+  }
+  return merged;
 }

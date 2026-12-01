@@ -75,7 +75,10 @@ import {
   normalizeSigImageUrlStored,
   normalizeSigInventory,
 } from "@/lib/constants";
-import { normalizeOverlayPresetDonationGoals } from "@/lib/goal-preset-math";
+import {
+  mergeOverlayPresetsPreservingEscalatedGoals,
+  normalizeOverlayPresetDonationGoals,
+} from "@/lib/goal-preset-math";
 import {
   isDonorRankingsPickPartial,
   isOverlayPickPartial,
@@ -2586,6 +2589,8 @@ export type SaveStateAsyncOptions = {
    * (메인 관리자 leftover 저장이 옛 3건으로 덮지 않게, 팝업 추가·삭제·초기화만 켠다)
    */
   territoryLogsAuthoritative?: boolean;
+  /** 오버레이 프리셋 명시 추가·삭제 — 서버의 누락 프리셋 자동 보존을 우회해 삭제 반영 */
+  overlayPresetsAuthoritative?: boolean;
 };
 
 export type SaveStateAsyncResult = {
@@ -2791,14 +2796,39 @@ export function mergeServerSaveApiBodies(prevJson: string, nextJson: string): st
     ) {
       merged.donorRankingsFullTheme = prevFullTheme;
     }
-    if (
-      Array.isArray(prev.overlayPresets) &&
-      prev.overlayPresets.length > 0 &&
-      Array.isArray(next.overlayPresets) &&
-      isDefaultLikeOverlayPresets(next.overlayPresets) &&
-      !isDefaultLikeOverlayPresets(prev.overlayPresets)
-    ) {
-      merged.overlayPresets = prev.overlayPresets;
+    {
+      const prevPresets = Array.isArray(prev.overlayPresets) ? prev.overlayPresets : null;
+      const nextPresets = Array.isArray(next.overlayPresets) ? next.overlayPresets : null;
+      const prevPresetsAuth = prev.overlayPresetsAuthoritative === true;
+      const nextPresetsAuth = next.overlayPresetsAuthoritative === true;
+      if (nextPresetsAuth && nextPresets) {
+        merged.overlayPresets = nextPresets;
+        merged.overlayPresetsAuthoritative = true;
+      } else if (prevPresets && prevPresets.length > 0 && nextPresets) {
+        if (
+          isDefaultLikeOverlayPresets(nextPresets) &&
+          !isDefaultLikeOverlayPresets(prevPresets)
+        ) {
+          merged.overlayPresets = prevPresets;
+          if (prevPresetsAuth) merged.overlayPresetsAuthoritative = true;
+        } else if (prevPresetsAuth && nextPresets.length <= prevPresets.length) {
+          merged.overlayPresets = mergeOverlayPresetsPreservingEscalatedGoals(
+            prevPresets,
+            nextPresets,
+            { preserveMissingBase: !isDefaultLikeOverlayPresets(prevPresets) }
+          );
+          merged.overlayPresetsAuthoritative = true;
+        } else if (!isDefaultLikeOverlayPresets(prevPresets)) {
+          merged.overlayPresets = mergeOverlayPresetsPreservingEscalatedGoals(
+            prevPresets,
+            nextPresets,
+            { preserveMissingBase: true }
+          );
+        }
+      } else if (prevPresets && !nextPresets) {
+        merged.overlayPresets = prevPresets;
+        if (prevPresetsAuth) merged.overlayPresetsAuthoritative = true;
+      }
     }
     const prevTimerStyles = prev.timerDisplayStyles as AppState["timerDisplayStyles"] | undefined;
     const nextTimerStyles = next.timerDisplayStyles as AppState["timerDisplayStyles"] | undefined;
@@ -3202,6 +3232,7 @@ export function appStatePayloadForApi(
     ...(options?.donorsAuthoritative ? { donorsAuthoritative: true as const } : {}),
     ...(options?.donorsReplace ? { donorsReplace: true as const } : {}),
     ...(options?.membersAuthoritative ? { membersAuthoritative: true as const } : {}),
+    ...(options?.overlayPresetsAuthoritative ? { overlayPresetsAuthoritative: true as const } : {}),
   };
   let payload = omitPlaceholderMembersFromApiPayload({ ...base, ...flags });
   /** 상류사회 설정-only — 후원·멤버 금액 필드를 API 에 실지 않음 (OFF·일시정지 회귀 방지) */
@@ -3798,6 +3829,8 @@ export type SaveOverlayPresetsPatchOptions = {
   overlaySettingsPatch?: Record<string, unknown>;
   /** React 등 최신 상태 — LS보다 실멤버면 우선 */
   foundation?: AppState | null;
+  /** 프리셋 명시 삭제 시 true — 서버가 삭제된 프리셋을 되살리지 않게 */
+  overlayPresetsAuthoritative?: boolean;
 };
 
 /**
@@ -3810,7 +3843,11 @@ export async function saveOverlayPresetsPatchAsync(
 ): Promise<SaveStateAsyncResult> {
   if (typeof window === "undefined") return { ok: false };
   const opts: SaveOverlayPresetsPatchOptions =
-    options && typeof options === "object" && ("foundation" in options || "overlaySettingsPatch" in options)
+    options &&
+    typeof options === "object" &&
+    ("foundation" in options ||
+      "overlaySettingsPatch" in options ||
+      "overlayPresetsAuthoritative" in options)
       ? (options as SaveOverlayPresetsPatchOptions)
       : { overlaySettingsPatch: options as Record<string, unknown> | undefined };
   const now = Date.now();
@@ -3896,6 +3933,7 @@ export async function saveOverlayPresetsPatchAsync(
   const patch = {
     updatedAt: now,
     overlayPresets: normalizeOverlayPresetsMedia(mergedLocal.overlayPresets),
+    ...(opts.overlayPresetsAuthoritative ? { overlayPresetsAuthoritative: true as const } : {}),
     overlaySettings: overlaySettingsPatchWithoutObsText(mergedLocal.overlaySettings),
     ...(hasCustomTimerDisplayStyles(mergedLocal.timerDisplayStyles)
       ? { timerDisplayStyles: mergedLocal.timerDisplayStyles }
@@ -5231,6 +5269,7 @@ export function buildUiStateFromServerDonorPull(
         members
       ),
       donors: surviving,
+      overlayPresets: pickOverlayPresetsPreferCustom(remote.overlayPresets, local.overlayPresets),
       settlementResetAt: Math.max(localReset, remoteReset) || local.settlementResetAt,
       intentionalDonationClearAt:
         surviving.length === 0
@@ -5276,6 +5315,7 @@ export function buildUiStateFromServerDonorPull(
       members
     ),
     donors,
+    overlayPresets: pickOverlayPresetsPreferCustom(remote.overlayPresets, local.overlayPresets),
     settlementResetAt: resetAt || local.settlementResetAt || remote.settlementResetAt,
     updatedAt: Math.max(Number(remote.updatedAt || 0), Date.now()),
     donorRankingsUpdatedAt: Math.max(

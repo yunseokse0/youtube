@@ -4,8 +4,10 @@ vi.mock("server-only", () => ({}));
 
 import {
   appStatePayloadForApi,
+  buildUiStateFromServerDonorPull,
   defaultState,
   isDefaultLikeOverlayPresets,
+  mergeServerSaveApiBodies,
 } from "@/lib/state";
 import { mergePartialState } from "@/shell/state/state-save-shared";
 import { mergeDonationApplyBase } from "@/domain/merge/apply-6branches.all";
@@ -199,6 +201,79 @@ describe("excel table settings persistence & reset prevention", () => {
       expect(merged?.showRoleColumn).toBe(false);
       expect(merged?.donationTableOptions?.showAccountColumn).toBe(false);
       expect(merged?.donationTableOptions?.showToonColumn).toBe(false);
+    });
+  });
+
+  describe("overlayPresets shrink / stale tab protection", () => {
+    it("mergePartialState preserves existing custom Excel presets missing from a stale non-authoritative patch", () => {
+      const base: AppState = {
+        ...defaultState(),
+        overlayPresets: [
+          { id: "ov_main", name: "전체 총괄", theme: "excelLive", scale: "1.1" } as any,
+          { id: "ov_pong", name: "퐁당퐁당 엑셀", theme: "excelPongdang", day777Calc: true } as any,
+        ],
+      };
+      const stalePatch = {
+        overlayPresets: [
+          { id: "ov_main", name: "전체 총괄", theme: "excelLive", scale: "1.2" } as any,
+        ],
+      };
+      const merged = mergePartialState(base, stalePatch, "zakiexcel");
+      expect(merged.overlayPresets).toHaveLength(2);
+      const ids = (merged.overlayPresets as Array<{ id: string }>).map((p) => p.id);
+      expect(ids).toEqual(["ov_main", "ov_pong"]);
+      expect((merged.overlayPresets?.[0] as { scale?: string })?.scale).toBe("1.2");
+    });
+
+    it("mergePartialState allows deleting presets when overlayPresetsAuthoritative is true", () => {
+      const base: AppState = {
+        ...defaultState(),
+        overlayPresets: [
+          { id: "ov_main", name: "전체 총괄", theme: "excelLive" } as any,
+          { id: "ov_pong", name: "퐁당퐁당 엑셀", theme: "excelPongdang" } as any,
+        ],
+      };
+      const deletePatch = {
+        overlayPresets: [{ id: "ov_main", name: "전체 총괄", theme: "excelLive" } as any],
+        overlayPresetsAuthoritative: true,
+      };
+      const merged = mergePartialState(base, deletePatch, "zakiexcel");
+      expect(merged.overlayPresets).toHaveLength(1);
+      expect((merged.overlayPresets?.[0] as { id?: string })?.id).toBe("ov_main");
+    });
+
+    it("mergeServerSaveApiBodies preserves queued custom presets when a follow-up patch omits one", () => {
+      const prevJson = JSON.stringify({
+        overlayPresets: [
+          { id: "ov_main", name: "전체 총괄", theme: "excelLive" },
+          { id: "ov_pong", name: "퐁당퐁당 엑셀", theme: "excelPongdang" },
+        ],
+      });
+      const nextJson = JSON.stringify({
+        overlayPresets: [{ id: "ov_main", name: "전체 총괄", theme: "excelLive", scale: "1.1" }],
+      });
+      const merged = JSON.parse(mergeServerSaveApiBodies(prevJson, nextJson)) as {
+        overlayPresets: Array<{ id: string }>;
+      };
+      expect(merged.overlayPresets.map((p) => p.id)).toEqual(["ov_main", "ov_pong"]);
+    });
+
+    it("buildUiStateFromServerDonorPull keeps custom local overlayPresets when remote presets are empty", () => {
+      const local: AppState = {
+        ...defaultState(),
+        overlayPresets: [
+          { id: "ov_main", name: "전체 총괄", theme: "excelLive" } as any,
+          { id: "ov_pong", name: "퐁당퐁당 엑셀", theme: "excelPongdang" } as any,
+        ],
+      };
+      const remote: AppState = {
+        ...defaultState(),
+        donors: [{ id: "d1", name: "후원자", memberId: "m1", amount: 50000, target: "account", at: Date.now() }],
+        overlayPresets: [],
+        updatedAt: Date.now(),
+      };
+      const pulled = buildUiStateFromServerDonorPull(local, remote);
+      expect(pulled?.overlayPresets).toHaveLength(2);
     });
   });
 });

@@ -4301,9 +4301,11 @@ function AdminPageInner() {
       merged = { ...merged, overlayPresets: local.overlayPresets };
       didPreserve = true;
     }
-    /** 엑셀표 프리셋: 저장 직후 GET/SSE가 구 색·글꼴로 덮지 않게 로컬 우선 병합 */
+    /** 엑셀표 프리셋: 저장 직후 GET/SSE 또는 로컬이 더 최신일 때 구/축소 원격이 기존 프리셋을 지우지 않게 병합 */
     if (
-      (pendingUnsyncedRef.current || Date.now() - lastLocalPersistAtRef.current < 8000) &&
+      (pendingUnsyncedRef.current ||
+        Date.now() - lastLocalPersistAtRef.current < 15_000 ||
+        localAt >= incomingAt) &&
       Array.isArray(local.overlayPresets) &&
       local.overlayPresets.length > 0 &&
       Array.isArray(merged.overlayPresets) &&
@@ -4674,6 +4676,9 @@ function AdminPageInner() {
                   if (!next) return;
                   setState(next);
                   stateRef.current = next;
+                  if (Array.isArray(next.overlayPresets) && next.overlayPresets.length > 0) {
+                    setPresets(next.overlayPresets as OverlayPreset[]);
+                  }
                   applySyncStatusAfterStateFetch(next, fullMeta);
                 }
               );
@@ -4912,6 +4917,13 @@ function AdminPageInner() {
       if (!next || normalizeDonorsArray(next.donors).length === 0) return false;
       setState(next);
       stateRef.current = next;
+      if (Array.isArray(next.overlayPresets) && next.overlayPresets.length > 0) {
+        setPresets(next.overlayPresets as OverlayPreset[]);
+        try {
+          window.localStorage.setItem(presetStorageKey, JSON.stringify(next.overlayPresets));
+          notifyOverlayPresetsLocalUpdated();
+        } catch {}
+      }
       stateUpdatedAtRef.current = next.updatedAt || 0;
       lastAppliedRemoteUpdatedAtRef.current = next.updatedAt || 0;
       pendingUnsyncedRef.current = false;
@@ -5335,13 +5347,7 @@ function AdminPageInner() {
             contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, next.contributionLogs, Number(next.settlementResetAt || 0)),
           };
         }
-        const fingerprintNext = (() => {
-          const d = normalizeDonorsArray(next.donors).length;
-          const t = totalCombined(next);
-          const m = (next.members || []).filter(x => x && (x.account || x.toon)).length;
-          const mt = (next.members || []).reduce((s,x)=>s+Math.max(0,Number(x.account||0))+Math.max(0,Number(x.toon||0)),0);
-          return `${d}|${t}|${m}|${mt}`;
-        })();
+        const fingerprintNext = adminSyncFingerprint(next);
         stateRef.current = next;
         stateUpdatedAtRef.current = remoteUpdatedAt;
         lastAppliedRemoteUpdatedAtRef.current = remoteUpdatedAt;
@@ -5350,6 +5356,13 @@ function AdminPageInner() {
         if (lastPaintedFingerprintRef.current !== fingerprintNext) {
           lastPaintedFingerprintRef.current = fingerprintNext;
           setState(next);
+        }
+        if (Array.isArray(next.overlayPresets)) {
+          setPresets(next.overlayPresets as OverlayPreset[]);
+          try {
+            window.localStorage.setItem(presetStorageKey, JSON.stringify(next.overlayPresets));
+            notifyOverlayPresetsLocalUpdated();
+          } catch {}
         }
         if (next.settlementUiOptions) {
           syncSettlementUiFormFromOptions(next.settlementUiOptions);
@@ -5396,13 +5409,7 @@ function AdminPageInner() {
               contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, next.contributionLogs, Number(next.settlementResetAt || 0)),
             };
           }
-          const fingerprintNext = (() => {
-            const d = normalizeDonorsArray(next.donors).length;
-            const t = totalCombined(next);
-            const m = (next.members || []).filter(x => x && (x.account || x.toon)).length;
-            const mt = (next.members || []).reduce((s,x)=>s+Math.max(0,Number(x.account||0))+Math.max(0,Number(x.toon||0)),0);
-            return `${d}|${t}|${m}|${mt}`;
-          })();
+          const fingerprintNext = adminSyncFingerprint(next);
           stateRef.current = next;
           stateUpdatedAtRef.current = Math.max(stateUpdatedAtRef.current, next.updatedAt || 0);
           lastAppliedRemoteUpdatedAtRef.current = next.updatedAt || 0;
@@ -5411,6 +5418,13 @@ function AdminPageInner() {
           if (lastPaintedFingerprintRef.current !== fingerprintNext) {
             lastPaintedFingerprintRef.current = fingerprintNext;
             setState(next);
+          }
+          if (Array.isArray(next.overlayPresets)) {
+            setPresets(next.overlayPresets as OverlayPreset[]);
+            try {
+              window.localStorage.setItem(presetStorageKey, JSON.stringify(next.overlayPresets));
+              notifyOverlayPresetsLocalUpdated();
+            } catch {}
           }
           if (next.settlementUiOptions) {
             syncSettlementUiFormFromOptions(next.settlementUiOptions);
@@ -5907,7 +5921,12 @@ function AdminPageInner() {
     });
 
   const persistOverlayPresetsOnly = useCallback(
-    (nextPresets: OverlayPreset[], foundation: AppState, settingsPatch?: Record<string, unknown>) => {
+    (
+      nextPresets: OverlayPreset[],
+      foundation: AppState,
+      settingsPatch?: Record<string, unknown>,
+      opts?: { authoritative?: boolean }
+    ) => {
       const now = Date.now();
       lastLocalPersistAtRef.current = now;
       stateUpdatedAtRef.current = Math.max(stateUpdatedAtRef.current, foundation.updatedAt || now, now);
@@ -5915,6 +5934,7 @@ function AdminPageInner() {
       saveOverlayPresetsPatchAsync(nextPresets, user?.id, {
         foundation,
         overlaySettingsPatch: settingsPatch,
+        ...(opts?.authoritative ? { overlayPresetsAuthoritative: true } : {}),
       }).then((r) => {
         if (r.ok) {
           if (typeof r.serverUpdatedAt === "number" && Number.isFinite(r.serverUpdatedAt)) {
@@ -5957,8 +5977,12 @@ function AdminPageInner() {
           next.updatedAt || now,
           now
         );
+        const currentPresets =
+          Array.isArray(prev.overlayPresets) && prev.overlayPresets.length > 0
+            ? (prev.overlayPresets as OverlayPreset[])
+            : presets;
         pendingUnsyncedRef.current = true;
-        saveOverlayPresetsPatchAsync(presets, user.id, {
+        saveOverlayPresetsPatchAsync(currentPresets, user.id, {
           foundation: next,
           overlaySettingsPatch: { amountUnit: unit },
         }).then((r) => {
@@ -6117,24 +6141,35 @@ function AdminPageInner() {
     maybePromptThemeRestore(stateRef.current);
   }, [user, syncStatus, maybePromptThemeRestore]);
 
-  const savePresets = (next: OverlayPreset[]) => {
+  const getLatestOverlayPresets = (): OverlayPreset[] =>
+    Array.isArray(stateRef.current?.overlayPresets) && stateRef.current.overlayPresets.length > 0
+      ? (stateRef.current.overlayPresets as OverlayPreset[])
+      : presets;
+
+  const savePresets = (next: OverlayPreset[], opts?: { authoritative?: boolean }) => {
     const normalized = normalizeOverlayPresetLabels(next);
     setPresets(normalized);
     try {
       window.localStorage.setItem(presetStorageKey, JSON.stringify(normalized));
       notifyOverlayPresetsLocalUpdated();
     } catch {}
+    const nextFoundation: AppState = {
+      ...stateRef.current,
+      overlayPresets: normalized,
+      updatedAt: Date.now(),
+    };
+    stateRef.current = nextFoundation;
     setState((prev) => {
-      const merged: AppState = { ...prev, overlayPresets: normalized, updatedAt: Date.now() };
-      /** 테마·프리셋만 PATCH — members 미포함으로 멤버 유실 방지 */
-      persistOverlayPresetsOnly(normalized, merged);
+      const merged: AppState = { ...prev, overlayPresets: normalized, updatedAt: nextFoundation.updatedAt };
       return merged;
     });
+    /** 테마·프리셋만 PATCH — members 미포함으로 멤버 유실 방지 */
+    persistOverlayPresetsOnly(normalized, nextFoundation, undefined, opts);
   };
   // 상단바 전용 프리셋 기능 제거됨
   const addPreset = (name: string, overrides: Partial<OverlayPreset> = {}) => {
     const p = defaultPreset(name, overrides);
-    savePresets([...presets, p]);
+    savePresets([...getLatestOverlayPresets(), p], { authoritative: true });
     setEditingId(p.id);
   };
   const updatePreset = (id: string, patch: Partial<OverlayPreset>) => {
@@ -6342,14 +6377,21 @@ function AdminPageInner() {
     if (patch.memberSize !== undefined) {
       mergedPatch.memberSize = String(clampTableMemberSizePx(patch.memberSize, 24));
     }
+    const basePresets = getLatestOverlayPresets();
     const nextPresets = normalizeOverlayPresetLabels(
-      presets.map((p) => (p.id === id ? { ...p, ...mergedPatch } : p))
+      basePresets.map((p) => (p.id === id ? { ...p, ...mergedPatch } : p))
     );
     setPresets(nextPresets);
     try {
       window.localStorage.setItem(presetStorageKey, JSON.stringify(nextPresets));
       notifyOverlayPresetsLocalUpdated();
     } catch {}
+    const nextUpdatedAt = Date.now();
+    stateRef.current = {
+      ...stateRef.current,
+      overlayPresets: nextPresets,
+      updatedAt: nextUpdatedAt,
+    };
     setState((prev: AppState) => {
       const settingsPatch = { currentPresetId: id };
       const timerColorTouched =
@@ -6426,7 +6468,7 @@ function AdminPageInner() {
   };
   const removePreset = (id: string) => {
     requestConfirm("오버레이 프리셋 삭제", "이 오버레이 프리셋을 삭제할까요?", () => {
-      savePresets(presets.filter(p => p.id !== id));
+      savePresets(getLatestOverlayPresets().filter((p) => p.id !== id), { authoritative: true });
       if (editingId === id) setEditingId(null);
     }, { confirmText: "삭제", danger: true });
   };
@@ -6439,7 +6481,12 @@ function AdminPageInner() {
 
   const toggleExcludeMainTableCustomCell = useCallback(
     (nextVal: boolean) => {
-      let updatedPresets = [...presets];
+      const sourcePresets =
+        Array.isArray(stateRef.current?.overlayPresets) &&
+        stateRef.current.overlayPresets.length > 0
+          ? (stateRef.current.overlayPresets as OverlayPreset[])
+          : presets;
+      let updatedPresets = [...sourcePresets];
       if (updatedPresets.length > 0) {
         const mainIdx = updatedPresets.findIndex(
           (p) => p.name === "전체 통합" || p.name.includes("메인")
@@ -6449,10 +6496,10 @@ function AdminPageInner() {
           ...updatedPresets[targetIdx],
           showCustomColumn: !nextVal,
         };
-        const normalized = normalizeOverlayPresetLabels(updatedPresets);
-        setPresets(normalized);
+        updatedPresets = normalizeOverlayPresetLabels(updatedPresets);
+        setPresets(updatedPresets);
         try {
-          window.localStorage.setItem(presetStorageKey, JSON.stringify(normalized));
+          window.localStorage.setItem(presetStorageKey, JSON.stringify(updatedPresets));
           notifyOverlayPresetsLocalUpdated();
         } catch {}
       }
@@ -6471,7 +6518,12 @@ function AdminPageInner() {
           overlayPresets: updatedPresets.length > 0 ? updatedPresets : prev.overlayPresets,
           updatedAt: Date.now(),
         };
-        persistOverlayPresetsOnly(updatedPresets, next, { excludeMainTableCustomCell: nextVal });
+        stateRef.current = next;
+        persistOverlayPresetsOnly(
+          (next.overlayPresets as OverlayPreset[]) || updatedPresets,
+          next,
+          { excludeMainTableCustomCell: nextVal }
+        );
         return next;
       });
       setGlobalPreviewBump((n) => n + 1);
@@ -6902,6 +6954,9 @@ function AdminPageInner() {
           setState((prev) => {
             const { merged } = mergeIncomingStateSafely(incoming, prev);
             if (adminSyncFingerprint(prev) === adminSyncFingerprint(merged)) return prev;
+            if (Array.isArray(merged.overlayPresets) && merged.overlayPresets.length > 0) {
+              setPresets(merged.overlayPresets as OverlayPreset[]);
+            }
             return merged;
           });
         } catch {
@@ -13654,7 +13709,7 @@ function AdminPageInner() {
           id="admin-content-scroll"
           ref={contentScrollRef}
           data-nav-force-render={__navForceTick}
-          className="overflow-visible pr-1 pt-1 md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain md:pr-2 md:[-webkit-overflow-scrolling:touch]"
+          className="min-w-0 overflow-visible pr-1 pt-1 md:min-h-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:overscroll-contain md:pr-2 md:[-webkit-overflow-scrolling:touch]"
           onScroll={(e) => {
             donorListLastScrollTopRef.current = (e.target as HTMLDivElement).scrollTop;
             donorListLastScrollHeightRef.current = (e.target as HTMLDivElement).scrollHeight;
@@ -23373,7 +23428,7 @@ function AdminPageInner() {
                 </div>
                 <div
                   className="relative w-full bg-gradient-to-b from-slate-800 to-slate-900"
-                  style={{ minHeight: "200px", aspectRatio: "16 / 9" }}
+                  style={{ height: "220px", maxHeight: "240px" }}
                 >
                   <AdminLazyPreviewIframe
                     key={`obs-text-${obsTextPreviewIframeKey}-${obsTextPreviewId}-${overlayUserId}`}
@@ -23384,6 +23439,38 @@ function AdminPageInner() {
                     className="absolute inset-0 h-full w-full border-0"
                     style={{ background: "transparent" }}
                   />
+                </div>
+              </div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-500/25 bg-blue-950/25 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs sm:text-sm font-bold text-blue-100">
+                    📊 엑셀표 · 오버레이 프리셋 목록 ({presets.length}개)
+                  </span>
+                  <span className="text-[11px] text-neutral-400">
+                    항목 제목줄(▶)을 클릭하면 엑셀표 설정 및 미리보기가 펼쳐집니다.
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="rounded border border-indigo-400/40 bg-indigo-600/30 px-2.5 py-1 text-xs font-semibold text-indigo-100 hover:bg-indigo-600/50"
+                    onClick={() => {
+                      const found = PRESET_TEMPLATES.find((t) => t.name === "방송 엑셀(계좌·투네)") || PRESET_TEMPLATES.find((t) => t.name === "엑셀표만");
+                      if (found) addPreset(found.name, found.preset);
+                    }}
+                  >
+                    + 엑셀표 추가
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded border border-emerald-400/40 bg-emerald-600/30 px-2.5 py-1 text-xs font-semibold text-emerald-100 hover:bg-emerald-600/50"
+                    onClick={() => {
+                      const found = PRESET_TEMPLATES.find((t) => t.name === "퐁당퐁당 엑셀");
+                      if (found) addPreset(found.name, found.preset);
+                    }}
+                  >
+                    + 퐁당퐁당 엑셀 추가
+                  </button>
                 </div>
               </div>
               {presets.length === 0 && (
