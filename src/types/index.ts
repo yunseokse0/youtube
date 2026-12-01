@@ -57,6 +57,12 @@ export type Donor = {
   sigPrice?: number;
   /** 나온 시그 단가로 기여도를 적립하는 이벤트/후원 플래그 */
   isSigCredit?: boolean;
+  /** 매칭된 시그명 (랜덤시그일 때는 "랜덤시그") */
+  matchedSigName?: string;
+  /** 랜덤시그 후원 여부 */
+  isRandomSig?: boolean;
+  /** 랜덤시그에서 실제로 당첨되어 나온 원본 시그명 */
+  actualSigName?: string;
   /** 퐁당퐁당(777데이) 엑셀에서 해당 기여도 마이너스(-) 처리 여부 */
   pongdangMinus?: boolean;
   /** 후원자명을 유저가 직접 수정한 타임스탬프(ms). SSE/폴링 동기화시 신규 판별 기준값 */
@@ -211,6 +217,8 @@ export type SigItem = {
   isRolling: boolean;
   /** 시그 판매/회전판 오버레이 등 활성 판매 대상 */
   isActive: boolean;
+  /** 랜덤시그 항목 여부 */
+  isRandomSig?: boolean;
 };
 
 /** 서버가 저장하는 회전판 상태(당첨은 서버에서만 결정) */

@@ -16,7 +16,7 @@ import {
 import { storageKey } from "@/lib/state";
 import { overlayPresetsStorageKey } from "@/lib/state";
 import { isPongdangContributionLog, syncMemberTotalsFromDonors } from "@/domain/sync/sync-repair-1pass";
-import { parseOverlayContributionNumber } from "@/lib/overlay-donation-aggregate";
+import { isDay777ShotAmount, parseOverlayContributionNumber } from "@/lib/overlay-donation-aggregate";
 import { collectPongdangPopupAutoContributionByMember } from "@/lib/pongdang-popup-contribution";
 import { formatMealBattleFromAtInput, parseMealBattleFromAtInput } from "@/lib/battle-donation-sync";
 import type { AppState, ContributionLog, Member } from "@/types";
@@ -294,10 +294,15 @@ export default function AdminPongdangPopupPanel() {
       let val = 0;
       if (sigPrice > 0) val = sigPrice;
       else if (isCredit && cp > 0) val = cp;
-      else if (cp > 0 && amt !== 777000 && cp !== amt) val = cp;
+      else if (cp > 0 && !isDay777ShotAmount(amt) && cp !== amt) val = cp;
       else if (cp > 0 && hasSigInMessage) val = cp;
 
       if (val > 0) {
+        const randomReason = d.actualSigName
+          ? `랜덤시그 (${d.actualSigName})`
+          : d.message
+            ? `랜덤시그 (${d.message})`
+            : "랜덤시그";
         list.push({
           key: `donor_${d.id}`,
           sourceType: "auto_sig",
@@ -311,7 +316,9 @@ export default function AdminPongdangPopupPanel() {
           isMinus: Boolean(d.pongdangMinus) || rawSigPrice < 0 || rawContributionPoints < 0,
           reason: d.isZubzubBonus
             ? (d.message || "🎁 대표 시그 줍줍 보너스")
-            : (d.message ? `777 시그 후원 (${d.message})` : "777데이 룰렛·시그 당첨"),
+            : d.isRandomSig
+              ? randomReason
+              : (d.message ? `777 시그 후원 (${d.message})` : "777데이 룰렛·시그 당첨"),
           target: d.target || "account",
           isAutoAssigned,
         });

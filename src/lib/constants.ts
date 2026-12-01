@@ -383,6 +383,7 @@ export function normalizeSigInventory(input: unknown): SigItem[] {
         soldCount: Math.max(0, Math.floor(Number(x.soldCount || 0) || 0)),
         isRolling,
         isActive,
+        ...(x.isRandomSig === true ? { isRandomSig: true } : {}),
       };
     })
     .map((x) => ({ ...x, soldCount: Math.min(x.soldCount, x.maxCount) }));

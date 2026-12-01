@@ -110,11 +110,14 @@ export async function claimEarliestWaitingZubzub(
   userId: string,
   claimingMemberId: string,
   claimingDonationId: string,
-  matchAmount?: number
+  matchAmount?: number,
+  sigFilter?: { onlySigName?: string; excludeSigName?: string }
 ): Promise<ZubZubQueueItem | null> {
   const amountFilter = Number.isFinite(matchAmount as number)
     ? Math.max(0, Math.round(matchAmount as number))
     : null;
+  const onlySigName = String(sigFilter?.onlySigName || "").trim();
+  const excludeSigName = String(sigFilter?.excludeSigName || "").trim();
   if (!isMysqlKvConfigured()) {
     let list = inMemoryZubZubQueue.get(userId);
     if (!list || list.length === 0 || !list.some((x) => x.status === "WAITING")) {
@@ -131,7 +134,9 @@ export async function claimEarliestWaitingZubzub(
       .filter(
         (x) =>
           x.status === "WAITING" &&
-          (amountFilter === null || Math.round(Number(x.bonusAmount) || 0) === amountFilter)
+          (amountFilter === null || Math.round(Number(x.bonusAmount) || 0) === amountFilter) &&
+          (!onlySigName || x.sigName === onlySigName) &&
+          (!excludeSigName || x.sigName !== excludeSigName)
       )
       .sort((a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0))[0];
     if (!target) return null;
@@ -147,14 +152,23 @@ export async function claimEarliestWaitingZubzub(
     await c.beginTransaction();
     try {
       const whereAmount = amountFilter === null ? "" : " AND bonus_amount = ?";
+      const whereSig = onlySigName
+        ? " AND sig_name = ?"
+        : excludeSigName
+          ? " AND sig_name <> ?"
+          : "";
+      const params: Array<string | number> = [userId];
+      if (amountFilter !== null) params.push(amountFilter);
+      if (onlySigName) params.push(onlySigName);
+      else if (excludeSigName) params.push(excludeSigName);
       const [rows] = await c.query<any[]>(
         `SELECT id, user_id, trigger_donation_id, sig_name, sig_image_url, bonus_amount, status, UNIX_TIMESTAMP(created_at) * 1000 AS created_at
          FROM zubzub_queue 
-         WHERE user_id = ? AND status = 'WAITING'${whereAmount} 
+         WHERE user_id = ? AND status = 'WAITING'${whereAmount}${whereSig} 
          ORDER BY created_at ASC 
          LIMIT 1 
          FOR UPDATE`,
-        amountFilter === null ? [userId] : [userId, amountFilter]
+        params
       );
 
       if (!rows || rows.length === 0) {

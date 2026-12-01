@@ -1,4 +1,5 @@
 import { normalizeContributionFormula } from "@/lib/contribution-formula";
+import { normalizeIncomingSigMetadata } from "@/lib/donation/random-sig";
 import { parseKstLocalTimestampToMs } from "@/lib/state";
 import type { DonationEvent } from "@/lib/donation/types";
 
@@ -20,6 +21,8 @@ export type ToonaHubDonationApiRow = {
   isSigCredit?: boolean;
   is_sig_credit?: boolean;
   sigName?: string;
+  isRandomSig?: boolean;
+  actualSigName?: string;
   accountWeightPct?: number;
   toonWeightPct?: number;
 };
@@ -81,21 +84,12 @@ export function toonaHubDonationToEvent(
   const isAccount = !isToonationChannel && isAccountChannel;
   const provider = isAccount ? "bank" : "toonation";
   const rowAny = row as Record<string, unknown>;
-  const rawSigPrice =
-    row.sigPrice ??
-    rowAny.sig_price ??
-    rowAny.appearedSigPrice ??
-    rowAny.appeared_sig_price;
-  const sigPrice =
-    Number.isFinite(Number(rawSigPrice)) && Number(rawSigPrice) > 0
-      ? Math.max(0, Math.floor(Number(rawSigPrice)))
-      : undefined;
-
-  const isSigCredit = Boolean(
-    row.isSigCredit ??
-    rowAny.is_sig_credit ??
-    (sigPrice !== undefined && sigPrice > 0)
-  );
+  const sigMeta = normalizeIncomingSigMetadata(rowAny, {
+    amount,
+    message: row.message ? String(row.message) : undefined,
+  });
+  const sigPrice = sigMeta.sigPrice;
+  const isSigCredit = Boolean(sigMeta.isSigCredit);
 
   const rawCp = row.contributionPoints ?? rowAny.contribution_points;
   const contributionPointsRaw =
@@ -104,13 +98,6 @@ export function toonaHubDonationToEvent(
         ? undefined
         : Math.round(Number(rawCp))
       : undefined;
-
-  const matchedSigName = String(
-    rowAny.matchedSigName ??
-    rowAny.sigName ??
-    rowAny.sig_name ??
-    ""
-  ).trim();
   const contributionPoints =
     typeof contributionPointsRaw === "number" && Number.isFinite(contributionPointsRaw) && contributionPointsRaw >= 0
       ? contributionPointsRaw
@@ -129,8 +116,12 @@ export function toonaHubDonationToEvent(
     ...(row.message ? { message: String(row.message).slice(0, 500) } : {}),
     ...(contributionPoints !== undefined ? { contributionPoints } : {}),
     ...(sigPrice !== undefined ? { sigPrice } : {}),
+    ...(sigMeta.hasExplicitZeroSigPrice ? { hasExplicitZeroSigPrice: true } : {}),
     ...(isSigCredit ? { isSigCredit: true } : {}),
-    ...(matchedSigName ? { matchedSigName } : {}),
+    ...(sigMeta.matchedSigName ? { matchedSigName: sigMeta.matchedSigName } : {}),
+    ...(sigMeta.isRandomSig ? { isRandomSig: true } : {}),
+    ...(sigMeta.actualSigName ? { actualSigName: sigMeta.actualSigName } : {}),
+    ...(sigMeta.isSignature ? { isSignature: true } : {}),
     ...(hasWeights
       ? {
           contributionFormula: normalizeContributionFormula({

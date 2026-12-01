@@ -27,6 +27,8 @@ export function donationEventToQueueItem(event: DonationEvent): PlayerDonationQu
     matchedSigName: event.matchedSigName?.trim() || undefined,
     matchedSigImageUrl: event.matchedSigImageUrl?.trim() || undefined,
     isAutoMatched: event.isAutoMatched,
+    ...(event.isRandomSig ? { isRandomSig: true } : {}),
+    ...(event.actualSigName ? { actualSigName: event.actualSigName } : {}),
   };
 }
 
@@ -64,6 +66,8 @@ export function ssePayloadToQueueItem(alert: Partial<PlayerDonationAlertPayload>
     matchedSigName: alert.matchedSigName ? String(alert.matchedSigName).trim() : undefined,
     matchedSigImageUrl: alert.matchedSigImageUrl ? String(alert.matchedSigImageUrl).trim() : undefined,
     isAutoMatched: alert.isAutoMatched,
+    ...(alert.isRandomSig ? { isRandomSig: true } : {}),
+    ...(alert.actualSigName ? { actualSigName: String(alert.actualSigName).trim() } : {}),
   };
 }
 

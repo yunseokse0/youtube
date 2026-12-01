@@ -409,7 +409,17 @@ export function mergeDonorRowFields<T extends MergeableDonor>(
   if ((fallback as { isSigCredit?: boolean }).isSigCredit || (preferred as { isSigCredit?: boolean }).isSigCredit) {
     withAmount.isSigCredit = true;
   }
-  const ineligible = !isDonationAmountEligibleForHighSocietyTerritory(mergedAmount);
+  const mergedSigName =
+    String((preferred as { matchedSigName?: string }).matchedSigName || "").trim() ||
+    String((fallback as { matchedSigName?: string }).matchedSigName || "").trim();
+  if (mergedSigName) withAmount.matchedSigName = mergedSigName;
+  if ((fallback as { isRandomSig?: boolean }).isRandomSig || (preferred as { isRandomSig?: boolean }).isRandomSig) {
+    withAmount.isRandomSig = true;
+  }
+  const mergedActualSigName =
+    String((preferred as { actualSigName?: string }).actualSigName || "").trim() ||
+    String((fallback as { actualSigName?: string }).actualSigName || "").trim();
+  if (mergedActualSigName) withAmount.actualSigName = mergedActualSigName;  const ineligible = !isDonationAmountEligibleForHighSocietyTerritory(mergedAmount);
   /**
    * ✅ 2026-09-13 영토 Bug Fix: 우선순위 재정렬 (기존: 자동 > 이전 > 신규 / 신규: 신규 명시 > 이전 명시 > 자동)
    *  사용자 제보: "영토가 사라진 상태에서 추가 및 자리 이동시 제대로 반영 안됨"

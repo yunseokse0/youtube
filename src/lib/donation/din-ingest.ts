@@ -7,6 +7,7 @@ import {
   tryAutoApplyToonationDonationOnServer,
 } from "@/lib/donation/server-apply-donation";
 import type { DonationEvent } from "@/lib/donation/types";
+import { normalizeIncomingSigMetadata } from "@/lib/donation/random-sig";
 import { normalizeContributionFormula } from "@/lib/contribution-formula";
 import { appendToonaHubDonationLog, readToonaHubSession } from "@/lib/toona-hub-session";
 import { parseKstLocalTimestampToMs } from "@/lib/state";
@@ -108,21 +109,12 @@ export function sanitizeDonationEventFromIngestBody(raw: unknown): DonationEvent
   const memberId = String(body.memberId || "").trim();
   const manualAssignMemberId = String(body.manualAssignMemberId || "").trim();
 
-  const rawSigPrice =
-    body.sigPrice ??
-    body.sig_price ??
-    body.appearedSigPrice ??
-    body.appeared_sig_price;
-  const sigPrice =
-    Number.isFinite(Number(rawSigPrice)) && Number(rawSigPrice) > 0
-      ? Math.max(0, Math.floor(Number(rawSigPrice)))
-      : undefined;
-
-  const isSigCredit = Boolean(
-    body.isSigCredit ??
-    body.is_sig_credit ??
-    (sigPrice !== undefined && sigPrice > 0)
-  );
+  const sigMeta = normalizeIncomingSigMetadata(body, {
+    amount,
+    message: message || undefined,
+  });
+  const sigPrice = sigMeta.sigPrice;
+  const isSigCredit = Boolean(sigMeta.isSigCredit);
 
   // 메인 엑셀표용 contributionPoints:
   // 시그 당첨 건(isSigCredit)인 경우 메인 엑셀표는 후원금(amount) 기준으로만 기여도를 계산해야 하므로,
@@ -135,14 +127,9 @@ export function sanitizeDonationEventFromIngestBody(raw: unknown): DonationEvent
         : Math.round(Number(rawCp))
       : undefined;
 
-  const matchedSigName = String(
-    body.matchedSigName ??
-    body.sigName ??
-    body.sig_name ??
-    ""
-  ).trim();
+  const matchedSigName = sigMeta.matchedSigName || "";
   const contributionPoints =
-    Number.isFinite(contributionPointsRaw) && contributionPointsRaw >= 0
+    typeof contributionPointsRaw === "number" && Number.isFinite(contributionPointsRaw) && contributionPointsRaw >= 0
       ? contributionPointsRaw
       : undefined;
 
@@ -176,8 +163,12 @@ export function sanitizeDonationEventFromIngestBody(raw: unknown): DonationEvent
     ...(manualAssignMemberId ? { manualAssignMemberId } : {}),
     ...(contributionPoints !== undefined ? { contributionPoints } : {}),
     ...(sigPrice !== undefined ? { sigPrice } : {}),
+    ...(sigMeta.hasExplicitZeroSigPrice ? { hasExplicitZeroSigPrice: true } : {}),
     ...(isSigCredit ? { isSigCredit: true } : {}),
     ...(matchedSigName ? { matchedSigName } : {}),
+    ...(sigMeta.isRandomSig ? { isRandomSig: true } : {}),
+    ...(sigMeta.actualSigName ? { actualSigName: sigMeta.actualSigName } : {}),
+    ...(sigMeta.isSignature ? { isSignature: true } : {}),
     ...(contributionFormula ? { contributionFormula } : {}),
     ...(aggregatedCount !== undefined ? { aggregatedCount } : {}),
     ...(aggregatedEventIdsRaw.length ? { aggregatedEventIds: aggregatedEventIdsRaw } : {}),

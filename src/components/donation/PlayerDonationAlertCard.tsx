@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { resolveSigOverlayCardImageUrl } from "@/lib/constants";
+import { hasRandomSigKeyword, RANDOM_SIG_DISPLAY_NAME } from "@/lib/donation/random-sig";
 
 export type PlayerDonationAlertData = {
   donorName: string;
@@ -11,6 +12,8 @@ export type PlayerDonationAlertData = {
   matchedSigName?: string;
   matchedSigImageUrl?: string;
   isAutoMatched?: boolean;
+  isRandomSig?: boolean;
+  actualSigName?: string;
 };
 
 type Props = {
@@ -38,10 +41,13 @@ export default function PlayerDonationAlertCard({
   }, [alert.matchedSigImageUrl, alert.matchedSigName, userId]);
 
   const sigTitle = useMemo(() => {
+    if (alert.isRandomSig || hasRandomSigKeyword(alert.matchedSigName)) {
+      return RANDOM_SIG_DISPLAY_NAME;
+    }
     if (!alert.matchedSigName) return "시그 후원";
     if (alert.isAutoMatched) return alert.matchedSigName;
     return `${alert.matchedSigName} (추정)`;
-  }, [alert.isAutoMatched, alert.matchedSigName]);
+  }, [alert.isAutoMatched, alert.isRandomSig, alert.matchedSigName]);
 
   const playerLabel = alert.playerName?.trim() || "—";
 

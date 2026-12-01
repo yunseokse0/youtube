@@ -1,5 +1,10 @@
 import type { DonationEvent, QueueSigItem } from "../types";
 import {
+  hasRandomSigKeyword,
+  normalizeIncomingSigMetadata,
+  RANDOM_SIG_DISPLAY_NAME,
+} from "../random-sig";
+import {
   DIN_SHELL_104, ErrorEnvelope } from "@/domain/types/error-envelope";
 import {
   isAnonymousDonorPlaceholderName,
@@ -591,6 +596,13 @@ export function parseToonationDonationPayload(
       ""
   ).trim();
 
+  const sigMeta = normalizeIncomingSigMetadata(root, {
+    amount,
+    message: rawMessage,
+    isSignature,
+    rawSigName: signatureName,
+  });
+
   return {
     id: `toonation:${externalId}`,
     provider: "toonation",
@@ -604,8 +616,12 @@ export function parseToonationDonationPayload(
     at: resolveToonationDonationAtIso(data, envelope),
     target: parsed.target,
     status: "queued",
-    ...(isSignature ? { isSignature: true } : {}),
-    ...(signatureName ? { matchedSigName: signatureName } : {}),
+    ...(sigMeta.isSignature ? { isSignature: true } : {}),
+    ...(sigMeta.matchedSigName ? { matchedSigName: sigMeta.matchedSigName } : {}),
+    ...(sigMeta.isRandomSig ? { isRandomSig: true } : {}),
+    ...(sigMeta.actualSigName ? { actualSigName: sigMeta.actualSigName } : {}),
+    ...(sigMeta.sigPrice !== undefined ? { sigPrice: sigMeta.sigPrice } : {}),
+    ...(sigMeta.isSigCredit ? { isSigCredit: true } : {}),
   };
 }
 
@@ -629,13 +645,18 @@ export function matchSigByAmountAndMessage(
   amount: number,
   message: string,
   sigListSnapshot: QueueSigItem[]
-): { sigName: string | undefined; isAutoMatched: boolean } {
+): { sigName: string | undefined; isAutoMatched: boolean; isRandomSig?: boolean } {
+  const safeAmount = Math.max(0, Math.round(Number(amount) || 0));
+  const text = String(message || "");
+
+  // 랜덤시그 키워드가 포함된 후원은 금액이 같은 다른 고정 시그명으로 오인하지 않고 항상 "랜덤시그"로 표기
+  if (hasRandomSigKeyword(text)) {
+    return { sigName: RANDOM_SIG_DISPLAY_NAME, isAutoMatched: true, isRandomSig: true };
+  }
+
   if (!sigListSnapshot?.length) {
     return { sigName: undefined, isAutoMatched: false };
   }
-
-  const safeAmount = Math.max(0, Math.round(Number(amount) || 0));
-  const text = String(message || "");
 
   const priceMatchedSigs = sigListSnapshot.filter(
     (sig) => Math.round(Number(sig.price || 0)) === safeAmount
@@ -651,10 +672,22 @@ export function matchSigByAmountAndMessage(
     return normalizedName && normalizedMessage.includes(normalizedName);
   });
   if (textMatches.length === 1) {
-    return { sigName: textMatches[0]!.name, isAutoMatched: true };
+    return {
+      sigName: textMatches[0]!.name,
+      isAutoMatched: true,
+      ...(textMatches[0]!.isRandomSig || hasRandomSigKeyword(textMatches[0]!.name)
+        ? { isRandomSig: true }
+        : {}),
+    };
   }
   if (priceMatchedSigs.length === 1 && textMatches.length === 0) {
-    return { sigName: priceMatchedSigs[0]!.name, isAutoMatched: true };
+    return {
+      sigName: priceMatchedSigs[0]!.name,
+      isAutoMatched: true,
+      ...(priceMatchedSigs[0]!.isRandomSig || hasRandomSigKeyword(priceMatchedSigs[0]!.name)
+        ? { isRandomSig: true }
+        : {}),
+    };
   }
 
   return { sigName: undefined, isAutoMatched: false };

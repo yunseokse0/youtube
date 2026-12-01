@@ -6,6 +6,7 @@
 import { readDonationAliases } from "@/app/api/donations/_shared/alias-store";
 import { loadAppStateForUserId } from "@/lib/app-state-server-load";
 import { persistDonationApplyLikeToonation } from "@/lib/donation/persist-donation-like-toon";
+import { enrichDonationEventWithSigMatchFromState } from "@/lib/donation/player-donation-alert";
 import { enqueueDonationEvent } from "@/lib/donation/toonation/enqueue-donation";
 import type { DonationEvent } from "@/lib/donation/types";
 import {
@@ -208,9 +209,10 @@ async function flushBatch(stateUserId: string, rows: QueuedIngest[]): Promise<Fl
   const state = await loadAppStateForUserId(stateUserId);
   if (!state) return { committed: false, retry: rows };
   const aliases = await readDonationAliases(stateUserId);
+  const enrichedEvents = rows.map((r) => enrichDonationEventWithSigMatchFromState(state, r.event));
   const folded = foldIngestEventsIntoState(
     state,
-    rows.map((r) => r.event),
+    enrichedEvents,
     aliases
   );
   if (folded.discardedReset > 0) {

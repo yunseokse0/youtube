@@ -2227,6 +2227,13 @@ export function normalizeDonorsArray(input: unknown): Donor[] {
       }
       if (typeof x.sigPrice === "number" && Number.isFinite(x.sigPrice)) row.sigPrice = x.sigPrice;
       if (x.isSigCredit === true) row.isSigCredit = true;
+      if (typeof x.matchedSigName === "string" && x.matchedSigName.trim()) {
+        row.matchedSigName = x.matchedSigName.trim();
+      }
+      if (x.isRandomSig === true) row.isRandomSig = true;
+      if (typeof x.actualSigName === "string" && x.actualSigName.trim()) {
+        row.actualSigName = x.actualSigName.trim();
+      }
       if (x.pongdangMinus === true) row.pongdangMinus = true;
       else if (x.pongdangMinus === false) row.pongdangMinus = false;
       if (x.isZubzubBonus === true) row.isZubzubBonus = true;

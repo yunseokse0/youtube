@@ -2,6 +2,9 @@ import type { AppState, ContributionLog, Donor, Member, RouletteState, SigItem }
 import { syncMemberTotalsFromDonors, isPongdangMinusContributionLog, isPongdangContributionLog } from "@/lib/donation/apply-donation-state";
 import { readManualSigBroadcastFromState } from "@/lib/manual-sig-broadcast-state";
 import { collectPongdangPopupAutoContributionByMember } from "@/lib/pongdang-popup-contribution";
+import { DAY777_SHOT_AMOUNT, isDay777ShotAmount } from "@/lib/donation/random-sig";
+
+export { DAY777_SHOT_AMOUNT, isDay777ShotAmount };
 
 export function parseOverlayContributionNumber(value: unknown): number {
   if (typeof value === "number") return Number.isFinite(value) ? value : 0;
@@ -143,22 +146,6 @@ export function collectAppearedSigPricesFromAppState(
     manualStartedAt: manual?.startedAt,
     fromAt,
   });
-}
-
-/** 777데이에 흔히 쏘는 금액 — 계좌/투네에는 남기고 기여도로는 쓰지 않는다 */
-export const DAY777_SHOT_AMOUNT = 777_000;
-
-/** 777 샷(777,000원, 77,700원) 및 7770 샷(7,770,000원 등)을 포함한 777데이 랜덤 후원 금액 판별 */
-export function isDay777ShotAmount(amount: number | null | undefined): boolean {
-  const n = Math.abs(Math.floor(Number(amount) || 0));
-  if (n <= 0) return false;
-  return (
-    n === DAY777_SHOT_AMOUNT ||
-    n === 7_770_000 ||
-    n === 77_700 ||
-    n === 7_770 ||
-    /^7{3,}0*$/.test(String(n))
-  );
 }
 
 function appearedSigUnitPrice(

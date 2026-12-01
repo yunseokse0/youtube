@@ -51,6 +51,12 @@ export interface DonationEvent {
   sigPrice?: number;
   /** 나온 시그 단가로 기여도를 적립하는 이벤트 플래그 */
   isSigCredit?: boolean;
+  /** 랜덤시그 여부 (표시·줍줍에는 "랜덤시그"로 표현) */
+  isRandomSig?: boolean;
+  /** 랜덤시그에서 실제로 당첨되어 나온 원본 시그명 (실제 시그 단가 조회용) */
+  actualSigName?: string;
+  /** 777/랜덤 룰렛에서 명시적으로 0원(꽝)이 전달된 경우 amount 폴백 차단 */
+  hasExplicitZeroSigPrice?: boolean;
   /** 플랫폼(투네이션 등) 시그니처 전용 후원 플래그 */
   isSignature?: boolean;
   /** toona ingest — 기여도 가중치(상태 formula 갱신·apply 계산용) */
@@ -70,6 +76,9 @@ export interface DonationEvent {
 }
 
 export interface Donor {
+  matchedSigName?: string;
+  isRandomSig?: boolean;
+  actualSigName?: string;
   id: string;
   name: string;
   amount: number;
@@ -93,4 +102,5 @@ export interface QueueSigItem {
   soldCount?: number;
   maxCount?: number;
   imageUrl?: string;
+  isRandomSig?: boolean;
 }

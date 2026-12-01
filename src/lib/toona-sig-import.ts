@@ -2,6 +2,11 @@ import type { SigItem } from "@/types";
 import { normalizeSigDedupKeyName } from "@/lib/sig-inventory-dedup";
 import { ONE_SHOT_SIG_ID } from "@/lib/sig-roulette";
 import { repairMojibakeSigName } from "@/lib/sig-name-repair";
+import {
+  hasRandomSigKeyword,
+  isRandomSigPayloadFlag,
+  RANDOM_SIG_DISPLAY_NAME,
+} from "@/lib/donation/random-sig";
 
 export type ToonaSignatureRow = {
   id?: string;
@@ -10,6 +15,13 @@ export type ToonaSignatureRow = {
   imageUrl?: string | null;
   enabled?: boolean;
   sortOrder?: number;
+  isRandom?: boolean;
+  is_random?: boolean;
+  isRandomSig?: boolean;
+  is_random_sig?: boolean;
+  type?: string;
+  sigType?: string;
+  category?: string;
 };
 
 export type ToonaSigImportMode = "replace" | "merge";
@@ -60,8 +72,10 @@ export function mapToonaSignaturesToSigItems(
   for (const row of sorted) {
     if (options?.onlyEnabled && row.enabled === false) continue;
     const rawName = String(row.name || "").trim();
-    if (!rawName) continue;
-    const name = repairMojibakeSigName(rawName);
+    const isRandomRow = isRandomSigPayloadFlag(row) || hasRandomSigKeyword(rawName);
+    if (!rawName && !isRandomRow) continue;
+    const repaired = rawName ? repairMojibakeSigName(rawName) : RANDOM_SIG_DISPLAY_NAME;
+    const name = isRandomRow ? RANDOM_SIG_DISPLAY_NAME : repaired;
     const nameKey = normalizeSigDedupKeyName(name);
     if (seenNames.has(nameKey)) continue;
 
@@ -81,6 +95,7 @@ export function mapToonaSignaturesToSigItems(
       soldCount: 0,
       isActive: active,
       isRolling: active,
+      ...(isRandomRow ? { isRandomSig: true } : {}),
     });
     seenNames.add(nameKey);
     seenIds.add(id);

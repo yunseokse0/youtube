@@ -2,6 +2,11 @@ import type { AppState, ContributionLog, Donor, Member, ZubZubQueueItem } from "
 import type { DonationEvent } from "@/lib/donation/types";
 import { syncMemberTotalsFromDonors } from "@/domain/sync/sync-repair-1pass";
 import { isDonorMatchingId } from "@/domain/contribution/apply-donation.usecases";
+import {
+  hasRandomSigKeyword,
+  isRandomSigDonation,
+  RANDOM_SIG_DISPLAY_NAME,
+} from "@/lib/donation/random-sig";
 import { saveAppStateForRoulette } from "@/app/api/roulette/edge-state-store";
 import { publishSseEvent } from "@/lib/sse-clients-hub";
 import {
@@ -104,6 +109,16 @@ export function isEligibleSigDonation(
 
   const inv = state.sigInventory || [];
   const msg = String(event.message || "").toLowerCase().replace(/\s+/g, "");
+
+  // 0. 랜덤시그: 실제 당첨 시그명 대신 "랜덤시그"로 통일 표기하여 줍줍 대기열 적재 및 매칭 정확도 보장
+  if (isRandomSigDonation(event)) {
+    const randomInv = inv.find((item) => item.isRandomSig || hasRandomSigKeyword(item.name));
+    return {
+      isSig: true,
+      sigName: RANDOM_SIG_DISPLAY_NAME,
+      sigImageUrl: randomInv?.imageUrl || event.matchedSigImageUrl || undefined,
+    };
+  }
 
   // 1. isSigCredit: 룰렛/크레딧 등 시스템에서 이미 확정된 시그니처 당첨 건
   if ((event as { isSigCredit?: boolean }).isSigCredit) {
@@ -320,11 +335,16 @@ export async function processZubzubDonationHook(
     //   후원금액(시그 단가)이 대기 건의 bonusAmount와 같은 건만 획득한다.
     // -------------------------------------------------------------
     const claimAmount = Math.max(0, Math.round(Number(event.amount) || 0));
+    const sigFilter =
+      sigInfo.sigName === RANDOM_SIG_DISPLAY_NAME
+        ? { onlySigName: RANDOM_SIG_DISPLAY_NAME }
+        : { excludeSigName: RANDOM_SIG_DISPLAY_NAME };
     const claimedQueue = await claimEarliestWaitingZubzub(
       userId,
       memberId,
       String(event.id || event.externalId || ""),
-      claimAmount
+      claimAmount,
+      sigFilter
     );
 
     if (!claimedQueue) {

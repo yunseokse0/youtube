@@ -14,6 +14,13 @@ import { computeContributionPoints, normalizeContributionFormula } from "@/lib/c
 import { mapToMember, extractSeparatedDonorAndMember } from "@/lib/donation/mapper";
 import type { DonationEvent, DonorAlias } from "@/lib/donation/types";
 import {
+  extractDrawnSigNameFromRandomSig,
+  isDay777ShotAmount,
+  isRandomSigDonation,
+  RANDOM_SIG_DISPLAY_NAME,
+  resolveSigPriceFromInventory,
+} from "@/lib/donation/random-sig";
+import {
   applyGroupSplitFromEventOnState,
   resolveGroupSplitIntent,
 } from "@/lib/donation/group-split-donation";
@@ -152,11 +159,37 @@ export function applyDonationToAppState(
     rawHash?: string;
     provider?: string;
   };
-  const matchedSigName = String(processedEvent.matchedSigName || "").trim();
-  const sigPrice = Math.max(
-    0,
-    Math.floor(Number(evAny.sigPrice) || (matchedSigName ? Number(processedEvent.amount) : 0))
+  const rawMatchedSigName = String(processedEvent.matchedSigName || "").trim();
+  const isRandom = isRandomSigDonation(processedEvent);
+  const actualSigName = isRandom
+    ? extractDrawnSigNameFromRandomSig({
+        rawSigName: rawMatchedSigName,
+        explicitDrawnName: (evAny as { actualSigName?: string }).actualSigName,
+        message: processedEvent.message,
+      })
+    : String((evAny as { actualSigName?: string }).actualSigName || "").trim() || undefined;
+  const matchedSigName = isRandom ? RANDOM_SIG_DISPLAY_NAME : rawMatchedSigName;
+  const inventorySigPrice = actualSigName
+    ? resolveSigPriceFromInventory(actualSigName, currentState.sigInventory)
+    : 0;
+  const explicitSigPrice = Math.max(0, Math.floor(Number(evAny.sigPrice) || 0));
+  const hasExplicitZeroSigPrice = Boolean(
+    (evAny as { hasExplicitZeroSigPrice?: boolean }).hasExplicitZeroSigPrice
   );
+  const fallbackAmountSigPrice =
+    hasExplicitZeroSigPrice ||
+    !matchedSigName ||
+    (isRandom &&
+      isDay777ShotAmount(processedEvent.amount) &&
+      Math.round(Number(processedEvent.amount) || 0) >= 777_000)
+      ? 0
+      : Math.max(0, Math.floor(Number(processedEvent.amount) || 0));
+  const sigPrice =
+    explicitSigPrice > 0
+      ? explicitSigPrice
+      : inventorySigPrice > 0
+        ? inventorySigPrice
+        : fallbackAmountSigPrice;
   const newDonor: Donor = {
     id: processedEvent.id,
     name: normalizeAnonymousDonorDisplayName(
@@ -207,7 +240,10 @@ export function applyDonationToAppState(
       ? { memberAutoAssigned: true as const }
       : {}),
     ...(sigPrice > 0 ? { sigPrice } : {}),
-    ...(evAny.isSigCredit || matchedSigName ? { isSigCredit: true as const } : {}),
+    ...(evAny.isSigCredit || sigPrice > 0 ? { isSigCredit: true as const } : {}),
+    ...(matchedSigName ? { matchedSigName } : {}),
+    ...(isRandom ? { isRandomSig: true as const } : {}),
+    ...(actualSigName ? { actualSigName } : {}),
   };
   const atMs = toEpochMs(String(processedEvent.at || ""));
   const formulaState = mergeContributionFormulaIntoState(currentState, processedEvent);
