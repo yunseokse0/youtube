@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
+import * as XLSX from "xlsx";
 import type { Donor, SettlementRecord } from "@/types";
 import {
+  aggregateDonorsByName,
   aggregateMemberDonors,
   buildDailyLogMinAtByDonorId,
   buildDonorMessageFallbackMaps,
   formatExportDateTime,
   recordToMemberDonorsCsv,
+  recordToMemberDonorsXlsxBlob,
   repairSettlementDonorTimestamps,
   resolveDonorMessageFromMaps,
   resolveSettlementDonors,
 } from "@/lib/settlement-donor-export";
+import { buildSettlementRecordFromDonorExportXlsx } from "@/lib/settlement-donor-import";
 
 const baseRecord: SettlementRecord = {
   id: "st_test",
@@ -291,5 +295,55 @@ describe("recordToMemberDonorsCsv", () => {
     expect(detail.indexOf("중간")).toBeLessThan(detail.indexOf("먼저"));
     expect(csv).toContain('"1,234,567"');
     expect(csv).toContain('"25,000"');
+  });
+
+  it("includes overall per-donor totals section across all members", () => {
+    const donors: Donor[] = [
+      { id: "a", name: "2호", amount: 100_000, memberId: "m1", at: 1, target: "account" },
+      { id: "b", name: "2호", amount: 680_500, memberId: "m2", at: 2, target: "toon" },
+      { id: "c", name: "알마~", amount: 55_500, memberId: "m2", at: 3, target: "toon" },
+    ];
+    const csv = recordToMemberDonorsCsv(baseRecord, donors);
+    expect(csv).toContain("후원자별 합계");
+    expect(csv).toContain('"780,500"');
+    expect(csv).toContain('"총합계"');
+    expect(csv).toContain('"836,000"');
+  });
+});
+
+describe("aggregateDonorsByName & recordToMemberDonorsXlsxBlob", () => {
+  it("aggregates total donations per donor across all members and appends 후원자별합계 sheet", async () => {
+    const donors: Donor[] = [
+      { id: "d1", name: "2호", amount: 100_000, memberId: "m1", at: Date.parse("2026-07-29T10:00:00.000Z"), target: "account" },
+      { id: "d2", name: "2호", amount: 680_500, memberId: "m2", at: Date.parse("2026-07-29T11:00:00.000Z"), target: "toon" },
+      { id: "d3", name: "알마~", amount: 55_500, memberId: "m2", at: Date.parse("2026-07-29T12:00:00.000Z"), target: "toon" },
+    ];
+
+    const summary = aggregateDonorsByName(baseRecord, donors);
+    expect(summary).toHaveLength(2);
+    expect(summary[0]?.donorName).toBe("2호");
+    expect(summary[0]?.totalAmount).toBe(780_500);
+    expect(summary[0]?.count).toBe(2);
+    expect(summary[0]?.accountAmount).toBe(100_000);
+    expect(summary[0]?.toonAmount).toBe(680_500);
+    expect(summary[0]?.memberNames).toEqual(["B", "A"]);
+
+    const blob = recordToMemberDonorsXlsxBlob(baseRecord, donors);
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    const wb = XLSX.read(buf, { type: "array" });
+
+    expect(wb.SheetNames.slice(0, 3)).toEqual(["건별내역", "멤버별후원자합계", "후원자별합계"]);
+    const aoa = XLSX.utils.sheet_to_json<(string | number)[]>(wb.Sheets["후원자별합계"]!, {
+      header: 1,
+      defval: "",
+    });
+    expect(aoa[0]).toEqual(["순위", "후원자", "합계금액", "후원횟수", "계좌합", "투네합", "후원멤버"]);
+    expect(aoa[1]).toEqual([1, "2호", 780_500, 2, 100_000, 680_500, "B, A"]);
+    expect(aoa[2]).toEqual([2, "알마~", 55_500, 1, 0, 55_500, "B"]);
+    expect(aoa[3]).toEqual(["", "총합계", 836_000, 3, 100_000, 736_000, "2명"]);
+
+    // Re-importing via 건별내역 remains unaffected
+    const reimported = buildSettlementRecordFromDonorExportXlsx(buf);
+    expect(reimported?.donors).toHaveLength(3);
   });
 });

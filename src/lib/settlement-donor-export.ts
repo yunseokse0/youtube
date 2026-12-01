@@ -29,6 +29,15 @@ export type MemberDonorAggregateRow = {
   toonAmount: number;
 };
 
+export type DonorTotalAggregateRow = {
+  donorName: string;
+  totalAmount: number;
+  count: number;
+  accountAmount: number;
+  toonAmount: number;
+  memberNames: string[];
+};
+
 function donorTargetLabel(target?: DonorTarget): string {
   return target === "toon" ? "투네" : "계좌";
 }
@@ -385,6 +394,66 @@ export function aggregateMemberDonors(
   });
 }
 
+/** 정산 전체 기준 — 멤버 통합 후원자별 합계 (합계금액 내림차순) */
+export function aggregateDonorsByName(
+  record: SettlementRecord,
+  donors: Donor[]
+): DonorTotalAggregateRow[] {
+  const { nameById } = memberMaps(record, donors);
+  const agg = new Map<
+    string,
+    {
+      donorName: string;
+      totalAmount: number;
+      count: number;
+      accountAmount: number;
+      toonAmount: number;
+      memberAmounts: Map<string, number>;
+    }
+  >();
+
+  for (const d of donors) {
+    const donorName = applyTemporarySettlementDonorAlias(record, d.name || "무명");
+    const mid = normMemberId(d.memberId);
+    const memberLabel = (nameById.get(mid) || mid || "미지정").trim();
+    const prev = agg.get(donorName) || {
+      donorName,
+      totalAmount: 0,
+      count: 0,
+      accountAmount: 0,
+      toonAmount: 0,
+      memberAmounts: new Map<string, number>(),
+    };
+    const amount = Math.max(0, Number(d.amount) || 0);
+    prev.totalAmount += amount;
+    prev.count += 1;
+    if (donorTargetField(d.target) === "toon") prev.toonAmount += amount;
+    else prev.accountAmount += amount;
+    if (memberLabel) {
+      prev.memberAmounts.set(memberLabel, (prev.memberAmounts.get(memberLabel) || 0) + amount);
+    }
+    agg.set(donorName, prev);
+  }
+
+  return [...agg.values()]
+    .map((item) => ({
+      donorName: item.donorName,
+      totalAmount: item.totalAmount,
+      count: item.count,
+      accountAmount: item.accountAmount,
+      toonAmount: item.toonAmount,
+      memberNames: [...item.memberAmounts.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko"))
+        .map(([name]) => name),
+    }))
+    .sort(
+      (a, b) =>
+        b.totalAmount - a.totalAmount ||
+        b.count - a.count ||
+        a.donorName.localeCompare(b.donorName, "ko")
+    );
+}
+
 export function recordToMemberDonorsCsv(record: SettlementRecord, donors: Donor[]): string {
   const { nameById, realById } = memberMaps(record, donors);
   const fallbackMembers = buildMemberFallbackFromDonors(record, donors);
@@ -423,6 +492,43 @@ export function recordToMemberDonorsCsv(record: SettlementRecord, donors: Donor[
       .map(csvEscapeSafe)
       .join(",")
   );
+
+  const donorTotals = aggregateDonorsByName(record, donors);
+  const donorTotalsHeader = ["순위", "후원자", "합계금액", "후원횟수", "계좌합", "투네합", "후원멤버"]
+    .map(csvEscapeSafe)
+    .join(",");
+  const donorTotalsRows = donorTotals.map((row, idx) =>
+    [
+      String(idx + 1),
+      row.donorName,
+      moneyText(row.totalAmount),
+      String(row.count),
+      moneyText(row.accountAmount),
+      moneyText(row.toonAmount),
+      row.memberNames.join(", "),
+    ]
+      .map(csvEscapeSafe)
+      .join(",")
+  );
+  if (donorTotals.length > 0) {
+    const grandTotal = donorTotals.reduce((s, r) => s + r.totalAmount, 0);
+    const grandCount = donorTotals.reduce((s, r) => s + r.count, 0);
+    const grandAccount = donorTotals.reduce((s, r) => s + r.accountAmount, 0);
+    const grandToon = donorTotals.reduce((s, r) => s + r.toonAmount, 0);
+    donorTotalsRows.push(
+      [
+        "",
+        "총합계",
+        moneyText(grandTotal),
+        String(grandCount),
+        moneyText(grandAccount),
+        moneyText(grandToon),
+        `${donorTotals.length}명`,
+      ]
+        .map(csvEscapeSafe)
+        .join(",")
+    );
+  }
 
   const perMemberSections: string[] = ["", csvEscapeSafe("▸▸▸ 멤버별 후원 리스트 ◂◂◂")];
   const memberList: Array<{ memberId: string; name: string; realName?: string }> = hasBase
@@ -471,6 +577,10 @@ export function recordToMemberDonorsCsv(record: SettlementRecord, donors: Donor[
     csvEscapeSafe("▸▸▸ 멤버별·후원자별 합계 ◂◂◂"),
     summaryHeader,
     ...summaryRows,
+    "",
+    csvEscapeSafe("▸▸▸ 후원자별 합계 ◂◂◂"),
+    donorTotalsHeader,
+    ...donorTotalsRows,
     ...perMemberSections,
   ].join("\r\n")}`;
 }
@@ -530,7 +640,35 @@ export function recordToMemberDonorsXlsxBlob(record: SettlementRecord, donors: D
   ];
   XLSX.utils.book_append_sheet(wb, sheetWithCommas(summaryAoA), "멤버별후원자합계");
 
-  const usedSheetNames = new Set<string>(["건별내역", "멤버별후원자합계"]);
+  const donorTotals = aggregateDonorsByName(record, donors);
+  const donorTotalsAoA: (string | number)[][] = [
+    ["순위", "후원자", "합계금액", "후원횟수", "계좌합", "투네합", "후원멤버"],
+    ...donorTotals.map((row, idx) => [
+      idx + 1,
+      sanitizeExportCell(row.donorName),
+      row.totalAmount,
+      row.count,
+      row.accountAmount,
+      row.toonAmount,
+      sanitizeExportCell(row.memberNames.join(", ")),
+    ]),
+    ...(donorTotals.length > 0
+      ? [
+          [
+            "",
+            "총합계",
+            donorTotals.reduce((s, r) => s + r.totalAmount, 0),
+            donorTotals.reduce((s, r) => s + r.count, 0),
+            donorTotals.reduce((s, r) => s + r.accountAmount, 0),
+            donorTotals.reduce((s, r) => s + r.toonAmount, 0),
+            `${donorTotals.length}명`,
+          ],
+        ]
+      : []),
+  ];
+  XLSX.utils.book_append_sheet(wb, sheetWithCommas(donorTotalsAoA), "후원자별합계");
+
+  const usedSheetNames = new Set<string>(["건별내역", "멤버별후원자합계", "후원자별합계"]);
   for (const m of memberList) {
     const mid = normMemberId(m.memberId);
     const memberDonors = donors.filter((d) => normMemberId(d.memberId) === mid);

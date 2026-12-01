@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useParams } from "next/navigation";
 import { SettlementMemberResult, SettlementRecord, autoRepairSettlementZeroBug, deleteSettlementRecordAndSync, getMembersForExport, getTreasuryMembersForExport, isTreasurySettlementMember, loadSettlementRecords, loadSettlementRecordsPreferApi, recordToCsv, recordToReadableTxt, recordToTxt, recoverSettlementRecordsFromAllSources, saveSettlementRecords, saveSettlementRecordsToApi, toPaymentAlignedSettlement, toSettlementFormulaLine, updateSettlementRecordAndRecompute, updateSettlementRecordDonors } from "@/lib/settlement";
 import type { SettlementMemberRatioOverrides } from "@/types";
-import { aggregateMemberDonors, donorsForSettlementExport, formatExportDateTime, recordToDonorRankingsCsv, recordToDonorRankingsXlsxBlob, recordToMemberDonorsCsv, recordToMemberDonorsXlsxBlob, resolveSettlementDonors, seedSettlementDonorsForEdit, type DailyLogEntry } from "@/lib/settlement-donor-export";
+import { aggregateDonorsByName, aggregateMemberDonors, donorsForSettlementExport, formatExportDateTime, recordToDonorRankingsCsv, recordToDonorRankingsXlsxBlob, recordToMemberDonorsCsv, recordToMemberDonorsXlsxBlob, resolveSettlementDonors, seedSettlementDonorsForEdit, type DailyLogEntry } from "@/lib/settlement-donor-export";
 import { repairDonorTimestamps } from "@/lib/donation/repair-donor-timestamps";
 import {
   memberToPaymentStatementPdfBlob,
@@ -339,6 +339,10 @@ export default function SettlementDetailPage() {
   const editableDonors = editingDonors ?? settlementDonors;
   const memberDonorSummary = useMemo(
     () => (record ? aggregateMemberDonors(record, editableDonors) : []),
+    [record, editableDonors]
+  );
+  const donorTotalsSummary = useMemo(
+    () => (record ? aggregateDonorsByName(record, editableDonors) : []),
     [record, editableDonors]
   );
   const memberDonorSummaryByMember = useMemo(() => {
@@ -1742,6 +1746,54 @@ export default function SettlementDetailPage() {
                   </tbody>
                 </table>
               </div>
+
+              {donorTotalsSummary.length > 0 && (
+                <details className="rounded border border-emerald-500/35 bg-emerald-950/15" open>
+                  <summary className="cursor-pointer select-none px-3 py-2 text-sm flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <span className="font-semibold text-emerald-200">후원자별 합계 (전체)</span>
+                      <span className="text-neutral-400 ml-2">후원자 {donorTotalsSummary.length}명</span>
+                    </span>
+                    <span className="font-semibold text-emerald-300 tabular-nums">
+                      {donorTotalsSummary.reduce((s, r) => s + r.totalAmount, 0).toLocaleString()}원
+                    </span>
+                  </summary>
+                  <div className="overflow-auto max-h-96 border-t border-white/10">
+                    <table className="w-full text-sm whitespace-nowrap">
+                      <thead>
+                        <tr className="text-neutral-400 border-b border-white/10">
+                          <th className="p-2 text-left">순위</th>
+                          <th className="p-2 text-left">후원자</th>
+                          <th className="p-2 text-right">합계</th>
+                          <th className="p-2 text-right">횟수</th>
+                          <th className="p-2 text-right">계좌</th>
+                          <th className="p-2 text-right">투네</th>
+                          <th className="p-2 text-left">후원 멤버</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {donorTotalsSummary.map((row, idx) => (
+                          <tr key={`donor-total-${row.donorName}`} className="border-b border-white/5">
+                            <td className="p-2 text-neutral-400 tabular-nums">{idx + 1}</td>
+                            <td className="p-2 font-medium text-neutral-100">{row.donorName}</td>
+                            <td className="p-2 text-right font-semibold text-emerald-300 tabular-nums">
+                              {row.totalAmount.toLocaleString()}
+                            </td>
+                            <td className="p-2 text-right tabular-nums">{row.count}</td>
+                            <td className="p-2 text-right tabular-nums text-neutral-300">
+                              {row.accountAmount.toLocaleString()}
+                            </td>
+                            <td className="p-2 text-right tabular-nums text-neutral-300">
+                              {row.toonAmount.toLocaleString()}
+                            </td>
+                            <td className="p-2 text-xs text-neutral-400">{row.memberNames.join(", ")}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
 
               {getMembersForExport(record).map((m) => {
                 const rows = memberDonorSummaryByMember.get(m.memberId) || [];
