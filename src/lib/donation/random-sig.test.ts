@@ -12,7 +12,7 @@ import {
 } from "@/lib/donation/toonation/parse-event";
 import { enrichDonationEventWithSigMatchFromState } from "@/lib/donation/player-donation-alert";
 import { foldIngestEventsIntoState } from "@/lib/din-ingest-batch-fold";
-import { collectDay777SigContributionByMember } from "@/lib/overlay-donation-aggregate";
+import { applyOverlayDonationDisplayTotals, collectDay777SigContributionByMember } from "@/lib/overlay-donation-aggregate";
 import { collectPongdangPopupAutoContributionByMember } from "@/lib/pongdang-popup-contribution";
 import {
   isEligibleSigDonation,
@@ -346,5 +346,123 @@ describe("랜덤시그 표기 · 줍줍 적재/매칭 · 퐁당퐁당 실제 시
       price: 77_700,
       isRandomSig: true,
     });
+  });
+
+  it("7. 로컬 종합 검증: 777랜덤(77,700원) 발생 시 기본 엑셀표는 랜덤시그 후원금액(77,700) + 줍줍 2배(+77,700)를, 퐁당퐁당 엑셀표는 당첨 시그 단가(50,000 / 30,000)만 각각 다르게 책정한다", async () => {
+    const state = {
+      ...makeState(),
+      sigInventory: [
+        ...makeState().sigInventory,
+        {
+          id: "sig_love30k",
+          name: "러브시그",
+          price: 30_000,
+          imageUrl: "",
+          maxCount: 10,
+          soldCount: 0,
+          isActive: true,
+          isRolling: true,
+        },
+      ],
+      zubzubSettings: {
+        enabled: true,
+        minSigPrice: 50_000,
+        representativeMemberId: "m_rep",
+        doubleContribution: true,
+        multiplier: 2,
+        applyContributionToPongdang: true,
+        applyDoubleContributionToPongdang: false,
+      },
+    };
+
+    // (1) 대표(자키) 77,700원 777랜덤 후원 (당첨 시그: 춤시그 50,000원)
+    const repIngest = sanitizeDonationEventFromIngestBody({
+      externalId: "e2e_rand_rep_77700",
+      donorName: "팬회장",
+      playerName: "자키",
+      amount: 77_700,
+      provider: "toonation",
+      target: "toon",
+      matchedSigName: "랜덤시그",
+      actualSigName: "춤시그",
+      sigPrice: 50_000,
+      isRandomSig: true,
+      randomSignatureName: "777랜덤",
+      at: "2026-12-01 20:40:00",
+    })!;
+    const repEnriched = enrichDonationEventWithSigMatchFromState(state, repIngest);
+    const afterRepFold = foldIngestEventsIntoState(state, [repEnriched]);
+
+    // 대표 건 줍줍 훅 → 대기열 적재 ('랜덤시그', 77,700원)
+    const repHook = await processZubzubDonationHook(
+      userId,
+      { ...repEnriched, memberId: "m_rep" },
+      afterRepFold.state
+    );
+    expect(repHook.action).toBe("enqueued_waiting");
+
+    // (2) 일반 멤버(이나) 77,700원 777랜덤 후원 (당첨 시그: 러브시그 30,000원)
+    const inaIngest = sanitizeDonationEventFromIngestBody({
+      externalId: "e2e_rand_ina_77700",
+      donorName: "이나팬",
+      playerName: "이나",
+      amount: 77_700,
+      provider: "toonation",
+      target: "toon",
+      matchedSigName: "랜덤시그",
+      actualSigName: "러브시그",
+      sigPrice: 30_000,
+      isRandomSig: true,
+      randomSignatureName: "777랜덤",
+      at: "2026-12-01 20:41:00",
+    })!;
+    const inaEnriched = enrichDonationEventWithSigMatchFromState(afterRepFold.state, inaIngest);
+    const afterInaFold = foldIngestEventsIntoState(afterRepFold.state, [inaEnriched]);
+
+    // 일반 멤버 건 줍줍 훅 → 대기 중이던 '랜덤시그' 획득(CLAIMED) + 2배 보너스(+77,700원) 적립
+    const inaHook = await processZubzubDonationHook(
+      userId,
+      { ...inaEnriched, memberId: "m_ina" },
+      afterInaFold.state
+    );
+    expect(inaHook.action).toBe("claimed");
+    if (inaHook.action !== "claimed") return;
+
+    const finalState: AppState = {
+      ...afterInaFold.state,
+      contributionLogs: [...(afterInaFold.state.contributionLogs || []), inaHook.contributionLog],
+      donors: [...(afterInaFold.state.donors || [])],
+      zubzubWaitingItems: [],
+    };
+
+    // 기본 엑셀표용 state 동기화 (syncMemberTotalsFromDonors 기준과 동일한 overlay main 계산)
+    const mainExcelWhole = applyOverlayDonationDisplayTotals(finalState, {
+      fromAt: 1,
+      day777Calc: false,
+    });
+    const mainRep = mainExcelWhole.members.find((m) => m.id === "m_rep");
+    const mainIna = mainExcelWhole.members.find((m) => m.id === "m_ina");
+
+    // ✅ [검증 A] 기본 엑셀표: 일반 시그처럼 랜덤시그 후원금(77,700) 기준 기여도 + 줍줍 2배 보너스(+77,700) 정상 반영!
+    expect(mainRep?.toon).toBe(77_700);
+    expect(mainRep?.contribution).toBe(77_700);
+    expect(mainIna?.toon).toBe(77_700);
+    expect(mainIna?.contribution).toBe(155_400); // 77,700(본인 랜덤시그) + 77,700(줍줍 보너스)
+
+    // ✅ [검증 B] 퐁당퐁당 엑셀표: 현금 원금(투네 77,700)은 유지되고, 기여도만 실제 당첨 시그 금액(50,000 / 30,000)으로 반영!
+    const pongdangExcel = applyOverlayDonationDisplayTotals(finalState, {
+      day777Calc: true,
+    });
+    const pdRep = pongdangExcel.members.find((m) => m.id === "m_rep");
+    const pdIna = pongdangExcel.members.find((m) => m.id === "m_ina");
+    expect(pdRep?.toon).toBe(77_700);
+    expect(pdRep?.contribution).toBe(50_000);
+    expect(pdIna?.toon).toBe(77_700);
+    expect(pdIna?.contribution).toBe(30_000);
+
+    // 퐁당퐁당 팝업창 집계에서도 동일한 시그 단가(50,000 / 30,000) 확인
+    const popupMap = collectPongdangPopupAutoContributionByMember(finalState);
+    expect(popupMap.get("m_rep")).toBe(50_000);
+    expect(popupMap.get("m_ina")).toBe(30_000);
   });
 });

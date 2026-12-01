@@ -5,7 +5,10 @@
  */
 import { readDonationAliases } from "@/app/api/donations/_shared/alias-store";
 import { loadAppStateForUserId } from "@/lib/app-state-server-load";
-import { persistDonationApplyLikeToonation } from "@/lib/donation/persist-donation-like-toon";
+import {
+  persistDonationApplyLikeToonation,
+  persistDonationStateToServer,
+} from "@/lib/donation/persist-donation-like-toon";
 import { enrichDonationEventWithSigMatchFromState } from "@/lib/donation/player-donation-alert";
 import { enqueueDonationEvent } from "@/lib/donation/toonation/enqueue-donation";
 import type { DonationEvent } from "@/lib/donation/types";
@@ -242,6 +245,11 @@ async function flushBatch(stateUserId: string, rows: QueuedIngest[]): Promise<Fl
     missing = rows.filter(
       (row) => appliedKeys.has(rowKey(row)) && !eventMatchesDonorLedger(row.event, donors)
     );
+  } else if (folded.enriched > 0) {
+    const persisted = await persistDonationStateToServer(stateUserId, folded.state, {
+      mode: "add",
+    });
+    if (!persisted.ok) return { committed: false, retry: rows };
   }
 
   if (appliedPersisted && folded.applied.length > 0) {

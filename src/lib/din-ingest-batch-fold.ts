@@ -69,6 +69,7 @@ export type FoldIngestResult = {
   state: AppState;
   applied: DonationEvent[];
   duplicates: number;
+  enriched: number;
   discardedReset: number;
   unmatched: DonationEvent[];
 };
@@ -176,6 +177,7 @@ export function foldIngestEventsIntoState(
   const applied: DonationEvent[] = [];
   const unmatched: DonationEvent[] = [];
   let duplicates = 0;
+  let enriched = 0;
   let discardedReset = 0;
   const resetAt = Number(state.settlementResetAt || 0);
   const clearAt = Number(
@@ -190,6 +192,7 @@ export function foldIngestEventsIntoState(
     if (isDuplicateDonationEvent(state, event)) {
       const mergedSig = mergeSigMetadataOnDuplicateDonor(state, event);
       state = mergedSig.state;
+      if (mergedSig.enriched) enriched += 1;
       duplicates += 1;
       continue;
     }
@@ -206,5 +209,5 @@ export function foldIngestEventsIntoState(
     applied.push(result.event);
   }
 
-  return { state, applied, duplicates, discardedReset, unmatched };
+  return { state, applied, duplicates, enriched, discardedReset, unmatched };
 }
