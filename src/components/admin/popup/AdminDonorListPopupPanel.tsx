@@ -392,11 +392,11 @@ export default function AdminDonorListPopupPanel() {
 
           <div className="overflow-x-auto rounded border border-white/10 [-webkit-overflow-scrolling:touch] md:min-h-0 md:flex-1 md:overflow-auto">
             <table
-              className={`w-full min-w-[720px] whitespace-nowrap ${dense ? "text-[12px]" : "text-sm"} md:table-fixed`}
+              className={`w-full min-w-[600px] sm:min-w-[720px] whitespace-nowrap ${dense ? "text-[12px]" : "text-sm"} md:table-fixed`}
             >
               <thead className="sticky top-0 z-10 bg-neutral-950/95">
                 <tr className="text-neutral-400">
-                  <th className="w-10 p-1 text-left">
+                  <th className="w-8 sm:w-10 p-1 text-left">
                     <DonorCheckboxCell
                       isAll
                       selected={rowsVisible.length > 0 && rowsVisible.every((d) => selectedIds.has(String(d.id)))}
@@ -404,9 +404,9 @@ export default function AdminDonorListPopupPanel() {
                       label="전체 선택"
                     />
                   </th>
-                  <th className="w-[9.25rem] p-1 text-left">시간</th>
-                  <th className="w-[18%] p-1 text-left">후원자</th>
-                  {!dense && <th className="w-[16%] p-1 text-left">멤버</th>}
+                  <th className="w-[6.75rem] sm:w-[9.25rem] p-1 text-left">시간</th>
+                  <th className="min-w-[84px] sm:w-[18%] p-1 text-left">후원자</th>
+                  <th className="min-w-[88px] sm:w-[16%] p-1 text-left">멤버</th>
                   <th className="w-12 p-1 text-left">대상</th>
                   <th className="p-1 text-left">메시지</th>
                   <th className="w-[5.5rem] p-1 text-right">금액</th>
@@ -455,39 +455,37 @@ export default function AdminDonorListPopupPanel() {
                           }}
                         />
                       </td>
-                      {!dense && (
-                        <td className="p-1">
-                          <div className="flex items-center gap-1">
-                            <select
-                              className="w-full min-w-0 rounded border border-white/10 bg-neutral-900/80 text-neutral-100"
-                              value={String(d.memberId || "").trim()}
-                              title={
-                                d.memberAutoAssigned
-                                  ? "규칙으로 자동 배치된 멤버입니다. 후원자명은 그대로 두고 배치만 바꿀 수 있습니다."
-                                  : "후원자명은 그대로 두고 배치 멤버만 바꿉니다"
-                              }
-                              onChange={(e) => {
-                                const v = e.target.value;
-                                if (v && v !== d.memberId) void saveMember(d, v);
-                              }}
+                      <td className="p-1">
+                        <div className="flex items-center gap-1">
+                          <select
+                            className="w-full min-w-[80px] rounded border border-white/10 bg-neutral-900/80 px-1 py-0.5 text-neutral-100"
+                            value={String(d.memberId || "").trim()}
+                            title={
+                              d.memberAutoAssigned
+                                ? "규칙으로 자동 배치된 멤버입니다. 후원자명은 그대로 두고 배치만 바꿀 수 있습니다."
+                                : "후원자명은 그대로 두고 배치 멤버만 바꿉니다"
+                            }
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              if (v && v !== d.memberId) void saveMember(d, v);
+                            }}
+                          >
+                            {donorMemberSelectOptions(d.memberId, members).map((opt) => (
+                              <option key={opt.value || "pick"} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          {d.memberAutoAssigned && d.memberId ? (
+                            <span
+                              className="shrink-0 text-[10px] text-emerald-400/90"
+                              title="메시지·별명 일치 실패 시 규칙으로 자동 배치됨"
                             >
-                              {donorMemberSelectOptions(d.memberId, members).map((opt) => (
-                                <option key={opt.value || "pick"} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-                            {d.memberAutoAssigned && d.memberId ? (
-                              <span
-                                className="shrink-0 text-[10px] text-emerald-400/90"
-                                title="메시지·별명 일치 실패 시 규칙으로 자동 배치됨"
-                              >
-                                자동
-                              </span>
-                            ) : null}
-                          </div>
-                        </td>
-                      )}
+                              자동
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
                       <td className="p-1 whitespace-nowrap">
                         {resolveEffectiveDonorTarget(d) === "toon" ? (
                           <span className="text-amber-300">투네</span>
@@ -562,7 +560,7 @@ export default function AdminDonorListPopupPanel() {
                 })}
                 {rowsVisible.length === 0 && (
                   <tr>
-                    <td colSpan={dense ? 7 : 9} className="p-6 text-center text-neutral-500">
+                    <td colSpan={dense ? 8 : 9} className="p-6 text-center text-neutral-500">
                       표시할 후원이 없습니다.
                     </td>
                   </tr>
