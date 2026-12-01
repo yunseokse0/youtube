@@ -36,13 +36,15 @@ export async function GET(req: NextRequest) {
     ]);
     return NextResponse.json({
       ok: true,
-      settings: state?.zubzubSettings || {
-        enabled: false,
-        minSigPrice: 50000,
-        priorityMode: "fifo",
-        overlayScale: 1,
-        maxVisibleItems: 3,
-      },
+      settings: state?.zubzubSettings
+        ? { ...state.zubzubSettings, minSigPrice: 0 }
+        : {
+            enabled: false,
+            minSigPrice: 0,
+            priorityMode: "fifo",
+            overlayScale: 1,
+            maxVisibleItems: 3,
+          },
       waitingItems: waitings,
       lastClaimEvent,
     });
@@ -103,7 +105,6 @@ export async function POST(req: NextRequest) {
     if (action === "update_settings") {
       const {
         enabled,
-        minSigPrice,
         priorityMode,
         representativeMemberId,
         autoExpireMinutes,
@@ -135,7 +136,7 @@ export async function POST(req: NextRequest) {
         : "pill";
       const nextSettings = {
         enabled: Boolean(enabled),
-        minSigPrice: Math.max(0, Math.round(Number(minSigPrice) || 0)),
+        minSigPrice: 0,
         priorityMode: priorityMode === "highest" ? ("highest" as const) : ("fifo" as const),
         embedInMainOverlay: Boolean(embedInMainOverlay),
         layoutTheme: parsedLayoutTheme,

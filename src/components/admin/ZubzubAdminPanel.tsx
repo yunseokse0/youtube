@@ -26,7 +26,7 @@ type Props = {
 export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
   const settings: ZubZubSettings = state.zubzubSettings || {
     enabled: false,
-    minSigPrice: 50000,
+    minSigPrice: 0,
     priorityMode: "fifo",
   };
 
@@ -34,7 +34,6 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
   const [waitingItems, setWaitingItems] = useState<ZubZubQueueItem[]>(
     state.zubzubWaitingItems || []
   );
-  const [minPriceDraft, setMinPriceDraft] = useState(String(settings.minSigPrice || 50000));
 
   const overlayScale = Math.min(4, Math.max(0.5, Number(settings.overlayScale) || 1));
   const [overlayScaleDraft, setOverlayScaleDraft] = useState(overlayScale);
@@ -60,7 +59,11 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
 
   // 대표 멤버 자동 탐색
   const autoRep = (state.members || []).find((m) => {
-    const pos = String(state.memberPositions?.[m.id] || "").trim();
+    const pos = String(
+      state.memberPositions?.[m.id] ||
+      (m.name ? state.memberPositions?.[m.name] : "") ||
+      ""
+    ).trim();
     if (pos === "대표") return true;
     if (pos.includes("부대표")) return false;
     return pos.includes("대표");
@@ -101,6 +104,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
     const nextSettings: ZubZubSettings = {
       ...settings,
       ...patch,
+      minSigPrice: 0,
     };
     const nextState: AppState = {
       ...state,
@@ -767,34 +771,13 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
           </select>
         </div>
 
-        {/* 최소 발동 시그 금액 */}
+        {/* 발동 조건 안내 (최소 금액 제한 없음, 대표 시그만 반영) */}
         <div className="space-y-1">
           <label className="text-[11px] font-medium text-neutral-400">
-            💰 최소 발동 시그 금액 (원)
+            🎯 자동 발동 조건
           </label>
-          <div className="flex gap-2">
-            <input
-              type="number"
-              step="10000"
-              className="w-full rounded bg-neutral-900 border border-white/10 px-2.5 py-1.5 text-xs text-white"
-              value={minPriceDraft}
-              onChange={(e) => setMinPriceDraft(e.target.value)}
-              onBlur={() => {
-                const val = Math.max(0, parseInt(minPriceDraft, 10) || 0);
-                updateSettings({ minSigPrice: val });
-              }}
-              placeholder="50000"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                const val = Math.max(0, parseInt(minPriceDraft, 10) || 0);
-                updateSettings({ minSigPrice: val });
-              }}
-              className="rounded bg-neutral-800 hover:bg-neutral-700 px-3 text-neutral-200 border border-white/10"
-            >
-              적용
-            </button>
+          <div className="w-full rounded bg-neutral-900/70 border border-emerald-500/30 px-2.5 py-1.5 text-xs text-emerald-300">
+            대표({repName})에게 터진 시그만 반영 · 최소 금액 제한 없음
           </div>
         </div>
 
@@ -953,7 +936,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
           <div className="rounded-lg border border-dashed border-white/10 bg-neutral-900/40 p-4 text-center text-xs text-neutral-500">
             현재 대기 중인 대표 시그가 없습니다.
             <br />
-            대표({repName})에게 최소 {Number(settings.minSigPrice || 50000).toLocaleString()}원 이상의 시그니처가 터지면 자동으로 여기에 적재됩니다.
+            대표({repName})에게 시그니처가 터지면 금액과 무관하게 자동으로 여기에 적재됩니다.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">

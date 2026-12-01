@@ -101,10 +101,10 @@ export function findRepresentativeMember(state: AppState): Member | undefined {
 export function isEligibleSigDonation(
   event: DonationEvent,
   state: AppState,
-  minPrice: number
+  minPrice = 0
 ): { isSig: boolean; sigName: string; sigImageUrl?: string } {
   const amount = Math.max(0, Math.round(Number(event.amount) || 0));
-  if (amount < minPrice) {
+  if (amount <= 0 || amount < minPrice) {
     return { isSig: false, sigName: "" };
   }
 
@@ -197,11 +197,29 @@ export function isEligibleSigDonation(
           sigImageUrl: priceAndTextMatches[0]!.imageUrl || undefined,
         };
       }
-      if (textMatches.length === 1) {
+      if (priceAndTextMatches.length > 1) {
+        const exactPriceMatches = priceAndTextMatches.filter((sig) => {
+          const normName = String(sig.name || "").toLowerCase().replace(/\s+/g, "");
+          return normName && msg.includes(normName);
+        });
+        if (exactPriceMatches.length === 1) {
+          return {
+            isSig: true,
+            sigName: exactPriceMatches[0]!.name,
+            sigImageUrl: exactPriceMatches[0]!.imageUrl || undefined,
+          };
+        }
+      }
+      // 최소 금액 제한 없이 동작하므로 단가가 다른 일반 소액 텍스트 후원(예: 1,000원 채팅)이
+      // 고액 시그로 오인 적재되지 않도록 단가가 0원인 시그만 가격 무관 매칭 허용
+      const zeroPriceTextMatches = textMatches.filter(
+        (sig) => Math.round(Number(sig.price) || 0) <= 0
+      );
+      if (zeroPriceTextMatches.length === 1) {
         return {
           isSig: true,
-          sigName: textMatches[0]!.name,
-          sigImageUrl: textMatches[0]!.imageUrl || undefined,
+          sigName: zeroPriceTextMatches[0]!.name,
+          sigImageUrl: zeroPriceTextMatches[0]!.imageUrl || undefined,
         };
       }
     }
@@ -275,14 +293,13 @@ export async function processZubzubDonationHook(
     return logZubzubSkip("no_representative_found");
   }
 
-  const minPrice = Math.max(0, Number(state.zubzubSettings?.minSigPrice) || 0);
-  const sigInfo = isEligibleSigDonation(event, state, minPrice);
+  // 줍줍은 최소 금액 제한 없이, 대표에게 터진 시그일 경우만 반영한다.
+  const sigInfo = isEligibleSigDonation(event, state, 0);
   if (!sigInfo.isSig) {
     return logZubzubSkip("not_a_sig_donation", {
       memberId,
       repId: rep.id,
       amount: Math.max(0, Math.round(Number(event.amount) || 0)),
-      minPrice,
       matchedSigName: event.matchedSigName || "",
     });
   }

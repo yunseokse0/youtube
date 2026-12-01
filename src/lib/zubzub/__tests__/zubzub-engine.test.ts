@@ -364,4 +364,86 @@ describe("대표 시그 줍줍(ZubZub) 엔진 및 원장 격리 테스트", () =
     });
     expect(await getRecentZubzubClaimEvent(userId, 15_000)).toBeNull();
   });
+
+  it("8. 기존 설정에 minSigPrice=50000이 남아 있어도 최소 금액 제한 없이 대표에게 터진 소액 시그(10,000원)가 적재·획득된다", async () => {
+    const lowSigState: AppState = {
+      ...baseState,
+      sigInventory: [
+        ...(baseState.sigInventory || []),
+        { id: "sig_low", name: "미니시그", price: 10000 },
+      ] as any,
+      zubzubSettings: {
+        enabled: true,
+        minSigPrice: 50000,
+        priorityMode: "fifo",
+        representativeMemberId: "m_rep",
+      },
+    };
+
+    const repLowSig = {
+      id: "evt_rep_low_10k",
+      donorName: "소액대표팬",
+      amount: 10000,
+      memberId: "m_rep",
+      at: new Date().toISOString(),
+      matchedSigName: "미니시그",
+    } as any as DonationEvent;
+
+    const enq = await processZubzubDonationHook(userId, repLowSig, lowSigState);
+    expect(enq.action).toBe("enqueued_waiting");
+    if (enq.action === "enqueued_waiting") {
+      expect(enq.queueItem.sigName).toBe("미니시그");
+      expect(enq.queueItem.bonusAmount).toBe(10000);
+    }
+
+    const memberLowSig = {
+      id: "evt_jina_low_10k",
+      donorName: "소액진아팬",
+      amount: 10000,
+      memberId: "m_jina",
+      at: new Date().toISOString(),
+      matchedSigName: "미니시그",
+    } as any as DonationEvent;
+
+    const claimed = await processZubzubDonationHook(userId, memberLowSig, lowSigState);
+    expect(claimed.action).toBe("claimed");
+    if (claimed.action === "claimed") {
+      expect(claimed.queueItem.bonusAmount).toBe(10000);
+      expect(claimed.contributionLog.amount).toBe(10000);
+    }
+  });
+
+  it("9. 대표에게 시그 단가와 무관한 일반 소액 채팅(1,000원)이 오거나 비대표 멤버에게 단독 시그가 터져도 줍줍에 적재되지 않는다", async () => {
+    const stateWithLoveSig: AppState = {
+      ...baseState,
+      sigInventory: [
+        { id: "sig_love", name: "사랑해시그", price: 50000 },
+      ] as any,
+    };
+
+    // 1) 대표에게 1,000원 일반 텍스트에 '사랑해'가 들어가도 50,000원 시그로 오인 적재 금지
+    const fakeSmallTextRep = {
+      id: "evt_rep_fake_small_text",
+      donorName: "일반후원자",
+      amount: 1000,
+      memberId: "m_rep",
+      at: new Date().toISOString(),
+      message: "자키 대표님 사랑해",
+    } as any as DonationEvent;
+    const fakeRes = await processZubzubDonationHook(userId, fakeSmallTextRep, stateWithLoveSig);
+    expect(fakeRes).toEqual({ action: "skipped", reason: "not_a_sig_donation" });
+
+    // 2) 대기열 없이 비대표 멤버(진아)에게 시그가 터져도 줍줍 대기열에 적재되지 않음
+    const nonRepSig = {
+      id: "evt_jina_only_sig",
+      donorName: "진아팬",
+      amount: 50000,
+      memberId: "m_jina",
+      at: new Date().toISOString(),
+      matchedSigName: "사랑해시그",
+    } as any as DonationEvent;
+    const nonRepRes = await processZubzubDonationHook(userId, nonRepSig, stateWithLoveSig);
+    expect(nonRepRes).toEqual({ action: "skipped", reason: "no_waiting_queue" });
+    expect(getInMemoryZubZubQueueForTests(userId)).toHaveLength(0);
+  });
 });
