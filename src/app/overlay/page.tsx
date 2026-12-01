@@ -3874,10 +3874,20 @@ function OverlayInner() {
     setMemberTableLayoutStable(true);
   }, [externalHost]);
   useEffect(() => {
-    if (!externalHost || !showMembers || ready) return;
+    if (!externalHost || !showMembers || ready || isPreviewGuide || demoMode) return;
     memberTableLayoutStableRef.current = false;
     setMemberTableLayoutStable(false);
-  }, [externalHost, showMembers, ready]);
+  }, [externalHost, showMembers, ready, isPreviewGuide, demoMode]);
+  /** Failsafe: 데이터 준비·미리보기 진입 후 320ms 내 레이아웃 안정화 콜백이 안 타더라도 표가 opacity:0에 고착되지 않게 보장 */
+  useEffect(() => {
+    if (!externalHost || !showMembers) return;
+    if (!(ready || isPreviewGuide || demoMode)) return;
+    if (memberTableLayoutStableRef.current) return;
+    const timer = window.setTimeout(() => {
+      markMemberTableLayoutStable();
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [externalHost, showMembers, ready, isPreviewGuide, demoMode, markMemberTableLayoutStable]);
   const [donorBoxWidth, setDonorBoxWidth] = useState<number | null>(null);
   const lastDonorBoxWRef = useRef<number | null>(null);
   const contextualTickerWidth = donorBoxWidth ? Math.max(donorBoxWidth, tickerWidth) : tickerWidth;
@@ -4847,7 +4857,7 @@ function OverlayInner() {
         /* noop */
       }
     };
-  }, [showMembers, mSize, memberTableFitSig, externalSafeMode, lockMemberTableFontSize, mobileBroadcast, effectiveNameGrow, externalHost, excelSplitEnabled, markMemberTableLayoutStable]);
+  }, [showMembers, mSize, memberTableFitSig, externalSafeMode, lockMemberTableFontSize, mobileBroadcast, effectiveNameGrow, externalHost, excelSplitEnabled, markMemberTableLayoutStable, ready, isPreviewGuide, demoMode]);
 
   const allOrderKeys = [...ranked.map(({ m }) => m.id), ...visiblePinned.map((m) => `${m.id}-p`)];
   const setRowRef = useFlip(allOrderKeys, 500, rowMotionEnabled);

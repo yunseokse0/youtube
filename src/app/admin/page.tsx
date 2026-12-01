@@ -167,7 +167,10 @@ import {
 } from "@/lib/overlay-sync-signature";
 import {
   applyThemeRestorePatch,
+  backupOverlayPresetsSnapshot,
   collectThemeRestoreCandidates,
+  findMissingOverlayPresets,
+  findPresetRecoveryCandidate,
   healDonationFieldsFromLocalSnapshot,
   isThemeRestoreDismissedForCandidate,
   markThemeRestoreDismissed,
@@ -4653,6 +4656,7 @@ function AdminPageInner() {
           }
           if (Array.isArray(toApply.overlayPresets) && toApply.overlayPresets.length > 0) {
             setPresets(toApply.overlayPresets as OverlayPreset[]);
+            backupOverlayPresetsSnapshot(user?.id, toApply.overlayPresets);
           } else {
             const first = defaultPreset("전체 통합", { showMembers: true, showTotal: true });
             const withPreset = { ...toApply, overlayPresets: [first] };
@@ -5786,6 +5790,7 @@ function AdminPageInner() {
       if (Array.isArray(toApply.overlayPresets)) {
         const nextOverlayPresets = toApply.overlayPresets as OverlayPreset[];
         setPresets(nextOverlayPresets);
+        backupOverlayPresetsSnapshot(user?.id, nextOverlayPresets);
         try {
           window.localStorage.setItem(presetStorageKey, JSON.stringify(nextOverlayPresets));
           notifyOverlayPresetsLocalUpdated();
@@ -6072,11 +6077,12 @@ function AdminPageInner() {
       const next = applyThemeRestorePatch(base, candidate);
       if (Array.isArray(next.overlayPresets) && next.overlayPresets.length > 0) {
         setPresets(next.overlayPresets as OverlayPreset[]);
+        backupOverlayPresetsSnapshot(user?.id, next.overlayPresets);
         try {
           window.localStorage.setItem(presetStorageKey, JSON.stringify(next.overlayPresets));
           notifyOverlayPresetsLocalUpdated();
         } catch {}
-        persistOverlayPresetsOnly(next.overlayPresets as OverlayPreset[], next);
+        persistOverlayPresetsOnly(next.overlayPresets as OverlayPreset[], next, undefined, { authoritative: true });
       }
       setState(next);
       stateRef.current = next;
@@ -6101,7 +6107,10 @@ function AdminPageInner() {
   const maybePromptThemeRestore = useCallback(
     (current: AppState) => {
       if (themeRestorePromptedRef.current) return;
-      const best = pickBestThemeRestoreCandidate(collectThemeRestoreCandidates(user?.id));
+      const presetRecovery = findPresetRecoveryCandidate(current, user?.id);
+      const best =
+        presetRecovery?.candidate ||
+        pickBestThemeRestoreCandidate(collectThemeRestoreCandidates(user?.id));
       if (!best) return;
       if (isThemeRestoreDismissedForCandidate(user?.id, best)) {
         themeRestorePromptedRef.current = true;
@@ -6117,12 +6126,17 @@ function AdminPageInner() {
           return;
         }
         if (isThemeRestoreDismissedForCandidate(user?.id, best)) return;
+        const missingNow = findMissingOverlayPresets(liveNow.overlayPresets, best.overlayPresets);
         const summary = summarizeThemeRestoreCandidate(best);
+        const heading =
+          missingNow.length > 0 && !isDefaultLikeOverlayPresets(liveNow.overlayPresets)
+            ? `기존 오버레이 프리셋 ${missingNow.length}개가 목록에서 누락된 것으로 보입니다.`
+            : "테마가 기본(핑크 그라데이션)으로 초기화된 것으로 보입니다.";
         const ok = window.confirm(
-          "테마가 기본(핑크 그라데이션)으로 초기화된 것으로 보입니다.\n" +
-            `${best.source}에서 이전 테마를 복구할까요?\n` +
+          `${heading}\n` +
+            `${best.source}에서 이전 설정을 복구할까요?\n` +
             (summary.length ? `${summary.join("\n")}\n` : "") +
-            "※ 멤버·후원 금액은 유지됩니다.\n" +
+            "※ 현재 프리셋과 멤버·후원 금액은 유지됩니다.\n" +
             "취소를 눌러도 후원 금액은 지우지 않습니다."
         );
         if (ok) {
@@ -6146,9 +6160,13 @@ function AdminPageInner() {
       ? (stateRef.current.overlayPresets as OverlayPreset[])
       : presets;
 
-  const savePresets = (next: OverlayPreset[], opts?: { authoritative?: boolean }) => {
+  const savePresets = (
+    next: OverlayPreset[],
+    opts?: { authoritative?: boolean; replaceBackup?: boolean }
+  ) => {
     const normalized = normalizeOverlayPresetLabels(next);
     setPresets(normalized);
+    backupOverlayPresetsSnapshot(user?.id, normalized, { replace: opts?.replaceBackup });
     try {
       window.localStorage.setItem(presetStorageKey, JSON.stringify(normalized));
       notifyOverlayPresetsLocalUpdated();
@@ -6468,7 +6486,10 @@ function AdminPageInner() {
   };
   const removePreset = (id: string) => {
     requestConfirm("오버레이 프리셋 삭제", "이 오버레이 프리셋을 삭제할까요?", () => {
-      savePresets(getLatestOverlayPresets().filter((p) => p.id !== id), { authoritative: true });
+      savePresets(getLatestOverlayPresets().filter((p) => p.id !== id), {
+        authoritative: true,
+        replaceBackup: true,
+      });
       if (editingId === id) setEditingId(null);
     }, { confirmText: "삭제", danger: true });
   };
@@ -23451,6 +23472,44 @@ function AdminPageInner() {
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="rounded border border-amber-400/40 bg-amber-600/25 px-2.5 py-1 text-xs font-semibold text-amber-100 hover:bg-amber-600/45"
+                    onClick={() => {
+                      const recovery = findPresetRecoveryCandidate(stateRef.current, user?.id);
+                      if (!recovery) {
+                        window.alert(
+                          "이 브라우저 로컬 백업에서 추가로 복구할 프리셋을 찾지 못했습니다.\n\n" +
+                            "다른 PC/브라우저에서 설정했거나 캐시가 초기화된 경우 위 '+ 엑셀표 추가' / '+ 퐁당퐁당 엑셀 추가' 버튼으로 새로 추가해 주세요."
+                        );
+                        return;
+                      }
+                      const targetList =
+                        recovery.missingPresets.length > 0 && !recovery.isFullReset
+                          ? recovery.missingPresets
+                          : recovery.candidate.overlayPresets || [];
+                      const names = targetList
+                        .map((item) => String((item as { name?: string })?.name || "이름 없음").trim())
+                        .join(", ");
+                      if (
+                        !window.confirm(
+                          `${recovery.candidate.source}에서 프리셋 ${targetList.length}개(${names})를 찾았습니다.\n` +
+                            "현재 목록에 유지하면서 복구할까요?"
+                        )
+                      ) {
+                        return;
+                      }
+                      const ok = applyThemeRestoreFromCandidate(recovery.candidate, { silent: true });
+                      if (ok) {
+                        const firstRecoveredId = String(
+                          (targetList[0] as { id?: string } | undefined)?.id || ""
+                        ).trim();
+                        if (firstRecoveredId) setEditingId(firstRecoveredId);
+                      }
+                    }}
+                  >
+                    🔍 기존 프리셋 백업 복구
+                  </button>
                   <button
                     type="button"
                     className="rounded border border-indigo-400/40 bg-indigo-600/30 px-2.5 py-1 text-xs font-semibold text-indigo-100 hover:bg-indigo-600/50"

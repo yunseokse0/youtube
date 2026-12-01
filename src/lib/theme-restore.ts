@@ -47,10 +47,45 @@ function readJsonRecord(raw: string | null): Record<string, unknown> | null {
   }
 }
 
+function resolveCandidateOverlayPresets(
+  raw: Record<string, unknown> | null,
+  overlayPresetsOverride?: AppState["overlayPresets"]
+): AppState["overlayPresets"] | undefined {
+  if (overlayPresetsOverride?.length) return overlayPresetsOverride;
+  const primary: unknown[] = Array.isArray(raw?.overlayPresets) ? (raw!.overlayPresets as unknown[]) : [];
+  const legacySettingsPresets: unknown[] =
+    raw?.overlaySettings &&
+    typeof raw.overlaySettings === "object" &&
+    Array.isArray((raw.overlaySettings as { presets?: unknown }).presets)
+      ? ((raw.overlaySettings as { presets: unknown[] }).presets)
+      : [];
+  if (primary.length === 0) {
+    return legacySettingsPresets.length > 0
+      ? (legacySettingsPresets as AppState["overlayPresets"])
+      : undefined;
+  }
+  if (legacySettingsPresets.length === 0) return primary as AppState["overlayPresets"];
+  const seen = new Set(
+    primary
+      .map((p) => String((p as { id?: unknown })?.id || "").trim())
+      .filter(Boolean)
+  );
+  const merged = [...primary];
+  for (const lp of legacySettingsPresets) {
+    const id = String((lp as { id?: unknown })?.id || "").trim();
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      merged.push(lp);
+    }
+  }
+  return merged as AppState["overlayPresets"];
+}
+
 export function scoreThemeRestoreFields(fields: ThemeRestoreFields): number {
   let score = 0;
   if (fields.overlayPresets?.length && !isDefaultLikeOverlayPresets(fields.overlayPresets)) {
     score += 100;
+    score += Math.min(40, fields.overlayPresets.length * 8);
     const theme = String((fields.overlayPresets[0] as { theme?: string })?.theme || "default");
     if (theme !== "default") score += 40;
   }
@@ -77,11 +112,7 @@ function candidateFromState(
   overlayPresetsOverride?: AppState["overlayPresets"]
 ): ThemeRestoreCandidate | null {
   if (!raw && !overlayPresetsOverride?.length) return null;
-  const overlayPresets =
-    overlayPresetsOverride ??
-    (Array.isArray(raw?.overlayPresets)
-      ? (raw!.overlayPresets as AppState["overlayPresets"])
-      : undefined);
+  const overlayPresets = resolveCandidateOverlayPresets(raw, overlayPresetsOverride);
   const fields: ThemeRestoreFields = {
     overlayPresets,
     donorRankingsTheme:
@@ -112,22 +143,134 @@ function candidateFromState(
   };
 }
 
-/** localStorage·프리셋 캐시에서 커스텀 테마 후보 수집 */
+export function overlayPresetsBackupStorageKey(userId?: string | null): string {
+  const uid = String(userId || "").trim() || "anon";
+  return `excel-broadcast-overlay-presets-backup:${uid}`;
+}
+
+export function findMissingOverlayPresets(
+  currentPresets: AppState["overlayPresets"] | unknown,
+  candidatePresets: AppState["overlayPresets"] | unknown
+): NonNullable<AppState["overlayPresets"]> {
+  const curList = Array.isArray(currentPresets) ? currentPresets : [];
+  const candList = Array.isArray(candidatePresets) ? candidatePresets : [];
+  if (candList.length === 0) return [];
+  const curIds = new Set(
+    curList.map((p) => String((p as { id?: unknown })?.id || "").trim()).filter(Boolean)
+  );
+  return candList.filter((p) => {
+    if (!p || typeof p !== "object") return false;
+    const id = String((p as { id?: unknown }).id || "").trim();
+    if (!id || curIds.has(id)) return false;
+    // 단일 기본 프리셋만 있을 때는 무시(기존 커스텀 목록 뒤에 빈 기본 프리셋을 붙이지 않음)
+    if (curList.length > 0 && isDefaultLikeOverlayPresets([p])) return false;
+    return true;
+  }) as NonNullable<AppState["overlayPresets"]>;
+}
+
+export function mergeRestoredOverlayPresets(
+  currentPresets: AppState["overlayPresets"] | unknown,
+  candidatePresets: AppState["overlayPresets"] | unknown
+): NonNullable<AppState["overlayPresets"]> {
+  const curList = Array.isArray(currentPresets)
+    ? (currentPresets as NonNullable<AppState["overlayPresets"]>)
+    : [];
+  const candList = Array.isArray(candidatePresets)
+    ? (candidatePresets as NonNullable<AppState["overlayPresets"]>)
+    : [];
+  if (candList.length === 0) return curList;
+  if (curList.length === 0 || isDefaultLikeOverlayPresets(curList)) {
+    return candList;
+  }
+  const missing = findMissingOverlayPresets(curList, candList);
+  return missing.length > 0 ? [...curList, ...missing] : curList;
+}
+
+/**
+ * 커스텀 오버레이 프리셋을 전용 백업 키에 보존한다.
+ * - replace !== true 인 일반 동기화에서는 프리셋 수가 줄어드는 덮어쓰기를 막아 백업을 유지한다.
+ */
+export function backupOverlayPresetsSnapshot(
+  userId: string | null | undefined,
+  presets: unknown,
+  opts?: { replace?: boolean }
+): void {
+  if (typeof window === "undefined") return;
+  if (!Array.isArray(presets) || presets.length === 0) return;
+  try {
+    const key = overlayPresetsBackupStorageKey(userId);
+    const incoming = presets as NonNullable<AppState["overlayPresets"]>;
+    if (!opts?.replace && isDefaultLikeOverlayPresets(incoming)) return;
+    if (opts?.replace) {
+      window.localStorage.setItem(key, JSON.stringify(incoming));
+      return;
+    }
+    const existingRaw = window.localStorage.getItem(key);
+    if (existingRaw) {
+      try {
+        const existing = JSON.parse(existingRaw) as unknown;
+        if (Array.isArray(existing) && existing.length > 0 && !isDefaultLikeOverlayPresets(existing)) {
+          const merged = mergeRestoredOverlayPresets(incoming, existing);
+          if (merged.length > incoming.length) {
+            window.localStorage.setItem(key, JSON.stringify(merged));
+            return;
+          }
+        }
+      } catch {
+        /* ignore corrupted existing backup */
+      }
+    }
+    window.localStorage.setItem(key, JSON.stringify(incoming));
+  } catch {
+    /* ignore */
+  }
+}
+
+/** localStorage·프리셋 캐시·세션 백업에서 커스텀 테마/프리셋 후보 수집 */
 export function collectThemeRestoreCandidates(userId?: string | null): ThemeRestoreCandidate[] {
   if (typeof window === "undefined") return [];
   const out: ThemeRestoreCandidate[] = [];
 
-  const mainRaw = isServerAuthoritativeBroadcastState()
-    ? (readSessionBroadcastState(userId) as Record<string, unknown> | null)
-    : readJsonRecord(window.localStorage.getItem(storageKey(userId)));
-  const main = candidateFromState(mainRaw, "브라우저 방송 상태");
-  if (main) out.push(main);
+  if (isServerAuthoritativeBroadcastState()) {
+    const sessionRaw = readSessionBroadcastState(userId) as Record<string, unknown> | null;
+    const fromSession = candidateFromState(sessionRaw, "세션 방송 상태");
+    if (fromSession) out.push(fromSession);
+  }
+
+  try {
+    const lsStateRaw = readJsonRecord(window.localStorage.getItem(storageKey(userId)));
+    const fromLsState = candidateFromState(lsStateRaw, "브라우저 방송 상태");
+    if (fromLsState) out.push(fromLsState);
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    const legacyStateRaw = readJsonRecord(window.localStorage.getItem("excel-broadcast-state-v1"));
+    const fromLegacyState = candidateFromState(legacyStateRaw, "구버전 브라우저 상태");
+    if (fromLegacyState) out.push(fromLegacyState);
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    const backupRaw = window.localStorage.getItem(overlayPresetsBackupStorageKey(userId));
+    if (backupRaw) {
+      const parsed = JSON.parse(backupRaw) as unknown;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const fromBackup = candidateFromState(null, "프리셋 자동 백업", parsed as AppState["overlayPresets"]);
+        if (fromBackup) out.push(fromBackup);
+      }
+    }
+  } catch {
+    /* ignore */
+  }
 
   try {
     const presetKey = overlayPresetsStorageKey(userId);
     const presetRaw =
-      migrateLegacyLocalStorageKey("excel-broadcast-overlay-presets", presetKey) ||
-      window.localStorage.getItem(presetKey);
+      window.localStorage.getItem(presetKey) ||
+      migrateLegacyLocalStorageKey("excel-broadcast-overlay-presets", presetKey);
     if (presetRaw) {
       const parsed = JSON.parse(presetRaw) as unknown;
       if (Array.isArray(parsed) && parsed.length > 0) {
@@ -178,7 +321,14 @@ export function describeOverlayThemeLabel(presets: unknown): string {
 export function summarizeThemeRestoreCandidate(candidate: ThemeRestoreCandidate): string[] {
   const lines: string[] = [];
   if (candidate.overlayPresets?.length) {
-    lines.push(`오버레이 테마: ${describeOverlayThemeLabel(candidate.overlayPresets)}`);
+    const names = candidate.overlayPresets
+      .map((p) => String((p as { name?: string })?.name || "").trim())
+      .filter(Boolean);
+    const label =
+      names.length > 1
+        ? `${candidate.overlayPresets.length}개 (${names.slice(0, 4).join(", ")}${names.length > 4 ? "…" : ""})`
+        : describeOverlayThemeLabel(candidate.overlayPresets);
+    lines.push(`오버레이 테마/프리셋: ${label}`);
   }
   if (
     candidate.donorRankingsTheme &&
@@ -204,11 +354,35 @@ export function shouldOfferThemeRestore(
     isDefaultLikeOverlayPresets(current.overlayPresets) &&
     Boolean(candidate.overlayPresets?.length) &&
     !isDefaultLikeOverlayPresets(candidate.overlayPresets);
+  const hasMissingPresets =
+    findMissingOverlayPresets(current.overlayPresets, candidate.overlayPresets).length > 0;
   const donorThemeReset =
     isDefaultLikeDonorRankingsTheme(current.donorRankingsTheme) &&
     Boolean(candidate.donorRankingsTheme) &&
     !isDefaultLikeDonorRankingsTheme(candidate.donorRankingsTheme);
-  return overlayReset || donorThemeReset;
+  return overlayReset || hasMissingPresets || donorThemeReset;
+}
+
+export function findPresetRecoveryCandidate(
+  current: AppState,
+  userId?: string | null
+): {
+  candidate: ThemeRestoreCandidate;
+  missingPresets: NonNullable<AppState["overlayPresets"]>;
+  isFullReset: boolean;
+} | null {
+  const candidates = collectThemeRestoreCandidates(userId);
+  for (const candidate of candidates) {
+    if (!candidate.overlayPresets?.length || isDefaultLikeOverlayPresets(candidate.overlayPresets)) {
+      continue;
+    }
+    const isFullReset = isDefaultLikeOverlayPresets(current.overlayPresets);
+    const missingPresets = findMissingOverlayPresets(current.overlayPresets, candidate.overlayPresets);
+    if (isFullReset || missingPresets.length > 0) {
+      return { candidate, missingPresets, isFullReset };
+    }
+  }
+  return null;
 }
 
 /** 테마 복구 안내 무시(탭·재접속 공통) — 동일 후보를 반복 묻지 않음 */
@@ -325,7 +499,7 @@ export function applyThemeRestorePatch(
     updatedAt: Date.now(),
   };
   if (candidate.overlayPresets?.length) {
-    next.overlayPresets = candidate.overlayPresets;
+    next.overlayPresets = mergeRestoredOverlayPresets(base.overlayPresets, candidate.overlayPresets);
   }
   if (
     candidate.donorRankingsTheme &&

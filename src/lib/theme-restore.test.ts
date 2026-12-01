@@ -3,16 +3,21 @@ import { defaultState } from "@/lib/state";
 import type { AppState } from "@/types";
 import {
   applyThemeRestorePatch,
+  backupOverlayPresetsSnapshot,
+  collectThemeRestoreCandidates,
   describeOverlayThemeLabel,
+  findPresetRecoveryCandidate,
   healDonationFieldsFromLocalSnapshot,
   isThemeRestoreDismissedForCandidate,
   markThemeRestoreDismissed,
+  overlayPresetsBackupStorageKey,
   pickBestThemeRestoreCandidate,
   scoreThemeRestoreFields,
   shouldOfferThemeRestore,
   themeRestoreCandidateFingerprint,
   type ThemeRestoreCandidate,
 } from "@/lib/theme-restore";
+import { overlayPresetsStorageKey, storageKey } from "@/lib/state";
 
 describe("theme-restore", () => {
   const mem = new Map<string, string>();
@@ -144,5 +149,73 @@ describe("theme-restore", () => {
     expect(
       describeOverlayThemeLabel([{ id: "1", name: "방송 엑셀", theme: "excelLive" }])
     ).toBe("방송 엑셀");
+  });
+
+  it("collects backup presets from localStorage even in server-authoritative mode and merges missing ones without overwriting current", () => {
+    const existingOne = { id: "ov_total", name: "전체 총괄", theme: "excelLive" };
+    const lostExcel = { id: "ov_main", name: "기존 엑셀표", theme: "excel" };
+    const lostPong = { id: "ov_pong", name: "퐁당퐁당", theme: "excelPongdang" };
+
+    window.localStorage.setItem(
+      storageKey("zakiexcel"),
+      JSON.stringify({ updatedAt: 1000, overlayPresets: [existingOne, lostExcel] })
+    );
+    window.localStorage.setItem(
+      overlayPresetsBackupStorageKey("zakiexcel"),
+      JSON.stringify([existingOne, lostExcel, lostPong])
+    );
+
+    const current: AppState = {
+      ...defaultState(),
+      overlayPresets: [existingOne],
+    };
+
+    const recovery = findPresetRecoveryCandidate(current, "zakiexcel");
+    expect(recovery).not.toBeNull();
+    expect(recovery?.missingPresets.map((p) => String((p as { id?: string }).id))).toEqual(["ov_main", "ov_pong"]);
+    expect(shouldOfferThemeRestore(current, recovery!.candidate)).toBe(true);
+
+    const patched = applyThemeRestorePatch(current, recovery!.candidate);
+    expect(patched.overlayPresets?.map((p) => String((p as { id?: string }).id))).toEqual([
+      "ov_total",
+      "ov_main",
+      "ov_pong",
+    ]);
+  });
+
+  it("backupOverlayPresetsSnapshot preserves richer backup on non-replace shrink and allows replace on explicit delete", () => {
+    const p1 = { id: "ov_1", name: "전체 총괄", theme: "excelLive" };
+    const p2 = { id: "ov_2", name: "엑셀표", theme: "excel" };
+
+    backupOverlayPresetsSnapshot("zakiexcel", [p1, p2]);
+    // Shrunk sync without replace should preserve p2 in backup
+    backupOverlayPresetsSnapshot("zakiexcel", [p1]);
+    const preserved = JSON.parse(
+      window.localStorage.getItem(overlayPresetsBackupStorageKey("zakiexcel")) || "[]"
+    ) as Array<{ id: string }>;
+    expect(preserved.map((p) => p.id)).toEqual(["ov_1", "ov_2"]);
+
+    // Explicit delete (replace: true) updates backup
+    backupOverlayPresetsSnapshot("zakiexcel", [p1], { replace: true });
+    const replaced = JSON.parse(
+      window.localStorage.getItem(overlayPresetsBackupStorageKey("zakiexcel")) || "[]"
+    ) as Array<{ id: string }>;
+    expect(replaced.map((p) => p.id)).toEqual(["ov_1"]);
+  });
+
+  it("collects overlaySettings.presets fallback from cached state when overlayPresets array is empty", () => {
+    const legacyPreset = { id: "ov_legacy", name: "구버전 엑셀", theme: "excelLive" };
+    window.localStorage.setItem(
+      overlayPresetsStorageKey("zakiexcel"),
+      JSON.stringify([])
+    );
+    window.localStorage.setItem(
+      "excel-broadcast-state-v1",
+      JSON.stringify({ updatedAt: 500, overlayPresets: [], overlaySettings: { presets: [legacyPreset] } })
+    );
+    const candidates = collectThemeRestoreCandidates("zakiexcel");
+    expect(
+      candidates.some((c) => c.overlayPresets?.some((p) => (p as { id?: string }).id === "ov_legacy"))
+    ).toBe(true);
   });
 });

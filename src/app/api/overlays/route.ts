@@ -33,7 +33,14 @@ export async function GET(req: Request) {
       persisted ||
       memState;
     const effective = state && typeof state === "object" ? state : defaultState();
-    const list = Array.isArray(effective.overlayPresets) ? effective.overlayPresets : [];
+    const rawOverlayPresets = Array.isArray(effective.overlayPresets) ? effective.overlayPresets : [];
+    const legacyOverlayPresets =
+      effective.overlaySettings &&
+      typeof effective.overlaySettings === "object" &&
+      Array.isArray((effective.overlaySettings as { presets?: unknown }).presets)
+        ? (effective.overlaySettings as { presets: unknown[] }).presets
+        : [];
+    const list = rawOverlayPresets.length > 0 ? rawOverlayPresets : legacyOverlayPresets;
     return new Response(JSON.stringify({ overlayPresets: list }), {
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
       status: 200,
