@@ -7,8 +7,10 @@ import { loadAppStateForUserId } from "@/lib/app-state-server-load";
 import {
   cancelAllWaitingZubzub,
   cancelZubzubQueueItem,
+  getRecentZubzubClaimEvent,
   listWaitingZubzubQueues,
   insertZubzubQueueItem,
+  recordRecentZubzubClaimEvent,
 } from "@/lib/zubzub/zubzub-repo";
 import {
   createZubzubBonusContributionLog,
@@ -28,7 +30,10 @@ export async function GET(req: NextRequest) {
 
   try {
     const state = await loadAppStateForUserId(userId);
-    const waitings = await listWaitingZubzubQueues(userId);
+    const [waitings, lastClaimEvent] = await Promise.all([
+      listWaitingZubzubQueues(userId),
+      getRecentZubzubClaimEvent(userId),
+    ]);
     return NextResponse.json({
       ok: true,
       settings: state?.zubzubSettings || {
@@ -39,6 +44,7 @@ export async function GET(req: NextRequest) {
         maxVisibleItems: 3,
       },
       waitingItems: waitings,
+      lastClaimEvent,
     });
   } catch (err) {
     console.error("[api/zubzub GET]", err);
@@ -170,11 +176,16 @@ export async function POST(req: NextRequest) {
     if (action === "test_claim") {
       const dummyEvent = body.event;
       if (dummyEvent) {
-        await publishSseEvent({
+        const nowTs = Date.now();
+        const payload = {
           ...dummyEvent,
+          type: "zubzub_claimed" as const,
           userId,
-          timestamp: Date.now(),
-        });
+          timestamp: nowTs,
+        };
+        const recorded = await recordRecentZubzubClaimEvent(userId, payload);
+        await publishSseEvent(recorded || payload);
+        return NextResponse.json({ ok: true, event: recorded || payload });
       }
       return NextResponse.json({ ok: true });
     }
@@ -281,25 +292,35 @@ export async function POST(req: NextRequest) {
         updatedAt: saved.state.updatedAt,
       });
 
+      const claimTimestamp = Date.now();
+      const claimedQueueItem = {
+        id: manualQueueId,
+        userId,
+        triggerDonationId: `manual_${claimTimestamp}`,
+        sigName,
+        bonusAmount,
+        status: "CLAIMED" as const,
+        createdAt: claimTimestamp,
+      };
+      await recordRecentZubzubClaimEvent(userId, {
+        queueItem: claimedQueueItem,
+        memberId: targetMember.id,
+        memberName: targetMember.name,
+        bonusAmount,
+        timestamp: claimTimestamp,
+      });
+
       await publishSseEvent({
         type: "zubzub_claimed",
         userId,
-        queueItem: {
-          id: manualQueueId,
-          userId,
-          triggerDonationId: `manual_${Date.now()}`,
-          sigName,
-          bonusAmount,
-          status: "CLAIMED",
-          createdAt: Date.now(),
-        },
+        queueItem: claimedQueueItem,
         memberId: targetMember.id,
         memberName: targetMember.name,
         bonusAmount,
         bonusDonor,
         contributionLog,
         remainingWaitingCount: currentWaitings.length,
-        timestamp: Date.now(),
+        timestamp: claimTimestamp,
       });
 
       return NextResponse.json({ ok: true, bonusDonor, contributionLog, newState: syncedState });

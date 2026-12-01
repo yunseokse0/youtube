@@ -4,6 +4,12 @@ import {
   isMysqlKvConfigured,
   withMysqlBulkConn,
 } from "@/app/api/_shared/mysql-kv";
+import {
+  ensureMysqlKvBackend,
+  isPersistentKvConfigured,
+  upstashGetJson,
+  upstashSetJsonWithSetPath,
+} from "@/app/api/_shared/upstash";
 import type { ZubZubQueueItem } from "@/types";
 
 const DDL = `
@@ -336,4 +342,92 @@ export async function updateZubzubQueueClaimedMember(
     console.error("[zubzub] update claimed member error:", err);
     return false;
   }
+}
+
+export type RecentZubzubClaimEvent = {
+  type: "zubzub_claimed";
+  userId: string;
+  queueItem: ZubZubQueueItem;
+  memberId: string;
+  memberName: string;
+  bonusAmount: number;
+  timestamp: number;
+};
+
+const globalForZubzubClaim = globalThis as unknown as {
+  __zubzubLastClaimMap?: Map<string, RecentZubzubClaimEvent>;
+};
+const inMemoryLastClaimMap: Map<string, RecentZubzubClaimEvent> =
+  globalForZubzubClaim.__zubzubLastClaimMap ??
+  (globalForZubzubClaim.__zubzubLastClaimMap = new Map());
+
+function zubzubLastClaimKvKey(userId: string): string {
+  return `zubzub:last-claim:${userId}`;
+}
+
+export function resetInMemoryZubzubLastClaimForTests(userId?: string): void {
+  if (userId) {
+    inMemoryLastClaimMap.delete(userId);
+  } else {
+    inMemoryLastClaimMap.clear();
+  }
+}
+
+/**
+ * 줍줍 성공 연출 이벤트(실제/수동/테스트)를 메모리 + 영속 KV에 기록하여
+ * SSE 유실·재연결 시에도 /api/zubzub 폴링으로 15초 내 오버레이에 도달하게 보장한다.
+ */
+export async function recordRecentZubzubClaimEvent(
+  userId: string,
+  event: Omit<RecentZubzubClaimEvent, "type" | "userId"> & { type?: "zubzub_claimed"; userId?: string }
+): Promise<RecentZubzubClaimEvent | null> {
+  const uid = String(userId || "").trim();
+  if (!uid || !event?.queueItem) return null;
+  const normalized: RecentZubzubClaimEvent = {
+    type: "zubzub_claimed",
+    userId: uid,
+    queueItem: event.queueItem,
+    memberId: String(event.memberId || ""),
+    memberName: String(event.memberName || ""),
+    bonusAmount: Math.max(0, Math.round(Number(event.bonusAmount) || 0)),
+    timestamp: Number(event.timestamp) > 0 ? Number(event.timestamp) : Date.now(),
+  };
+  inMemoryLastClaimMap.set(uid, normalized);
+  if (isPersistentKvConfigured()) {
+    try {
+      await ensureMysqlKvBackend();
+      await upstashSetJsonWithSetPath(zubzubLastClaimKvKey(uid), normalized);
+    } catch {
+      /* ignore KV failure — memory fallback still works in single-process */
+    }
+  }
+  return normalized;
+}
+
+export async function getRecentZubzubClaimEvent(
+  userId: string,
+  maxAgeMs = 15_000
+): Promise<RecentZubzubClaimEvent | null> {
+  const uid = String(userId || "").trim();
+  if (!uid) return null;
+  const mem = inMemoryLastClaimMap.get(uid) || null;
+  let best = mem;
+  if (isPersistentKvConfigured()) {
+    try {
+      await ensureMysqlKvBackend();
+      const kv = await upstashGetJson<RecentZubzubClaimEvent>(zubzubLastClaimKvKey(uid));
+      if (kv && typeof kv === "object" && kv.type === "zubzub_claimed") {
+        if (!best || Number(kv.timestamp || 0) >= Number(best.timestamp || 0)) {
+          best = kv;
+          inMemoryLastClaimMap.set(uid, kv);
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  if (!best) return null;
+  const age = Date.now() - Number(best.timestamp || 0);
+  if (age > maxAgeMs) return null;
+  return best;
 }

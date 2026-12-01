@@ -503,6 +503,7 @@ function useRemoteState(userId?: string, enabled = true): { state: AppState | nu
   );
   const onSSE = useCallback((incoming: any) => {
     if (!incoming) return;
+    if (incoming.userId && userId && String(incoming.userId) !== String(userId)) return;
     if (incoming.type === "zubzub_claimed") {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("zubzub_claimed", { detail: incoming }));
@@ -512,6 +513,7 @@ function useRemoteState(userId?: string, enabled = true): { state: AppState | nu
     }
     if (
       incoming.type === "zubzub_waiting" ||
+      incoming.type === "zubzub_enqueued" ||
       incoming.type === "zubzub_canceled" ||
       incoming.type === "zubzub_canceled_all" ||
       incoming.type === "zubzub_settings_updated"
@@ -2355,16 +2357,81 @@ function OverlayInner() {
   const ready = !!snap || remoteReady;
   const [localPresets, setLocalPresets] = useState<OverlayPresetLike[]>([]);
   const [zubzubClaimedEvent, setZubzubClaimedEvent] = useState<ZubzubClaimedEvent | null>(null);
+  const clearZubzubClaimedEvent = useCallback(() => setZubzubClaimedEvent(null), []);
+  const zubzubMountAtRef = useRef(Date.now());
+  const seenZubzubClaimKeysRef = useRef<Set<string>>(new Set());
+
+  const pushZubzubClaimedEvent = useCallback(
+    (incoming: any, opts?: { requireRecentMount?: boolean }) => {
+      if (!incoming || incoming.type !== "zubzub_claimed" || !incoming.queueItem) return;
+      if (incoming.userId && userId && String(incoming.userId) !== String(userId)) return;
+      const ts = Number(incoming.timestamp || 0);
+      if (opts?.requireRecentMount && ts > 0 && ts < zubzubMountAtRef.current - 5000) return;
+      const key = `${incoming.queueItem?.id || ""}:${ts}`;
+      if (seenZubzubClaimKeysRef.current.has(key)) return;
+      seenZubzubClaimKeysRef.current.add(key);
+      if (seenZubzubClaimKeysRef.current.size > 60) {
+        const first = seenZubzubClaimKeysRef.current.values().next().value;
+        if (first) seenZubzubClaimKeysRef.current.delete(first);
+      }
+      setZubzubClaimedEvent(incoming as ZubzubClaimedEvent);
+    },
+    [userId]
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const handler = (e: Event) => {
       const detail = (e as CustomEvent).detail;
-      if (detail) setZubzubClaimedEvent(detail);
+      if (detail) pushZubzubClaimedEvent(detail);
     };
     window.addEventListener("zubzub_claimed", handler);
-    return () => window.removeEventListener("zubzub_claimed", handler);
-  }, []);
+    let bc: BroadcastChannel | null = null;
+    if (userId && typeof BroadcastChannel !== "undefined") {
+      try {
+        bc = new BroadcastChannel(`din-zubzub:${userId}`);
+        bc.onmessage = (ev) => {
+          if (ev.data?.type === "zubzub_claimed") {
+            pushZubzubClaimedEvent(ev.data);
+          }
+        };
+      } catch {
+        bc = null;
+      }
+    }
+    return () => {
+      window.removeEventListener("zubzub_claimed", handler);
+      try {
+        bc?.close();
+      } catch {}
+    };
+  }, [pushZubzubClaimedEvent, userId]);
+
+  const zubzubEmbedActive =
+    !isAdminPreview &&
+    Boolean(userId) &&
+    (rawSp.get("zubzub") === "1" ||
+      (Boolean(s?.zubzubSettings?.embedInMainOverlay) && s?.zubzubSettings?.enabled !== false));
+
+  useEffect(() => {
+    if (!zubzubEmbedActive || !userId) return;
+    let cancelled = false;
+    const pollClaim = async () => {
+      try {
+        const res = await fetch(`/api/zubzub?u=${encodeURIComponent(userId)}`, { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (data?.ok && data.lastClaimEvent && !cancelled) {
+          pushZubzubClaimedEvent(data.lastClaimEvent, { requireRecentMount: true });
+        }
+      } catch {}
+    };
+    const timer = window.setInterval(pollClaim, 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [zubzubEmbedActive, userId, pushZubzubClaimedEvent]);
   const readLocalPresets = useCallback(() => {
     if (typeof window === "undefined") return;
     try {
@@ -7039,7 +7106,7 @@ function OverlayInner() {
                   embedded
                   waitingItems={s?.zubzubWaitingItems}
                   claimedEvent={zubzubClaimedEvent}
-                  onClearClaimedEvent={() => setZubzubClaimedEvent(null)}
+                  onClearClaimedEvent={clearZubzubClaimedEvent}
                   alwaysShowWaiting={s?.zubzubSettings?.alwaysShowWaiting !== false && rawSp.get("zubzubAlways") !== "0"}
                     layoutTheme={
                       (rawSp.get("zubzubTheme") as any) ||
@@ -7219,7 +7286,7 @@ function OverlayInner() {
           <ZubzubOverlayBanner
             waitingItems={s?.zubzubWaitingItems}
             claimedEvent={zubzubClaimedEvent}
-            onClearClaimedEvent={() => setZubzubClaimedEvent(null)}
+            onClearClaimedEvent={clearZubzubClaimedEvent}
             alwaysShowWaiting={s?.zubzubSettings?.alwaysShowWaiting !== false && rawSp.get("zubzubAlways") !== "0"}
             layoutTheme={
               (rawSp.get("zubzubTheme") as any) ||

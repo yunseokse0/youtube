@@ -178,6 +178,9 @@ export function ZubzubOverlayBanner({
   const [claimExiting, setClaimExiting] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const exitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onClearClaimedEventRef = useRef(onClearClaimedEvent);
+  onClearClaimedEventRef.current = onClearClaimedEvent;
+  const lastClaimKeyRef = useRef<string>("");
 
   // 10개 이상 밀렸을 때 무한 롤링 상태
   const isRolling = waitingItems.length >= 10;
@@ -192,7 +195,14 @@ export function ZubzubOverlayBanner({
   );
 
   useEffect(() => {
-    if (!claimedEvent) return;
+    if (!claimedEvent) {
+      lastClaimKeyRef.current = "";
+      return;
+    }
+    const claimKey = `${claimedEvent.queueItem?.id || ""}:${claimedEvent.timestamp || 0}`;
+    if (lastClaimKeyRef.current === claimKey) return;
+    lastClaimKeyRef.current = claimKey;
+
     setActiveClaim(claimedEvent);
     setClaimExiting(false);
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -204,13 +214,17 @@ export function ZubzubOverlayBanner({
     timeoutRef.current = setTimeout(() => {
       setActiveClaim(null);
       setClaimExiting(false);
-      onClearClaimedEvent?.();
+      lastClaimKeyRef.current = "";
+      onClearClaimedEventRef.current?.();
     }, 4200);
+  }, [claimedEvent]);
+
+  useEffect(() => {
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
       if (exitTimeoutRef.current) clearTimeout(exitTimeoutRef.current);
     };
-  }, [claimedEvent, onClearClaimedEvent]);
+  }, []);
 
   // 대기 아이템 정렬 및 인덱스 부여
   const sortedWaitings = React.useMemo(() => {

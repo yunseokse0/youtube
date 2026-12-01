@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import type { AppState, Member, ZubzubLayoutTheme, ZubZubQueueItem, ZubZubSettings } from "@/types";
 import {
   ZUBZUB_LAYOUT_THEME_OPTIONS,
+  ZubzubOverlayBanner,
   type ZubzubClaimedEvent,
 } from "@/components/overlay/ZubzubOverlayBanner";
 
@@ -201,6 +202,15 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
     }
   };
 
+  const broadcastZubzubTabEvent = (payload: unknown) => {
+    if (typeof window === "undefined" || !userId || typeof BroadcastChannel === "undefined") return;
+    try {
+      const bc = new BroadcastChannel(`din-zubzub:${userId}`);
+      bc.postMessage(payload);
+      bc.close();
+    } catch {}
+  };
+
   // 특정 멤버에게 줍줍 직접 수동 지급
   const handleManualDirectClaim = async () => {
     if (!manualTargetMemberId) {
@@ -231,6 +241,26 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
       });
       const data = await res.json();
       if (data.ok && data.newState) {
+        const claimEv: ZubzubClaimedEvent = {
+          type: "zubzub_claimed",
+          queueItem: {
+            id: data.contributionLog?.zubzubQueueId || `zubzub_manual_claim_${Date.now()}`,
+            userId,
+            triggerDonationId: `manual_${Date.now()}`,
+            sigName,
+            bonusAmount,
+            status: "CLAIMED",
+            createdAt: Date.now(),
+          },
+          memberId: manualTargetMemberId,
+          memberName,
+          bonusAmount,
+          timestamp: Date.now(),
+        };
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("zubzub_claimed", { detail: claimEv }));
+        }
+        broadcastZubzubTabEvent({ ...claimEv, userId });
         onUpdateState(data.newState);
         setManualSigName("");
         await fetchWaitingItems();
@@ -309,9 +339,18 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
     .reverse();
 
   const [testClaimActive, setTestClaimActive] = useState(false);
+  const [previewClaimEvent, setPreviewClaimEvent] = useState<ZubzubClaimedEvent | null>(null);
+  const clearPreviewClaimEvent = React.useCallback(() => {
+    setPreviewClaimEvent(null);
+    setTestClaimActive(false);
+  }, []);
 
   // 테스트 줍줍 성공 알림 발동 (시뮬레이션)
   const triggerTestClaim = async () => {
+    const sampleMember =
+      (state.members || []).find((m) => m.id !== repId) ||
+      (state.members && state.members[1]) ||
+      (state.members && state.members[0]);
     const dummyClaim: ZubzubClaimedEvent = {
       type: "zubzub_claimed",
       queueItem: {
@@ -323,21 +362,22 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
         status: "CLAIMED",
         createdAt: Date.now(),
       },
-      memberId: (state.members && state.members[1]?.id) || "m_test",
-      memberName: (state.members && state.members[1]?.name) || "진아",
+      memberId: sampleMember?.id || "m_test",
+      memberName: sampleMember?.name || "진아",
       bonusAmount: 130000,
       timestamp: Date.now(),
     };
 
     setTestClaimActive(true);
-    setTimeout(() => setTestClaimActive(false), 4000);
+    setPreviewClaimEvent(dummyClaim);
 
-    // 1. 브라우저 이벤트 전파
+    // 1. 브라우저 이벤트 및 동일 브라우저 탭(BroadcastChannel) 전파
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("zubzub_claimed", { detail: dummyClaim }));
     }
+    broadcastZubzubTabEvent({ ...dummyClaim, userId });
 
-    // 2. 서버 SSE 전파 (OBS 오버레이 연동)
+    // 2. 서버 SSE + 최근 이벤트 KV/메모리 저장 (OBS 오버레이 및 폴링 연동)
     try {
       await fetch("/api/zubzub", {
         method: "POST",
@@ -651,9 +691,26 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
             className="rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 px-2.5 py-1 text-[11px] font-bold text-amber-200 transition flex items-center gap-1 cursor-pointer"
             title="방송 화면 및 오버레이에 4초간 줍줍 성공 알림을 시뮬레이션합니다"
           >
-            <span>🎉</span> 테스트 성공 알림 발동
+            <span>🎉</span> {testClaimActive ? "성공 연출 재생 중 (4초)" : "테스트 성공 알림 발동"}
           </button>
         </div>
+        {previewClaimEvent && (
+          <div className="rounded-lg border border-emerald-400/35 bg-black/75 p-3 overflow-visible">
+            <div className="mb-1.5 flex items-center justify-between text-[10px] text-emerald-300 font-semibold">
+              <span>✨ 실시간 성공 연출 미리보기 (적용 중인 테마: {ZUBZUB_LAYOUT_THEME_OPTIONS.find((t) => t.id === (settings.layoutTheme || "pill"))?.label || "기본"})</span>
+              <span className="text-neutral-400">OBS 오버레이 동시 전송됨</span>
+            </div>
+            <ZubzubOverlayBanner
+              embedded
+              waitingItems={waitingItems}
+              claimedEvent={previewClaimEvent}
+              onClearClaimedEvent={clearPreviewClaimEvent}
+              layoutTheme={settings.layoutTheme || "pill"}
+              alwaysShowWaiting={settings.alwaysShowWaiting !== false}
+              align="left"
+            />
+          </div>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
           <div className="rounded border border-white/5 bg-black/60 p-2 space-y-1">
             <div className="text-[10px] font-bold text-neutral-400">시그 대기 중 화면</div>

@@ -13,6 +13,9 @@ import {
 } from "../zubzub-engine";
 import { saveAppStateForRoulette } from "@/app/api/roulette/edge-state-store";
 import {
+  getRecentZubzubClaimEvent,
+  recordRecentZubzubClaimEvent,
+  resetInMemoryZubzubLastClaimForTests,
   resetInMemoryZubZubQueueForTests,
   getInMemoryZubZubQueueForTests,
 } from "../zubzub-repo";
@@ -60,6 +63,7 @@ describe("대표 시그 줍줍(ZubZub) 엔진 및 원장 격리 테스트", () =
   beforeEach(() => {
     vi.clearAllMocks();
     resetInMemoryZubZubQueueForTests();
+    resetInMemoryZubzubLastClaimForTests();
     baseState = {
       members: [repMember, memberA, memberB],
       memberPositions: {
@@ -313,5 +317,51 @@ describe("대표 시그 줍줍(ZubZub) 엔진 및 원장 격리 테스트", () =
 
     const q = getInMemoryZubZubQueueForTests(userId).find((x) => x.id === queueId);
     expect(q?.status).toBe("CANCELED");
+  });
+
+  it("7. 줍줍 성공 시 SSE 외에도 폴링 보조용 최근 성공 이벤트(getRecentZubzubClaimEvent)가 기록된다", async () => {
+    await processZubzubDonationHook(
+      userId,
+      {
+        id: "evt_rep_lastclaim",
+        donorName: "대표후원자",
+        amount: 130000,
+        memberId: "m_rep",
+        at: new Date().toISOString(),
+        matchedSigName: "NO BATIDÃO",
+      } as any as DonationEvent,
+      baseState
+    );
+
+    const claimed = await processZubzubDonationHook(
+      userId,
+      {
+        id: "evt_jina_lastclaim",
+        donorName: "진아후원자",
+        amount: 130000,
+        memberId: "m_jina",
+        at: new Date().toISOString(),
+        matchedSigName: "NO BATIDÃO",
+      } as any as DonationEvent,
+      baseState
+    );
+    expect(claimed.action).toBe("claimed");
+
+    const recent = await getRecentZubzubClaimEvent(userId);
+    expect(recent).not.toBeNull();
+    expect(recent?.type).toBe("zubzub_claimed");
+    expect(recent?.memberName).toBe("진아");
+    expect(recent?.bonusAmount).toBe(130000);
+    expect(recent?.queueItem.sigName).toBe("NO BATIDÃO");
+
+    // 오래된(만료된) 테스트 이벤트는 폴링에서 재발동되지 않아야 함
+    await recordRecentZubzubClaimEvent(userId, {
+      queueItem: recent!.queueItem,
+      memberId: "m_jina",
+      memberName: "진아",
+      bonusAmount: 130000,
+      timestamp: Date.now() - 20_000,
+    });
+    expect(await getRecentZubzubClaimEvent(userId, 15_000)).toBeNull();
   });
 });

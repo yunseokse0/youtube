@@ -14,6 +14,7 @@ import {
   insertZubzubQueueItem,
   listWaitingZubzubQueues,
   cancelZubzubQueueItem,
+  recordRecentZubzubClaimEvent,
 } from "./zubzub-repo";
 
 export type ZubzubHookResult =
@@ -445,6 +446,15 @@ export async function processZubzubDonationHook(
       updatedAt: saved.state.updatedAt,
     });
 
+    const claimTimestamp = Date.now();
+    await recordRecentZubzubClaimEvent(userId, {
+      queueItem: claimedQueue,
+      memberId,
+      memberName,
+      bonusAmount: claimedQueue.bonusAmount,
+      timestamp: claimTimestamp,
+    });
+
     // 실시간 SSE 브로드캐스트
     await publishSseEvent({
       type: "zubzub_claimed",
@@ -456,7 +466,7 @@ export async function processZubzubDonationHook(
       bonusDonor,
       contributionLog,
       remainingWaitingCount: currentWaitings.length,
-      timestamp: Date.now(),
+      timestamp: claimTimestamp,
     });
 
     return { action: "claimed", queueItem: claimedQueue, bonusDonor, contributionLog };

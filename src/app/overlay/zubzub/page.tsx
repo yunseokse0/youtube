@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState, useCallback } from "react";
+import React, { Suspense, useEffect, useState, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { resolveScopedOverlayUserId } from "@/lib/overlay-params";
 import { useOverlayRemoteState } from "@/hooks/useOverlayRemoteState";
@@ -23,6 +23,35 @@ function ZubzubOverlayInner() {
   const [waitingItems, setWaitingItems] = useState<ZubZubQueueItem[]>([]);
   const [overlaySettings, setOverlaySettings] = useState<ZubZubSettings | null>(null);
   const [isClient, setIsClient] = useState(false);
+  const mountAtRef = useRef(Date.now());
+  const seenClaimKeysRef = useRef<Set<string>>(new Set());
+
+  const clearZubzubClaimedEvent = useCallback(() => {
+    setZubzubClaimedEvent(null);
+  }, []);
+
+  const pushClaimedEvent = useCallback(
+    (incoming: any, opts?: { requireRecentMount?: boolean }) => {
+      if (!incoming || incoming.type !== "zubzub_claimed" || !incoming.queueItem) return;
+      if (incoming.userId && userId && String(incoming.userId) !== String(userId)) return;
+      const ts = Number(incoming.timestamp || 0);
+      if (opts?.requireRecentMount && ts > 0 && ts < mountAtRef.current - 5000) {
+        return;
+      }
+      const key = `${incoming.queueItem?.id || ""}:${ts}`;
+      if (seenClaimKeysRef.current.has(key)) return;
+      seenClaimKeysRef.current.add(key);
+      if (seenClaimKeysRef.current.size > 60) {
+        const first = seenClaimKeysRef.current.values().next().value;
+        if (first) seenClaimKeysRef.current.delete(first);
+      }
+      setZubzubClaimedEvent(incoming as ZubzubClaimedEvent);
+      if (incoming.queueItem?.id) {
+        setWaitingItems((prev) => prev.filter((x) => x.id !== incoming.queueItem.id));
+      }
+    },
+    [userId]
+  );
 
   const isDemoParam = sp.get("demo") === "1" || sp.get("preview") === "1" || sp.get("test") === "1";
   const [demoMode, setDemoMode] = useState<"none" | "single" | "twelve">(isDemoParam ? "twelve" : "none");
@@ -60,34 +89,93 @@ function ZubzubOverlayInner() {
     }
   }, [remoteState?.zubzubWaitingItems, remoteState?.zubzubSettings]);
 
-  // 2. 실시간 SSE 이벤트 리스너
-  const onSSE = useCallback((incoming: any) => {
-    if (!incoming) return;
-    if (incoming.type === "zubzub_settings_updated" && incoming.settings) {
-      setOverlaySettings(incoming.settings as ZubZubSettings);
-    } else if (incoming.type === "zubzub_claimed") {
-      setZubzubClaimedEvent(incoming);
-      // 획득 시 대기열 갱신
-      if (incoming.queueItem?.id) {
-        setWaitingItems((prev) => prev.filter((x) => x.id !== incoming.queueItem.id));
-      }
-    } else if (incoming.type === "zubzub_waiting") {
-      if (incoming.queueItem) {
+  // 2. 실시간 SSE 이벤트 리스너 + BroadcastChannel(동일 브라우저 즉시 동기화)
+  const onSSE = useCallback(
+    (incoming: any) => {
+      if (!incoming) return;
+      if (incoming.userId && userId && String(incoming.userId) !== String(userId)) return;
+      if (incoming.type === "zubzub_settings_updated" && incoming.settings) {
+        setOverlaySettings(incoming.settings as ZubZubSettings);
+      } else if (incoming.type === "zubzub_claimed") {
+        pushClaimedEvent(incoming);
+      } else if (
+        (incoming.type === "zubzub_waiting" || incoming.type === "zubzub_enqueued") &&
+        incoming.queueItem
+      ) {
         setWaitingItems((prev) => {
           if (prev.some((x) => x.id === incoming.queueItem.id)) return prev;
           return [...prev, incoming.queueItem];
         });
+      } else if (incoming.type === "zubzub_canceled") {
+        if (incoming.queueId) {
+          setWaitingItems((prev) => prev.filter((x) => x.id !== incoming.queueId));
+        }
+      } else if (incoming.type === "zubzub_canceled_all") {
+        setWaitingItems([]);
       }
-    } else if (incoming.type === "zubzub_canceled") {
-      if (incoming.queueId) {
-        setWaitingItems((prev) => prev.filter((x) => x.id !== incoming.queueId));
-      }
-    } else if (incoming.type === "zubzub_canceled_all") {
-      setWaitingItems([]);
-    }
-  }, []);
+    },
+    [pushClaimedEvent, userId]
+  );
 
   useSSEConnection(onSSE);
+
+  // 동일 브라우저(/admin -> /overlay/zubzub) 즉시 전달용 BroadcastChannel + window 이벤트 리스너
+  useEffect(() => {
+    if (typeof window === "undefined" || !userId) return;
+    const onCustom = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail) pushClaimedEvent(detail);
+    };
+    window.addEventListener("zubzub_claimed", onCustom);
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        bc = new BroadcastChannel(`din-zubzub:${userId}`);
+        bc.onmessage = (ev) => {
+          onSSE(ev.data);
+        };
+      } catch {
+        bc = null;
+      }
+    }
+    return () => {
+      window.removeEventListener("zubzub_claimed", onCustom);
+      try {
+        bc?.close();
+      } catch {}
+    };
+  }, [onSSE, pushClaimedEvent, userId]);
+
+  // OBS/SSE 누락·재연결 보조 폴링 (/api/zubzub)
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    const pollZubzub = async () => {
+      try {
+        const res = await fetch(`/api/zubzub?u=${encodeURIComponent(userId)}`, { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (!data?.ok || cancelled) return;
+        if (Array.isArray(data.waitingItems)) {
+          setWaitingItems(data.waitingItems);
+        }
+        if (data.settings && typeof data.settings === "object") {
+          setOverlaySettings(data.settings as ZubZubSettings);
+        }
+        if (data.lastClaimEvent) {
+          pushClaimedEvent(data.lastClaimEvent, { requireRecentMount: true });
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+    void pollZubzub();
+    const timer = window.setInterval(pollZubzub, 2000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [pushClaimedEvent, userId]);
 
   const configuredScale = Number(overlaySettings?.overlayScale ?? remoteState?.zubzubSettings?.overlayScale);
   const bannerScale = Number.isFinite(configuredScale) && configuredScale > 0
@@ -178,7 +266,7 @@ function ZubzubOverlayInner() {
         <ZubzubOverlayBanner
           waitingItems={effectiveWaitingItems}
           claimedEvent={zubzubClaimedEvent}
-          onClearClaimedEvent={() => setZubzubClaimedEvent(null)}
+          onClearClaimedEvent={clearZubzubClaimedEvent}
           position={position}
           align={align}
           alwaysShowWaiting={alwaysShowWaiting}
