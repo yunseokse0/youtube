@@ -789,11 +789,24 @@ function adminSyncFingerprint(s: AppState): string {
     .sort()
     .join(",");
   const overlayPresetsForFp = Array.isArray(s.overlayPresets)
-    ? (s.overlayPresets as { showGoal?: boolean; goal?: string }[])
+    ? (s.overlayPresets as Array<Record<string, unknown>>)
     : [];
   const goalPreset = overlayPresetsForFp.find(
     (p) => Boolean(p.showGoal) && Number(p.goal || 0) > 0
   );
+  const presetSig = overlayPresetsForFp
+    .map(
+      (p) =>
+        `${String(p.id || "")}:${String(p.theme || "")}:${String(p.membersTheme || "")}:${String(p.showAccountColumn ?? "")}:${String(p.showToonColumn ?? "")}:${String(p.showCombinedColumn ?? "")}:${String(p.showContributionColumn ?? "")}:${String(p.showRestroomColumn ?? "")}:${String(p.showRoleColumn ?? "")}:${String(p.showRankColumn ?? "")}:${String(p.showCustomColumn ?? "")}:${String(p.tableSplit ?? "")}:${String(p.pillStyle ?? p.tablePill ?? "")}:${String(p.memberSize ?? "")}:${String(p.tableScale ?? p.scale ?? "")}`
+    )
+    .join(";");
+  const tableOptsSig = JSON.stringify({
+    rank: s.showRankColumn,
+    role: s.showRoleColumn,
+    metric: s.memberRankingMetric,
+    opts: s.donationTableOptions || null,
+    pos: s.memberPositions || null,
+  });
   const donorSig = (s.donors || [])
     .map((d) => `${d.id}:${d.amount}:${d.target || ""}`)
     .sort()
@@ -803,6 +816,8 @@ function adminSyncFingerprint(s: AppState): string {
     memberTotal,
     memberNameSig,
     String(goalPreset?.goal ?? ""),
+    presetSig,
+    tableOptsSig,
     inv.length,
     inv.map((x) => `${x.id}:${x.price}:${x.soldCount}:${x.isActive ? 1 : 0}`).join(","),
     donorSig,
@@ -5744,13 +5759,7 @@ function AdminPageInner() {
           contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, toApply.contributionLogs, Number(toApply.settlementResetAt || 0)),
         };
       }
-      const fingerprintNext = (() => {
-        const d = normalizeDonorsArray(toApply.donors).length;
-        const t = totalCombined(toApply);
-        const m = (toApply.members || []).filter(x => x && (x.account || x.toon)).length;
-        const mt = (toApply.members || []).reduce((s,x)=>s+Math.max(0,Number(x.account||0))+Math.max(0,Number(x.toon||0)),0);
-        return `${d}|${t}|${m}|${mt}`;
-      })();
+      const fingerprintNext = adminSyncFingerprint(toApply);
       stateRef.current = toApply;
       scheduleScrollRestore();
       if (lastPaintedFingerprintRef.current !== fingerprintNext) {
@@ -7433,8 +7442,9 @@ function AdminPageInner() {
           ...(prev.donationTableOptions || {}),
           showRankColumn: show,
         },
+        updatedAt: Date.now(),
       };
-      persistState(next, { omitDonationFields: true, membersAuthoritative: true });
+      persistState(next, { omitDonationFields: true });
       return next;
     });
   };
@@ -7444,8 +7454,9 @@ function AdminPageInner() {
       const next: AppState = {
         ...prev,
         memberRankingMetric: metric,
+        updatedAt: Date.now(),
       };
-      persistState(next, { omitDonationFields: true, membersAuthoritative: true });
+      persistState(next, { omitDonationFields: true });
       return next;
     });
   };
@@ -7453,22 +7464,26 @@ function AdminPageInner() {
   const updateMemberCustomHeaderLabel = (label: string) => {
     const nextLabel = String(label || "").trim() || "상벌금";
     setState((prev: AppState) => {
-      const next: AppState = {
-        ...prev,
-        memberCustomHeaderLabel: nextLabel,
-      };
-      persistState(next, { omitDonationFields: true, membersAuthoritative: true });
-      return next;
-    });
-    setPresets((prevPresets) => {
-      const next = prevPresets.map((p) => {
+      const basePresets =
+        Array.isArray(prev.overlayPresets) && prev.overlayPresets.length > 0
+          ? (prev.overlayPresets as OverlayPreset[])
+          : presets;
+      const nextPresets = basePresets.map((p) => {
         if (p.customCellLinkMode === "preset") return p;
         return { ...p, customHeaderLabel: nextLabel };
       });
+      setPresets(nextPresets);
       try {
-        window.localStorage.setItem(presetStorageKey, JSON.stringify(next));
+        window.localStorage.setItem(presetStorageKey, JSON.stringify(nextPresets));
         notifyOverlayPresetsLocalUpdated();
       } catch {}
+      const next: AppState = {
+        ...prev,
+        memberCustomHeaderLabel: nextLabel,
+        overlayPresets: nextPresets,
+        updatedAt: Date.now(),
+      };
+      persistState(next, { omitDonationFields: true });
       return next;
     });
   };

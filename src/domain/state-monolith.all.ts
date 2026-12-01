@@ -929,29 +929,145 @@ export function normalizeDonorRankingsFullTheme(input: unknown): DonorRankingsTh
 }
 
 /** 후원순위 테마가 기본값과 동일한지(원격 기본값으로 로컬 커스텀을 덮지 않기 위함) */
-/** 오버레이 프리셋이 기본(핑크 그라데이션)인지 — 커스텀 테마·색상 덮어쓰기 방지용 */
+/** 오버레이 프리셋이 기본(무설정 초기 상태)인지 — 커스텀 테마·열·옵션·색상 덮어쓰기 방지용 */
 export function isDefaultLikeOverlayPresets(presets: unknown): boolean {
   if (!Array.isArray(presets) || presets.length === 0) return true;
+  if (presets.length > 1) return false;
   const p = presets[0] as Record<string, unknown>;
   if (!p || typeof p !== "object") return true;
   if (String(p.theme || "default") !== "default") return false;
   if (String(p.membersTheme || "auto") !== "auto") return false;
   if (String(p.totalTheme || "auto") !== "auto") return false;
-  const colorKeys = [
+  if (String(p.goalTheme || "auto") !== "auto") return false;
+  if (String(p.tickerBaseTheme || "auto") !== "auto") return false;
+  if (String(p.timerTheme || "auto") !== "auto") return false;
+  if (String(p.missionTheme || "auto") !== "auto") return false;
+
+  const stringCustomKeys = [
     "tableBgColor",
     "tableHeaderBgColor",
     "tableHeaderTextColor",
     "tableLineColor",
+    "tableTextColor",
+    "totalTextColor",
+    "tableTextOutlineColor",
+    "tableHeaderTextOutlineColor",
+    "tableBorderGlowColor",
     "accountColor",
     "toonColor",
+    "combinedColor",
     "contributionColor",
+    "restroomColor",
+    "rankColor",
+    "customColor",
+    "roleColor",
+    "nameColor",
+    "rankBg",
+    "customBg",
+    "roleBg",
+    "nameBg",
+    "accountBg",
+    "toonBg",
+    "combinedBg",
+    "contributionBg",
+    "restroomBg",
     "tableRowEvenBg",
     "tableRowOddBg",
     "tablePanelBorderColor",
     "tableBgGifUrl",
     "tableFrameUrl",
+    "tableBgOpacity",
+    "tableFontFamily",
+    "tableFontWeight",
+    "accountHeaderLabel",
+    "toonHeaderLabel",
+    "contributionHeaderLabel",
+    "restroomHeaderLabel",
+    "customHeaderLabel",
+    "goalTextColor",
+    "goalBarBgColor",
+    "goalBarFillColor",
+    "rank1Bg",
+    "rank2Bg",
+    "rank3Bg",
+    "rank1Mark",
+    "rank2Mark",
+    "rank3Mark",
+    "confettiMilestone",
+    "donationAggregateFromAt",
   ];
-  return !colorKeys.some((k) => typeof p[k] === "string" && String(p[k]).trim());
+  if (stringCustomKeys.some((k) => typeof p[k] === "string" && String(p[k]).trim() !== "")) {
+    return false;
+  }
+
+  // 표 열 ON/OFF 및 레이아웃 커스터마이징
+  if (
+    p.showAccountColumn === false ||
+    p.showToonColumn === false ||
+    p.showCombinedColumn === false ||
+    p.showContributionColumn === false ||
+    p.showRestroomColumn === false ||
+    p.showRankColumn === false ||
+    p.showRoleColumn === false ||
+    p.showTableSumRow === false ||
+    p.showContributionSum === false ||
+    p.showCustomColumn === true ||
+    p.showMembers === false ||
+    p.showTotal === false ||
+    p.tableSplit === false ||
+    p.tablePill === true ||
+    p.pillStyle === true ||
+    p.tableOnly === true ||
+    p.tableFree === true ||
+    p.showGoal === true ||
+    p.showPersonalGoal === true ||
+    p.showTicker === true ||
+    p.showTimer === true ||
+    p.showMission === true ||
+    p.showBottomDonors === true ||
+    p.day777Calc === true ||
+    p.pongdangManualMode === true ||
+    p.pongdangIncludeZubzub === false ||
+    p.pongdangShowContributionExcluded === true ||
+    p.totalLineVisible === true ||
+    p.tableGridLines === false ||
+    p.tableVerticalLines === false ||
+    p.autoFont === true ||
+    p.compact === true ||
+    p.tight === true ||
+    p.lockWidth === true
+  ) {
+    return false;
+  }
+
+  if (String(p.rankTop3Mode || "off") !== "off") return false;
+  if (String(p.rankTop3Effect || "none") !== "none") return false;
+  if (String(p.tableBorderGlow || "none") !== "none") return false;
+  if (p.anchor && String(p.anchor) !== "cc") return false;
+  if (p.totalMode && String(p.totalMode) !== "total") return false;
+  if (p.customCellMode && String(p.customCellMode) !== "rankLinked") return false;
+  if (p.rankingMetric && String(p.rankingMetric) !== "contribution") return false;
+  if (p.memberRankingMetric && String(p.memberRankingMetric) !== "contribution") return false;
+  if (Number(p.goal || 0) > 0) return false;
+
+  const memberSize = String(p.memberSize || "").trim();
+  if (memberSize && memberSize !== "24" && memberSize !== "18") return false;
+  const tableScale = String(p.tableScale || p.scale || "").trim();
+  if (tableScale && tableScale !== "1.1" && tableScale !== "0.75") return false;
+
+  const presetName = String(p.name || "").trim();
+  if (presetName && presetName !== "기본" && presetName !== "전체 통합") return false;
+
+  if (
+    (Array.isArray(p.excludedMemberIds) && p.excludedMemberIds.length > 0) ||
+    (Array.isArray(p.contributionExcludedMemberIds) && p.contributionExcludedMemberIds.length > 0) ||
+    (Array.isArray(p.rankCustomCells) && p.rankCustomCells.some((x) => String(x || "").trim() !== "")) ||
+    (p.memberCustomCells && typeof p.memberCustomCells === "object" && Object.keys(p.memberCustomCells as object).length > 0)
+  ) {
+    return false;
+  }
+
+  return true;
 }
 
 export function pickOverlayPresetsPreferCustom(

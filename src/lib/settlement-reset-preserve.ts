@@ -18,6 +18,24 @@ export function pickSettingsPreservedAcrossSettlementReset(
     donorsFormat: state.donorsFormat,
     highSocietySettings: state.highSocietySettings,
     overlaySettings: state.overlaySettings,
+    ...(state.donationTableOptions !== undefined ? { donationTableOptions: state.donationTableOptions } : {}),
+    ...(state.showRankColumn !== undefined ? { showRankColumn: state.showRankColumn } : {}),
+    ...(state.showRoleColumn !== undefined ? { showRoleColumn: state.showRoleColumn } : {}),
+    ...(state.memberRankingMetric !== undefined ? { memberRankingMetric: state.memberRankingMetric } : {}),
+    ...((state as Record<string, unknown>).excludeMainTableCustomCell !== undefined
+      ? { excludeMainTableCustomCell: (state as Record<string, unknown>).excludeMainTableCustomCell }
+      : {}),
+    ...(state.pongdangIncludeZubzub !== undefined ? { pongdangIncludeZubzub: state.pongdangIncludeZubzub } : {}),
+    ...(state.pongdangShowContributionExcluded !== undefined
+      ? { pongdangShowContributionExcluded: state.pongdangShowContributionExcluded }
+      : {}),
+    ...(state.pongdangManualMode !== undefined ? { pongdangManualMode: state.pongdangManualMode } : {}),
+    ...(state.pongdangExcludedMemberIds !== undefined
+      ? { pongdangExcludedMemberIds: state.pongdangExcludedMemberIds }
+      : {}),
+    ...(state.zubzubSettings !== undefined ? { zubzubSettings: state.zubzubSettings } : {}),
+    ...(state.tickerSettings !== undefined ? { tickerSettings: state.tickerSettings } : {}),
+    ...(state.contributionFormula !== undefined ? { contributionFormula: state.contributionFormula } : {}),
     rankPositionLabels: state.rankPositionLabels,
     memberPositionMode: state.memberPositionMode,
     memberCustomCells: state.memberCustomCells,

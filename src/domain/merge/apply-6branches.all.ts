@@ -234,6 +234,15 @@ export function mergeDonationApplyBase(
     rankCustomCells: fresh.rankCustomCells !== undefined ? fresh.rankCustomCells : hint.rankCustomCells,
     customCellMode: fresh.customCellMode !== undefined ? fresh.customCellMode : hint.customCellMode,
     memberRankingMetric: fresh.memberRankingMetric ?? hint.memberRankingMetric,
+    showRankColumn: fresh.showRankColumn !== undefined ? fresh.showRankColumn : hint.showRankColumn,
+    showRoleColumn: fresh.showRoleColumn !== undefined ? fresh.showRoleColumn : hint.showRoleColumn,
+    donationTableOptions:
+      fresh.donationTableOptions || hint.donationTableOptions
+        ? {
+            ...(hint.donationTableOptions || {}),
+            ...(fresh.donationTableOptions || {}),
+          }
+        : undefined,
     donors: mergedDonors,
     mealBattle: hint.mealBattle ?? fresh.mealBattle,
     donationSyncMode: hint.donationSyncMode ?? fresh.donationSyncMode,

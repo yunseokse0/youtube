@@ -1,19 +1,16 @@
 export const revalidate = 0;
 
 import { defaultState } from "@/lib/state";
-import { upstashGetJson } from "@/app/api/_shared/upstash";
+import { ensureMysqlKvBackend, isRedisConfigured } from "@/app/api/_shared/upstash";
+import { coalesceAppStateRedisAndMemory, loadAppStateForUserId } from "@/lib/app-state-server-load";
+import { pickFresherAppState } from "@/lib/app-state-freshness";
+import { getServerMemoryAppState } from "@/lib/server-memory-app-state";
 
 function getUserId(req: Request): string | null {
   const url = new URL(req.url);
   const fromUrl = url.searchParams.get("user");
   if (fromUrl && fromUrl.trim()) return fromUrl.trim();
   return null;
-}
-
-const STORAGE_KEY_BASE = "excel-broadcast-state-v1";
-const STORAGE_KEY_LEGACY = "excel-broadcast-state-v1";
-function stateKey(userId: string | null): string {
-  return userId ? `${STORAGE_KEY_BASE}:${userId}` : STORAGE_KEY_LEGACY;
 }
 
 export async function GET(req: Request) {
@@ -25,7 +22,16 @@ export async function GET(req: Request) {
         status: 200,
       });
     }
-    const state = await upstashGetJson<Record<string, unknown>>(stateKey(userId));
+    if (!isRedisConfigured()) {
+      await ensureMysqlKvBackend();
+    }
+    const persisted = await loadAppStateForUserId(userId);
+    const memState = getServerMemoryAppState(userId);
+    const state =
+      coalesceAppStateRedisAndMemory(persisted, memState) ||
+      pickFresherAppState(persisted, memState) ||
+      persisted ||
+      memState;
     const effective = state && typeof state === "object" ? state : defaultState();
     const list = Array.isArray(effective.overlayPresets) ? effective.overlayPresets : [];
     return new Response(JSON.stringify({ overlayPresets: list }), {

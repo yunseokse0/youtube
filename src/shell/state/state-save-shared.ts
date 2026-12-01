@@ -491,6 +491,20 @@ export function mergePartialState(
   } else if (!("overlaySettings" in patch)) {
     next.overlaySettings = base.overlaySettings;
   }
+  if ("donationTableOptions" in patch && patch.donationTableOptions != null && typeof patch.donationTableOptions === "object") {
+    next.donationTableOptions = {
+      ...(base.donationTableOptions && typeof base.donationTableOptions === "object" ? base.donationTableOptions : {}),
+      ...patch.donationTableOptions,
+    };
+  } else if (!("donationTableOptions" in patch)) {
+    next.donationTableOptions = base.donationTableOptions;
+  }
+  if (!("showRankColumn" in patch)) next.showRankColumn = base.showRankColumn;
+  if (!("showRoleColumn" in patch)) next.showRoleColumn = base.showRoleColumn;
+  if (!("memberRankingMetric" in patch)) next.memberRankingMetric = base.memberRankingMetric;
+  if (!("excludeMainTableCustomCell" in patch)) {
+    (next as Record<string, unknown>).excludeMainTableCustomCell = (base as Record<string, unknown>).excludeMainTableCustomCell;
+  }
   if (!("sigMatch" in patch)) next.sigMatch = base.sigMatch;
   if (!("sigMatchSettings" in patch)) next.sigMatchSettings = base.sigMatchSettings;
   if (!("highSocietySettings" in patch)) {
