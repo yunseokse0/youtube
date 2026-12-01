@@ -227,13 +227,6 @@ export function resolveGroupSplitIntent(
 
   if (targetPositions.length > 0) {
     const eligible = resolveGroupSplitEligibleMembers(state, settings, targetPositions);
-    if (eligible.length >= 2) {
-      return {
-        shouldSplit: true,
-        targetPosition: targetPositions.length === 1 ? targetPositions[0] : targetPositions,
-        eligibleMembers: eligible,
-      };
-    }
     if (eligible.length === 1) {
       return {
         shouldSplit: false,
@@ -242,6 +235,7 @@ export function resolveGroupSplitIntent(
         eligibleMembers: eligible,
       };
     }
+    // 복수 직급/전체 N등분은 자동 실행하지 않고 관리자 수동('✂ 나누기')으로만 진행
     return { shouldSplit: false, eligibleMembers: [] };
   }
 

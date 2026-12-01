@@ -23,7 +23,6 @@ import {
   resolveSigPriceFromInventory,
 } from "@/lib/donation/random-sig";
 import {
-  applyGroupSplitFromEventOnState,
   resolveGroupSplitIntent,
 } from "@/lib/donation/group-split-donation";
 import {
@@ -88,25 +87,9 @@ export function applyDonationToAppState(
   let resolvedSingleMemberId = "";
 
   if (!manualMemberId) {
+    // 자동 N등분은 하지 않는다(관리자 수동 '✂ 나누기' 전용) — 단독 직급 일치(singleMemberId)만 적용
     const splitIntent = resolveGroupSplitIntent(rawEvent, currentState);
-    if (splitIntent.shouldSplit) {
-      const splitResult = applyGroupSplitFromEventOnState(
-        currentState,
-        rawEvent,
-        currentState.groupSplitDonationSettings,
-        splitIntent.targetPosition
-      );
-      if (splitResult.ok) {
-        return {
-          ok: true,
-          state: splitResult.state,
-          event: splitResult.event,
-        };
-      }
-      if (splitResult.reason === "duplicate") {
-        return { ok: false, reason: "duplicate", event: rawEvent };
-      }
-    } else if (splitIntent.singleMemberId) {
+    if (splitIntent.singleMemberId) {
       resolvedSingleMemberId = splitIntent.singleMemberId;
     }
   }

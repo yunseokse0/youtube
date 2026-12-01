@@ -62,7 +62,7 @@ function hangulCharSimilarity(a: string, b: string): number {
 }
 
 /** 동일 길이 한글 이름 — 초성 골격이 같으면 높은 점수 (`지히`↔`자하`) */
-function hangulNameSimilarity(a: string, b: string): number {
+function hangulNameSimilarity(a: string, b: string, boostSameChoFloor = true): number {
   if (a.length !== b.length || a.length < 2) return 0;
   let sum = 0;
   let allHangul = true;
@@ -81,7 +81,7 @@ function hangulNameSimilarity(a: string, b: string): number {
   }
   if (!allHangul) return 0;
   const avg = sum / a.length;
-  if (sameCho) return Math.max(avg, 0.72);
+  if (boostSameChoFloor && sameCho) return Math.max(avg, 0.72);
   return avg;
 }
 
@@ -96,7 +96,7 @@ export function nameSimilarityScore(a: string, b: string): number {
   if (minLen >= 2 && (na.includes(nb) || nb.includes(na))) {
     return 0.85 + (minLen / maxLen) * 0.15;
   }
-  const hangul = hangulNameSimilarity(na, nb);
+  const hangul = hangulNameSimilarity(na, nb, true);
   const dist = levenshtein(na, nb);
   let edit = Math.max(0, 1 - dist / maxLen);
   /** 2~6자 닉네임 한·두 글자 오타(홍스↔홍쓰, 이자허↔이자하) */
@@ -105,6 +105,24 @@ export function nameSimilarityScore(a: string, b: string): number {
   } else if (dist === 2 && maxLen >= 3 && maxLen <= 8) {
     edit = Math.max(edit, 0.64);
   }
+  return Math.max(hangul, edit);
+}
+
+/** 공백 없는 문장 슬라이스용 엄격 유사도 — 2글자 일반 문구 오매칭(오늘↔유나, 자아↔자키) 방지 */
+export function nameSimilarityScoreStrictForSubstring(a: string, b: string): number {
+  const na = stripHonorificSuffix(a);
+  const nb = stripHonorificSuffix(b);
+  if (!na || !nb) return 0;
+  if (na === nb) return 1;
+  if (na.length !== nb.length && Math.min(na.length, nb.length) >= 2 && (na.includes(nb) || nb.includes(na))) {
+    const minLen = Math.min(na.length, nb.length);
+    const maxLen = Math.max(na.length, nb.length);
+    return 0.85 + (minLen / maxLen) * 0.15;
+  }
+  const hangul = hangulNameSimilarity(na, nb, false);
+  const maxLen = Math.max(na.length, nb.length);
+  const dist = levenshtein(na, nb);
+  const edit = Math.max(0, 1 - dist / maxLen);
   return Math.max(hangul, edit);
 }
 
@@ -125,12 +143,13 @@ function effectiveFuzzyThreshold(lookupName: string, override?: number): number 
 export function findBestFuzzyNameMatch<TItem>(
   lookupName: string,
   candidates: { label: string; value: TItem }[],
-  threshold?: number
+  threshold?: number,
+  scorer: (a: string, b: string) => number = nameSimilarityScore
 ): { item: { label: string; value: TItem }; score: number } | null {
   const minScore = effectiveFuzzyThreshold(lookupName, threshold);
   let best: { item: { label: string; value: TItem }; score: number } | null = null;
   for (const c of candidates) {
-    const score = nameSimilarityScore(lookupName, c.label);
+    const score = scorer(lookupName, c.label);
     if (score < minScore) continue;
     if (!best || score > best.score) best = { item: c, score };
   }

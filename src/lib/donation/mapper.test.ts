@@ -756,4 +756,67 @@ describe("extractSeparatedDonorAndMember & mapToMember automatic donor/member se
     expect(mapped.message).toBe("수린이 힘내라!");
     expect(mapped.status).toBe("processed");
   });
+
+  it("12-member roster: general cheering messages fall back to preferred auto-assign instead of 2-char substring false matches", () => {
+    const twelveMembers: Member[] = [
+      { id: "m1", name: "자키", account: 0, toon: 0, contribution: 0 },
+      { id: "m2", name: "제킹", account: 0, toon: 0, contribution: 0 },
+      { id: "m3", name: "수린", account: 0, toon: 0, contribution: 0 },
+      { id: "m4", name: "지나", account: 0, toon: 0, contribution: 0 },
+      { id: "m5", name: "태호", account: 0, toon: 0, contribution: 0 },
+      { id: "m6", name: "연비서", account: 0, toon: 0, contribution: 0 },
+      { id: "m7", name: "홍쓰", account: 0, toon: 0, contribution: 0 },
+      { id: "m8", name: "하린", account: 0, toon: 0, contribution: 0 },
+      { id: "m9", name: "유나", account: 0, toon: 0, contribution: 0 },
+      { id: "m10", name: "채원", account: 0, toon: 0, contribution: 0 },
+      { id: "m11", name: "서아", account: 0, toon: 0, contribution: 0 },
+      { id: "op", name: "운영비", account: 0, toon: 0, contribution: 0, operating: true },
+    ];
+    const cheeringMessages = ["아자아자 화이팅", "오늘도 화이팅", "오늘도 좋은 방송 감사합니다"];
+    for (const message of cheeringMessages) {
+      const mapped = mapToMember(
+        {
+          id: `t-${message}`,
+          provider: "toonation",
+          externalId: `e-${message}`,
+          donorName: "열혈팬",
+          amount: 50_000,
+          message,
+          at: new Date().toISOString(),
+          target: "toon",
+          status: "queued",
+        },
+        twelveMembers,
+        [],
+        {
+          autoAssignToonPlayer: true,
+          memberPositions: { m1: "대표" },
+          preferredAutoAssignMemberId: "m11",
+        }
+      );
+      expect(mapped.memberId).toBe("m11");
+      expect(mapped.memberAutoAssigned).toBe(true);
+    }
+
+    // 공백 없는 오타("응원홍스화이팅")는 여전히 정상 매칭
+    const compactTypo = mapToMember(
+      {
+        id: "t-compact-12",
+        provider: "toonation",
+        externalId: "e-compact-12",
+        donorName: "시청자",
+        amount: 10_000,
+        message: "응원홍스화이팅",
+        at: new Date().toISOString(),
+        target: "toon",
+        status: "queued",
+      },
+      twelveMembers,
+      [],
+      { autoAssignToonPlayer: true, preferredAutoAssignMemberId: "m11" }
+    );
+    expect(compactTypo.memberId).toBe("m7");
+    expect(compactTypo.memberFuzzyMatched).toBe(true);
+    expect(compactTypo.memberAutoAssigned).toBeUndefined();
+  });
 });

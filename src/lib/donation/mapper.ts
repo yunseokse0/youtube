@@ -5,6 +5,9 @@ import { isAccountFormatToken } from "./toonation/parse-event";
 import {
   findBestFuzzyNameMatch,
   MEMBER_NAME_FUZZY_AUTO_APPLY_THRESHOLD,
+  MEMBER_NAME_FUZZY_THRESHOLD,
+  nameSimilarityScore,
+  nameSimilarityScoreStrictForSubstring,
   normalizeComparableName,
   stripHonorificSuffix,
 } from "./name-similarity";
@@ -171,13 +174,15 @@ function matchMemberByAliasFuzzy(
   lookupName: string,
   members: Member[],
   aliases: DonorAlias[],
-  threshold?: number
+  threshold?: number,
+  scorer: (a: string, b: string) => number = nameSimilarityScore
 ): Member | undefined {
   if (!lookupName || aliases.length === 0) return undefined;
   const aliasFuzzy = findBestFuzzyNameMatch(
     lookupName,
     aliases.map((a) => ({ label: a.alias, value: a })),
-    threshold
+    threshold,
+    scorer
   );
   if (!aliasFuzzy) return undefined;
   return members.find((m) => m.id === aliasFuzzy.item.value.memberId);
@@ -376,11 +381,15 @@ function matchMemberByMessageContains(message: string, members: Member[]): Membe
 }
 
 /** 공백 없는 메시지·부분 문자열까지 후보 토큰 추출 */
-function extractMessageLookupTokens(message: string): string[] {
-  const out: string[] = [];
+function extractMessageLookupTokens(message: string): {
+  wordTokens: string[];
+  compactSlices: string[];
+} {
+  const wordTokens: string[] = [];
+  const compactSlices: string[] = [];
   const seen = new Set<string>();
-  const push = (raw: string) => {
-    const t = String(raw || "")
+  const push = (target: string[], rawValue: string) => {
+    const t = String(rawValue || "")
       .trim()
       .replace(/[,.:;!?~]+$/g, "")
       .trim();
@@ -388,24 +397,26 @@ function extractMessageLookupTokens(message: string): string[] {
     const key = normalizeName(t);
     if (!key || seen.has(key)) return;
     seen.add(key);
-    out.push(t);
+    target.push(t);
   };
   const raw = String(message || "").trim();
-  if (!raw) return out;
+  if (!raw) return { wordTokens, compactSlices };
   for (const tok of raw.split(/\s+/).filter(Boolean)) {
     if (isAccountFormatToken(tok)) continue;
-    push(tok);
+    push(wordTokens, tok);
   }
   const compact = normalizeName(raw);
   if (compact.length >= 2) {
     const maxLen = Math.min(8, compact.length);
     for (let len = 2; len <= maxLen; len += 1) {
       for (let i = 0; i <= compact.length - len; i += 1) {
-        push(compact.slice(i, i + len));
+        if (wordTokens.length + compactSlices.length >= 48) break;
+        push(compactSlices, compact.slice(i, i + len));
       }
+      if (wordTokens.length + compactSlices.length >= 48) break;
     }
   }
-  return out.slice(0, 48);
+  return { wordTokens, compactSlices };
 }
 
 /** 메시지 토큰·부분 문자열 유사 일치 — `홍스`↔`홍쓰`, 공백 없는 닉 포함 */
@@ -415,11 +426,12 @@ function matchMemberByMessageFuzzy(
   aliases: DonorAlias[],
   threshold = MEMBER_NAME_FUZZY_AUTO_APPLY_THRESHOLD
 ): Member | undefined {
-  const tokens = extractMessageLookupTokens(message);
-  if (tokens.length === 0) return undefined;
+  const { wordTokens, compactSlices } = extractMessageLookupTokens(message);
+  if (wordTokens.length === 0 && compactSlices.length === 0) return undefined;
   const fuzzyCandidates = memberFuzzyCandidates(members);
   let best: { member: Member; score: number } | null = null;
-  for (const token of tokens) {
+
+  for (const token of wordTokens) {
     const aliasMatch = matchMemberByAliasFuzzy(token, members, aliases, threshold);
     if (aliasMatch) {
       const score = 1;
@@ -432,6 +444,34 @@ function matchMemberByMessageFuzzy(
       best = { member: fuzzy.item.value, score: fuzzy.score };
     }
   }
+
+  // 공백 없는 연속 슬라이스(2글자 등)는 엄격 발음/편집 유사도로만 매칭해 일반 응원 문구 오탐 차단
+  const compactThreshold = Math.max(threshold, MEMBER_NAME_FUZZY_THRESHOLD);
+  for (const slice of compactSlices) {
+    const aliasMatch = matchMemberByAliasFuzzy(
+      slice,
+      members,
+      aliases,
+      compactThreshold,
+      nameSimilarityScoreStrictForSubstring
+    );
+    if (aliasMatch) {
+      const score = 0.99;
+      if (!best || score > best.score) best = { member: aliasMatch, score };
+      continue;
+    }
+    const fuzzy = findBestFuzzyNameMatch(
+      slice,
+      fuzzyCandidates,
+      compactThreshold,
+      nameSimilarityScoreStrictForSubstring
+    );
+    if (!fuzzy) continue;
+    if (!best || fuzzy.score > best.score) {
+      best = { member: fuzzy.item.value, score: fuzzy.score };
+    }
+  }
+
   return best?.member;
 }
 

@@ -12,9 +12,11 @@ import {
   previewGroupSplitDonation,
   resolveGroupSplitEligibleMembers,
   resolveGroupSplitFallbackMemberId,
+  resolveGroupSplitIntent,
   shouldAutoGroupSplitDonation,
   splitExistingDonorInAppState,
 } from "./group-split-donation";
+import { applyDonationToAppState } from "@/domain/contribution/apply-donation.usecases";
 
 function members(names: string[]): Member[] {
   return names.map((name, idx) => ({
@@ -368,5 +370,49 @@ describe("group split donation", () => {
     expect(applied.state.members.find((m) => m.id === "m2")?.toon).toBe(50000);
     expect(applied.state.members.find((m) => m.id === "m3")?.toon).toBe(50000);
     expect(applied.state.members.find((m) => m.id === "m1")?.toon).toBe(0);
+  });
+
+  it("never auto-splits incoming donations by position or keyword (falls back to auto-assign, keeping manual split intact)", () => {
+    const state: AppState = {
+      ...defaultState(),
+      members: [
+        { id: "m1", name: "자키", account: 0, toon: 0, contribution: 0 },
+        { id: "m2", name: "수린", account: 0, toon: 0, contribution: 0 },
+        { id: "m3", name: "지나", account: 0, toon: 0, contribution: 0 },
+        { id: "m4", name: "유나", account: 0, toon: 0, contribution: 0 },
+      ],
+      memberPositions: {
+        m1: "대표",
+        m2: "공주",
+        m3: "공주",
+      },
+      donationAutoAssignMemberId: "m4",
+      donors: [],
+    };
+
+    const intent = resolveGroupSplitIntent(
+      { donorName: "팬", message: "공주 화이팅", playerName: "" },
+      state
+    );
+    expect(intent.shouldSplit).toBe(false);
+
+    const applied = applyDonationToAppState(state, {
+      id: "toonation:no-auto-split-1",
+      provider: "toonation",
+      externalId: "no-auto-split-1",
+      donorName: "팬",
+      amount: 100_000,
+      message: "공주 화이팅",
+      at: new Date().toISOString(),
+      target: "toon",
+      status: "queued",
+    });
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+    // N등분(:split:)되지 않고 단일 건으로 자동부여 멤버(m4)에게 배치됨
+    expect(applied.state.donors).toHaveLength(1);
+    expect(applied.state.donors[0]?.groupSplit).toBeUndefined();
+    expect(applied.event.memberId).toBe("m4");
+    expect(applied.state.members.find((m) => m.id === "m4")?.toon).toBe(100_000);
   });
 });
