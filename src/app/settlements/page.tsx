@@ -67,7 +67,10 @@ export default function SettlementsPage() {
   // 디바이스 간 동기화: 포커스·가시성 우선, 백그라운드 폴링은  sparingly
   useEffect(() => {
     if (!user) return;
-    const syncRecords = () => loadSettlementRecordsPreferApi(user.id).then(setRecords);
+    const syncRecords = () => {
+      void loadSettlementRecordsPreferApi(user.id).then(setRecords);
+      void loadSettlementDeleteLogsPreferApi(user.id).then(setDeleteLogs);
+    };
     const timer = window.setInterval(syncRecords, 30_000);
     const onFocus = () => void syncRecords();
     const onVisibility = () => { if (document.visibilityState === "visible") void syncRecords(); };

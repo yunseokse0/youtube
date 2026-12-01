@@ -3,6 +3,7 @@ import { dailyLogEntryAtMs } from "@/lib/settlement-recovery";
 import type { SettlementDeleteLog, SettlementRecord } from "@/types";
 
 const REVIVE_MATCH_MS = 15 * 60 * 1000;
+const SAME_SNAPSHOT_AT_TOLERANCE_MS = 2_000;
 
 export function deletedSettlementIdSet(logs: SettlementDeleteLog[] | null | undefined): Set<string> {
   const out = new Set<string>();
@@ -40,11 +41,24 @@ export function isSettlementRecordRevivedFromDeleteLog(
     const logId = String(log.recordId || "").trim();
     if (logId && logId === id) return true;
     const logAt = Number(log.createdAt || 0);
-    if (!recordAt || !logAt || Math.abs(recordAt - logAt) > REVIVE_MATCH_MS) continue;
+    if (!recordAt || !logAt) continue;
+    const diffMs = Math.abs(recordAt - logAt);
+    if (diffMs > REVIVE_MATCH_MS) continue;
     const logTitle = String(log.title || "").trim().toLowerCase();
     const logNet = Math.max(0, Math.round(Number(log.totalNet || 0)));
     if (title && logTitle && title === logTitle) return true;
-    if (totalNet > 0 && logNet > 0 && totalNet === logNet) return true;
+    const isExplicitDifferentTitle = Boolean(
+      title && logTitle && title !== logTitle && !title.startsWith("복구된 정산")
+    );
+    if (
+      !isExplicitDifferentTitle &&
+      diffMs <= SAME_SNAPSHOT_AT_TOLERANCE_MS &&
+      totalNet > 0 &&
+      logNet > 0 &&
+      totalNet === logNet
+    ) {
+      return true;
+    }
   }
   return false;
 }

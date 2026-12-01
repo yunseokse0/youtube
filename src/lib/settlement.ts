@@ -267,9 +267,8 @@ export async function loadSettlementDeleteLogsPreferApi(
   const local = loadSettlementDeleteLogs(userId);
   const fromApi = await loadSettlementDeleteLogsFromApi(userId);
   if (!fromApi) return local;
-  const merged = mergeSettlementDeleteLogs(local, fromApi);
-  saveSettlementDeleteLogs(merged, userId);
-  return merged;
+  saveSettlementDeleteLogs(fromApi, userId);
+  return fromApi;
 }
 
 export function applySettlementDeleteTombstones(
@@ -1137,10 +1136,15 @@ export function updateSettlementRecordDonors(
 
 export async function deleteSettlementRecordAndSync(recordId: string, reason = "manual", userId?: string | null): Promise<{ ok: boolean; deleted?: SettlementRecord }> {
   const deleteLogs = await loadSettlementDeleteLogsPreferApi(userId);
-  const local = applySettlementDeleteTombstones(loadSettlementRecords(userId), deleteLogs);
-  const target = local.find((r) => r.id === recordId);
+  const localRaw = loadSettlementRecords(userId);
+  const apiRaw = await loadSettlementRecordsFromApi(userId, { full: true }).catch(() => null);
+  const base = applySettlementDeleteTombstones(
+    apiRaw && apiRaw.length > 0 ? mergeSettlementRecords(localRaw, apiRaw) : localRaw,
+    deleteLogs
+  );
+  const target = base.find((r) => r.id === recordId);
   if (!target) return { ok: false };
-  const next = local.filter((r) => r.id !== recordId);
+  const next = base.filter((r) => r.id !== recordId);
   saveSettlementRecords(next, userId);
   const log = appendSettlementDeleteLog(target, reason, userId);
   const nextLogs = mergeSettlementDeleteLogs(deleteLogs, [log]);

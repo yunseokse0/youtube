@@ -7,6 +7,7 @@ import {
   writeUserIdErrorResponse,
 } from "@/app/api/_shared/user-id";
 import { isPersistentKvConfigured, upstashGetJson, upstashSetJsonWithSetPath } from "@/app/api/_shared/upstash";
+import { invalidateSettlementRecordsCache } from "@/lib/settlement-server-load";
 import type { SettlementDeleteLog } from "@/types";
 
 const DELETE_LOGS_KEY_BASE = "excel-broadcast-settlement-delete-logs-v1";
@@ -70,6 +71,7 @@ export async function POST(req: Request) {
     }
     memoryDeleteLogs[userId] = next;
   }
+  invalidateSettlementRecordsCache(userId);
   return new Response(JSON.stringify({ ok: true, count: next.length }), {
     status: 200,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },

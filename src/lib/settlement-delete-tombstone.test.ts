@@ -78,6 +78,23 @@ describe("settlement delete tombstone", () => {
     ).toBe(true);
   });
 
+  it("does not hide a distinct kept settlement created nearby with the same totalNet", () => {
+    const t0 = 1_796_107_347_000; // 15:42:27
+    const logs: SettlementDeleteLog[] = [
+      {
+        recordId: "st_auto_1201",
+        title: "2026-12-01 정산",
+        createdAt: t0,
+        deletedAt: t0 + 180_000,
+        totalNet: 3_521_839,
+      },
+    ];
+    const kept = stubRecord("st_kept_2", "20261130마에스트라2회", t0 + 42_000, 3_521_839);
+    const deleted = stubRecord("st_auto_1201", "2026-12-01 정산", t0, 3_521_839);
+    const filtered = filterSettlementRecordsByDeleteLogs([kept, deleted], logs);
+    expect(filtered.map((r) => r.id)).toEqual(["st_kept_2"]);
+  });
+
   it("reconstructs settlement from daily log with original id, title, and createdAt", () => {
     const rec = reconstructSettlementFromDailyLogEntry(
       {
