@@ -457,38 +457,38 @@ describe("줍줍 2배 기여도 및 퐁당퐁당 옵션 & 커스텀 열 순위 �
       donors: [],
     };
 
-    // 1) 대표에게 52,000원 후원 유입 - 메시지가 단순 텍스트 '자키' 또는 '대표자키'인 경우
-    const textEventRep = {
-      id: "evt_rep_text",
+    // 1) 시그 인벤토리 단가와 일치하지 않는 단순 텍스트 후원 (예: 50,000원 + '자키') -> 줍줍 제외
+    const nonSigTextRep = {
+      id: "evt_rep_nonsig_text",
+      amount: 50000,
+      memberId: "m_jaki",
+      message: "자키",
+    } as any;
+
+    const nonSigRepCheck = isEligibleSigDonation(nonSigTextRep, testState, 50000);
+    expect(nonSigRepCheck.isSig).toBe(false);
+
+    const nonSigRepHookRes = await processZubzubDonationHook("zakiexcel", nonSigTextRep, testState);
+    expect(nonSigRepHookRes.action).toBe("skipped");
+    expect(getInMemoryZubZubQueueForTests("zakiexcel")).toHaveLength(0);
+
+    // 2) 시그 단가(52,000원 ALIVE)와 일치하여 자동 매칭된 후원은 메시지가 멤버명/응원문구여도 줍줍 대기열에 등록됨
+    const autoSigRep = {
+      id: "evt_rep_autosig",
       amount: 52000,
       memberId: "m_jaki",
       message: "자키",
-      matchedSigName: "ALIVE", // enrichDonationEventWithSigMatch에서 금액으로 자동 매칭된 경우
-      isAutoMatched: true,
-    } as any;
-
-    const repSigCheck = isEligibleSigDonation(textEventRep, testState, 50000);
-    expect(repSigCheck.isSig).toBe(false);
-
-    const repHookRes = await processZubzubDonationHook("zakiexcel", textEventRep, testState);
-    expect(repHookRes.action).toBe("skipped");
-    expect(getInMemoryZubZubQueueForTests("zakiexcel")).toHaveLength(0); // 큐에 등록되지 않음!
-
-    // 2) 멤버에게 52,000원 후원 유입 - 메시지가 단순 텍스트 '이나'인 경우
-    const textEventIna = {
-      id: "evt_ina_text",
-      amount: 52000,
-      memberId: "m_ina",
-      message: "이나",
       matchedSigName: "ALIVE",
       isAutoMatched: true,
     } as any;
 
-    const inaSigCheck = isEligibleSigDonation(textEventIna, testState, 50000);
-    expect(inaSigCheck.isSig).toBe(false);
+    const autoSigCheck = isEligibleSigDonation(autoSigRep, testState, 50000);
+    expect(autoSigCheck.isSig).toBe(true);
 
-    const inaHookRes = await processZubzubDonationHook("zakiexcel", textEventIna, testState);
-    expect(inaHookRes.action).toBe("skipped");
+    const autoSigHookRes = await processZubzubDonationHook("zakiexcel", autoSigRep, testState);
+    expect(autoSigHookRes.action).toBe("enqueued_waiting");
+    expect(getInMemoryZubZubQueueForTests("zakiexcel")).toHaveLength(1);
+    resetInMemoryZubZubQueueForTests();
   });
 
   it("18. 메시지에 실제 시그명이 포함된 후원 또는 룰렛 시그 당첨은 줍줍으로 정상 처리된다", async () => {

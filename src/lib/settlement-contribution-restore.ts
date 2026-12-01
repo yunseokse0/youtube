@@ -84,10 +84,8 @@ export function saveLastResetContributionSnapshot(
       contributionLogs: state.contributionLogs || [],
       contributionFormula: state.contributionFormula,
     });
-    const manualPongdang = Math.max(0, Number(state.pongdangManualContributions?.[m.id]) || 0);
-    const autoPongdang = autoSigContribMap?.get(m.id) || 0;
-    const pongdangTotal = manualPongdang + autoPongdang;
-    const val = Math.max(baseContrib, resolvedContrib, pongdangTotal);
+    // 일반 엑셀표 회차 누적 기여도만 보관 (퐁당퐁당 기여도는 해당 회차 전용이므로 혼합하지 않음)
+    const val = Math.max(baseContrib, resolvedContrib);
     if (val > 0) {
       contributions[m.id] = val;
       total += val;
@@ -160,6 +158,23 @@ export function loadLastResetContributionSnapshot(
   return null;
 }
 
+function applyCumulativeStandardMembers(
+  prevState: AppState,
+  _nextLogs: ContributionLog[],
+  restoredByMemberId: Map<string, number>,
+  applyStandard: boolean
+): Member[] {
+  if (!applyStandard) return prevState.members;
+  return (prevState.members || []).map((m) => {
+    const restoredAdd = restoredByMemberId.get(m.id) || 0;
+    const prevVal = Math.max(0, Number(m.contribution) || 0);
+    return {
+      ...m,
+      contribution: prevVal + restoredAdd,
+    };
+  });
+}
+
 /**
  * 직전 정산 리셋 스냅샷을 현재 상태(AppState)에 1클릭 복원 적용합니다.
  */
@@ -173,6 +188,7 @@ export function applyLastResetContributionToState(
   let restoredTotal = 0;
   const memberDetails: Array<{ id: string; name: string; amount: number }> = [];
   const newLogs: ContributionLog[] = [];
+  const restoredByMemberId = new Map<string, number>();
 
   const applyStandard = opts?.applyToStandardExcel !== false;
   const applyPongdang = opts?.applyToPongdangExcel === true;
@@ -181,7 +197,7 @@ export function applyLastResetContributionToState(
     ...(state.pongdangManualContributions || {}),
   };
 
-  const updatedMembers: Member[] = (state.members || []).map((m) => {
+  for (const m of state.members || []) {
     const targetVal = snapshot.contributions[m.id] ?? snapshot.contributions[m.name];
 
     if (typeof targetVal === "number" && targetVal >= 0) {
@@ -190,6 +206,7 @@ export function applyLastResetContributionToState(
       memberDetails.push({ id: m.id, name: m.name, amount: targetVal });
 
       if (targetVal > 0 && applyStandard) {
+        restoredByMemberId.set(m.id, targetVal);
         newLogs.push({
           id: `cl_rst_${now}_${Math.random().toString(36).slice(2, 7)}`,
           memberId: m.id,
@@ -203,28 +220,27 @@ export function applyLastResetContributionToState(
       if (applyPongdang) {
         nextPongdangManual[m.id] = targetVal;
       }
-
-      if (applyStandard) {
-        return {
-          ...m,
-          contribution: targetVal,
-        };
-      }
     }
+  }
 
-    return m;
-  });
+  const nextLogs = [...newLogs, ...(state.contributionLogs || [])].slice(0, 300);
+  const updatedMembers = applyCumulativeStandardMembers(
+    state,
+    nextLogs,
+    restoredByMemberId,
+    applyStandard
+  );
 
   const nextState: AppState = {
     ...state,
-    members: applyStandard ? updatedMembers : state.members,
+    members: updatedMembers,
     ...(applyPongdang
       ? {
           pongdangManualContributions: nextPongdangManual,
           pongdangManualMode: true,
         }
       : {}),
-    contributionLogs: [...newLogs, ...(state.contributionLogs || [])].slice(0, 300),
+    contributionLogs: nextLogs,
     updatedAt: now,
   };
 
@@ -238,7 +254,7 @@ export function applyLastResetContributionToState(
 
 /**
  * 과거 정산 회차의 기여도 스냅샷을 현재 방송 상태(AppState)의 엑셀표에 불러와 복원 적용합니다.
- * - 기본: 기존 엑셀표(members[i].contribution) 복원
+ * - 기본: 기존 엑셀표(members[i].contribution)에 회차 기여도 누적 복원
  * - applyToPongdangExcel: true 지정 시 퐁당퐁당 수동 기여도(pongdangManualContributions)에도 함께 반영
  * - 기여도 기록부(contributionLogs)에 복원 추적 로그 기록
  */
@@ -254,6 +270,7 @@ export function applyRoundContributionToState(
   const memberDetails: Array<{ id: string; name: string; amount: number }> = [];
 
   const newLogs: ContributionLog[] = [];
+  const restoredByMemberId = new Map<string, number>();
   const applyStandard = opts?.applyToStandardExcel !== false;
   const applyPongdang = opts?.applyToPongdangExcel === true;
 
@@ -261,7 +278,7 @@ export function applyRoundContributionToState(
     ...(state.pongdangManualContributions || {}),
   };
 
-  const updatedMembers: Member[] = (state.members || []).map((m) => {
+  for (const m of state.members || []) {
     const valFromId = snapshot[m.id];
     const valFromName = snapshot[m.name];
     const targetVal = valFromId ?? valFromName;
@@ -272,6 +289,7 @@ export function applyRoundContributionToState(
       memberDetails.push({ id: m.id, name: m.name, amount: targetVal });
 
       if (targetVal > 0 && applyStandard) {
+        restoredByMemberId.set(m.id, targetVal);
         newLogs.push({
           id: `cl_rst_${now}_${Math.random().toString(36).slice(2, 7)}`,
           memberId: m.id,
@@ -285,28 +303,27 @@ export function applyRoundContributionToState(
       if (applyPongdang) {
         nextPongdangManual[m.id] = targetVal;
       }
-
-      if (applyStandard) {
-        return {
-          ...m,
-          contribution: targetVal,
-        };
-      }
     }
+  }
 
-    return m;
-  });
+  const nextLogs = [...newLogs, ...(state.contributionLogs || [])].slice(0, 300);
+  const updatedMembers = applyCumulativeStandardMembers(
+    state,
+    nextLogs,
+    restoredByMemberId,
+    applyStandard
+  );
 
   const nextState: AppState = {
     ...state,
-    members: applyStandard ? updatedMembers : state.members,
+    members: updatedMembers,
     ...(applyPongdang
       ? {
           pongdangManualContributions: nextPongdangManual,
           pongdangManualMode: true,
         }
       : {}),
-    contributionLogs: [...newLogs, ...(state.contributionLogs || [])].slice(0, 300),
+    contributionLogs: nextLogs,
     updatedAt: now,
   };
 

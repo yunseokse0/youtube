@@ -265,6 +265,76 @@ describe("정산 회차 기여도 저장 및 리셋 후 불러오기 테스트",
     expect(restored.nextState.contributionLogs).toEqual([]);
   });
 
+  it("이번 회차에 이미 쌓인 후원 기여도 위에 지난 회차 기여도를 불러오면 덮어쓰지 않고 정확히 합산 누적된다", () => {
+    const savedRec = appendSettlementRecord(
+      "1회차 정산",
+      [{ id: "m1", name: "자키", account: 0, toon: 0, contribution: 100_000 }],
+      0.7,
+      0.6,
+      0.033,
+      undefined,
+      undefined,
+      "test_user",
+      undefined,
+      { saveRoundContribution: true }
+    );
+
+    const round2State = {
+      members: [{ id: "m1", name: "자키", account: 50_000, toon: 0, contribution: 50_000 }],
+      donors: [
+        {
+          id: "d_r2",
+          name: "팬A",
+          amount: 50_000,
+          memberId: "m1",
+          at: 2_000,
+          target: "account",
+          contributionPoints: 50_000,
+        },
+      ],
+      contributionLogs: [],
+      pongdangManualContributions: {},
+    } as unknown as AppState;
+
+    const restored = applyRoundContributionToState(round2State, savedRec);
+    expect(restored.nextState.members[0]?.contribution).toBe(150_000);
+    expect(restored.nextState.contributionLogs).toHaveLength(1);
+    expect(restored.nextState.contributionLogs[0]?.amount).toBe(100_000);
+  });
+
+  it("saveLastResetContributionSnapshot은 해당 회차 전용인 퐁당퐁당 수동 기여도를 일반 누적 스냅샷에 섞지 않는다", () => {
+    const preResetState: AppState = {
+      members: [
+        { id: "m1", name: "자키", account: 100_000, toon: 0, contribution: 100_000 },
+        { id: "m2", name: "열음", account: 0, toon: 0, contribution: 50_000 },
+      ],
+      donors: [],
+      contributionLogs: [],
+      pongdangManualContributions: {
+        m1: 999_000,
+        m2: 888_000,
+      },
+    } as any;
+
+    const storage: Record<string, string> = {};
+    const origWindow = globalThis.window;
+    (globalThis as any).window = {
+      localStorage: {
+        getItem: (k: string) => storage[k] ?? null,
+        setItem: (k: string, v: string) => { storage[k] = v; },
+        removeItem: (k: string) => { delete storage[k]; },
+      },
+    };
+    try {
+      const snap = saveLastResetContributionSnapshot(preResetState, "user_iso");
+      expect(snap?.contributions["m1"]).toBe(100_000);
+      expect(snap?.contributions["m2"]).toBe(50_000);
+      expect(snap?.total).toBe(150_000);
+    } finally {
+      (globalThis as any).window = origWindow;
+    }
+  });
+
   it("실제 로컬 서버 API 연동 E2E: 정산 회차 저장 -> 초기화 -> 기여도 복원 -> 서버 상태 반영 확인", async () => {
     // 1. 현재 서버 상태 조회
     const stateRes = await fetch("http://localhost:3001/api/state?u=finalent").catch(() => null);

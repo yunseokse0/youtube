@@ -18,7 +18,9 @@ import { showAppToast } from "@/lib/app-toast";
 import Toast from "@/components/Toast";
 import MemberExcelAccountReconcile from "@/components/settlement/MemberExcelAccountReconcile";
 import { mergeDonorsWithMissingAccount } from "@/lib/member-toonation-excel";
-import { loadDailyLog, loadDailyLogFromApi, loadState, loadStateFromApi, normalizeDonorsArray, saveState, saveStateAsync } from "@/lib/state";
+import { cacheBroadcastStateSnapshot, loadDailyLog, loadDailyLogFromApi, loadState, loadStateFromApi, normalizeDonorsArray } from "@/lib/state";
+import { persistDonationStateViaApi } from "@/lib/donation/persist-donation-client";
+import { notifyBroadcastStateLocalUpdated } from "@/lib/broadcast-state-local-sync";
 import {
   applyRoundContributionToState,
   getRoundContributionSnapshot,
@@ -791,8 +793,13 @@ export default function SettlementDetailPage() {
         return;
       }
       const { nextState, restoredTotal } = applyRoundContributionToState(currentState, record);
-      saveState(nextState, user.id);
-      await saveStateAsync(nextState, user.id, { omitDonationFields: true });
+      cacheBroadcastStateSnapshot(nextState, user.id);
+      notifyBroadcastStateLocalUpdated(user.id, nextState.updatedAt);
+      const persistRes = await persistDonationStateViaApi(user.id, nextState, "add");
+      if (!persistRes.ok) {
+        window.alert("서버에 기여도 저장 중 오류가 발생했습니다.");
+        return;
+      }
       showAppToast(`[${record.title}] 회차 기여도(${restoredTotal.toLocaleString("ko-KR")}점)를 현재 방송에 성공적으로 불러왔습니다.`);
     } catch {
       window.alert("기여도를 불러오는 중 오류가 발생했습니다.");

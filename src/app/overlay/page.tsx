@@ -4177,7 +4177,20 @@ function OverlayInner() {
         (overlayContributionSource.contributionLogs || []).some(
           (log) => String(log.memberId || "").trim() === memberId
         ));
-    if (memberId && s && (hasContributionSource || hasRestoredStandardContribution)) {
+    if (memberId && s && hasRestoredStandardContribution) {
+      const cumulativeTotal = resolveMemberContributionTotal(memberId, {
+        donors,
+        contributionLogs: overlayContributionSource.contributionLogs,
+        contributionFormula: s.contributionFormula,
+      });
+      if (restoredContributionMemberIds.has(memberId)) {
+        return cumulativeTotal > 0
+          ? cumulativeTotal
+          : Math.max(0, Math.floor(storedContribution));
+      }
+      return getSessionContributionValueForMember(m);
+    }
+    if (memberId && s && hasContributionSource) {
       return getSessionContributionValueForMember(m);
     }
     const total = Math.max(0, Number(m.account || 0) + Number(m.toon || 0));

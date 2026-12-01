@@ -12190,10 +12190,14 @@ function AdminPageInner() {
     });
     stateRef.current = result.nextState;
     setState(result.nextState);
-    persistState(result.nextState, { omitDonationFields: true, membersAuthoritative: true });
+    try {
+      cacheBroadcastStateSnapshot(result.nextState, overlayUserId);
+      notifyBroadcastStateLocalUpdated(user?.id, result.nextState.updatedAt);
+    } catch {}
+    persistState(result.nextState, { includeDonationFields: true });
     setContributionRestoreModalOpen(false);
     showAppToast(`정산 리셋 직전 기여도(${result.restoredTotal.toLocaleString("ko-KR")}점)를 성공적으로 복원했습니다.`);
-  }, [lastResetSnapshot, restoreToStandardExcel, restoreToPongdangExcel, persistState]);
+  }, [lastResetSnapshot, restoreToStandardExcel, restoreToPongdangExcel, persistState, overlayUserId, user?.id]);
 
   const executeRoundContributionRestore = useCallback(() => {
     const targetRec = restoreSettlementRecords.find((r) => r.id === selectedRestoreRecordId);
@@ -12241,10 +12245,14 @@ function AdminPageInner() {
     });
     stateRef.current = result.nextState;
     setState(result.nextState);
-    persistState(result.nextState, { omitDonationFields: true, membersAuthoritative: true });
+    try {
+      cacheBroadcastStateSnapshot(result.nextState, overlayUserId);
+      notifyBroadcastStateLocalUpdated(user?.id, result.nextState.updatedAt);
+    } catch {}
+    persistState(result.nextState, { includeDonationFields: true });
     setContributionRestoreModalOpen(false);
     showAppToast(`[${targetRec.title}] 회차 기여도(${result.restoredTotal.toLocaleString("ko-KR")}점)를 성공적으로 불러왔습니다.`);
-  }, [restoreSettlementRecords, selectedRestoreRecordId, restoreToStandardExcel, restoreToPongdangExcel, persistState]);
+  }, [restoreSettlementRecords, selectedRestoreRecordId, restoreToStandardExcel, restoreToPongdangExcel, persistState, overlayUserId, user?.id]);
 
   const togglePongdangExcludedMember = useCallback((memberId: string) => {
     setState((prev: AppState) => {
@@ -13244,24 +13252,15 @@ function AdminPageInner() {
     await persistDonationStateViaApi(overlayUserId, snapshot, "add");
     appendDailyLog(snapshot, overlayUserId);
     const roundContribSnapshot: Record<string, number> = {};
-    const isPongdangActive =
-      Boolean((state as any).day777Calc) ||
-      (state.overlayPresets || []).some((p) => Boolean(p.day777Calc));
     for (const m of snapshot.members || []) {
-      const autoVal = autoSigContributionMap.get(m.id) || 0;
-      const manualVal = snapshot.pongdangManualContributions?.[m.id] || 0;
-      const pongdangTotal = autoVal + manualVal;
-      const baseContrib = Number(m.contribution) || 0;
+      const baseContrib = Math.max(0, Number(m.contribution) || 0);
       const resolvedContrib = resolveMemberContributionTotal(m.id, {
         donors: settleDonors,
         contributionLogs: snapshot.contributionLogs || [],
         contributionFormula: snapshot.contributionFormula,
       });
-      const finalVal =
-        isPongdangActive && (autoVal !== 0 || manualVal !== 0)
-          ? pongdangTotal
-          : Math.max(baseContrib, resolvedContrib, pongdangTotal);
-      roundContribSnapshot[m.id] = finalVal;
+      // 정산 회차 기여도 스냅샷은 일반 누적 기여도 기준 (퐁당퐁당은 해당 회차 전용이므로 혼합하지 않음)
+      roundContribSnapshot[m.id] = Math.max(baseContrib, resolvedContrib);
     }
 
     const settlementMembers = (snapshot.members || []).map((m) => ({
