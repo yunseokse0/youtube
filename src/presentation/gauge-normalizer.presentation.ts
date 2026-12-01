@@ -74,6 +74,10 @@ export function normalizeMealBattleState(input: unknown): MealBattleState {
       typeof (v as Record<string, unknown>).scoreUsesRawDonationAmount === "boolean"
         ? Boolean((v as Record<string, unknown>).scoreUsesRawDonationAmount)
         : Boolean((v as Record<string, unknown>).teamBattleEnabled),
+    scoreMetric:
+      (v as Record<string, unknown>).scoreMetric === "contribution" ? "contribution" : "amount",
+    includeZubzub: Boolean((v as Record<string, unknown>).includeZubzub),
+    includeDay777: Boolean((v as Record<string, unknown>).includeDay777),
     teamAName: typeof (v as Record<string, unknown>).teamAName === "string" && String((v as Record<string, unknown>).teamAName).trim()
       ? String((v as Record<string, unknown>).teamAName).trim()
       : "A팀",

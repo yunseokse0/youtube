@@ -1,6 +1,8 @@
 import type { AppState, Donor, ContributionFormula, ContributionLog } from "@/types";
 import { donationHubIdentity } from "@/domain/dedupe/donation-hub-identity";
 import { applyMealBattleDonationToParticipants, mealBattleUsesRawDonationScore } from "@/lib/meal-battle-donation";
+import { resolveBattleDonationValue } from "@/lib/battle-gauge-scoring";
+import { resolveMealBattleScoreOptions } from "@/lib/battle-donation-sync";
 import { isOperatingSettlementMember } from "@/lib/settlement-utils";
 import { normalizeAnonymousDonorDisplayName } from "@/lib/donation/anonymous-donor-name";
 import { resolveEffectiveDonorTarget } from "@/lib/state";
@@ -254,12 +256,19 @@ export function applyDonationToAppState(
 
   const syncMode = currentState.donationSyncMode || "mealBattle";
   const mealRaw = mealBattleUsesRawDonationScore(currentState.mealBattle);
+  const mealDonorValue = Math.max(
+    0,
+    resolveBattleDonationValue(
+      { ...newDonor, at: atMs, contributionPoints },
+      resolveMealBattleScoreOptions(currentState.mealBattle, formula)
+    )
+  );
   const mealParticipants =
     syncMode === "mealBattle"
       ? applyMealBattleDonationToParticipants(
           currentState.mealBattle?.participants || [],
           newDonor.memberId,
-          newDonor.amount,
+          mealDonorValue,
           1,
           atMs,
           mealRaw
@@ -330,12 +339,19 @@ export function revertDonationFromAppState(
 
   const syncMode = currentState.donationSyncMode || "mealBattle";
   const mealRaw = mealBattleUsesRawDonationScore(currentState.mealBattle);
+  const mealRevertValue = Math.max(
+    0,
+    resolveBattleDonationValue(
+      donor,
+      resolveMealBattleScoreOptions(currentState.mealBattle, formula)
+    )
+  );
   const mealParticipants =
     syncMode === "mealBattle" && !isDonorExcludedFromDonationTotals(donor)
       ? applyMealBattleDonationToParticipants(
           currentState.mealBattle?.participants || [],
           donor.memberId,
-          amount,
+          mealRevertValue,
           -1,
           atMs,
           mealRaw
@@ -508,12 +524,21 @@ export function reassignDonorMemberInAppState(
   const mealRaw = mealBattleUsesRawDonationScore(currentState.mealBattle);
   let mealParticipants = currentState.mealBattle?.participants || [];
 
-  if (donor && syncMode === "mealBattle" && amount > 0 && !isDonorExcludedFromDonationTotals(donor)) {
+  const mealReassignValue = donor
+    ? Math.max(
+        0,
+        resolveBattleDonationValue(
+          donor,
+          resolveMealBattleScoreOptions(currentState.mealBattle, currentState.contributionFormula)
+        )
+      )
+    : 0;
+  if (donor && syncMode === "mealBattle" && mealReassignValue > 0 && !isDonorExcludedFromDonationTotals(donor)) {
     if (prevMemberId) {
       mealParticipants = applyMealBattleDonationToParticipants(
         mealParticipants,
         prevMemberId,
-        amount,
+        mealReassignValue,
         -1,
         atMs,
         mealRaw
@@ -522,7 +547,7 @@ export function reassignDonorMemberInAppState(
     mealParticipants = applyMealBattleDonationToParticipants(
       mealParticipants,
       targetMemberId,
-      amount,
+      mealReassignValue,
       1,
       atMs,
       mealRaw

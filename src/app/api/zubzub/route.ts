@@ -17,6 +17,7 @@ import {
   revertOrCancelZubzubQueue,
 } from "@/lib/zubzub/zubzub-engine";
 import { syncMemberTotalsFromDonors } from "@/domain/sync/sync-repair-1pass";
+import { recalculateMealParticipantScoresFromDonors } from "@/lib/battle-donation-sync";
 import { saveAppStateForRoulette } from "@/app/api/roulette/edge-state-store";
 import { publishSseEvent } from "@/lib/sse-clients-hub";
 import type { AppState, Donor } from "@/types";
@@ -285,7 +286,22 @@ export async function POST(req: NextRequest) {
         updatedAt: Date.now(),
       };
 
-      const syncedState = syncMemberTotalsFromDonors(nextStateWithContribution);
+      const baseSynced = syncMemberTotalsFromDonors(nextStateWithContribution);
+      const syncedState: AppState =
+        (baseSynced.donationSyncMode || "mealBattle") === "mealBattle" &&
+        baseSynced.mealBattle?.includeZubzub
+          ? {
+              ...baseSynced,
+              mealBattle: {
+                ...baseSynced.mealBattle,
+                participants: recalculateMealParticipantScoresFromDonors(
+                  baseSynced.mealBattle,
+                  baseSynced.donors,
+                  baseSynced
+                ),
+              },
+            }
+          : baseSynced;
       const saved = await saveAppStateForRoulette(userId, syncedState);
       await publishSseEvent({
         type: "state_updated",

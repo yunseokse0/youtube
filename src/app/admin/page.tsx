@@ -8136,16 +8136,44 @@ function AdminPageInner() {
 
   const updateMealBattle = (patch: Partial<AppState["mealBattle"]>) => {
     setState((prev: AppState) => {
+      const mergedMealBattle: AppState["mealBattle"] = {
+        ...prev.mealBattle,
+        ...patch,
+      };
+      const needsScoreRecalc =
+        "scoreMetric" in patch ||
+        "includeZubzub" in patch ||
+        "includeDay777" in patch ||
+        "scoreUsesRawDonationAmount" in patch;
       const next: AppState = {
         ...prev,
-        mealBattle: {
-          ...prev.mealBattle,
-          ...patch,
-        },
+        mealBattle: needsScoreRecalc
+          ? {
+              ...mergedMealBattle,
+              participants: recalculateMealParticipantScoresFromDonors(
+                mergedMealBattle,
+                prev.donors,
+                prev
+              ),
+            }
+          : mergedMealBattle,
       };
       persistState(next);
       return next;
     });
+  };
+
+  const resolveInheritedMealBattleStartAt = (
+    existing: AppState["mealBattle"]["participants"]
+  ): number | undefined => {
+    const activeStarts = (existing || [])
+      .filter((p) => p.donationLinkActive)
+      .map((p) => Number(p.donationLinkStartedAt || 0));
+    const positiveStarts = activeStarts.filter((t) => t > 0);
+    // 기존 참가자 라운드가 '특정/현재 시각부터'로 맞춰져 있으면 시작 시각 상속, 아니면 전체 기간(undefined)
+    return positiveStarts.length > 0 && positiveStarts.length === activeStarts.length
+      ? Math.min(...positiveStarts)
+      : undefined;
   };
 
   const toggleMealParticipant = (memberId: string, checked: boolean) => {
@@ -8157,7 +8185,7 @@ function AdminPageInner() {
       const exists = existing.some((p) => p.memberId === memberId);
       let participants = existing;
       if (checked && !exists) {
-        const linkStartedAt = Date.now();
+        const inheritedStart = resolveInheritedMealBattleStartAt(existing);
         participants = [
           ...existing,
           {
@@ -8169,7 +8197,7 @@ function AdminPageInner() {
               prev.mealBattle?.memberGaugeColors?.[memberId] ||
               MEAL_PARTICIPANT_COLORS[existing.length % MEAL_PARTICIPANT_COLORS.length],
             donationLinkActive: true,
-            donationLinkStartedAt: linkStartedAt,
+            donationLinkStartedAt: inheritedStart,
           },
         ];
       } else if (!checked && exists) {
@@ -8186,11 +8214,74 @@ function AdminPageInner() {
           participants: checked
             ? recalculateMealParticipantScoresFromDonors(
                 { ...prev.mealBattle, participants },
-                prev.donors
+                prev.donors,
+                prev
               )
             : participants,
         },
       };
+      persistState(next);
+      return next;
+    });
+  };
+
+  const setAllMealParticipants = (includeAll: boolean) => {
+    setState((prev: AppState) => {
+      if (!includeAll) {
+        const next: AppState = {
+          ...prev,
+          mealBattle: {
+            ...prev.mealBattle,
+            participants: [],
+          },
+          updatedAt: Date.now(),
+        };
+        setMealBattleApplyMemberIds(null);
+        persistState(next);
+        return next;
+      }
+      const existing = prev.mealBattle?.participants || [];
+      const inheritedStart = resolveInheritedMealBattleStartAt(existing);
+      let participants = existing.map((p) => ({ ...p, donationLinkActive: true }));
+      for (const member of prev.members || []) {
+        if (isOperatingSettlementMember(member, prev.memberPositions)) continue;
+        if (participants.some((p) => p.memberId === member.id)) continue;
+        participants = [
+          ...participants,
+          {
+            memberId: member.id,
+            name: member.name,
+            score: 0,
+            goal: Math.max(1, Math.floor(prev.mealBattle?.totalGoal || 100)),
+            color:
+              prev.mealBattle?.memberGaugeColors?.[member.id] ||
+              MEAL_PARTICIPANT_COLORS[participants.length % MEAL_PARTICIPANT_COLORS.length],
+            donationLinkActive: true,
+            donationLinkStartedAt: inheritedStart,
+          },
+        ];
+      }
+      const nextMealBattle: AppState["mealBattle"] = {
+        ...prev.mealBattle,
+        participants,
+      };
+      const next: AppState = {
+        ...prev,
+        donationSyncMode:
+          prev.donationSyncMode === "none" || !prev.donationSyncMode
+            ? "mealBattle"
+            : prev.donationSyncMode,
+        mealBattle: {
+          ...nextMealBattle,
+          participants: recalculateMealParticipantScoresFromDonors(
+            nextMealBattle,
+            prev.donors,
+            prev
+          ),
+        },
+        updatedAt: Date.now(),
+      };
+      setMealBattleApplyMemberIds(null);
       persistState(next);
       return next;
     });
@@ -8251,7 +8342,7 @@ function AdminPageInner() {
           ...next,
           mealBattle: {
             ...next.mealBattle,
-            participants: recalculateMealParticipantScoresFromDonors(next.mealBattle, next.donors),
+            participants: recalculateMealParticipantScoresFromDonors(next.mealBattle, next.donors, next),
           },
         };
       }
@@ -8329,7 +8420,7 @@ function AdminPageInner() {
         mealMatch: {},
         mealBattle: {
           ...resetUi,
-          participants: recalculateMealParticipantScoresFromDonors(resetUi, prev.donors),
+          participants: recalculateMealParticipantScoresFromDonors(resetUi, prev.donors, prev),
         },
         updatedAt: resetAt,
       };
@@ -8339,12 +8430,18 @@ function AdminPageInner() {
     });
   };
 
+  const resolveMealApplyTargetIds = () => {
+    const existingIds = (state.mealBattle?.participants || []).map((p) => p.memberId);
+    const fallbackIds =
+      existingIds.length > 0 ? existingIds : mealBattleSelectableMembers.map((m) => m.id);
+    return (mealBattleApplyMemberIds ?? fallbackIds).filter(Boolean);
+  };
+
   const applyMealBattleFromChosenTime = () => {
     const fromAt = parseMealBattleFromAtInput(
       mealBattleFromAt || formatMealBattleFromAtInput(Date.now())
     );
-    const fallbackIds = (state.mealBattle?.participants || []).map((p) => p.memberId);
-    const ids = (mealBattleApplyMemberIds ?? fallbackIds).filter(Boolean);
+    const ids = resolveMealApplyTargetIds();
     if (ids.length === 0) {
       showAppToast("대전 UI에 넣을 멤버를 고르세요.", { variant: "info", durationMs: 2800 });
       return;
@@ -8364,7 +8461,12 @@ function AdminPageInner() {
       const mealBattle = applyMealBattleDonationsFromTime(
         { ...prev.mealBattle, participants },
         prev.donors,
-        { fromAt, memberIds: ids }
+        {
+          fromAt,
+          memberIds: ids,
+          contributionLogs: prev.contributionLogs,
+          contributionFormula: prev.contributionFormula,
+        }
       );
       const next: AppState = {
         ...prev,
@@ -8384,8 +8486,11 @@ function AdminPageInner() {
 
   const applyMealBattleFromNow = () => {
     const now = Date.now();
-    const fallbackIds = (state.mealBattle?.participants || []).map((p) => p.memberId);
-    const ids = (mealBattleApplyMemberIds ?? fallbackIds).filter(Boolean);
+    const ids = resolveMealApplyTargetIds();
+    if (ids.length === 0) {
+      showAppToast("대전 UI에 넣을 멤버를 고르세요.", { variant: "info", durationMs: 2800 });
+      return;
+    }
     setState((prev: AppState) => {
       let participants = prev.mealBattle?.participants || [];
       for (const id of ids) {
@@ -8401,7 +8506,12 @@ function AdminPageInner() {
       const mealBattle = applyMealBattleDonationsFromTime(
         { ...prev.mealBattle, participants },
         prev.donors,
-        { fromAt: now, memberIds: ids }
+        {
+          fromAt: now,
+          memberIds: ids,
+          contributionLogs: prev.contributionLogs,
+          contributionFormula: prev.contributionFormula,
+        }
       );
       const next: AppState = {
         ...prev,
@@ -8418,8 +8528,11 @@ function AdminPageInner() {
   };
 
   const applyMealBattleFromAll = () => {
-    const fallbackIds = (state.mealBattle?.participants || []).map((p) => p.memberId);
-    const ids = (mealBattleApplyMemberIds ?? fallbackIds).filter(Boolean);
+    const ids = resolveMealApplyTargetIds();
+    if (ids.length === 0) {
+      showAppToast("대전 UI에 넣을 멤버를 고르세요.", { variant: "info", durationMs: 2800 });
+      return;
+    }
     setState((prev: AppState) => {
       let participants = prev.mealBattle?.participants || [];
       for (const id of ids) {
@@ -8435,7 +8548,12 @@ function AdminPageInner() {
       const mealBattle = applyMealBattleDonationsFromTime(
         { ...prev.mealBattle, participants },
         prev.donors,
-        { fromAt: 0, memberIds: ids }
+        {
+          fromAt: 0,
+          memberIds: ids,
+          contributionLogs: prev.contributionLogs,
+          contributionFormula: prev.contributionFormula,
+        }
       );
       const next: AppState = {
         ...prev,
@@ -12482,15 +12600,32 @@ function AdminPageInner() {
       state.members || [],
       state.sigMatchSettings,
       state.sigMatch || {},
-      state.memberPositions || {}
+      state.memberPositions || {},
+      {
+        contributionLogs: state.contributionLogs,
+        contributionFormula: state.contributionFormula,
+      }
     ),
-    [sigMatchDonors, state.members, state.sigMatchSettings, state.sigMatch, state.memberPositions]
+    [
+      sigMatchDonors,
+      state.members,
+      state.sigMatchSettings,
+      state.sigMatch,
+      state.memberPositions,
+      state.contributionLogs,
+      state.contributionFormula,
+    ]
   );
   const sigMatchManualSteps = useMemo(
     () => resolveSigMatchManualAdjustSteps(state.sigMatchSettings || defaultState().sigMatchSettings),
     [state.sigMatchSettings]
   );
-  const sigMatchScoringMode = state.sigMatchSettings?.scoringMode === "amount" ? "amount" : "count";
+  const sigMatchScoringMode: "count" | "amount" | "contribution" =
+    state.sigMatchSettings?.scoringMode === "contribution"
+      ? "contribution"
+      : state.sigMatchSettings?.scoringMode === "amount"
+        ? "amount"
+        : "count";
   const sigSignatureAmountsInput = useMemo(
     () => (state.sigMatchSettings?.signatureAmounts || []).join(", "),
     [state.sigMatchSettings?.signatureAmounts]
@@ -12511,7 +12646,11 @@ function AdminPageInner() {
         state.members || [],
         state.sigMatchSettings,
         state.sigMatch || {},
-        state.memberPositions || {}
+        state.memberPositions || {},
+        {
+          contributionLogs: state.contributionLogs,
+          contributionFormula: state.contributionFormula,
+        }
       );
       const title = `${state.sigMatchSettings?.title || "시그 대전"} 인센티브 정산`;
       await appendSigMatchIncentiveSettlementAndSync(
@@ -14984,11 +15123,36 @@ function AdminPageInner() {
                   <select
                     className="px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
                     value={state.sigMatchSettings?.scoringMode || "count"}
-                    onChange={(e) => updateSigMatchSettings({ scoringMode: e.target.value as "count" | "amount" })}
+                    onChange={(e) =>
+                      updateSigMatchSettings({
+                        scoringMode: e.target.value as "count" | "amount" | "contribution",
+                      })
+                    }
                   >
                     <option value="count">점수 방식: 건수</option>
                     <option value="amount">점수 방식: 금액</option>
+                    <option value="contribution">점수 방식: 기여도</option>
                   </select>
+                </div>
+                <div className="rounded-lg border border-white/10 bg-black/25 p-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-neutral-200">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      className="rounded border-white/20 bg-neutral-900"
+                      checked={Boolean(state.sigMatchSettings?.includeZubzub)}
+                      onChange={(e) => updateSigMatchSettings({ includeZubzub: e.target.checked })}
+                    />
+                    <span>🎁 시그 대전에 줍줍 보너스 반영</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      className="rounded border-white/20 bg-neutral-900"
+                      checked={Boolean(state.sigMatchSettings?.includeDay777)}
+                      onChange={(e) => updateSigMatchSettings({ includeDay777: e.target.checked })}
+                    />
+                    <span>🎪 시그 대전에 777(퐁당퐁당) 당첨 시그 단가 반영</span>
+                  </label>
                 </div>
                 <label className="block space-y-1">
                   <span className="text-xs text-neutral-400">VS 디자인 (게이지 중앙)</span>
@@ -15091,9 +15255,27 @@ function AdminPageInner() {
                     <button
                       type="button"
                       className="rounded bg-neutral-700 px-2 py-1 text-xs hover:bg-neutral-600"
-                      onClick={() => updateSigMatchSettings({ participantMemberIds: [] })}
+                      onClick={() =>
+                        updateSigMatchSettings({
+                          participantMemberIds: [],
+                          participantFilterActive: false,
+                        })
+                      }
                     >
                       전원 표시
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded bg-neutral-800 border border-white/15 px-2 py-1 text-xs text-neutral-300 hover:bg-neutral-700"
+                      onClick={() =>
+                        updateSigMatchSettings({
+                          participantMemberIds: [],
+                          participantFilterActive: true,
+                        })
+                      }
+                      title="체크를 전부 해제한 뒤 원하는 멤버만 골라 넣을 수 있습니다"
+                    >
+                      전체 배제 (직접 고르기)
                     </button>
                     <button
                       type="button"
@@ -15115,7 +15297,8 @@ function AdminPageInner() {
                       .filter((m) => !isOperatingSettlementMember(m, state.memberPositions))
                       .map((m) => {
                       const ids = state.sigMatchSettings?.participantMemberIds ?? [];
-                      const allMode = ids.length === 0;
+                      const filterActive = Boolean(state.sigMatchSettings?.participantFilterActive);
+                      const allMode = !filterActive && ids.length === 0;
                       const checked = allMode || ids.includes(m.id);
                       const playableMemberIds = state.members
                         .filter((x) => !isOperatingSettlementMember(x, state.memberPositions))
@@ -15134,6 +15317,7 @@ function AdminPageInner() {
                                   const next = playableMemberIds.filter((id) => id !== m.id);
                                   updateSigMatchSettings({
                                     participantMemberIds: normalizeSigMatchParticipantIds(next, valid),
+                                    participantFilterActive: true,
                                   });
                                 } else {
                                   const set = new Set(ids);
@@ -15143,11 +15327,20 @@ function AdminPageInner() {
                                   } else {
                                     next = [...ids, m.id];
                                   }
-                                  if (next.length === 0 || next.length >= playableMemberIds.length) {
-                                    updateSigMatchSettings({ participantMemberIds: [] });
+                                  if (next.length >= playableMemberIds.length) {
+                                    updateSigMatchSettings({
+                                      participantMemberIds: [],
+                                      participantFilterActive: false,
+                                    });
+                                  } else if (next.length === 0) {
+                                    updateSigMatchSettings({
+                                      participantMemberIds: [],
+                                      participantFilterActive: true,
+                                    });
                                   } else {
                                     updateSigMatchSettings({
                                       participantMemberIds: normalizeSigMatchParticipantIds(next, valid),
+                                      participantFilterActive: true,
                                     });
                                   }
                                 }
@@ -15748,6 +15941,108 @@ function AdminPageInner() {
                           />
                           <span className="truncate max-w-[120px]">{m.name}</span>
                         </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-amber-500/30 bg-amber-950/20 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-amber-200">
+                      📊 식사 대전 게이지 집계 옵션
+                    </span>
+                    <span className="text-[11px] text-neutral-400">
+                      금액 vs 기여도 기준 및 줍줍·777 반영 여부를 즉시 전환합니다.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-neutral-200">
+                    <label className="flex items-center gap-2">
+                      <span className="text-neutral-400">집계 기준</span>
+                      <select
+                        className="rounded border border-white/15 bg-neutral-900 px-2.5 py-1 text-xs text-white"
+                        value={state.mealBattle?.scoreMetric === "contribution" ? "contribution" : "amount"}
+                        onChange={(e) =>
+                          updateMealBattle({
+                            scoreMetric: e.target.value === "contribution" ? "contribution" : "amount",
+                          })
+                        }
+                      >
+                        <option value="amount">후원 금액 기준</option>
+                        <option value="contribution">기여도 기준</option>
+                      </select>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        className="rounded border-white/20 bg-neutral-900"
+                        checked={Boolean(state.mealBattle?.includeZubzub)}
+                        onChange={(e) => updateMealBattle({ includeZubzub: e.target.checked })}
+                      />
+                      <span>🎁 줍줍 보너스 반영</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        className="rounded border-white/20 bg-neutral-900"
+                        checked={Boolean(state.mealBattle?.includeDay777)}
+                        onChange={(e) => updateMealBattle({ includeDay777: e.target.checked })}
+                      />
+                      <span>🎪 777(퐁당퐁당) 당첨 시그 단가 반영</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-emerald-500/25 bg-emerald-950/15 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-emerald-200">
+                      👥 식사 대전 참가 멤버 넣기 / 배제 ({mealParticipants.length}명 참가 중)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        className="rounded bg-emerald-700 hover:bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                        onClick={() => setAllMealParticipants(true)}
+                      >
+                        전원 참가
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded bg-neutral-700 hover:bg-neutral-600 px-2.5 py-1 text-[11px] font-semibold text-neutral-200"
+                        onClick={() => setAllMealParticipants(false)}
+                      >
+                        전원 배제
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+                    {mealBattleSelectableMembers.map((m) => {
+                      const p = mealParticipants.find((x) => x.memberId === m.id);
+                      return (
+                        <div key={`meal-quick-part-${m.id}`} className="flex items-center gap-1 text-xs text-neutral-200">
+                          <label className="flex cursor-pointer items-center gap-1">
+                            <input
+                              type="checkbox"
+                              className="rounded border-white/20"
+                              checked={Boolean(p)}
+                              onChange={(e) => toggleMealParticipant(m.id, e.target.checked)}
+                            />
+                            <span className="truncate max-w-[100px]">{m.name}</span>
+                          </label>
+                          {p && (
+                            <button
+                              type="button"
+                              onClick={() => toggleMealDonationLink(m.id)}
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                p.donationLinkActive
+                                  ? "bg-amber-700 text-white hover:bg-amber-600"
+                                  : "bg-neutral-700 text-neutral-300 hover:bg-neutral-600"
+                              }`}
+                              title="후원 책정 ON/OFF 전환"
+                            >
+                              {p.donationLinkActive ? "연동ON" : "OFF"}
+                            </button>
+                          )}
+                        </div>
                       );
                     })}
                   </div>
@@ -16733,7 +17028,12 @@ function AdminPageInner() {
                                 const mealBattle = applyMealBattleDonationsFromTime(
                                   prev.mealBattle,
                                   prev.donors,
-                                  { fromAt, memberIds: [row.memberId] }
+                                  {
+                                    fromAt,
+                                    memberIds: [row.memberId],
+                                    contributionLogs: prev.contributionLogs,
+                                    contributionFormula: prev.contributionFormula,
+                                  }
                                 );
                                 const next: AppState = {
                                   ...prev,

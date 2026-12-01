@@ -1,6 +1,7 @@
 import type { AppState, ContributionLog, Donor, Member, ZubZubQueueItem } from "@/types";
 import type { DonationEvent } from "@/lib/donation/types";
 import { syncMemberTotalsFromDonors } from "@/domain/sync/sync-repair-1pass";
+import { recalculateMealParticipantScoresFromDonors } from "@/lib/battle-donation-sync";
 import { isDonorMatchingId } from "@/domain/contribution/apply-donation.usecases";
 import {
   hasRandomSigKeyword,
@@ -113,12 +114,29 @@ export function isEligibleSigDonation(
 
   // 0. 랜덤시그: 실제 당첨 시그명 대신 "랜덤시그"로 통일 표기하여 줍줍 대기열 적재 및 매칭 정확도 보장
   if (isRandomSigDonation(event)) {
-    const randomInv = inv.find((item) => item.isRandomSig || hasRandomSigKeyword(item.name));
-    return {
-      isSig: true,
-      sigName: RANDOM_SIG_DISPLAY_NAME,
-      sigImageUrl: randomInv?.imageUrl || event.matchedSigImageUrl || undefined,
-    };
+    const randomInvItems = inv.filter(
+      (item) => (item.isRandomSig || hasRandomSigKeyword(item.name)) && Math.round(Number(item.price) || 0) > 0
+    );
+    const hasExplicitRandomFlag = Boolean(
+      event.isRandomSig ||
+        (event as { isSigCredit?: boolean }).isSigCredit ||
+        hasRandomSigKeyword(event.matchedSigName)
+    );
+    const hasPriceMatchInInv =
+      inv.length === 0 || inv.some((s) => Math.round(Number(s.price) || 0) === amount);
+    const matchesRandomInvPrice =
+      randomInvItems.length > 0
+        ? randomInvItems.some((item) => Math.round(Number(item.price) || 0) === amount)
+        : hasPriceMatchInInv;
+    // 명시적 랜덤시그 플래그 없이 텍스트 키워드('랜덤시그' 등)만 있는 일반 소액 텍스트 후원은 차단
+    if (hasExplicitRandomFlag || matchesRandomInvPrice) {
+      const randomInv = randomInvItems[0] || inv.find((item) => item.isRandomSig || hasRandomSigKeyword(item.name));
+      return {
+        isSig: true,
+        sigName: RANDOM_SIG_DISPLAY_NAME,
+        sigImageUrl: randomInv?.imageUrl || event.matchedSigImageUrl || undefined,
+      };
+    }
   }
 
   // 1. isSigCredit: 룰렛/크레딧 등 시스템에서 이미 확정된 시그니처 당첨 건
@@ -140,7 +158,7 @@ export function isEligibleSigDonation(
       return { isSig: true, sigName: sig.name, sigImageUrl: sig.imageUrl || undefined };
     }
     const matchedSigName = String(event.matchedSigName || "").trim();
-    if (matchedSigName) {
+    if (matchedSigName && (inv.length === 0 || candidates.length > 0)) {
       return {
         isSig: true,
         sigName: matchedSigName,
@@ -152,15 +170,15 @@ export function isEligibleSigDonation(
 
   // 2. 명시적 시그니처 플랫폼 페이로드 (투네이션 시그니처 탭 후원 등)
   if ((event as { isSignature?: boolean }).isSignature) {
+    const priceMatches = inv.filter((sig) => Math.round(Number(sig.price) || 0) === amount);
     const matchedSigName = String(event.matchedSigName || "").trim();
-    if (matchedSigName) {
+    if (matchedSigName && (inv.length === 0 || priceMatches.length > 0)) {
       return {
         isSig: true,
         sigName: matchedSigName,
         sigImageUrl: event.matchedSigImageUrl || undefined,
       };
     }
-    const priceMatches = inv.filter((sig) => Math.round(Number(sig.price) || 0) === amount);
     if (priceMatches.length === 1) {
       return {
         isSig: true,
@@ -170,9 +188,10 @@ export function isEligibleSigDonation(
     }
   }
 
-  // 3. 메시지에 실제 시그명이 포함되어 있는 경우 (시그 후원)
+  // 3. 메시지에 실제 시그명이 포함되어 있는 경우 (반드시 등록 시그 단가와 금액 일치)
   if (inv.length > 0 && msg) {
     const textMatches = inv.filter((sig) => {
+      if (Math.round(Number(sig.price) || 0) <= 0) return false;
       const rawName = String(sig.name || "");
       const normName = rawName.toLowerCase().replace(/\s+/g, "");
       if (normName && msg.includes(normName)) return true;
@@ -186,7 +205,6 @@ export function isEligibleSigDonation(
     });
 
     if (textMatches.length > 0) {
-      // 금액과 일치하는 텍스트 매칭 시그 우선
       const priceAndTextMatches = textMatches.filter(
         (sig) => Math.round(Number(sig.price) || 0) === amount
       );
@@ -210,27 +228,19 @@ export function isEligibleSigDonation(
           };
         }
       }
-      // 최소 금액 제한 없이 동작하므로 단가가 다른 일반 소액 텍스트 후원(예: 1,000원 채팅)이
-      // 고액 시그로 오인 적재되지 않도록 단가가 0원인 시그만 가격 무관 매칭 허용
-      const zeroPriceTextMatches = textMatches.filter(
-        (sig) => Math.round(Number(sig.price) || 0) <= 0
-      );
-      if (zeroPriceTextMatches.length === 1) {
-        return {
-          isSig: true,
-          sigName: zeroPriceTextMatches[0]!.name,
-          sigImageUrl: zeroPriceTextMatches[0]!.imageUrl || undefined,
-        };
-      }
     }
   }
 
-  // 4. matchedSigName이 있는 경우:
+  // 4. matchedSigName이 있는 경우: 반드시 시그 인벤토리 단가와 일치할 때만 인정 (일반 텍스트 후원 차단)
   const matchedSigName = String(event.matchedSigName || "").trim();
   if (matchedSigName) {
+    const hasPriceMatchInInv =
+      inv.length === 0 || inv.some((s) => Math.round(Number(s.price) || 0) === amount);
+    if (!hasPriceMatchInInv || amount < minPrice) {
+      return { isSig: false, sigName: "" };
+    }
     const normMatched = matchedSigName.toLowerCase().replace(/\s+/g, "");
     if (msg) {
-      // 메시지에 실제 matchedSigName 또는 핵심 키워드가 포함되어 있는 경우 시그 인정
       if (normMatched && msg.includes(normMatched)) {
         return {
           isSig: true,
@@ -252,19 +262,11 @@ export function isEligibleSigDonation(
       }
     }
 
-    // 금액 검증: 시그 인벤토리에 해당 후원 금액(단가)을 가진 시그가 실제로 존재하고 최소 금액 이상인 경우 인정
-    // (메시지가 없거나 일반 응원 문구가 있더라도 시그 단가 매칭 시그 후원은 정상 인정)
-    const hasPriceMatchInInv =
-      inv.length === 0 || inv.some((s) => Math.round(Number(s.price) || 0) === amount);
-    if (hasPriceMatchInInv && amount >= minPrice) {
-      return {
-        isSig: true,
-        sigName: matchedSigName,
-        sigImageUrl: event.matchedSigImageUrl || undefined,
-      };
-    }
-
-    return { isSig: false, sigName: "" };
+    return {
+      isSig: true,
+      sigName: matchedSigName,
+      sigImageUrl: event.matchedSigImageUrl || undefined,
+    };
   }
 
   // 시그명이 전혀 없는 단순 텍스트/금액 후원은 줍줍 대상 제외
@@ -455,7 +457,22 @@ export async function processZubzubDonationHook(
       updatedAt: Date.now(),
     };
 
-    const syncedState = syncMemberTotalsFromDonors(nextStateWithContribution);
+    const baseSynced = syncMemberTotalsFromDonors(nextStateWithContribution);
+    const syncedState: AppState =
+      (baseSynced.donationSyncMode || "mealBattle") === "mealBattle" &&
+      baseSynced.mealBattle?.includeZubzub
+        ? {
+            ...baseSynced,
+            mealBattle: {
+              ...baseSynced.mealBattle,
+              participants: recalculateMealParticipantScoresFromDonors(
+                baseSynced.mealBattle,
+                baseSynced.donors,
+                baseSynced
+              ),
+            },
+          }
+        : baseSynced;
     const saved = await saveAppStateForRoulette(userId, syncedState);
     await publishSseEvent({
       type: "state_updated",
@@ -529,12 +546,27 @@ export async function revertOrCancelZubzubQueue(
           log.zubzubQueueId !== rawQueueId &&
           log.id !== queueOrDonorId)
     );
-    nextState = syncMemberTotalsFromDonors({
+    const baseSynced = syncMemberTotalsFromDonors({
       ...state,
       donors: filteredDonors,
       contributionLogs: filteredLogs,
       updatedAt: Date.now(),
     });
+    nextState =
+      (baseSynced.donationSyncMode || "mealBattle") === "mealBattle" &&
+      baseSynced.mealBattle?.includeZubzub
+        ? {
+            ...baseSynced,
+            mealBattle: {
+              ...baseSynced.mealBattle,
+              participants: recalculateMealParticipantScoresFromDonors(
+                baseSynced.mealBattle,
+                baseSynced.donors,
+                baseSynced
+              ),
+            },
+          }
+        : baseSynced;
   }
 
   const currentWaitings = await listWaitingZubzubQueues(userId);

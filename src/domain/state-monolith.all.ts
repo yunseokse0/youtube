@@ -1753,6 +1753,10 @@ function normalizeMealBattle(input: unknown): MealBattleState {
       typeof (v as Record<string, unknown>).scoreUsesRawDonationAmount === "boolean"
         ? Boolean((v as Record<string, unknown>).scoreUsesRawDonationAmount)
         : Boolean((v as Record<string, unknown>).teamBattleEnabled),
+    scoreMetric:
+      (v as Record<string, unknown>).scoreMetric === "contribution" ? "contribution" : "amount",
+    includeZubzub: Boolean((v as Record<string, unknown>).includeZubzub),
+    includeDay777: Boolean((v as Record<string, unknown>).includeDay777),
     teamAName: typeof (v as Record<string, unknown>).teamAName === "string" && String((v as Record<string, unknown>).teamAName).trim()
       ? String((v as Record<string, unknown>).teamAName).trim()
       : "A팀",
@@ -2408,11 +2412,21 @@ export function loadState(userId?: string | null): AppState {
             .map((x: unknown) => Number(x))
             .filter((x: number) => Number.isFinite(x) && x > 0)
         : [77, 100, 333],
-      scoringMode: data.sigMatchSettings?.scoringMode === "amount" ? "amount" : "count",
+      scoringMode:
+        data.sigMatchSettings?.scoringMode === "amount"
+          ? "amount"
+          : data.sigMatchSettings?.scoringMode === "contribution"
+            ? "contribution"
+            : "count",
+      includeZubzub: Boolean((data as AppState).sigMatchSettings?.includeZubzub),
+      includeDay777: Boolean((data as AppState).sigMatchSettings?.includeDay777),
       countAllDonations: (() => {
         const raw = (data as AppState).sigMatchSettings?.countAllDonations;
         if (typeof raw === "boolean") return raw;
-        return data.sigMatchSettings?.scoringMode === "amount";
+        return (
+          data.sigMatchSettings?.scoringMode === "amount" ||
+          data.sigMatchSettings?.scoringMode === "contribution"
+        );
       })(),
       incentivePerPoint: Number.isFinite(data.sigMatchSettings?.incentivePerPoint)
         ? Math.max(0, Math.floor(data.sigMatchSettings!.incentivePerPoint))
@@ -2432,6 +2446,7 @@ export function loadState(userId?: string | null): AppState {
         (data as AppState).sigMatchSettings?.participantMemberIds,
         validSigMemberIds
       ),
+      participantFilterActive: Boolean((data as AppState).sigMatchSettings?.participantFilterActive),
       donationLinks: normalizeSigMatchDonationLinks(
         (data as AppState).sigMatchSettings?.donationLinks,
         validSigMemberIds
@@ -4705,11 +4720,21 @@ async function doLoadStateFromApi(
               .map((x: unknown) => Number(x))
               .filter((x: number) => Number.isFinite(x) && x > 0)
           : [77, 100, 333],
-        scoringMode: data.sigMatchSettings?.scoringMode === "amount" ? "amount" : "count",
+        scoringMode:
+          data.sigMatchSettings?.scoringMode === "amount"
+            ? "amount"
+            : data.sigMatchSettings?.scoringMode === "contribution"
+              ? "contribution"
+              : "count",
+        includeZubzub: Boolean((data as AppState).sigMatchSettings?.includeZubzub),
+        includeDay777: Boolean((data as AppState).sigMatchSettings?.includeDay777),
         countAllDonations: (() => {
           const raw = (data as AppState).sigMatchSettings?.countAllDonations;
           if (typeof raw === "boolean") return raw;
-          return data.sigMatchSettings?.scoringMode === "amount";
+          return (
+            data.sigMatchSettings?.scoringMode === "amount" ||
+            data.sigMatchSettings?.scoringMode === "contribution"
+          );
         })(),
         incentivePerPoint: Number.isFinite(data.sigMatchSettings?.incentivePerPoint)
           ? Math.max(0, Math.floor(data.sigMatchSettings!.incentivePerPoint))
@@ -4729,6 +4754,7 @@ async function doLoadStateFromApi(
           (data as AppState).sigMatchSettings?.participantMemberIds,
           validSigMemberIdsApi
         ),
+        participantFilterActive: Boolean((data as AppState).sigMatchSettings?.participantFilterActive),
         donationLinks: normalizeSigMatchDonationLinks(
           (data as AppState).sigMatchSettings?.donationLinks,
           validSigMemberIdsApi

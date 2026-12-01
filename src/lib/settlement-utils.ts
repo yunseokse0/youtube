@@ -1,4 +1,6 @@
 import type {
+  ContributionFormula,
+  ContributionLog,
   Donor,
   Member,
   SigMatchPool,
@@ -9,6 +11,11 @@ import type {
 } from "@/types";
 import { buildMemberCreationOrderIndex } from "@/lib/utils";
 import { computePaymentChannelBreakdown } from "@/lib/settlement-payment-math";
+import {
+  collectBattleContributionLogExtrasByMember,
+  resolveBattleDonationValue,
+  type BattleGaugeScoreOptions,
+} from "@/lib/battle-gauge-scoring";
 
 function toSafeRate(n: number, fallback: number): number {
   if (!Number.isFinite(n)) return fallback;
@@ -204,30 +211,34 @@ export function formatSigMatchStat(n: number): string {
   return rounded.toLocaleString("ko-KR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
-/** 시그 대전 오버레이 — 개수/금액 모드에 맞는 표기 (통화/원 단위 제외, 숫자만 표시) */
+function isSigMatchNumericMode(scoringMode: SigMatchSettings["scoringMode"]): boolean {
+  return scoringMode === "amount" || scoringMode === "contribution";
+}
+
+/** 시그 대전 오버레이 — 개수/금액/기여도 모드에 맞는 표기 (통화/원 단위 제외, 숫자만 표시) */
 export function formatSigMatchScoreLabel(
   score: number,
-  scoringMode: "count" | "amount"
+  scoringMode: "count" | "amount" | "contribution"
 ): string {
   const n = formatSigMatchStat(score);
-  return scoringMode === "amount" ? n : `${n} 시그`;
+  return isSigMatchNumericMode(scoringMode) ? n : `${n} 시그`;
 }
 
 /** VS 중앙 — 선두와의 점수·금액 차이 (통화/원 단위 제외, 숫자만 표시) */
 export function formatSigMatchGapLabel(
   gap: number,
-  scoringMode: "count" | "amount"
+  scoringMode: "count" | "amount" | "contribution"
 ): string {
   const n = formatSigMatchStat(Math.max(0, gap));
-  return scoringMode === "amount" ? n : `${n} 시그`;
+  return isSigMatchNumericMode(scoringMode) ? n : `${n} 시그`;
 }
 
-/** 시그 대전 — 추가·차감 버튼 단위(설정 없으면 건수 1 / 금액 1만) */
+/** 시그 대전 — 추가·차감 버튼 단위(설정 없으면 건수 1 / 금액·기여도 1만) */
 export function resolveSigMatchManualAdjustSteps(settings: SigMatchSettings): {
   addStep: number;
   deductStep: number;
 } {
-  const defaultStep = settings.scoringMode === "amount" ? 10_000 : 1;
+  const defaultStep = isSigMatchNumericMode(settings.scoringMode) ? 10_000 : 1;
   const addRaw = settings.manualAddStep;
   const deductRaw = settings.manualDeductStep;
   const addStep =
@@ -243,10 +254,10 @@ export function resolveSigMatchManualAdjustSteps(settings: SigMatchSettings): {
 
 export function formatSigMatchManualAdjustStepLabel(
   step: number,
-  scoringMode: "count" | "amount"
+  scoringMode: "count" | "amount" | "contribution"
 ): string {
   const n = formatSigMatchStat(step);
-  return scoringMode === "amount" ? n : `${n}`;
+  return isSigMatchNumericMode(scoringMode) ? n : `${n}`;
 }
 
 function findPoolForMember(memberId: string, pools: SigMatchPool[]): string[] | null {
@@ -270,12 +281,18 @@ export function orderSigMatchEntriesByRoster<T extends { memberId: string }>(
   );
 }
 
+export type SigMatchRankingExtraOptions = {
+  contributionLogs?: ContributionLog[];
+  contributionFormula?: ContributionFormula;
+};
+
 export function getSigMatchRankings(
   donors: Donor[],
   members: Member[],
   settings: SigMatchSettings,
   manualAdjustments?: Record<string, number>,
-  memberPositions?: Record<string, string>
+  memberPositions?: Record<string, string>,
+  extra?: SigMatchRankingExtraOptions
 ): SigMatchRankingItem[] {
   const allMembers = members || [];
   const positionMap = memberPositions || {};
@@ -285,12 +302,23 @@ export function getSigMatchRankings(
   );
   const rawParticipants = settings.participantMemberIds || [];
   let rankingMembers = playableMembers;
-  if (Array.isArray(rawParticipants) && rawParticipants.length > 0) {
+  if (settings.participantFilterActive) {
+    const allow = new Set(rawParticipants.filter((id) => playableMembers.some((m) => m.id === id)));
+    rankingMembers = playableMembers.filter((m) => allow.has(m.id));
+  } else if (Array.isArray(rawParticipants) && rawParticipants.length > 0) {
     const allow = new Set(rawParticipants.filter((id) => playableMembers.some((m) => m.id === id)));
     if (allow.size > 0) {
       rankingMembers = playableMembers.filter((m) => allow.has(m.id));
     }
   }
+
+  const numericMode = isSigMatchNumericMode(settings.scoringMode);
+  const scoreOpts: BattleGaugeScoreOptions = {
+    metric: settings.scoringMode === "contribution" ? "contribution" : "amount",
+    includeZubzub: Boolean(settings.includeZubzub),
+    includeDay777: Boolean(settings.includeDay777),
+    contributionFormula: extra?.contributionFormula,
+  };
 
   const keyword = (settings.keyword || "시그").trim().toLowerCase();
   const signatureSet = new Set(
@@ -302,28 +330,32 @@ export function getSigMatchRankings(
   const byMember = new Map<string, { count: number; amount: number }>();
   for (const m of rankingMembers) byMember.set(m.id, { count: 0, amount: 0 });
 
+  const roundCutoffAt = Math.max(0, Number(settings.donationCountFromAt || 0));
+
   for (const d of donors || []) {
     const memberId = d.memberId;
     if (!byMember.has(memberId)) continue;
     const link = resolveSigMatchDonationLink(settings, memberId);
     if (!link.active) continue;
     const donorAt = parseDonorAtMs(d.at);
-    if (link.startedAt > 0 && (donorAt <= 0 || donorAt < link.startedAt)) continue;
-    const amount = Math.max(0, Number(d.amount || 0));
+    const effectiveStartAt = link.startedAt > 0 ? link.startedAt : roundCutoffAt;
+    if (effectiveStartAt > 0 && (donorAt <= 0 || donorAt < effectiveStartAt)) continue;
+    const rawAmount = Math.max(0, Number(d.amount || 0));
+    const resolvedValue = resolveBattleDonationValue(d, scoreOpts);
     /** 멤버별 후원 연동 ON 이면 해당 멤버 후원은 키워드 없이 집계 (연동 UI 의미) */
     const countAll =
       link.active ||
       (settings.countAllDonations !== false &&
-        (settings.scoringMode === "amount" || settings.countAllDonations === true));
+        (numericMode || settings.countAllDonations === true));
     if (countAll) {
       const b = byMember.get(memberId)!;
-      b.count += 1;
-      b.amount += amount;
+      b.count += resolvedValue === 0 && scoreOpts.includeDay777 && rawAmount > 0 ? 0 : 1;
+      b.amount += resolvedValue;
       continue;
     }
     const text = `${(d as unknown as Record<string, unknown>).message || ""} ${(d as unknown as Record<string, unknown>).memo || ""} ${d.name || ""}`.toLowerCase();
     const keywordMatched = keyword.length > 0 && text.includes(keyword);
-    const signatureMatched = signatureSet.has(amount);
+    const signatureMatched = signatureSet.has(rawAmount);
     if (!keywordMatched && !signatureMatched) continue;
 
     const pool = findPoolForMember(memberId, pools);
@@ -336,8 +368,8 @@ export function getSigMatchRankings(
     }
 
     const n = recipients.length;
-    const incCount = 1 / n;
-    const incAmount = amount / n;
+    const incCount = (resolvedValue === 0 && scoreOpts.includeDay777 && rawAmount > 0 ? 0 : 1) / n;
+    const incAmount = resolvedValue / n;
     for (const id of recipients) {
       const recvLink = resolveSigMatchDonationLink(settings, id);
       if (!recvLink.active) continue;
@@ -348,12 +380,41 @@ export function getSigMatchRankings(
     }
   }
 
+  if (
+    scoreOpts.includeZubzub ||
+    scoreOpts.includeDay777 ||
+    scoreOpts.metric === "contribution"
+  ) {
+    const { amountByMember, zubzubCountByMember } = collectBattleContributionLogExtrasByMember(
+      donors,
+      extra?.contributionLogs,
+      {
+        ...scoreOpts,
+        isActiveMember: (mid) => byMember.has(mid) && resolveSigMatchDonationLink(settings, mid).active,
+        getSinceForMember: (mid) => {
+          const startedAt = resolveSigMatchDonationLink(settings, mid).startedAt;
+          return startedAt > 0 ? startedAt : roundCutoffAt;
+        },
+      }
+    );
+    for (const [mid, deltaAmount] of amountByMember.entries()) {
+      const b = byMember.get(mid);
+      if (!b) continue;
+      b.amount += deltaAmount;
+    }
+    for (const [mid, deltaCount] of zubzubCountByMember.entries()) {
+      const b = byMember.get(mid);
+      if (!b) continue;
+      b.count += deltaCount;
+    }
+  }
+
   /**
    * donors 가 OBS·폴링에 아직 없어도 members 합계(엑셀표)는 반영 — 연동 ON 멤버만.
    * donors 목록에 해당 멤버 행이 있으면(시작 전 제외 포함) startedAt 집계를 존중하고 fallback 생략.
    */
   const explicitCountFrom = Number(settings.donationCountFromAt || 0) > 0;
-  if (settings.scoringMode === "amount" && !explicitCountFrom) {
+  if (numericMode && !explicitCountFrom) {
     const donorList = donors || [];
     for (const m of rankingMembers) {
       const link = resolveSigMatchDonationLink(settings, m.id);
@@ -362,7 +423,10 @@ export function getSigMatchRankings(
       if (b.amount > 0) continue;
       const hasAnyDonorRow = donorList.some((d) => d.memberId === m.id);
       if (hasAnyDonorRow) continue;
-      const memberTotal = Math.max(0, Number(m.account || 0)) + Math.max(0, Number(m.toon || 0));
+      const memberTotal =
+        settings.scoringMode === "contribution"
+          ? Math.max(0, Number(m.contribution || 0))
+          : Math.max(0, Number(m.account || 0)) + Math.max(0, Number(m.toon || 0));
       if (memberTotal <= 0) continue;
       b.amount = memberTotal;
       b.count = Math.max(b.count, 1);
@@ -374,7 +438,7 @@ export function getSigMatchRankings(
     .map((m) => {
       const stat = byMember.get(m.id) || { count: 0, amount: 0 };
       const manualAdjust = manualAdjustments?.[m.id] || 0;
-      const baseScore = settings.scoringMode === "amount" ? stat.amount : stat.count;
+      const baseScore = numericMode ? stat.amount : stat.count;
       const score = Math.max(0, baseScore + manualAdjust);
       return {
         memberId: m.id,

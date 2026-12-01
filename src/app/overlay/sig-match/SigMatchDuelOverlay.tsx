@@ -65,7 +65,7 @@ function SigVsBarSegmentLabel({
   align = "center",
 }: {
   score: number;
-  scoringMode: "count" | "amount";
+  scoringMode: "count" | "amount" | "contribution";
   narrow?: boolean;
   leading?: boolean;
   compact?: boolean;
@@ -231,7 +231,7 @@ function SigTeamMemberBox({
   accentColor,
 }: {
   members: SigMemberScoreLine[];
-  scoringMode: "count" | "amount";
+  scoringMode: "count" | "amount" | "contribution";
   /** left/center = 이름|금액, right = 금액|이름 */
   align?: "left" | "center" | "right";
   nameClass: string;
@@ -317,7 +317,7 @@ function SigMemberVerticalList({
   teamTint = "pink",
 }: {
   members: SigMemberScoreLine[];
-  scoringMode: "count" | "amount";
+  scoringMode: "count" | "amount" | "contribution";
   align: "left" | "center" | "right";
   nameClass: string;
   scoreClass?: string;
@@ -468,7 +468,9 @@ export default function SigMatchDuelOverlay({
   const [previewSigMatch, setPreviewSigMatch] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!sigPreview || !state?.sigMatch) return;
-    const amountMode = state.sigMatchSettings?.scoringMode === "amount";
+    const amountMode =
+      state.sigMatchSettings?.scoringMode === "amount" ||
+      state.sigMatchSettings?.scoringMode === "contribution";
     const base = { ...state.sigMatch };
     setPreviewSigMatch(base);
     const bump = () => {
@@ -497,9 +499,17 @@ export default function SigMatchDuelOverlay({
 
   const sigSettings = overlayState?.sigMatchSettings || defaultState().sigMatchSettings;
   const title = sigSettings.title || "시그 대전";
-  const scoringMode: "count" | "amount" = sigSettings.scoringMode === "amount" ? "amount" : "count";
+  const scoringMode: "count" | "amount" | "contribution" =
+    sigSettings.scoringMode === "contribution"
+      ? "contribution"
+      : sigSettings.scoringMode === "amount"
+        ? "amount"
+        : "count";
   /** 집계 필터(donationLinks·startedAt)는 getSigMatchRankings 에 맡김 — 타이머만 켠 경우에도 donors 전달 */
   const sigMatchDonors = overlayState?.donors || [];
+  const sigMatchContributionLogs =
+    overlayState?.contributionLogs ||
+    (overlayState as { zubzubContributionLogs?: AppState["contributionLogs"] } | null)?.zubzubContributionLogs;
 
   const ranking = useMemo(
     () =>
@@ -508,9 +518,21 @@ export default function SigMatchDuelOverlay({
         overlayState?.members || [],
         overlayState?.sigMatchSettings || defaultState().sigMatchSettings,
         overlayState?.sigMatch || {},
-        overlayState?.memberPositions || {}
+        overlayState?.memberPositions || {},
+        {
+          contributionLogs: sigMatchContributionLogs,
+          contributionFormula: overlayState?.contributionFormula,
+        }
       ),
-    [sigMatchDonors, overlayState?.members, overlayState?.sigMatchSettings, overlayState?.sigMatch, overlayState?.memberPositions]
+    [
+      sigMatchDonors,
+      overlayState?.members,
+      overlayState?.sigMatchSettings,
+      overlayState?.sigMatch,
+      overlayState?.memberPositions,
+      sigMatchContributionLogs,
+      overlayState?.contributionFormula,
+    ]
   );
   const memberMap = useMemo(() => new Map((overlayState?.members || []).map((m) => [m.id, m.name])), [overlayState?.members]);
   const blockedMemberIds = useMemo(

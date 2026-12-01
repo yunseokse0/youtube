@@ -1,4 +1,6 @@
 import { applyMealBattleDonationToParticipants, mealBattleUsesRawDonationScore } from "@/lib/meal-battle-donation";
+import { resolveBattleDonationValue } from "@/lib/battle-gauge-scoring";
+import { resolveMealBattleScoreOptions } from "@/lib/battle-donation-sync";
 import { computeContributionPoints, normalizeContributionFormula } from "@/lib/contribution-formula";
 import { isOperatingSettlementMember } from "@/lib/settlement-utils";
 import { buildMemberCreationOrderIndex, compareMembersByDonationTotal } from "@/lib/utils";
@@ -621,10 +623,11 @@ export function splitExistingDonorInAppState(
     currentState.contributionFormula
   );
 
+  const mealOpts = resolveMealBattleScoreOptions(currentState.mealBattle, currentState.contributionFormula);
   const mealBattle = applyMealBattleForGroupSplit(
     currentState,
-    { memberId: donor.memberId, amount: donor.amount, atMs },
-    splitDonors.map((d) => ({ memberId: d.memberId, amount: d.amount, atMs }))
+    { memberId: donor.memberId, amount: Math.max(0, resolveBattleDonationValue(donor, mealOpts)), atMs },
+    splitDonors.map((d) => ({ memberId: d.memberId, amount: Math.max(0, resolveBattleDonationValue(d, mealOpts)), atMs }))
   );
 
   const formula = normalizeContributionFormula(currentState.contributionFormula);
@@ -737,12 +740,13 @@ export function applyGroupSplitDonationToAppState(
   let mealBattle = currentState.mealBattle;
   if ((currentState.donationSyncMode || "mealBattle") === "mealBattle") {
     const mealRaw = mealBattleUsesRawDonationScore(currentState.mealBattle);
+    const mealOpts = resolveMealBattleScoreOptions(currentState.mealBattle, currentState.contributionFormula);
     let participants = currentState.mealBattle?.participants || [];
     for (const donor of splitDonors) {
       participants = applyMealBattleDonationToParticipants(
         participants,
         donor.memberId,
-        donor.amount,
+        Math.max(0, resolveBattleDonationValue(donor, mealOpts)),
         1,
         atMs,
         mealRaw

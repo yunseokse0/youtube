@@ -127,4 +127,87 @@ describe("Fixed position hierarchy and rank exclusion (대표 1번째, 실장 2�
     expect(roleMap["ina"]).toBe("1등");
     expect(roleMap["jina"]).toBe("2등");
   });
+
+  it("rankAllParticipants(퐁당퐁당 모드)에서는 실장/fixedPositionMemberIds/참여 대표까지 기여도 책정 인원 전원이 순위 변동된다", () => {
+    const pongdangMembers: Member[] = [
+      { id: "m_jeking", name: "제킹", account: 0, toon: 0, contribution: 0 },
+      { id: "m_surin", name: "수린", account: 0, toon: 0, contribution: 75000 },
+      { id: "m_jina", name: "진아", account: 0, toon: 0, contribution: 0 },
+    ];
+    const pongdangPositions: Record<string, string> = {
+      m_jeking: "실장",
+      m_surin: "",
+      m_jina: "",
+    };
+
+    // 1) 수린(75,000) > 제킹(0): 제킹이 실장/고정멤버여도 퐁당퐁당에서는 2위로 내려가고 수린이 1위가 된다
+    const ranked1 = buildOverlayRankedMembers(
+      pongdangMembers,
+      pongdangPositions,
+      (m) => pongdangPositions[m.id] || "",
+      pongdangMembers,
+      undefined,
+      "contribution",
+      {
+        fixedPositionMemberIds: ["m_jeking"],
+        memberPositionMode: "rankLinked",
+        rankAllParticipants: true,
+      }
+    );
+    expect(ranked1.map((r) => ({ name: r.m.name, rank: r.rank }))).toEqual([
+      { name: "수린", rank: 1 },
+      { name: "제킹", rank: 2 },
+      { name: "진아", rank: 3 },
+    ]);
+
+    // 2) 제킹이 100,000점을 획득하면 1위로 상승한다
+    const updatedMembers: Member[] = [
+      { id: "m_jeking", name: "제킹", account: 0, toon: 0, contribution: 100000 },
+      { id: "m_surin", name: "수린", account: 0, toon: 0, contribution: 75000 },
+      { id: "m_jina", name: "진아", account: 0, toon: 0, contribution: 0 },
+    ];
+    const ranked2 = buildOverlayRankedMembers(
+      updatedMembers,
+      pongdangPositions,
+      (m) => pongdangPositions[m.id] || "",
+      updatedMembers,
+      undefined,
+      "contribution",
+      {
+        fixedPositionMemberIds: ["m_jeking"],
+        memberPositionMode: "rankLinked",
+        rankAllParticipants: true,
+      }
+    );
+    expect(ranked2.map((r) => ({ name: r.m.name, rank: r.rank }))).toEqual([
+      { name: "제킹", rank: 1 },
+      { name: "수린", rank: 2 },
+      { name: "진아", rank: 3 },
+    ]);
+
+    // 3) 참여 중인 대표도 rankAllParticipants에서는 고정되지 않고 기여도 순위에 포함된다
+    const withRep: Member[] = [
+      { id: "m_rep", name: "자키", account: 0, toon: 0, contribution: 27500 },
+      { id: "m_jeking", name: "제킹", account: 0, toon: 0, contribution: 0 },
+      { id: "m_surin", name: "수린", account: 0, toon: 0, contribution: 75000 },
+    ];
+    const ranked3 = buildOverlayRankedMembers(
+      withRep,
+      { m_rep: "대표", m_jeking: "실장" },
+      (m) => ({ m_rep: "대표", m_jeking: "실장" }[m.id] || ""),
+      withRep,
+      undefined,
+      "contribution",
+      {
+        fixedPositionMemberIds: ["m_jeking"],
+        memberPositionMode: "rankLinked",
+        rankAllParticipants: true,
+      }
+    );
+    expect(ranked3.map((r) => ({ name: r.m.name, rank: r.rank }))).toEqual([
+      { name: "수린", rank: 1 },
+      { name: "자키", rank: 2 },
+      { name: "제킹", rank: 3 },
+    ]);
+  });
 });

@@ -1,10 +1,22 @@
-import type { AppState, MealBattleParticipant, MealBattleState, SigMatchSettings } from "@/types";
+import type {
+  AppState,
+  ContributionFormula,
+  ContributionLog,
+  MealBattleParticipant,
+  MealBattleState,
+  SigMatchSettings,
+} from "@/types";
 import { dedupeDonorRows, isDonorExcludedFromDonationTotals } from "@/lib/donation/apply-donation-state";
 import {
   applyMealBattleDonationToParticipants,
   mealBattleDonationScoreDelta,
   mealBattleUsesRawDonationScore,
 } from "@/lib/meal-battle-donation";
+import {
+  collectBattleContributionLogExtrasByMember,
+  resolveBattleDonationValue,
+  type BattleGaugeScoreOptions,
+} from "@/lib/battle-gauge-scoring";
 
 function donorAtMs(donor: { at?: number | string }): number {
   const raw = donor.at;
@@ -33,25 +45,64 @@ export function resetMealBattleDonationUi(
   };
 }
 
+export type MealBattleScoreContext = {
+  contributionLogs?: ContributionLog[];
+  zubzubContributionLogs?: ContributionLog[];
+  contributionFormula?: ContributionFormula;
+};
+
+export function resolveMealBattleScoreOptions(
+  mealBattle: MealBattleState | undefined,
+  contributionFormula?: ContributionFormula
+): BattleGaugeScoreOptions {
+  return {
+    metric: mealBattle?.scoreMetric === "contribution" ? "contribution" : "amount",
+    includeZubzub: Boolean(mealBattle?.includeZubzub),
+    includeDay777: Boolean(mealBattle?.includeDay777),
+    contributionFormula,
+  };
+}
+
 /** 식사 대전 — 참가자별 donors 기준 점수 재계산(연동 켤 때·대전 시작 시) */
 export function recalculateMealParticipantScoresFromDonors(
   mealBattle: MealBattleState | undefined,
-  donors: AppState["donors"]
+  donors: AppState["donors"],
+  context?: MealBattleScoreContext
 ): MealBattleParticipant[] {
   const participants = mealBattle?.participants || [];
   const raw = mealBattleUsesRawDonationScore(mealBattle);
   const rows = dedupeDonorRows(donors || []);
+  const scoreOpts = resolveMealBattleScoreOptions(mealBattle, context?.contributionFormula);
+  const participantMap = new Map(participants.map((p) => [p.memberId, p]));
+  const logs = context?.contributionLogs || context?.zubzubContributionLogs || [];
+  const { amountByMember } = collectBattleContributionLogExtrasByMember(rows, logs, {
+    ...scoreOpts,
+    isActiveMember: (mid) => Boolean(participantMap.get(mid)?.donationLinkActive),
+    getSinceForMember: (mid) => participantMap.get(mid)?.donationLinkStartedAt ?? 0,
+  });
+
   return participants.map((p) => {
     if (!p.donationLinkActive) return p;
     const since = p.donationLinkStartedAt ?? 0;
     let score = 0;
     for (const d of rows) {
-      if (isDonorExcludedFromDonationTotals(d)) continue;
+      if (isDonorExcludedFromDonationTotals(d) && !(scoreOpts.includeZubzub && d.isZubzubBonus)) {
+        continue;
+      }
       if (String(d.memberId || "") !== p.memberId) continue;
       const at = donorAtMs(d);
       if (since > 0 && (at <= 0 || at < since)) continue;
-      const amount = Math.max(0, Math.round(Number(d.amount) || 0));
-      score += raw ? amount : mealBattleDonationScoreDelta(amount);
+      const value = resolveBattleDonationValue(d, scoreOpts);
+      if (value === 0) continue;
+      const absVal = Math.abs(value);
+      const sign = value < 0 ? -1 : 1;
+      score += sign * (raw ? absVal : mealBattleDonationScoreDelta(absVal));
+    }
+    const extra = amountByMember.get(p.memberId) || 0;
+    if (extra !== 0) {
+      const absExtra = Math.abs(extra);
+      const sign = extra < 0 ? -1 : 1;
+      score += sign * (raw ? absExtra : mealBattleDonationScoreDelta(absExtra));
     }
     return { ...p, score: Math.max(0, score) };
   });
@@ -76,7 +127,7 @@ export function enableMealBattleDonationSync(
   if (opts?.recalculateFromDonors !== false) {
     mealBattle = {
       ...mealBattle,
-      participants: recalculateMealParticipantScoresFromDonors(mealBattle, state.donors),
+      participants: recalculateMealParticipantScoresFromDonors(mealBattle, state.donors, state),
     };
   }
   return {
@@ -160,7 +211,7 @@ export function formatMealBattleFromAtInput(ms: number): string {
 export function applyMealBattleDonationsFromTime(
   mealBattle: MealBattleState | undefined,
   donors: AppState["donors"],
-  opts: { fromAt: number; memberIds?: string[] }
+  opts: { fromAt: number; memberIds?: string[] } & MealBattleScoreContext
 ): MealBattleState {
   const fromAt = Math.max(0, Math.floor(Number(opts.fromAt) || 0));
   const base = (mealBattle || {}) as MealBattleState;
@@ -177,6 +228,6 @@ export function applyMealBattleDonationsFromTime(
   const next: MealBattleState = { ...base, participants };
   return {
     ...next,
-    participants: recalculateMealParticipantScoresFromDonors(next, donors),
+    participants: recalculateMealParticipantScoresFromDonors(next, donors, opts),
   };
 }

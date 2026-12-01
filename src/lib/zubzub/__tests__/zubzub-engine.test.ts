@@ -446,4 +446,74 @@ describe("대표 시그 줍줍(ZubZub) 엔진 및 원장 격리 테스트", () =
     expect(nonRepRes).toEqual({ action: "skipped", reason: "no_waiting_queue" });
     expect(getInMemoryZubZubQueueForTests(userId)).toHaveLength(0);
   });
+
+  it("10. 최소 시그가 11,000원일 때 10,000원 일반 텍스트 후원은 어떤 경로로도 줍줍에 책정되지 않고 11,000원 실제 시그만 반영된다", async () => {
+    const stateWith11kMin: AppState = {
+      ...baseState,
+      sigInventory: [
+        { id: "sig_zero_broken", name: "사랑시그", price: 0 },
+        { id: "sig_11k", name: "미니시그11", price: 11000 },
+        { id: "sig_50k", name: "러브다이브", price: 50000 },
+      ] as any,
+    };
+
+    // 1) 10,000원 일반 텍스트 후원 (채팅에 시그명/랜덤시그 단어 포함 또는 오매칭 플래그가 있어도 차단)
+    const text10kPlain = {
+      id: "evt_10k_plain",
+      donorName: "텍스트팬1",
+      amount: 10000,
+      memberId: "m_rep",
+      at: new Date().toISOString(),
+      message: "자키 대표님 사랑해요",
+    } as any as DonationEvent;
+    expect(await processZubzubDonationHook(userId, text10kPlain, stateWith11kMin)).toEqual({
+      action: "skipped",
+      reason: "not_a_sig_donation",
+    });
+
+    const text10kDirty = {
+      id: "evt_10k_dirty",
+      donorName: "텍스트팬2",
+      amount: 10000,
+      memberId: "m_rep",
+      at: new Date().toISOString(),
+      matchedSigName: "미니시그11",
+      isSignature: true,
+      message: "미니시그11 1만원 텍스트 테스트",
+    } as any as DonationEvent;
+    expect(await processZubzubDonationHook(userId, text10kDirty, stateWith11kMin)).toEqual({
+      action: "skipped",
+      reason: "not_a_sig_donation",
+    });
+
+    const text10kRandomWord = {
+      id: "evt_10k_random_word",
+      donorName: "텍스트팬3",
+      amount: 10000,
+      memberId: "m_rep",
+      at: new Date().toISOString(),
+      message: "대표님 랜덤시그 가즈아",
+    } as any as DonationEvent;
+    expect(await processZubzubDonationHook(userId, text10kRandomWord, stateWith11kMin)).toEqual({
+      action: "skipped",
+      reason: "not_a_sig_donation",
+    });
+
+    // 2) 실제 최소 시그 11,000원은 대표에게 정상 적재됨
+    const realSig11k = {
+      id: "evt_11k_sig",
+      donorName: "시그팬",
+      amount: 11000,
+      memberId: "m_rep",
+      at: new Date().toISOString(),
+      matchedSigName: "미니시그11",
+      message: "자키 미니시그11",
+    } as any as DonationEvent;
+    const enq11k = await processZubzubDonationHook(userId, realSig11k, stateWith11kMin);
+    expect(enq11k.action).toBe("enqueued_waiting");
+    if (enq11k.action === "enqueued_waiting") {
+      expect(enq11k.queueItem.sigName).toBe("미니시그11");
+      expect(enq11k.queueItem.bonusAmount).toBe(11000);
+    }
+  });
 });

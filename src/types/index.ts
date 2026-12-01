@@ -350,6 +350,12 @@ export type MealBattleState = {
   teamBattleEnabled: boolean;
   /** true(기본: 팀대전 ON): 후원 금액을 원 단위 그대로 점수에 반영. false: 만 원 단위 환산 */
   scoreUsesRawDonationAmount?: boolean;
+  /** 대전 게이지 집계 기준: 'amount'(후원 금액, 기본) | 'contribution'(기여도) */
+  scoreMetric?: "amount" | "contribution";
+  /** 대전 게이지에 대표 시그 줍줍 보너스 점수 반영 여부 (기본 false) */
+  includeZubzub?: boolean;
+  /** 대전 게이지에 777(퐁당퐁당) 당첨 시그 단가 반영 여부 (기본 false) */
+  includeDay777?: boolean;
   teamAName: string;
   teamBName: string;
   /** 팀 목표(0이면 참가자 개인 목표 합 자동 사용) */
@@ -451,8 +457,12 @@ export type SigMatchSettings = {
   keyword: string;
   /** 시그니처 금액 목록 */
   signatureAmounts: number[];
-  /** 점수 집계 방식 */
-  scoringMode: "count" | "amount";
+  /** 점수 집계 방식: 건수 | 금액 | 기여도 */
+  scoringMode: "count" | "amount" | "contribution";
+  /** 시그 대전에 대표 시그 줍줍 보너스 반영 여부 (기본 false) */
+  includeZubzub?: boolean;
+  /** 시그 대전에 777(퐁당퐁당) 당첨 시그 단가 반영 여부 (기본 false) */
+  includeDay777?: boolean;
   /**
    * 금액 모드·벌칙대전: true(기본)면 멤버 후원 전부 집계.
    * false면 시그 키워드/시그니처 금액 후원만 집계.
@@ -471,9 +481,11 @@ export type SigMatchSettings = {
   sigMatchPools: SigMatchPool[];
   /**
    * 랭킹·오버레이에 표시·집계할 멤버 id 목록.
-   * 비어 있으면 전원. 하나 이상이면 해당 멤버만 대전에 포함(나머지는 목록에서 제외).
+   * 비어 있고 participantFilterActive가 false면 전원.
+   * participantFilterActive가 true면 participantMemberIds에 포함된 멤버만 표시(빈 배열이면 0명).
    */
   participantMemberIds: string[];
+  participantFilterActive?: boolean;
   /**
    * 멤버별 후원 연동(엑셀 배정과 동일 donors 소스).
    * - 항목 없음: 하위호환으로 연동 ON·전체 기간 집계

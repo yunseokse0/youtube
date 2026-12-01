@@ -283,8 +283,11 @@ export function buildOverlayRankedMembers(
     fixedPositionMemberIds?: string[];
     memberPositionMode?: MemberPositionMode;
     contributionExcludedMemberIds?: string[];
+    /** 퐁당퐁당 엑셀표 등 기여도 책정 대상 전원(실장/대표 포함) 순위 경쟁 모드 */
+    rankAllParticipants?: boolean;
   }
 ): OverlayRankedMember[] {
+  const rankAllParticipants = Boolean(options?.rankAllParticipants);
   const metric = normalizeMemberRankingMetric(rankingMetric);
   const orderIndex = buildMemberCreationOrderIndex(allMembersForOrder ?? unpinnedMembers);
   const roleOf = getMemberRole ?? ((m: Member) => normalizePosition(m, memberPositions));
@@ -294,7 +297,7 @@ export function buildOverlayRankedMembers(
     if (role.includes("부대표")) return false;
     return role.includes("대표");
   };
-  const representative = unpinnedMembers.find(isRep) || null;
+  const representative = rankAllParticipants ? null : unpinnedMembers.find(isRep) || null;
 
   const fixedIds = new Set(
     (options?.fixedPositionMemberIds || [])
@@ -325,8 +328,9 @@ export function buildOverlayRankedMembers(
     return 10;
   };
 
-  // 대표 외 고정 직급 멤버 판별 (순위 연동 제외 및 상단 배치)
+  // 대표 외 고정 직급 멤버 판별 (순위 연동 제외 및 상단 배치) — 퐁당퐁당 모드에서는 전원 순위 변동
   const isFixedMember = (m: Member): boolean => {
+    if (rankAllParticipants) return false;
     if (representative && m.id === representative.id) return false;
     if (fixedIds.has(m.id)) return true;
     const role = roleOf(m).trim();

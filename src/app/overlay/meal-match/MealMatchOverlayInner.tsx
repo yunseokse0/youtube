@@ -208,6 +208,7 @@ export default function MealMatchOverlayInner() {
   );
 
   const { state, ready } = useOverlayRemoteState(userId, {
+    statePick: "overlay-donors",
     frozenState: demoFrozenState,
     enabled: !demoEnabled,
     storageDebounceMs: 0,
@@ -275,7 +276,8 @@ export default function MealMatchOverlayInner() {
           ...state.mealBattle,
           participants: recalculateMealParticipantScoresFromDonors(
             state.mealBattle,
-            state.donors
+            state.donors,
+            state
           ),
         }
       : state?.mealBattle;

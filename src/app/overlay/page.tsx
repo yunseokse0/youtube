@@ -4329,13 +4329,14 @@ function OverlayInner() {
     );
     const getPos = (m: Member) =>
       (memberPositionsMap[m.id] || (m.name ? memberPositionsMap[m.name] : "") || "").trim();
-    const representative =
-      members.find((m) => {
-        const pos = getPos(m);
-        if (pos === "대표") return true;
-        if (pos.includes("부대표")) return false;
-        return pos.includes("대표");
-      }) || null;
+    const representative = isPongdangTable
+      ? null
+      : members.find((m) => {
+          const pos = getPos(m);
+          if (pos === "대표") return true;
+          if (pos.includes("부대표")) return false;
+          return pos.includes("대표");
+        }) || null;
 
     const nonDynamicIds = new Set<string>();
     if (representative) {
@@ -4344,18 +4345,20 @@ function OverlayInner() {
       if (representative.name) roleMap[representative.name] = "대표";
     }
 
-    // 대표 외 고정 직급 멤버 반영
-    for (const m of members) {
-      if (nonDynamicIds.has(m.id)) continue;
-      const customPos = getPos(m);
-      const isFixed =
-        fixedIds.has(m.id) ||
-        (m.name ? fixedIds.has(m.name) : false) ||
-        customPos.includes("실장");
-      if (isFixed && customPos) {
-        nonDynamicIds.add(m.id);
-        roleMap[m.id] = customPos;
-        if (m.name) roleMap[m.name] = customPos;
+    // 대표 외 고정 직급 멤버 반영 (퐁당퐁당 엑셀표에서는 전원 기여도 순위 변동)
+    if (!isPongdangTable) {
+      for (const m of members) {
+        if (nonDynamicIds.has(m.id)) continue;
+        const customPos = getPos(m);
+        const isFixed =
+          fixedIds.has(m.id) ||
+          (m.name ? fixedIds.has(m.name) : false) ||
+          customPos.includes("실장");
+        if (isFixed && customPos) {
+          nonDynamicIds.add(m.id);
+          roleMap[m.id] = customPos;
+          if (m.name) roleMap[m.name] = customPos;
+        }
       }
     }
 
@@ -4409,6 +4412,7 @@ function OverlayInner() {
     memberRankingMetric,
     s,
     isContributionExcluded,
+    isPongdangTable,
   ]);
   const getMemberRole = useCallback(
     (m: Member) => resolvedMemberRoles[m.id] || (m.name ? resolvedMemberRoles[m.name] : "") || "",
@@ -4545,6 +4549,7 @@ function OverlayInner() {
           fixedPositionMemberIds: (s as AppState | null)?.fixedPositionMemberIds,
           memberPositionMode,
           contributionExcludedMemberIds: Array.from(contributionExcludedMemberIdsSet),
+          rankAllParticipants: isPongdangTable,
         }
       ),
     [
@@ -4557,6 +4562,7 @@ function OverlayInner() {
       (s as AppState | null)?.fixedPositionMemberIds,
       memberPositionMode,
       contributionExcludedMemberIdsSet,
+      isPongdangTable,
     ]
   );
   const donorsForRankFx = useMemo(() => {
@@ -6739,7 +6745,7 @@ function OverlayInner() {
                                   (memberPositionsMap[m.id] || (m.name ? memberPositionsMap[m.name] : "") || "").trim() ||
                                   getMemberRole(m).trim();
                                 const isRep = !role.includes("부대표") && role.includes("대표");
-                                const shouldHideRank = rank == null || isRep;
+                                const shouldHideRank = rank == null || (!isPongdangTable && isRep);
                                 if (shouldHideRank) {
                                   return (
                                     <span className="overlay-rank-mark overlay-cell-text-inner" style={overlayCellOutlineStyle}>

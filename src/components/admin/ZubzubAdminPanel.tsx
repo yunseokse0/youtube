@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import type { AppState, Member, ZubzubLayoutTheme, ZubZubQueueItem, ZubZubSettings } from "@/types";
+import { hasRandomSigKeyword } from "@/lib/donation/random-sig";
 import {
   ZUBZUB_LAYOUT_THEME_OPTIONS,
   ZubzubOverlayBanner,
@@ -771,13 +772,22 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
           </select>
         </div>
 
-        {/* 발동 조건 안내 (최소 금액 제한 없음, 대표 시그만 반영) */}
+        {/* 발동 조건 안내 (등록된 시그 단가 일치 & 대표 시그만 반영) */}
         <div className="space-y-1">
           <label className="text-[11px] font-medium text-neutral-400">
             🎯 자동 발동 조건
           </label>
           <div className="w-full rounded bg-neutral-900/70 border border-emerald-500/30 px-2.5 py-1.5 text-xs text-emerald-300">
-            대표({repName})에게 터진 시그만 반영 · 최소 금액 제한 없음
+            {(() => {
+              const prices = (state.sigInventory || [])
+                .filter((s) => !s.isRandomSig && !hasRandomSigKeyword(s.name))
+                .map((s) => Math.round(Number(s.price) || 0))
+                .filter((p) => p > 0);
+              const minInv = prices.length > 0 ? Math.min(...prices) : 0;
+              return minInv > 0
+                ? `대표(${repName}) 시그만 반영 · 최소 시그 ${minInv.toLocaleString()}원 (미만 일반 텍스트 제외)`
+                : `대표(${repName})에게 등록된 시그가 터진 경우만 반영`;
+            })()}
           </div>
         </div>
 
