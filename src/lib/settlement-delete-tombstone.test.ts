@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   filterSettlementRecordsByDeleteLogs,
   isDailyLogEntryBlockedByDeleteLog,
   isSettlementRecordRevivedFromDeleteLog,
 } from "./settlement-delete-tombstone";
+import { appendSettlementDeleteLog } from "./settlement";
+import { reconstructSettlementFromDailyLogEntry } from "./settlement-recovery";
 import type { SettlementDeleteLog, SettlementRecord } from "@/types";
 
 const stubRecord = (id: string, title: string, createdAt: number, totalNet: number): SettlementRecord =>
@@ -74,5 +76,83 @@ describe("settlement delete tombstone", () => {
         logs
       )
     ).toBe(true);
+  });
+
+  it("reconstructs settlement from daily log with original id, title, and createdAt", () => {
+    const rec = reconstructSettlementFromDailyLogEntry(
+      {
+        at: new Date(1_796_107_347_000).toISOString(),
+        total: 5_000_000,
+        members: [
+          { id: "m1", name: "자키", account: 3_000_000, toon: 2_000_000, contribution: 5_000_000 },
+        ],
+        donors: [{ id: "d1", name: "팬", amount: 3_000_000, memberId: "m1", at: 1_796_107_000_000, target: "account" }],
+      },
+      "2026 12 01 정산",
+      {
+        id: "st_orig_1201",
+        createdAt: 1_796_107_347_000,
+        accountRatio: 0.7,
+        toonRatio: 0.6,
+        feeRate: 0.033,
+      }
+    );
+    expect(rec).not.toBeNull();
+    expect(rec?.id).toBe("st_orig_1201");
+    expect(rec?.title).toBe("2026 12 01 정산");
+    expect(rec?.createdAt).toBe(1_796_107_347_000);
+    expect(rec?.members).toHaveLength(1);
+    expect(rec?.totalNet).toBeGreaterThan(0);
+  });
+
+  describe("appendSettlementDeleteLog snapshot", () => {
+    const mem = new Map<string, string>();
+    beforeEach(() => {
+      mem.clear();
+      const ls = {
+        getItem: (k: string) => mem.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          mem.set(k, String(v));
+        },
+        removeItem: (k: string) => {
+          mem.delete(k);
+        },
+        clear: () => mem.clear(),
+        key: () => null,
+        length: 0,
+      };
+      vi.stubGlobal("localStorage", ls);
+      vi.stubGlobal("window", { localStorage: ls });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("stores recordSnapshot on delete log for one-click exact restore", () => {
+      const rec: SettlementRecord = {
+        ...stubRecord("st_snap_1", "2026 12 01 정산", 1_796_107_347_000, 3_521_839),
+        members: [
+          {
+            memberId: "m1",
+            name: "자키",
+            account: 1_000_000,
+            toon: 0,
+            contribution: 1_000_000,
+            accountRatio: 0.7,
+            toonRatio: 0.6,
+            accountApplied: 700_000,
+            toonApplied: 0,
+            gross: 700_000,
+            fee: 23_100,
+            net: 676_900,
+          },
+        ],
+      };
+      const log = appendSettlementDeleteLog(rec, "user-delete-from-list", "zakiexcel");
+      expect(log.recordSnapshot).toBeDefined();
+      expect(log.recordSnapshot?.id).toBe("st_snap_1");
+      expect(log.recordSnapshot?.members).toHaveLength(1);
+    });
   });
 });

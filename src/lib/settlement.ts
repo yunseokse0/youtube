@@ -280,6 +280,7 @@ export function applySettlementDeleteTombstones(
 }
 
 export function appendSettlementDeleteLog(record: SettlementRecord, reason = "manual", userId?: string | null): SettlementDeleteLog {
+  const snapshot = normalizeSettlementRecords([record])[0] ?? record;
   const log: SettlementDeleteLog = {
     recordId: record.id,
     title: record.title,
@@ -287,6 +288,7 @@ export function appendSettlementDeleteLog(record: SettlementRecord, reason = "ma
     deletedAt: Date.now(),
     totalNet: record.totalNet,
     reason,
+    recordSnapshot: snapshot,
   };
   const prev = loadSettlementDeleteLogs(userId);
   saveSettlementDeleteLogs([log, ...prev], userId);
@@ -1146,6 +1148,61 @@ export async function deleteSettlementRecordAndSync(recordId: string, reason = "
   await saveSettlementDeleteLogsToApi(nextLogs, userId);
   const ok = await saveSettlementRecordsToApi(next, userId, { replace: true });
   return { ok, deleted: target };
+}
+
+export async function restoreDeletedSettlementAndSync(
+  recordId: string,
+  userId?: string | null
+): Promise<{
+  ok: boolean;
+  restored?: SettlementRecord;
+  records?: SettlementRecord[];
+  deleteLogs?: SettlementDeleteLog[];
+  source?: string;
+  error?: string;
+}> {
+  if (!userId || !recordId) return { ok: false, error: "invalid_params" };
+  try {
+    const { loadDailyLog } = await import("@/lib/state");
+    const localDailyLog = loadDailyLog(userId);
+    const localRecordsFallback = loadSettlementRecords(userId);
+    const q = new URLSearchParams();
+    q.set("user", userId);
+    const res = await fetch(`/api/settlements/restore-deleted?${q.toString()}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        recordId,
+        localDailyLog,
+        localRecordsFallback,
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      return {
+        ok: false,
+        error: String(data?.message || data?.error || `http_${res.status}`),
+      };
+    }
+    const nextRecords = Array.isArray(data.records)
+      ? normalizeSettlementRecords(data.records as SettlementRecord[])
+      : undefined;
+    const nextLogs = Array.isArray(data.deleteLogs)
+      ? normalizeDeleteLogs(data.deleteLogs as SettlementDeleteLog[])
+      : undefined;
+    if (nextRecords) saveSettlementRecords(nextRecords, userId);
+    if (nextLogs) saveSettlementDeleteLogs(nextLogs, userId);
+    return {
+      ok: true,
+      restored: data.restored as SettlementRecord | undefined,
+      records: nextRecords,
+      deleteLogs: nextLogs,
+      source: data.source ? String(data.source) : undefined,
+    };
+  } catch {
+    return { ok: false, error: "network_error" };
+  }
 }
 
 export function toSettlementFormulaLine(record: SettlementRecord, m: SettlementMemberResult): string {

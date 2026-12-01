@@ -206,28 +206,51 @@ export function formatRecoveryTitleFromEntry(entry: DailyLogEntry, hint?: string
   return `${ymd} ${hm} 복구`;
 }
 
-/** 일일 로그 스냅샷 → 정산 기록(기본 비율). donors·멤버 스냅샷 포함 */
+/** 일일 로그 스냅샷 → 정산 기록(지정 비율 또는 기본 비율). donors·멤버 스냅샷 포함 */
 export function reconstructSettlementFromDailyLogEntry(
   entry: DailyLogEntry,
-  title: string
+  title: string,
+  opts?: {
+    id?: string;
+    createdAt?: number;
+    accountRatio?: number;
+    toonRatio?: number;
+    feeRate?: number;
+    vatIncluded?: boolean;
+    taxInvoiceIssued?: boolean;
+    memberPositions?: Record<string, string> | null;
+  }
 ): SettlementRecord | null {
   const members = (Array.isArray(entry.members) ? entry.members : []) as Member[];
   const donors = normalizeDonorsArray(entry.donors);
   if (members.length === 0 && donors.length === 0) return null;
   if (entryTotal(entry) <= 0 && donors.length === 0) return null;
 
-  const body = computeSettlement(members, DEFAULT_ACCOUNT_RATIO, DEFAULT_TOON_RATIO, DEFAULT_FEE_RATE);
-  const atMs = dailyLogEntryAtMs(entry) || Date.now();
+  const accountRatio = Number.isFinite(Number(opts?.accountRatio)) ? Number(opts?.accountRatio) : DEFAULT_ACCOUNT_RATIO;
+  const toonRatio = Number.isFinite(Number(opts?.toonRatio)) ? Number(opts?.toonRatio) : DEFAULT_TOON_RATIO;
+  const feeRate = Number.isFinite(Number(opts?.feeRate)) ? Number(opts?.feeRate) : DEFAULT_FEE_RATE;
+  const body = computeSettlement(
+    members,
+    accountRatio,
+    toonRatio,
+    feeRate,
+    undefined,
+    opts?.memberPositions ?? null,
+    {
+      vatIncluded: opts?.vatIncluded,
+    }
+  );
+  const atMs = opts?.createdAt || dailyLogEntryAtMs(entry) || Date.now();
   return normalizeSettlementRecords([
     {
-      id: stableRecoveredSettlementId(entry),
+      id: opts?.id?.trim() || stableRecoveredSettlementId(entry),
       title: title.trim() || formatRecoveryTitleFromEntry(entry),
       createdAt: atMs,
       ...body,
-      accountRatio: DEFAULT_ACCOUNT_RATIO,
-      toonRatio: DEFAULT_TOON_RATIO,
-      feeRate: DEFAULT_FEE_RATE,
-      memberPositionsAtSettlement: {},
+      accountRatio,
+      toonRatio,
+      feeRate,
+      memberPositionsAtSettlement: opts?.memberPositions ? { ...opts.memberPositions } : {},
       ...(donors.length > 0 ? { donors } : {}),
     },
   ])[0]!;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { SettlementDeleteLog, SettlementRecord, deleteSettlementRecordAndSync, loadSettlementDeleteLogsPreferApi, loadSettlementRecords, loadSettlementRecordsPreferApi, mergeSettlementRecords, normalizeSettlementRecords, recoverSettlementRecordsFromAllSources, saveSettlementRecords, saveSettlementRecordsToApi } from "@/lib/settlement";
+import { SettlementDeleteLog, SettlementRecord, deleteSettlementRecordAndSync, loadSettlementDeleteLogsPreferApi, loadSettlementRecords, loadSettlementRecordsPreferApi, mergeSettlementRecords, normalizeSettlementRecords, recoverSettlementRecordsFromAllSources, restoreDeletedSettlementAndSync, saveSettlementRecords, saveSettlementRecordsToApi } from "@/lib/settlement";
 import { loadDailyLog, loadDailyLogFromApi, Donor } from "@/lib/state";
 import { downloadBlobFile } from "@/lib/download";
 import { buildSettlementRecordFromDonorExportFile } from "@/lib/settlement-donor-import";
@@ -26,6 +26,7 @@ export default function SettlementsPage() {
   const [selectedForGraph, setSelectedForGraph] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [recovering, setRecovering] = useState(false);
+  const [restoringRecordId, setRestoringRecordId] = useState<string | null>(null);
   const fileInputId = "settlement-import-json";
   const xlsxInputId = "settlement-import-xlsx";
 
@@ -189,7 +190,7 @@ export default function SettlementsPage() {
   const onDeleteRecord = async (recordId: string) => {
     const target = records.find((r) => r.id === recordId);
     if (!target) return;
-    if (!window.confirm(`정산 기록을 삭제할까요?\n${target.title}\n삭제 후 복구할 수 없습니다.`)) return;
+    if (!window.confirm(`정산 기록을 삭제할까요?\n${target.title}\n삭제 후 아래 '삭제 로그 (보관)'에서 복구할 수 있습니다.`)) return;
     const res = await deleteSettlementRecordAndSync(recordId, "user-delete-from-list", user?.id);
     if (!res.deleted) return;
     setRecords((prev) => prev.filter((r) => r.id !== recordId));
@@ -199,6 +200,49 @@ export default function SettlementsPage() {
     }
     if (!res.ok) {
       alert("서버 저장에 실패했을 수 있습니다. 새로고침 후 목록을 확인해 주세요.");
+    }
+  };
+
+  const onRestoreDeleteLog = async (log: SettlementDeleteLog) => {
+    if (!user?.id || restoringRecordId) return;
+    if (
+      !window.confirm(
+        `삭제된 정산 기록을 복구할까요?\n제목: ${log.title}\n최종 정산: ${log.totalNet.toLocaleString()}원`
+      )
+    ) {
+      return;
+    }
+    setRestoringRecordId(log.recordId);
+    try {
+      const res = await restoreDeletedSettlementAndSync(log.recordId, user.id);
+      if (!res.ok || !res.restored) {
+        alert(res.error || "복구할 수 있는 스냅샷을 찾지 못했습니다.");
+        return;
+      }
+      if (Array.isArray(res.records)) {
+        setRecords(res.records);
+      } else {
+        setRecords((prev) => mergeSettlementRecords(prev, [res.restored!]));
+      }
+      if (Array.isArray(res.deleteLogs)) {
+        setDeleteLogs(res.deleteLogs);
+      } else {
+        setDeleteLogs((prev) => prev.filter((l) => l.recordId !== log.recordId));
+      }
+      const sourceLabel =
+        res.source === "snapshot"
+          ? "원본 스냅샷"
+          : res.source === "daily_log"
+            ? "일일 로그 백업"
+            : res.source === "live_state"
+              ? "현재 방송 상태"
+              : "서버 기록";
+      alert(
+        `복구 완료: ${res.restored.title}\n` +
+          `출처: ${sourceLabel} · 최종 정산 ${res.restored.totalNet.toLocaleString()}원`
+      );
+    } finally {
+      setRestoringRecordId(null);
     }
   };
 
@@ -744,6 +788,7 @@ export default function SettlementsPage() {
                 <th className="p-3 text-left">정산 제목</th>
                 <th className="p-3 text-left">원본 생성시각</th>
                 <th className="p-3 text-right">최종 정산</th>
+                <th className="p-3 text-right">복구</th>
               </tr>
             </thead>
             <tbody>
@@ -753,11 +798,21 @@ export default function SettlementsPage() {
                   <td className="p-3">{log.title}</td>
                   <td className="p-3">{new Date(log.createdAt).toLocaleString()}</td>
                   <td className="p-3 text-right">{log.totalNet.toLocaleString()}</td>
+                  <td className="p-3 text-right">
+                    <button
+                      type="button"
+                      disabled={restoringRecordId === log.recordId}
+                      onClick={() => void onRestoreDeleteLog(log)}
+                      className="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white whitespace-nowrap text-xs font-semibold"
+                    >
+                      {restoringRecordId === log.recordId ? "복구중…" : "복구"}
+                    </button>
+                  </td>
                 </tr>
               ))}
               {deleteLogs.length === 0 && (
                 <tr>
-                  <td className="p-4 text-neutral-400" colSpan={4}>삭제 로그가 없습니다.</td>
+                  <td className="p-4 text-neutral-400" colSpan={5}>삭제 로그가 없습니다.</td>
                 </tr>
               )}
             </tbody>

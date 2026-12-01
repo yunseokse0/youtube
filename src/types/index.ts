@@ -1026,5 +1026,7 @@ export type SettlementDeleteLog = {
   deletedAt: number;
   totalNet: number;
   reason?: string;
+  /** 삭제 당시 정산 레코드 전체 스냅샷 (원클릭 복원용) */
+  recordSnapshot?: SettlementRecord;
 };
 
