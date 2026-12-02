@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { AppState, Donor, Member, RouletteState } from "@/types";
+import type { AppState, Donor, Member, RouletteState, SigItem } from "@/types";
+import {
+  MANUAL_SIG_BROADCAST_STATE_KEY,
+} from "./manual-sig-broadcast-state";
+import {
+  buildManualSigSalesConfirmState,
+  buildManualSigSoldPersistState,
+} from "./manual-sig-broadcast";
+import {
+  MANUAL_SIG_DRAFT_STATE_KEY,
+} from "./manual-sig-workbench";
 import {
   applyOverlayDonationDisplayTotals,
   collectAppearedSigPrices,
@@ -608,5 +618,137 @@ describe("day777Calc", () => {
       isPongdangPopup: true,
     });
     expect(pongdang.members[0]?.contribution).toBe(-50_000);
+  });
+
+  it("시그 판매완료(판매 체크·구매 멤버·판매 확정) 설정 시 퐁당퐁당 기여도가 올라가지 않는다", () => {
+    const selected: SigItem[] = [
+      {
+        id: "sig_a",
+        name: "시그A",
+        price: 100_000,
+        imageUrl: "",
+        memberId: "m1",
+        maxCount: 1,
+        soldCount: 0,
+        isRolling: false,
+        isActive: true,
+      },
+      {
+        id: "sig_b",
+        name: "시그B",
+        price: 200_000,
+        imageUrl: "",
+        memberId: "",
+        maxCount: 1,
+        soldCount: 0,
+        isRolling: false,
+        isActive: true,
+      },
+    ];
+    const baseState = {
+      members: [member({ id: "m1", name: "수린" }), member({ id: "m2", name: "초화" })],
+      donors: [
+        donor({
+          id: "d1",
+          memberId: "m1",
+          amount: 777_000,
+          at: 2_000,
+          target: "account",
+          sigPrice: 50_000,
+          isSigCredit: true,
+        }),
+      ],
+      contributionLogs: [],
+      rouletteState: {
+        isRolling: false,
+        result: null,
+        spinCount: 0,
+        startedAt: 0,
+        phase: "IDLE",
+        selectedSigs: [],
+        historyLogs: [],
+      },
+      overlaySettings: {
+        [MANUAL_SIG_DRAFT_STATE_KEY]: {
+          drafts: [
+            { sourceSigId: "sig_a", name: "시그A", priceInput: "100000", imageUrl: "" },
+            { sourceSigId: "sig_b", name: "시그B", priceInput: "200000", imageUrl: "" },
+          ],
+          oneShotName: "한방 시그",
+          oneShotPriceInput: "",
+          oneShotImageUrl: "",
+          sigSoldFlags: [false, false],
+          sigBuyerMemberIds: [null, null],
+          oneShotMarkSold: false,
+        },
+        [MANUAL_SIG_BROADCAST_STATE_KEY]: {
+          phase: "LANDED",
+          startedAt: 1_500,
+          selectedSigs: selected,
+          oneShotResult: null,
+          overlayReloadNonce: 1,
+        },
+      },
+    } as unknown as AppState;
+
+    const afterSoldCheck = buildManualSigSoldPersistState(baseState, {
+      sigSoldFlags: [true, true],
+      oneShotMarkSold: false,
+      sigBuyerMemberIds: ["m1", "m2"],
+      userId: "zakiexcel",
+    });
+
+    const contribAfterSold = collectDay777SigContributionByMember(afterSoldCheck);
+    expect(contribAfterSold.get("m1")).toBe(50_000);
+    expect(contribAfterSold.get("m2") || 0).toBe(0);
+
+    const afterConfirm = buildManualSigSalesConfirmState(afterSoldCheck, {
+      selected,
+      sigSoldFlags: [true, true],
+      oneShotMarkSold: false,
+      sigBuyerMemberIds: ["m1", "m2"],
+      userId: "zakiexcel",
+      closeRound: true,
+    });
+
+    const overlayResult = applyOverlayDonationDisplayTotals(afterConfirm, {
+      fromAt: 1_000,
+      day777Calc: true,
+    });
+    expect(overlayResult.members.find((m) => m.id === "m1")?.contribution).toBe(50_000);
+    expect(overlayResult.members.find((m) => m.id === "m2")?.contribution).toBe(0);
+  });
+
+  it("후원 내역 없이 시그 판매완료·룰렛 결과만 있을 때 퐁당퐁당 기여도는 0원으로 유지된다", () => {
+    const state = {
+      members: [member({ id: "m1", name: "수린" })],
+      donors: [],
+      contributionLogs: [],
+      rouletteState: {
+        isRolling: false,
+        result: null,
+        spinCount: 0,
+        startedAt: 2_000,
+        phase: "LANDED",
+        selectedSigs: [
+          {
+            id: "s1",
+            name: "개인시그",
+            price: 100_000,
+            imageUrl: "",
+            memberId: "m1",
+            maxCount: 1,
+            soldCount: 1,
+            isRolling: false,
+            isActive: true,
+          },
+        ],
+        historyLogs: [],
+      },
+    } as unknown as AppState;
+
+    expect(collectDay777SigContributionByMember(state).get("m1") || 0).toBe(0);
+    const overlayResult = applyOverlayDonationDisplayTotals(state, { day777Calc: true });
+    expect(overlayResult.members[0]?.contribution).toBe(0);
   });
 });

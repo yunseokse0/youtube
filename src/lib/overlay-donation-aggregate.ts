@@ -155,33 +155,17 @@ function appearedSigUnitPrice(
   return Math.max(0, Math.floor(Number(sig.price) || 0));
 }
 
-type AppearedSigCredit = { price: number; memberId: string; isManual?: boolean };
+type AppearedSigCredit = { price: number; memberId: string };
 
 function pushAppearedSigCredit(
   out: AppearedSigCredit[],
-  sig: { id?: string; name?: string; price?: number; memberId?: string } | null | undefined,
-  buyerMemberId?: string | null,
-  isManual?: boolean
+  sig: { id?: string; name?: string; price?: number; memberId?: string } | null | undefined
 ) {
   const price = appearedSigUnitPrice(sig);
   if (price <= 0) return;
   out.push({
     price,
-    memberId: String(sig?.memberId || buyerMemberId || "").trim(),
-    isManual: Boolean(isManual),
-  });
-}
-
-function readManualBuyerMemberIds(state: AppState | null | undefined): (string | null)[] {
-  const os = state?.overlaySettings;
-  if (!os || typeof os !== "object") return [];
-  const draft = (os as Record<string, unknown>).sigSalesManualDraftV1;
-  if (!draft || typeof draft !== "object") return [];
-  const raw = (draft as { sigBuyerMemberIds?: unknown }).sigBuyerMemberIds;
-  if (!Array.isArray(raw)) return [];
-  return raw.map((id) => {
-    const s = String(id || "").trim();
-    return s ? s : null;
+    memberId: String(sig?.memberId || "").trim(),
   });
 }
 
@@ -196,7 +180,6 @@ function collectAppearedSigCredits(opts: {
   if (fromAt === -1) return [];
   const out: AppearedSigCredit[] = [];
   const rs = opts.rouletteState;
-  const buyers = opts.manualBuyerMemberIds || [];
 
   if (rs) {
     for (const log of rs.historyLogs || []) {
@@ -221,13 +204,8 @@ function collectAppearedSigCredits(opts: {
     }
   }
 
-  const manualTs = Number(opts.manualStartedAt || 0);
-  const includeManual = fromAt <= 0 || (manualTs > 0 && manualTs >= fromAt);
-  if (includeManual) {
-    (opts.manualSelectedSigs || []).forEach((s, i) => {
-      pushAppearedSigCredit(out, s, buyers[i] ?? null, true);
-    });
-  }
+  // 수동 시그 판매표(sigSalesManualBroadcastV1 / sigBuyerMemberIds)는 판매완료 스탬프·표시 전용이므로
+  // 퐁당퐁당 자동 기여도에 합산하지 않는다.
   return out;
 }
 
@@ -303,23 +281,16 @@ export function collectDay777SigContributionByMember(
     effectiveFromAtOrNull = legacyCutoff > 0 ? legacyCutoff : null;
   }
 
-  const manual = readManualSigBroadcastFromState(state);
-  const manualSigs =
-    manual && (manual.phase === "LANDED" || manual.phase === "CONFIRMED")
-      ? manual.selectedSigs
-      : manual?.selectedSigs?.length
-        ? manual.selectedSigs
-        : [];
-  const credits = collectAppearedSigCredits({
-    rouletteState: state?.rouletteState,
-    manualSelectedSigs: manualSigs,
-    manualStartedAt: manual?.startedAt,
-    manualBuyerMemberIds: readManualBuyerMemberIds(state),
-    fromAt: effectiveFromAtOrNull,
-  });
   const donorRows = effectiveFromAtOrNull != null
     ? filterDonorsFromAggregateAt(state?.donors, effectiveFromAtOrNull)
     : state?.donors || [];
+  const hasActiveDonorInWindow = donorRows.some((d) => d.donationExcluded !== true);
+  const credits = hasActiveDonorInWindow
+    ? collectAppearedSigCredits({
+        rouletteState: state?.rouletteState,
+        fromAt: effectiveFromAtOrNull,
+      })
+    : [];
   const fallbackMemberId = resolveDay777SigCreditFallbackMemberId(
     donorRows,
     effectiveFromAtOrNull,
