@@ -68,6 +68,11 @@ export default function AdminPongdangPopupPanel() {
 
   const memberPositions = state?.memberPositions;
 
+  const includeZubzubBonus =
+    state?.pongdangIncludeZubzub !== undefined
+      ? Boolean(state.pongdangIncludeZubzub)
+      : Boolean(state?.zubzubSettings?.applyContributionToPongdang);
+
   // 퐁당퐁당 엑셀표 및 백오피스에서 제외된 멤버 ID 집합
   const excludedMemberIdsSet = useMemo(() => {
     const ids = new Set<string>();
@@ -255,10 +260,6 @@ export default function AdminPongdangPopupPanel() {
       }
     }
     const isTurnedOff = rawReset === -1;
-    const includeZubzubBonus =
-      state.pongdangIncludeZubzub !== undefined
-        ? Boolean(state.pongdangIncludeZubzub)
-        : Boolean(state.zubzubSettings?.applyContributionToPongdang);
     const applyDoubleToPongdang = state.zubzubSettings?.applyDoubleContributionToPongdang !== false;
     const zubzubLogKeys = new Set(
       (state.contributionLogs || [])
@@ -387,7 +388,7 @@ export default function AdminPongdangPopupPanel() {
 
     // 최신순 정렬
     return list.sort((a, b) => b.at - a.at);
-  }, [state, members, excludedMemberIdsSet]);
+  }, [state, members, excludedMemberIdsSet, includeZubzubBonus]);
 
   // 필터링 적용된 행들
   const filteredRows = useMemo(() => {
@@ -685,11 +686,7 @@ export default function AdminPongdangPopupPanel() {
   // 작업 핸들러: 퐁당퐁당 엑셀표에 줍줍 기여도 반영 여부 토글
   const toggleZubzubBonus = useCallback(async () => {
     if (!state) return;
-    const currentActive =
-      state.pongdangIncludeZubzub !== undefined
-        ? Boolean(state.pongdangIncludeZubzub)
-        : Boolean(state.zubzubSettings?.applyContributionToPongdang);
-    const nextVal = !currentActive;
+    const nextVal = !includeZubzubBonus;
     const nextZubzubSettings = {
       ...(state.zubzubSettings || { enabled: true, minSigPrice: 0 }),
       applyContributionToPongdang: nextVal,
@@ -718,7 +715,7 @@ export default function AdminPongdangPopupPanel() {
         : "퐁당퐁당 엑셀표에서 줍줍 기여도를 제외했습니다.",
       { variant: nextVal ? "success" : "info" }
     );
-  }, [state, setState, persistDonorsReplace, stateRef]);
+  }, [state, includeZubzubBonus, setState, persistDonorsReplace, stateRef]);
 
   const [pongdangFromAtInput, setPongdangFromAtInput] = useState<string>("");
 
