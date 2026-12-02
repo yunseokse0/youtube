@@ -2247,8 +2247,72 @@ export function normalizeDonorsArray(input: unknown): Donor[] {
       if (typeof x.zubzubQueueId === "string" && x.zubzubQueueId.trim()) {
         row.zubzubQueueId = x.zubzubQueueId.trim();
       }
+      if (typeof x.claimedZubzubQueueId === "string" && x.claimedZubzubQueueId.trim()) {
+        row.claimedZubzubQueueId = x.claimedZubzubQueueId.trim();
+      }
+      if (typeof x.claimedDonationId === "string" && x.claimedDonationId.trim()) {
+        row.claimedDonationId = x.claimedDonationId.trim();
+      }
+      if (typeof x.zubzubMultiplier === "number" && Number.isFinite(x.zubzubMultiplier)) {
+        row.zubzubMultiplier = x.zubzubMultiplier;
+      }
       if (x.donorNameLastEditedBy === "user") row.donorNameLastEditedBy = "user";
       return row;
+    });
+}
+
+/** Normalize contribution logs while preserving Zubzub and Pongdang metadata fields. */
+export function normalizeContributionLogsArray(raw: unknown): ContributionLog[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is ContributionLog => Boolean(x && typeof x === "object"))
+    .map((x) => {
+      const anyLog = x as ContributionLog & {
+        isPongdang?: boolean;
+        pongdangBatchId?: string;
+        sigName?: string;
+        reason?: string;
+        doubleContribution?: boolean;
+      };
+      const out: ContributionLog & Record<string, unknown> = {
+        id: String(anyLog.id || `cl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+        memberId: String(anyLog.memberId || ""),
+        amount: Math.max(0, Math.floor(Number(anyLog.amount || 0))),
+        delta: anyLog.delta === -1 ? -1 : 1,
+        note: typeof anyLog.note === "string" ? anyLog.note : "",
+        donorName: typeof anyLog.donorName === "string" ? anyLog.donorName.trim() : undefined,
+        at: Number.isFinite(Number(anyLog.at)) ? Math.floor(Number(anyLog.at)) : Date.now(),
+      };
+      if (anyLog.isZubzubBonus === true) out.isZubzubBonus = true;
+      if (typeof anyLog.zubzubQueueId === "string" && anyLog.zubzubQueueId.trim()) {
+        out.zubzubQueueId = anyLog.zubzubQueueId.trim();
+      }
+      if (typeof anyLog.claimedDonationId === "string" && anyLog.claimedDonationId.trim()) {
+        out.claimedDonationId = anyLog.claimedDonationId.trim();
+      }
+      if (anyLog.pongdangMinus === true) out.pongdangMinus = true;
+      else if (anyLog.pongdangMinus === false) out.pongdangMinus = false;
+      if (typeof anyLog.baseSigPrice === "number" && Number.isFinite(anyLog.baseSigPrice)) {
+        out.baseSigPrice = Math.max(0, Math.round(anyLog.baseSigPrice));
+      }
+      if (typeof anyLog.multiplier === "number" && Number.isFinite(anyLog.multiplier)) {
+        out.multiplier = anyLog.multiplier;
+      }
+      if (anyLog.isManualClaim === true) out.isManualClaim = true;
+      if (anyLog.isPongdang === true) out.isPongdang = true;
+      if (typeof anyLog.pongdangBatchId === "string" && anyLog.pongdangBatchId.trim()) {
+        out.pongdangBatchId = anyLog.pongdangBatchId.trim();
+      }
+      if (typeof anyLog.sigName === "string" && anyLog.sigName.trim()) {
+        out.sigName = anyLog.sigName.trim();
+      }
+      if (typeof anyLog.reason === "string" && anyLog.reason.trim()) {
+        out.reason = anyLog.reason.trim();
+      }
+      if (typeof anyLog.doubleContribution === "boolean") {
+        out.doubleContribution = anyLog.doubleContribution;
+      }
+      return out;
     });
 }
 
@@ -2331,19 +2395,7 @@ export function loadState(userId?: string | null): AppState {
     data.donors = normalizeDonorsArray(data.donors);
     data.donorsFormat = normalizeDonorsFormat((data as AppState).donorsFormat);
     data.contributionFormula = normalizeContributionFormula((data as AppState).contributionFormula);
-    data.contributionLogs = Array.isArray((data as AppState).contributionLogs)
-      ? ((data as AppState).contributionLogs as ContributionLog[])
-          .filter((x) => x && typeof x === "object")
-          .map((x) => ({
-            id: String((x as ContributionLog).id || `cl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
-            memberId: String((x as ContributionLog).memberId || ""),
-            amount: Math.max(0, Math.floor(Number((x as ContributionLog).amount || 0))),
-            delta: (x as ContributionLog).delta === -1 ? -1 : 1,
-            note: typeof (x as ContributionLog).note === "string" ? (x as ContributionLog).note : "",
-            donorName: typeof (x as any).donorName === "string" ? String((x as any).donorName).trim() : undefined,
-            at: Number.isFinite(Number((x as ContributionLog).at)) ? Math.floor(Number((x as ContributionLog).at)) : Date.now(),
-          }))
-      : [];
+    data.contributionLogs = normalizeContributionLogsArray((data as AppState).contributionLogs);
     data.restroomLogs = Array.isArray((data as AppState).restroomLogs)
       ? ((data as AppState).restroomLogs as RestroomLog[])
           .filter((x) => x && typeof x === "object")
@@ -3319,6 +3371,8 @@ export function appStatePayloadForApi(
     const {
       donors: _d,
       members: _m,
+      contributionLogs: _cl,
+      deletedContributionLogIds: _dcl,
       memberPositions: _mp,
       memberPositionMode: _mpm,
       rankPositionLabels: _rpl,
@@ -4635,23 +4689,11 @@ async function doLoadStateFromApi(
       data.donors = normalizeDonorsArray(data.donors);
       data.donorsFormat = normalizeDonorsFormat((data as AppState).donorsFormat);
       data.contributionFormula = normalizeContributionFormula((data as AppState).contributionFormula);
-      /** pick/병합 후 donors 대비 members 합계가 비면 엑셀표만 0 — 여기서 맞춤 */
-      if (data.donors.length > 0) {
+      data.contributionLogs = normalizeContributionLogsArray((data as AppState).contributionLogs);
+      /** pick/병합 후 donors·기여도 로그 대비 members 합계가 비면 엑셀표만 0 — 여기서 맞춤 */
+      if (data.donors.length > 0 || data.contributionLogs.length > 0) {
         data = syncMemberTotalsFromDonors(data);
       }
-      data.contributionLogs = Array.isArray((data as AppState).contributionLogs)
-        ? ((data as AppState).contributionLogs as ContributionLog[])
-            .filter((x) => x && typeof x === "object")
-            .map((x) => ({
-              id: String((x as ContributionLog).id || `cl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
-              memberId: String((x as ContributionLog).memberId || ""),
-              amount: Math.max(0, Math.floor(Number((x as ContributionLog).amount || 0))),
-              delta: (x as ContributionLog).delta === -1 ? -1 : 1,
-              note: typeof (x as ContributionLog).note === "string" ? (x as ContributionLog).note : "",
-              donorName: typeof (x as any).donorName === "string" ? String((x as any).donorName).trim() : undefined,
-              at: Number.isFinite(Number((x as ContributionLog).at)) ? Math.floor(Number((x as ContributionLog).at)) : Date.now(),
-            }))
-        : [];
       data.restroomLogs = Array.isArray((data as AppState).restroomLogs)
         ? ((data as AppState).restroomLogs as RestroomLog[])
             .filter((x) => x && typeof x === "object")

@@ -34,6 +34,7 @@ import { isRouletteLocked } from "@/app/api/roulette/roulette-lock";
 import { mergeGeneralTimerPreferEffective } from "@/lib/timer-utils";
 import { shouldBlockHighSocietyRegression } from "@/lib/high-society";
 import { normalizeTerritoryLogs, mergeTerritoryLogsNeverShrink, mergeDeletedTerritoryLogIds } from "@/lib/territory-utils";
+import { mergeContributionLogsForPatch } from "@/lib/contribution-log-merge";
 import { memberCombinedTotal } from "@/shell/state/state-freshness.guard";
 import {
   donorShardCoalesceOnSave,
@@ -630,39 +631,17 @@ export function mergePartialState(
   // ==================== ContributionLogs Merge Guard ====================
   // Client autosave/patch must never wipe server-side Zubzub bonus or special contribution logs
   // unless this is an explicit settlement reset or intentional deletion.
-  const deletedLogIds = new Set<string>([
-    ...((base as any).deletedContributionLogIds || []),
-    ...((patch as any).deletedContributionLogIds || []),
-  ]);
-
-  if (patchSettlementReset || isDonationInitGoalResetPatch(patch)) {
-    next.contributionLogs = Array.isArray(patch.contributionLogs) ? patch.contributionLogs : [];
-  } else if (Array.isArray(patch.contributionLogs)) {
-    const patchLogs = patch.contributionLogs.filter((l) => l && l.id && !deletedLogIds.has(String(l.id)));
-    const patchLogIds = new Set(patchLogs.map((l) => String(l.id)));
-    const patchQueueIds = new Set(patchLogs.map((l) => String(l.zubzubQueueId || "")).filter(Boolean));
-    const isAccidentalEmptyWipe = patchLogs.length === 0 && deletedLogIds.size === 0;
-    const baseLogsToPreserve = (base.contributionLogs || []).filter((l) => {
-      if (!l || !l.id) return false;
-      if (deletedLogIds.has(String(l.id))) return false;
-      if (patchLogIds.has(String(l.id))) return false;
-      if (l.zubzubQueueId && patchQueueIds.has(String(l.zubzubQueueId))) return false;
-      // 1) 서버 생성 줍줍 보너스는 클라이언트가 아직 못 봤을 수 있으므로 보존
-      if (l.isZubzubBonus) return true;
-      // 2) 빈 배열 패치인데 삭제 ID도 없는 경우(단순 autosave 누락): 수동 로그도 보존
-      if (isAccidentalEmptyWipe) return true;
-      // 3) 그 외의 경우 (클라이언트가 특정 로그를 뺐거나 삭제함): 보존하지 않음
-      return false;
-    });
-    next.contributionLogs = [...patchLogs, ...baseLogsToPreserve];
-  } else {
-    // patch에 contributionLogs가 아예 없는 부분 패치 (테마, 타이머 등):
-    next.contributionLogs = (base.contributionLogs || []).filter(
-      (l) => l && l.id && !deletedLogIds.has(String(l.id))
-    );
-  }
-  if (deletedLogIds.size > 0) {
-    next.deletedContributionLogIds = Array.from(deletedLogIds);
+  const contribMerged = mergeContributionLogsForPatch({
+    baseLogs: base.contributionLogs,
+    patchLogs: Array.isArray(patch.contributionLogs) ? patch.contributionLogs : undefined,
+    hasPatchField: "contributionLogs" in patch,
+    baseDeletedIds: (base as { deletedContributionLogIds?: unknown[] }).deletedContributionLogIds,
+    patchDeletedIds: (patch as { deletedContributionLogIds?: unknown[] }).deletedContributionLogIds,
+    isReset: patchSettlementReset || isDonationInitGoalResetPatch(patch),
+  });
+  next.contributionLogs = contribMerged.contributionLogs;
+  if (contribMerged.deletedContributionLogIds.length > 0) {
+    next.deletedContributionLogIds = contribMerged.deletedContributionLogIds;
   }
 
   const patchRsEarly =

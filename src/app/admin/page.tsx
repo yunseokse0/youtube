@@ -32,6 +32,11 @@ import {
   type DonationIngestMode,
 } from "@/lib/donation-ingest-mode";
 import { sliceDonorListPage } from "@/lib/donor-list-pagination";
+import {
+  isZubzubBonusContributionLog,
+  mergeContributionLogMetadata,
+  mergeDeletedContributionLogIds,
+} from "@/lib/contribution-log-merge";
 import ToonaHubPanel, { TOONA_HUB_REFRESH_EVENT } from "@/components/admin/ToonaHubPanel";
 import { ZubzubAdminPanel } from "@/components/admin/ZubzubAdminPanel";
 import { TickerAdminPanel } from "@/components/admin/TickerAdminPanel";
@@ -5168,8 +5173,17 @@ function AdminPageInner() {
     };
     const prev = (Array.isArray(prevLogs) ? prevLogs : []).filter((l) => !isBeforeReset(l));
     const next = (Array.isArray(nextLogs) ? nextLogs : []).filter((l) => !isBeforeReset(l));
+    const nextById = new Map<string, ContributionLog>();
+    for (const l of next) {
+      if (l?.id != null) nextById.set(String(l.id), l);
+    }
+    const prevEnriched = prev.map((l) => {
+      const id = l?.id != null ? String(l.id) : "";
+      const fb = id ? nextById.get(id) : undefined;
+      return mergeContributionLogMetadata(l, fb);
+    });
     const prevIds = new Set<string>();
-    for (const l of prev) {
+    for (const l of prevEnriched) {
       if (l?.id != null) prevIds.add(String(l.id));
     }
     const deletedIds = new Set<string>(
@@ -5178,7 +5192,7 @@ function AdminPageInner() {
         : []
     );
     // next에서 새로 가져올 로그:
-    // 1) prev에 이미 있는 로그는 제외 (prev 버전 유지)
+    // 1) prev에 이미 있는 로그는 제외 (prevEnriched 버전 유지 + Zubzub 메타 보강)
     // 2) 유저가 삭제한 로그(deletedIds) 및 리셋 이전(effectiveResetAt) 로그는 절대 부활 금지!
     // 3) 오직 서버에서 새로 발생한 Zubzub 보너스 로그만 허용 (수동 로그 부활 방지)
     const freshOnlyFromNext = next.filter((l) => {
@@ -5186,9 +5200,9 @@ function AdminPageInner() {
       const id = String(l.id);
       if (prevIds.has(id)) return false;
       if (deletedIds.has(id)) return false;
-      return Boolean(l.isZubzubBonus);
+      return isZubzubBonusContributionLog(l);
     });
-    return freshOnlyFromNext.length === 0 ? prev : [...prev, ...freshOnlyFromNext];
+    return freshOnlyFromNext.length === 0 ? prevEnriched : [...prevEnriched, ...freshOnlyFromNext];
   };
 
   // 다른 기기·OBS 저장 반영: SSE `state_updated` → 디바운스 GET, 저주기 폴링은 폴백만.
@@ -5328,11 +5342,27 @@ function AdminPageInner() {
           Number(stateRef.current.settlementResetAt || 0),
           Number(themeMerged.merged.settlementResetAt || 0)
         );
-        let next = syncMemberTotalsFromDonors({
-          ...themeMerged.merged,
-          donors: filterDonorsAfterSettlementReset(
+        const prevDonorsSnapshot = stateRef.current.donors;
+        const prevLogsSnapshot = stateRef.current.contributionLogs;
+        const mergedDonors = reapplyUserEditedDonorFieldsFromPrev(
+          prevDonorsSnapshot,
+          filterDonorsAfterSettlementReset(
             normalizeDonorsArray(remote.donors),
             authoritativeResetAt
+          )
+        );
+        const mergedLogs = mergeContributionLogsPreferLocal(
+          prevLogsSnapshot,
+          themeMerged.merged.contributionLogs,
+          authoritativeResetAt
+        );
+        let next = syncMemberTotalsFromDonors({
+          ...themeMerged.merged,
+          donors: mergedDonors,
+          contributionLogs: mergedLogs,
+          deletedContributionLogIds: mergeDeletedContributionLogIds(
+            stateRef.current.deletedContributionLogIds,
+            themeMerged.merged.deletedContributionLogIds
           ),
           members: Array.isArray(remote.members) && remote.members.length > 0
             ? remote.members
@@ -5345,16 +5375,6 @@ function AdminPageInner() {
             remote.donorRankingsUpdatedAt ?? themeMerged.merged.donorRankingsUpdatedAt,
         });
         next = mergeLocalMemberIdentityOntoRemote(next, stateRef.current);
-        /** ✅ applyRemoteState 3중 방어 1/3: 서버 정본 donors 교체 직전 이전 state의 donationExcluded 재적용 */
-        {
-          const prevDonorsSnapshot = stateRef.current.donors;
-          const prevLogsSnapshot = stateRef.current.contributionLogs;
-          next = {
-            ...next,
-            donors: reapplyUserEditedDonorFieldsFromPrev(prevDonorsSnapshot, next.donors),
-            contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, next.contributionLogs, Number(next.settlementResetAt || 0)),
-          };
-        }
         const fingerprintNext = adminSyncFingerprint(next);
         stateRef.current = next;
         stateUpdatedAtRef.current = remoteUpdatedAt;
@@ -5399,24 +5419,26 @@ function AdminPageInner() {
               totalCombined(pulled) > totalCombined(stateRef.current)))
         ) {
           const themeMerged = mergeIncomingStateSafely(remote, stateRef.current);
-          let next = syncMemberTotalsFromDonors({
+          const prevDonorsSnapshot = stateRef.current.donors;
+          const prevLogsSnapshot = stateRef.current.contributionLogs;
+          const mergedLogs = mergeContributionLogsPreferLocal(
+            prevLogsSnapshot,
+            themeMerged.merged.contributionLogs,
+            Number(pulled.settlementResetAt || remote.settlementResetAt || themeMerged.merged.settlementResetAt || 0)
+          );
+          const next = syncMemberTotalsFromDonors({
             ...themeMerged.merged,
-            donors: pulledDonors,
+            donors: reapplyUserEditedDonorFieldsFromPrev(prevDonorsSnapshot, pulledDonors),
+            contributionLogs: mergedLogs,
+            deletedContributionLogIds: mergeDeletedContributionLogIds(
+              stateRef.current.deletedContributionLogIds,
+              themeMerged.merged.deletedContributionLogIds
+            ),
             members: pulled.members,
             memberPositions: pulled.memberPositions,
             donorRankingsUpdatedAt: pulled.donorRankingsUpdatedAt,
             updatedAt: Math.max(Number(remote.updatedAt || 0), Number(pulled.updatedAt || 0)),
           });
-          /** ✅ applyRemoteState 3중 방어 2/3: 투네 SSE pulled donors 교체 직전 donationExcluded 재적용 */
-          {
-            const prevDonorsSnapshot = stateRef.current.donors;
-            const prevLogsSnapshot = stateRef.current.contributionLogs;
-            next = {
-              ...next,
-              donors: reapplyUserEditedDonorFieldsFromPrev(prevDonorsSnapshot, next.donors),
-              contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, next.contributionLogs, Number(next.settlementResetAt || 0)),
-            };
-          }
           const fingerprintNext = adminSyncFingerprint(next);
           stateRef.current = next;
           stateUpdatedAtRef.current = Math.max(stateUpdatedAtRef.current, next.updatedAt || 0);
@@ -5771,15 +5793,24 @@ function AdminPageInner() {
           toApply = syncMemberTotalsFromDonors({ ...toApply, donors: deduped });
         }
       }
-      /** ✅ applyRemoteState 3중 방어 3/3: 최종 toApply.setState 직전 이전 state의 donationExcluded 무조건 재적용 */
+      /** ✅ applyRemoteState 3중 방어 3/3: 최종 toApply.setState 직전 이전 state의 donationExcluded·contributionLogs 반영 후 합계 동기화 */
       {
         const prevDonorsSnapshot = stateRef.current.donors;
         const prevLogsSnapshot = stateRef.current.contributionLogs;
-        toApply = {
+        const nextWithMerged = {
           ...toApply,
           donors: reapplyUserEditedDonorFieldsFromPrev(prevDonorsSnapshot, toApply.donors),
           contributionLogs: mergeContributionLogsPreferLocal(prevLogsSnapshot, toApply.contributionLogs, Number(toApply.settlementResetAt || 0)),
+          deletedContributionLogIds: mergeDeletedContributionLogIds(
+            stateRef.current.deletedContributionLogIds,
+            toApply.deletedContributionLogIds
+          ),
         };
+        toApply =
+          normalizeDonorsArray(nextWithMerged.donors).length > 0 ||
+          (nextWithMerged.contributionLogs || []).length > 0
+            ? syncMemberTotalsFromDonors(nextWithMerged)
+            : nextWithMerged;
       }
       const fingerprintNext = adminSyncFingerprint(toApply);
       stateRef.current = toApply;

@@ -9,6 +9,7 @@ import {
   RANDOM_SIG_DISPLAY_NAME,
 } from "@/lib/donation/random-sig";
 import { saveAppStateForRoulette } from "@/app/api/roulette/edge-state-store";
+import { mergeDeletedContributionLogIds } from "@/lib/contribution-log-merge";
 import { publishSseEvent } from "@/lib/sse-clients-hub";
 import {
   claimEarliestWaitingZubzub,
@@ -539,17 +540,28 @@ export async function revertOrCancelZubzubQueue(
     const filteredDonors = (state.donors || []).filter(
       (d) => d.id !== targetBonusId && d.zubzubQueueId !== rawQueueId && d.id !== queueOrDonorId
     );
-    const filteredLogs = (state.contributionLogs || []).filter(
-      (log) =>
-        !log.isZubzubBonus ||
-        (log.id !== targetBonusId &&
-          log.zubzubQueueId !== rawQueueId &&
-          log.id !== queueOrDonorId)
-    );
+    const removedLogIds: string[] = [];
+    const filteredLogs = (state.contributionLogs || []).filter((log) => {
+      const shouldDrop =
+        Boolean(log.isZubzubBonus) &&
+        (log.id === targetBonusId ||
+          log.zubzubQueueId === rawQueueId ||
+          log.id === queueOrDonorId);
+      if (shouldDrop && log.id) removedLogIds.push(String(log.id));
+      return !shouldDrop;
+    });
     const baseSynced = syncMemberTotalsFromDonors({
       ...state,
       donors: filteredDonors,
       contributionLogs: filteredLogs,
+      ...(removedLogIds.length > 0
+        ? {
+            deletedContributionLogIds: mergeDeletedContributionLogIds(
+              state.deletedContributionLogIds,
+              removedLogIds
+            ),
+          }
+        : {}),
       updatedAt: Date.now(),
     });
     nextState =

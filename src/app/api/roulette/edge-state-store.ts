@@ -7,6 +7,10 @@ import {
   shouldBlockAccidentalEmptyOverwrite,
 } from "@/lib/state";
 import { keepServerDonorsUnseenByReplace } from "@/lib/donation-replace-keep";
+import {
+  mergeContributionLogsUnion,
+  mergeDeletedContributionLogIds,
+} from "@/lib/contribution-log-merge";
 import { coalesceAppStateRedisAndMemory, loadAppStateForUserId, seedAppStateKvCache } from "@/lib/app-state-server-load";
 import {
   mergeDonationReplaceForPersist,
@@ -381,11 +385,23 @@ function finalizePersisted(
 
   /** 1. 빈 로스터로 실 donors 덮지 않음 (기존 L209/L241 2중 → 1회) */
   if (shouldBlockAccidentalEmptyOverwrite(existing, persisted)) {
+    const { contributionLogs: preservedLogs, deletedContributionLogIds: preservedDeletedIds } =
+      mergeContributionLogsUnion({
+        primaryLogs: persisted.contributionLogs,
+        secondaryLogs: existing.contributionLogs,
+        deletedIds: mergeDeletedContributionLogIds(
+          persisted.deletedContributionLogIds,
+          existing.deletedContributionLogIds
+        ),
+        resetAtMs: Number(existing.settlementResetAt || 0),
+      });
     return withVersions({
       ...persisted,
       members: existing.members,
       memberPositions: existing.memberPositions ?? persisted.memberPositions,
       donors: existing.donors,
+      contributionLogs: preservedLogs,
+      ...(preservedDeletedIds.length > 0 ? { deletedContributionLogIds: preservedDeletedIds } : {}),
       settlementResetAt: existing.settlementResetAt,
       donorRankingsUpdatedAt: Math.max(
         Number(existing.donorRankingsUpdatedAt || 0),

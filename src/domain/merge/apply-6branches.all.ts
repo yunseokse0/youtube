@@ -21,6 +21,10 @@ import {
 import { donorRowDedupeKey } from "@/domain/dedupe/donation-dedupe.pipeline";
 import { isGroupSplitPartDonor } from "@/lib/donation/group-split-donation";
 import { recalculateMealParticipantScoresFromDonors } from "@/lib/battle-donation-sync";
+import {
+  mergeContributionLogsUnion,
+  mergeDeletedContributionLogIds,
+} from "@/lib/contribution-log-merge";
 
 export { rosterDonorMatchScore } from "@/lib/donation/apply-donation-state";
 
@@ -192,40 +196,22 @@ export function mergeDonationApplyBase(
     Number(fresh.intentionalDonationClearAt || 0),
     Number(hint?.intentionalDonationClearAt || 0)
   );
-  const freshLogs = Array.isArray(fresh.contributionLogs) ? fresh.contributionLogs : [];
-  const hintLogs = Array.isArray(hint?.contributionLogs) ? hint!.contributionLogs : [];
-  const deletedLogIds = new Set<string>([
-    ...(Array.isArray(fresh.deletedContributionLogIds) ? fresh.deletedContributionLogIds : []),
-    ...(Array.isArray(hint?.deletedContributionLogIds) ? hint!.deletedContributionLogIds : []),
-  ]);
-  const isBeforeReset = (l: { at?: number | string } | null | undefined) => {
-    if (effectiveResetAt <= 0) return false;
-    const at = Number(l?.at || 0);
-    return Number.isFinite(at) && at > 0 && at < effectiveResetAt;
-  };
-  let mergedContributionLogs: (typeof hintLogs);
-  if (hintLogs.length > 0 || freshLogs.length > 0) {
-    const logMap = new Map<string, (typeof hintLogs)[number]>();
-    for (const l of hintLogs) {
-      if (l && l.id && !deletedLogIds.has(String(l.id)) && !isBeforeReset(l)) {
-        logMap.set(String(l.id), l);
-      }
-    }
-    for (const l of freshLogs) {
-      if (l && l.id && !deletedLogIds.has(String(l.id)) && !isBeforeReset(l)) {
-        logMap.set(String(l.id), l);
-      }
-    }
-    mergedContributionLogs = Array.from(logMap.values());
-  } else {
-    mergedContributionLogs = [];
-  }
+  const { contributionLogs: mergedContributionLogs, deletedContributionLogIds: deletedLogIdsList } =
+    mergeContributionLogsUnion({
+      primaryLogs: Array.isArray(fresh.contributionLogs) ? fresh.contributionLogs : [],
+      secondaryLogs: Array.isArray(hint?.contributionLogs) ? hint!.contributionLogs : [],
+      deletedIds: mergeDeletedContributionLogIds(
+        fresh.deletedContributionLogIds,
+        hint?.deletedContributionLogIds
+      ),
+      resetAtMs: effectiveResetAt,
+    });
 
   const merged: AppState = {
     ...hint,
     ...fresh,
     contributionLogs: mergedContributionLogs,
-    deletedContributionLogIds: Array.from(deletedLogIds),
+    deletedContributionLogIds: deletedLogIdsList,
     members: rosterBase.members,
     memberPositions: mergeMemberPositions(fresh.memberPositions, hint.memberPositions),
     memberPositionMode: fresh.memberPositionMode ?? hint.memberPositionMode,
@@ -342,11 +328,23 @@ export function mergeStatePreservingDonorsUntilSettlementReset(
       const filteredDonors = effReset > 0
         ? filterDonorsAfterSettlementReset(baseDonors, effReset)
         : baseDonors;
+      const { contributionLogs: preservedLogs, deletedContributionLogIds: preservedDeletedIds } =
+        mergeContributionLogsUnion({
+          primaryLogs: incoming.contributionLogs,
+          secondaryLogs: existing.contributionLogs,
+          deletedIds: mergeDeletedContributionLogIds(
+            incoming.deletedContributionLogIds,
+            existing.deletedContributionLogIds
+          ),
+          resetAtMs: effReset,
+        });
       return {
         ...incoming,
         members: existing.members,
         memberPositions: mergeMemberPositions(existing.memberPositions, incoming.memberPositions),
         donors: filteredDonors,
+        contributionLogs: preservedLogs,
+        ...(preservedDeletedIds.length > 0 ? { deletedContributionLogIds: preservedDeletedIds } : {}),
         settlementResetAt: existing.settlementResetAt,
         updatedAt: Math.max(Number(incoming.updatedAt || 0), Number(existing.updatedAt || 0)) || Date.now(),
       };
@@ -381,9 +379,21 @@ export function mergeStatePreservingDonorsUntilSettlementReset(
     const filteredDonors = effReset > 0
       ? filterDonorsAfterSettlementReset(incomingDonors, effReset)
       : incomingDonors;
+    const { contributionLogs: mergedLogs, deletedContributionLogIds: mergedDeletedLogIds } =
+      mergeContributionLogsUnion({
+        primaryLogs: incoming.contributionLogs,
+        secondaryLogs: existing.contributionLogs,
+        deletedIds: mergeDeletedContributionLogIds(
+          incoming.deletedContributionLogIds,
+          existing.deletedContributionLogIds
+        ),
+        resetAtMs: effReset,
+      });
     const shrunk = {
       ...incoming,
       donors: filteredDonors,
+      contributionLogs: mergedLogs,
+      ...(mergedDeletedLogIds.length > 0 ? { deletedContributionLogIds: mergedDeletedLogIds } : {}),
       settlementResetAt: effReset || (incoming.settlementResetAt ?? existing.settlementResetAt),
       updatedAt: Math.max(Number(incoming.updatedAt || 0), Number(existing.updatedAt || 0)) || Date.now(),
     };
@@ -446,31 +456,40 @@ export function mergeDonationReplaceForPersist(
       : incomingDonors;
     return syncAndRepairMemberTotals({ ...incoming, donors: filteredDonors }, incoming);
   }
-  if (incomingReset > existingReset) {
-    if (
-      !opts?.allowEmptyRosterWipe &&
-      shouldBlockAccidentalEmptyOverwrite(existing, incoming)
-    ) {
-      const effReset = existingReset;
-      const baseDonors = normalizeDonorsArray(existing.donors);
-      const filteredDonors = effReset > 0
-        ? filterDonorsAfterSettlementReset(baseDonors, effReset)
-        : baseDonors;
-      return preserveExistingHighSocietyTerritory(
-        syncAndRepairMemberTotals(
+  if (!opts?.allowEmptyRosterWipe && shouldBlockAccidentalEmptyOverwrite(existing, incoming)) {
+    const effReset = existingReset;
+    const baseDonors = normalizeDonorsArray(existing.donors);
+    const filteredDonors = effReset > 0
+      ? filterDonorsAfterSettlementReset(baseDonors, effReset)
+      : baseDonors;
+    const { contributionLogs: preservedLogs, deletedContributionLogIds: preservedDeletedIds } =
+      mergeContributionLogsUnion({
+        primaryLogs: incoming.contributionLogs,
+        secondaryLogs: existing.contributionLogs,
+        deletedIds: mergeDeletedContributionLogIds(
+          incoming.deletedContributionLogIds,
+          existing.deletedContributionLogIds
+        ),
+        resetAtMs: effReset,
+      });
+    return preserveExistingHighSocietyTerritory(
+      syncAndRepairMemberTotals(
         {
           ...incoming,
           members: hasMeaningfulMemberRoster(existing) ? existing.members : incoming.members,
           memberPositions: mergeMemberPositions(existing.memberPositions, incoming.memberPositions),
           donors: filteredDonors,
+          contributionLogs: preservedLogs,
+          ...(preservedDeletedIds.length > 0 ? { deletedContributionLogIds: preservedDeletedIds } : {}),
           settlementResetAt: existing.settlementResetAt,
         },
         existing,
         incoming
-        ),
-        existing
-      );
-    }
+      ),
+      existing
+    );
+  }
+  if (incomingReset > existingReset) {
     const effReset = incomingReset;
     const filteredDonors = effReset > 0
       ? filterDonorsAfterSettlementReset(incomingDonors, effReset)

@@ -1,4 +1,5 @@
 import type { AppState, Donor, ContributionFormula, ContributionLog } from "@/types";
+import { mergeDeletedContributionLogIds } from "@/lib/contribution-log-merge";
 import { donationHubIdentity } from "@/domain/dedupe/donation-hub-identity";
 import { applyMealBattleDonationToParticipants, mealBattleUsesRawDonationScore } from "@/lib/meal-battle-donation";
 import { resolveBattleDonationValue } from "@/lib/battle-gauge-scoring";
@@ -366,10 +367,16 @@ export function revertDonationFromAppState(
    * 2. 동일 memberId + 동일 overridePoints amount + delta+1 인 추가 로그에서 1개 제거 (best-effort 페어 매칭)
    */
   let nextContributionLogs = [...(currentState.contributionLogs || [])];
+  const removedLogIds: string[] = [];
   const directMatchRegex = new RegExp(`:(?:apply|revert|reassign)(?::[^:]*)*:${idStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?::|$)`);
   nextContributionLogs = nextContributionLogs.filter((log) => {
-    if (directMatchRegex.test(log.id)) return false;
-    if (log.note && (log.note.includes(`donor ${nameStr}`) || log.note.includes(`donor ${idStr}`))) return false;
+    const matchDirect =
+      directMatchRegex.test(log.id) ||
+      Boolean(log.note && (log.note.includes(`donor ${nameStr}`) || log.note.includes(`donor ${idStr}`)));
+    if (matchDirect) {
+      if (log.id) removedLogIds.push(String(log.id));
+      return false;
+    }
     return true;
   });
   if (overridePoints > 0 && memberIdStr && !isDonorExcludedFromDonationTotals(donor)) {
@@ -377,11 +384,13 @@ export function revertDonationFromAppState(
     nextContributionLogs = nextContributionLogs.filter((log) => {
       if (consumed) return true;
       if (
+        !log.isZubzubBonus &&
         log.memberId === memberIdStr &&
         log.delta === (1 as const) &&
         Math.abs(Number(log.amount) - overridePoints) < 0.5
       ) {
         consumed = true;
+        if (log.id) removedLogIds.push(String(log.id));
         return false;
       }
       return true;
@@ -415,6 +424,14 @@ export function revertDonationFromAppState(
     ...currentState,
     donors: nextDonors,
     contributionLogs: nextContributionLogs,
+    ...(removedLogIds.length > 0
+      ? {
+          deletedContributionLogIds: mergeDeletedContributionLogIds(
+            currentState.deletedContributionLogIds,
+            removedLogIds
+          ),
+        }
+      : {}),
     members,
     mealBattle: {
       ...currentState.mealBattle,
