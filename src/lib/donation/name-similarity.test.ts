@@ -31,4 +31,11 @@ describe("nameSimilarityScore", () => {
   it("scores 3-char typos (이자허 ↔ 이자하)", () => {
     expect(nameSimilarityScore("이자허", "이자하")).toBeGreaterThanOrEqual(0.58);
   });
+
+  it("rejects unrelated Hangul 2-3 char partial overlaps (응원↔채원, 채팅창↔채원, 자아↔자키)", () => {
+    expect(nameSimilarityScore("응원", "채원")).toBeLessThan(0.58);
+    expect(nameSimilarityScore("후원", "채원")).toBeLessThan(0.58);
+    expect(nameSimilarityScore("채팅창", "채원")).toBeLessThan(0.58);
+    expect(nameSimilarityScore("자아", "자키")).toBeLessThan(0.58);
+  });
 });

@@ -642,4 +642,58 @@ describe("mergeDonationReplaceForPersist", () => {
     expect(merged.highSocietySettings?.memberWidthCm).toEqual({ m1: 55, m2: 5 });
     expect(merged.donors.map((d) => d.id)).toEqual(["d1"]);
   });
+
+  it("keeps updated mealBattle scores from fresh and recalculates linked participants over merged donors", () => {
+    const startAt = 1_000;
+    const hint: AppState = {
+      ...defaultState(),
+      members: members(["자키", "수린"]),
+      donationSyncMode: "mealBattle",
+      mealBattle: {
+        ...defaultState().mealBattle,
+        scoreUsesRawDonationAmount: true,
+        participants: [
+          {
+            memberId: "m1",
+            name: "자키",
+            score: 0,
+            goal: 500_000,
+            color: "#ec4899",
+            donationLinkActive: true,
+            donationLinkStartedAt: startAt,
+          },
+        ],
+      },
+      donors: [],
+    };
+    const fresh: AppState = {
+      ...hint,
+      donors: [
+        {
+          id: "toonation:meal-1",
+          name: "팬",
+          amount: 120_000,
+          memberId: "m1",
+          at: 2_000,
+          target: "toon",
+        },
+      ],
+      mealBattle: {
+        ...hint.mealBattle,
+        participants: [
+          {
+            memberId: "m1",
+            name: "자키",
+            score: 120_000,
+            goal: 500_000,
+            color: "#ec4899",
+            donationLinkActive: true,
+            donationLinkStartedAt: startAt,
+          },
+        ],
+      },
+    };
+    const merged = mergeDonationApplyBase(fresh, hint);
+    expect(merged?.mealBattle?.participants?.[0]?.score).toBe(120_000);
+  });
 });

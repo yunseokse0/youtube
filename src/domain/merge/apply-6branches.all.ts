@@ -20,6 +20,7 @@ import {
 } from "@/lib/donation/apply-donation-state";
 import { donorRowDedupeKey } from "@/domain/dedupe/donation-dedupe.pipeline";
 import { isGroupSplitPartDonor } from "@/lib/donation/group-split-donation";
+import { recalculateMealParticipantScoresFromDonors } from "@/lib/battle-donation-sync";
 
 export { rosterDonorMatchScore } from "@/lib/donation/apply-donation-state";
 
@@ -244,8 +245,8 @@ export function mergeDonationApplyBase(
           }
         : undefined,
     donors: mergedDonors,
-    mealBattle: hint.mealBattle ?? fresh.mealBattle,
-    donationSyncMode: hint.donationSyncMode ?? fresh.donationSyncMode,
+    mealBattle: fresh.mealBattle ?? hint.mealBattle,
+    donationSyncMode: fresh.donationSyncMode ?? hint.donationSyncMode,
     overlayPresets: pickOverlayPresetsPreferCustom(fresh.overlayPresets, hint.overlayPresets),
     donorRankingsTheme,
     donorRankingsFullTheme,
@@ -271,6 +272,19 @@ export function mergeDonationApplyBase(
     rosterVersion: Math.max(Number(fresh.rosterVersion || 0), Number(hint.rosterVersion || 0)) || undefined,
     donorListVersion: Math.max(Number(fresh.donorListVersion || 0), Number(hint.donorListVersion || 0)) || undefined,
   };
+  if (
+    (merged.donationSyncMode || "mealBattle") === "mealBattle" &&
+    merged.mealBattle?.participants?.some((p) => p.donationLinkActive)
+  ) {
+    merged.mealBattle = {
+      ...merged.mealBattle,
+      participants: recalculateMealParticipantScoresFromDonors(
+        merged.mealBattle,
+        mergedDonors,
+        merged
+      ),
+    };
+  }
   return syncAndRepairMemberTotals(merged, fresh, hint);
 }
 

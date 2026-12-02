@@ -99,10 +99,29 @@ export function nameSimilarityScore(a: string, b: string): number {
   const hangul = hangulNameSimilarity(na, nb, true);
   const dist = levenshtein(na, nb);
   let edit = Math.max(0, 1 - dist / maxLen);
-  /** 2~6자 닉네임 한·두 글자 오타(홍스↔홍쓰, 이자허↔이자하) */
-  if (dist === 1 && maxLen >= 2 && maxLen <= 6) {
-    edit = Math.max(edit, maxLen <= 3 ? 0.72 : 0.68);
-  } else if (dist === 2 && maxLen >= 3 && maxLen <= 8) {
+  /**
+   * 2~6자 닉네임 한·두 글자 오타(홍스↔홍쓰, 이자허↔이자하).
+   * - 2글자(dist=1)는 다른 1음절이 무관한 한글(`응원`↔`채원`)이면 0.72 부스트를 주지 않음.
+   * - dist=2 부스트는 5글자 이상(3~6자 일치)에만 적용해 `채팅창`↔`채원`(1/3 일치) 오탐 차단.
+   */
+  if (dist === 1 && maxLen >= 3 && maxLen <= 6) {
+    edit = Math.max(edit, maxLen === 3 ? 0.72 : 0.68);
+  } else if (dist === 1 && maxLen === 2) {
+    let phonetic1Diff = hangul >= 0.62;
+    if (!phonetic1Diff) {
+      // 비한글 2자 1오타(예: ab↔ac)만 허용, 한글 2자 1음절 치환은 음운 유사도가 있을 때만 허용
+      const hasHangul = Boolean(
+        decomposeHangulSyllable(na[0]!) ||
+          decomposeHangulSyllable(na[1]!) ||
+          decomposeHangulSyllable(nb[0]!) ||
+          decomposeHangulSyllable(nb[1]!)
+      );
+      phonetic1Diff = !hasHangul;
+    }
+    if (phonetic1Diff) {
+      edit = Math.max(edit, 0.72);
+    }
+  } else if (dist === 2 && maxLen >= 5 && maxLen <= 8) {
     edit = Math.max(edit, 0.64);
   }
   return Math.max(hangul, edit);
