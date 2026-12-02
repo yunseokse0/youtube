@@ -3,6 +3,12 @@ import { projectStateForGetPick, STATE_PICK_OVERLAY, STATE_PICK_OVERLAY_DONORS }
 import { buildOverlaySyncSignature } from "@/lib/overlay-sync-signature";
 import type { AppState, TickerSettings } from "@/types";
 
+import { renderToStaticMarkup } from "react-dom/server";
+import React from "react";
+import { MarqueeTickerOverlay } from "@/components/overlay/MarqueeTickerOverlay";
+import fs from "node:fs";
+import path from "node:path";
+
 describe("Ticker Overlay Sync Verification", () => {
   const sampleTicker: TickerSettings = {
     enabled: true,
@@ -47,5 +53,30 @@ describe("Ticker Overlay Sync Verification", () => {
     const sig2 = buildOverlaySyncSignature(updatedState);
 
     expect(sig1).not.toBe(sig2);
+  });
+
+  it("MarqueeTickerOverlay uses inline positioning in preview mode and fixed positioning in overlay mode with unscoped keyframes", () => {
+    const inlineHtml = renderToStaticMarkup(
+      React.createElement(MarqueeTickerOverlay, { settings: sampleTicker, inlinePreview: true })
+    );
+    expect(inlineHtml).toContain("relative w-full h-full");
+    expect(inlineHtml).not.toContain("fixed inset-x-0 bottom-0");
+    expect(inlineHtml).toContain("@keyframes marquee-ticker-scroll");
+    expect(inlineHtml).toContain("animation:marquee-ticker-scroll 35s linear infinite");
+
+    const overlayHtml = renderToStaticMarkup(
+      React.createElement(MarqueeTickerOverlay, { settings: sampleTicker })
+    );
+    expect(overlayHtml).toContain("fixed inset-x-0 bottom-0");
+  });
+
+  it("TickerAdminPanel only broadcasts when user clicks Save/Broadcast (no debounce useEffect or onBlur auto-save)", () => {
+    const src = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/admin/TickerAdminPanel.tsx"),
+      "utf8"
+    );
+    expect(src).not.toContain("setTimeout(() => {\n      updateSettings");
+    expect(src).not.toContain("onBlur={() => updateSettings");
+    expect(src).toContain("inlinePreview");
   });
 });

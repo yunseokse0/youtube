@@ -160,6 +160,7 @@ import {
   buildMemberCreationOrderIndex,
   compareMembersByRankingMetric,
   normalizeMemberRankingMetric,
+  resolveOverlayContributionExcludedMemberIds,
   OVERLAY_EXCEL_COLUMN_SLOTS,
   splitOverlayListAtHalf,
   shouldEnableOverlayExcelSplit,
@@ -4548,7 +4549,10 @@ function OverlayInner() {
         {
           fixedPositionMemberIds: (s as AppState | null)?.fixedPositionMemberIds,
           memberPositionMode,
-          contributionExcludedMemberIds: Array.from(contributionExcludedMemberIdsSet),
+          contributionExcludedMemberIds: resolveOverlayContributionExcludedMemberIds(
+            contributionExcludedMemberIdsSet,
+            { isPongdangTable, pongdangShowContributionExcluded }
+          ),
           rankAllParticipants: isPongdangTable,
         }
       ),
@@ -4563,6 +4567,7 @@ function OverlayInner() {
       memberPositionMode,
       contributionExcludedMemberIdsSet,
       isPongdangTable,
+      pongdangShowContributionExcluded,
     ]
   );
   const donorsForRankFx = useMemo(() => {

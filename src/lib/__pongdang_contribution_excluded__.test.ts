@@ -8,6 +8,10 @@ import {
 } from "@/lib/overlay-params";
 import { buildOverlaySyncSignature } from "@/lib/overlay-sync-signature";
 import { projectStateForGetPick, STATE_PICK_OVERLAY_DONORS } from "@/lib/state-api-pick";
+import {
+  buildOverlayRankedMembers,
+  resolveOverlayContributionExcludedMemberIds,
+} from "@/lib/utils";
 
 describe("기여도 제외 멤버 퐁당퐁당 전용 표시 검증", () => {
   const mockMembers: Member[] = [
@@ -128,5 +132,69 @@ describe("기여도 제외 멤버 퐁당퐁당 전용 표시 검증", () => {
       pongdangShowContributionExcluded: false,
     });
     expect(sigTrue).not.toEqual(sigFalse);
+  });
+
+  it("8. 퐁당퐁당 프리셋(ov_1795421923229_e8qg 유형)에서 contributionExcludedMemberIds에 실장(제킹)이 있어도 기여도 순위(수린 282,000=1등)로 변동된다", () => {
+    const preset: OverlayPresetLike = {
+      id: "ov_1795421923229_e8qg",
+      name: "퐁당퐁당 엑셀 식사",
+      theme: "excelViolet",
+      membersTheme: "excelViolet",
+      day777Calc: true,
+      excludedMemberIds: ["m1"],
+      contributionExcludedMemberIds: ["m1", "m3"],
+      rankingMetric: "contribution",
+      memberRankingMetric: "contribution",
+    };
+    const rawSp = new URLSearchParams("p=ov_1795421923229_e8qg&u=zakiexcel&host=prism");
+    const showExcludedInPongdang = resolvePongdangShowContributionExcluded(rawSp, preset, { ready: true });
+    expect(showExcludedInPongdang).toBe(true);
+
+    const pongdangMembers: Member[] = [
+      { id: "m2", name: "진아", account: 0, toon: 0, contribution: 0 },
+      { id: "m3", name: "제킹", account: 0, toon: 0, contribution: 0 },
+      { id: "m_surin", name: "수린", account: 0, toon: 0, contribution: 282000 },
+      { id: "m_chaeyoung", name: "채영", account: 0, toon: 0, contribution: 0 },
+    ];
+    const positions: Record<string, string> = {
+      m3: "실장",
+      m_surin: "여왕",
+      m2: "황족",
+      m_chaeyoung: "공주",
+    };
+
+    const effectiveExcludedIds = resolveOverlayContributionExcludedMemberIds(
+      ["m1", "m3"],
+      { isPongdangTable: true, pongdangShowContributionExcluded: showExcludedInPongdang }
+    );
+    expect(effectiveExcludedIds).toEqual([]);
+
+    const ranked = buildOverlayRankedMembers(
+      pongdangMembers,
+      positions,
+      (m) => positions[m.id] || "",
+      pongdangMembers,
+      undefined,
+      "contribution",
+      {
+        contributionExcludedMemberIds: effectiveExcludedIds,
+        rankAllParticipants: true,
+      }
+    );
+
+    expect(ranked.map((r) => ({ name: r.m.name, rank: r.rank }))).toEqual([
+      { name: "수린", rank: 1 },
+      { name: "진아", rank: 2 },
+      { name: "제킹", rank: 3 },
+      { name: "채영", rank: 4 },
+    ]);
+
+    // 일반 엑셀표(isPongdangTable=false)에서는 기존과 동일하게 제외 ID를 유지한다
+    expect(
+      resolveOverlayContributionExcludedMemberIds(["m1", "m3"], {
+        isPongdangTable: false,
+        pongdangShowContributionExcluded: false,
+      })
+    ).toEqual(["m1", "m3"]);
   });
 });

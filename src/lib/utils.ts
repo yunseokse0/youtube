@@ -271,6 +271,20 @@ export function shouldEnableOverlayExcelSplit(
   return true;
 }
 
+/** 퐁당퐁당 표에서 기여도 표시·포함 모드일 때는 기여도 제외 ID를 해제하여 전원 순위 경쟁에 포함한다. */
+export function resolveOverlayContributionExcludedMemberIds(
+  excludedIds: Iterable<string>,
+  opts?: {
+    isPongdangTable?: boolean;
+    pongdangShowContributionExcluded?: boolean;
+  }
+): string[] {
+  if (opts?.isPongdangTable && opts?.pongdangShowContributionExcluded !== false) {
+    return [];
+  }
+  return Array.from(excludedIds);
+}
+
 /** 엑셀표 오버레이: 대표 최상단 고정 → 고정 직급(실장 등) 순위 제외 상단 → metric 순위 → 운영비(핀)는 호출측에서 하단 */
 export function buildOverlayRankedMembers(
   unpinnedMembers: Member[],

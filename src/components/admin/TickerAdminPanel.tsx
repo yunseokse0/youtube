@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import type { AppState, TickerSettings } from "@/types";
 import { MarqueeTickerOverlay } from "@/components/overlay/MarqueeTickerOverlay";
 
@@ -10,36 +10,75 @@ type Props = {
   userId: string;
 };
 
+const DEFAULT_TICKER_SETTINGS: TickerSettings = {
+  enabled: true,
+  badgeText: "NOTICE",
+  badgeBgColor: "#dc2626",
+  badgeTextColor: "#ffffff",
+  text: "✦ 첫만남은 어려워 30500원 ✦ 매드레이디 40200 ✦ 매드쉐이크 40300 ✦ 팬서비스 40700 ✦ 나의N이되어줘 50700 ✦ 다시여기바닷가 70700 ✦ 캐치캐치 95900 ✦ 하나뿐인매드 150400 ✦ 슈퍼매드신호탄 1001300",
+  speedSec: 35,
+  fontSizePx: 14,
+  textColor: "#ffffff",
+  bgColor: "rgba(10, 10, 10, 0.85)",
+};
+
 export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
-  const settings: TickerSettings = state.tickerSettings || {
-    enabled: true,
-    badgeText: "NOTICE",
-    badgeBgColor: "#dc2626",
-    badgeTextColor: "#ffffff",
-    text: "✦ 첫만남은 어려워 30500원 ✦ 매드레이디 40200 ✦ 매드쉐이크 40300 ✦ 팬서비스 40700 ✦ 나의N이되어줘 50700 ✦ 다시여기바닷가 70700 ✦ 캐치캐치 95900 ✦ 하나뿐인매드 150400 ✦ 슈퍼매드신호탄 1001300",
-    speedSec: 35,
-    fontSizePx: 14,
-    textColor: "#ffffff",
-    bgColor: "rgba(10, 10, 10, 0.85)",
-  };
+  const settings: TickerSettings = state.tickerSettings || DEFAULT_TICKER_SETTINGS;
+  const savedBadgeText = settings.badgeText ?? "NOTICE";
+  const savedBadgeBgColor = settings.badgeBgColor || "#dc2626";
+  const savedText = settings.text ?? "";
+  const savedSpeedSec = settings.speedSec || 35;
+  const savedFontSizePx = settings.fontSizePx || 14;
 
-  const [badgeText, setBadgeText] = useState(settings.badgeText);
-  const [badgeBgColor, setBadgeBgColor] = useState(settings.badgeBgColor || "#dc2626");
-  const [text, setText] = useState(settings.text);
-  const [speedSec, setSpeedSec] = useState(settings.speedSec || 35);
-  const [fontSizePx, setFontSizePx] = useState(settings.fontSizePx || 14);
+  const [badgeText, setBadgeText] = useState(savedBadgeText);
+  const [badgeBgColor, setBadgeBgColor] = useState(savedBadgeBgColor);
+  const [text, setText] = useState(savedText);
+  const [speedSec, setSpeedSec] = useState(savedSpeedSec);
+  const [fontSizePx, setFontSizePx] = useState(savedFontSizePx);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 원격/외부 상태 변경 시 로컬 입력폼 동기화
+  const hasUnsavedChanges =
+    badgeText !== savedBadgeText ||
+    badgeBgColor !== savedBadgeBgColor ||
+    text !== savedText ||
+    speedSec !== savedSpeedSec ||
+    fontSizePx !== savedFontSizePx;
+
+  const lastRemoteSigRef = useRef("");
+  const remoteSig = JSON.stringify([
+    savedBadgeText,
+    savedBadgeBgColor,
+    savedText,
+    savedSpeedSec,
+    savedFontSizePx,
+  ]);
+
+  // 원격/외부 상태가 실제로 바뀌었고 현재 미저장 편집 중이 아닐 때만 로컬 입력폼 동기화
   useEffect(() => {
-    if (state.tickerSettings) {
-      if (state.tickerSettings.badgeText !== undefined) setBadgeText(state.tickerSettings.badgeText);
-      if (state.tickerSettings.badgeBgColor !== undefined) setBadgeBgColor(state.tickerSettings.badgeBgColor);
-      if (state.tickerSettings.text !== undefined) setText(state.tickerSettings.text);
-      if (state.tickerSettings.speedSec !== undefined) setSpeedSec(state.tickerSettings.speedSec);
-      if (state.tickerSettings.fontSizePx !== undefined) setFontSizePx(state.tickerSettings.fontSizePx);
-    }
-  }, [state.tickerSettings]);
+    if (remoteSig === lastRemoteSigRef.current) return;
+    lastRemoteSigRef.current = remoteSig;
+    if (hasUnsavedChanges) return;
+    setBadgeText(savedBadgeText);
+    setBadgeBgColor(savedBadgeBgColor);
+    setText(savedText);
+    setSpeedSec(savedSpeedSec);
+    setFontSizePx(savedFontSizePx);
+  }, [
+    remoteSig,
+    hasUnsavedChanges,
+    savedBadgeText,
+    savedBadgeBgColor,
+    savedText,
+    savedSpeedSec,
+    savedFontSizePx,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    };
+  }, []);
 
   const updateSettings = async (patch: Partial<TickerSettings>) => {
     const nextSettings: TickerSettings = {
@@ -49,7 +88,15 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
     const nextState: AppState = {
       ...state,
       tickerSettings: nextSettings,
+      updatedAt: Date.now(),
     };
+    lastRemoteSigRef.current = JSON.stringify([
+      nextSettings.badgeText ?? "NOTICE",
+      nextSettings.badgeBgColor || "#dc2626",
+      nextSettings.text ?? "",
+      nextSettings.speedSec || 35,
+      nextSettings.fontSizePx || 14,
+    ]);
     onUpdateState(nextState);
 
     if (userId) {
@@ -64,7 +111,8 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
           }),
         });
         setSaveStatus("saved");
-        setTimeout(() => setSaveStatus("idle"), 2500);
+        if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+        savedTimerRef.current = setTimeout(() => setSaveStatus("idle"), 2500);
       } catch (err) {
         console.error("[TickerAdminPanel] api update error:", err);
         setSaveStatus("idle");
@@ -72,16 +120,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
     }
   };
 
-  // 텍스트 입력 디바운스 자동 저장 (입력 멈춘 후 600ms 뒤 자동 전송)
-  useEffect(() => {
-    if (text === settings.text) return;
-    const timer = setTimeout(() => {
-      updateSettings({ text });
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [text]);
-
-  // 현재 등록된 시그니처 목록에서 텍스트 자동 채우기
+  // 현재 등록된 시그니처 목록에서 미리보기/입력칸만 채움 (저장·송출 버튼을 눌러야 실제 교체됨)
   const handleAutoFillFromSigs = () => {
     const inv = state.sigInventory || [];
     if (inv.length === 0) {
@@ -92,7 +131,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
       .map((s) => `✦ ${s.name} ${Number(s.price || 0).toLocaleString()}원`)
       .join(" ");
     setText(formatted);
-    updateSettings({ text: formatted });
+    setSaveStatus("idle");
   };
 
   return (
@@ -177,8 +216,10 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
               type="text"
               className="w-full rounded bg-neutral-900 border border-white/10 px-2.5 py-1.5 text-xs text-white"
               value={badgeText}
-              onChange={(e) => setBadgeText(e.target.value)}
-              onBlur={() => updateSettings({ badgeText })}
+              onChange={(e) => {
+                setBadgeText(e.target.value);
+                setSaveStatus("idle");
+              }}
               placeholder="NOTICE"
             />
             <input
@@ -187,7 +228,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
               value={badgeBgColor}
               onChange={(e) => {
                 setBadgeBgColor(e.target.value);
-                updateSettings({ badgeBgColor: e.target.value });
+                setSaveStatus("idle");
               }}
               title="배지 배경색 선택"
             />
@@ -199,7 +240,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
                 type="button"
                 onClick={() => {
                   setBadgeText(preset);
-                  updateSettings({ badgeText: preset });
+                  setSaveStatus("idle");
                 }}
                 className="rounded bg-neutral-900 hover:bg-neutral-800 px-2 py-0.5 text-[10px] text-neutral-300 border border-white/10"
               >
@@ -223,9 +264,8 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
             className="w-full cursor-pointer accent-red-500"
             value={speedSec}
             onChange={(e) => {
-              const val = Number(e.target.value);
-              setSpeedSec(val);
-              updateSettings({ speedSec: val });
+              setSpeedSec(Number(e.target.value));
+              setSaveStatus("idle");
             }}
           />
 
@@ -241,9 +281,8 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
             className="w-full cursor-pointer accent-red-500"
             value={fontSizePx}
             onChange={(e) => {
-              const val = Number(e.target.value);
-              setFontSizePx(val);
-              updateSettings({ fontSizePx: val });
+              setFontSizePx(Number(e.target.value));
+              setSaveStatus("idle");
             }}
           />
         </div>
@@ -256,6 +295,11 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
             📝 전광판 본문 문구 (우측에서 좌측으로 흐를 내용)
           </label>
           <div className="flex items-center gap-2">
+            {hasUnsavedChanges && saveStatus !== "saving" && (
+              <span className="rounded bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                미송출 변경 있음
+              </span>
+            )}
             <button
               type="button"
               onClick={() => updateSettings({ badgeText, badgeBgColor, text, speedSec, fontSizePx })}
@@ -265,6 +309,8 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
                   ? "bg-emerald-600 text-white"
                   : saveStatus === "saving"
                   ? "bg-amber-600 text-white animate-pulse"
+                  : hasUnsavedChanges
+                  ? "bg-red-600 hover:bg-red-500 text-white ring-2 ring-amber-400/70"
                   : "bg-red-600 hover:bg-red-500 text-white"
               }`}
             >
@@ -288,12 +334,14 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
           rows={3}
           className="w-full rounded bg-neutral-900 border border-white/10 p-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-red-500"
           value={text}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => updateSettings({ text })}
+          onChange={(e) => {
+            setText(e.target.value);
+            setSaveStatus("idle");
+          }}
           placeholder="✦ 시그니처 1 30000원 ✦ 시그니처 2 50000원 ✦ 후원 감사드립니다 ✦ ..."
         />
         <div className="flex items-center justify-between text-[10px] text-neutral-500">
-          <span>* 텍스트를 입력하면 0.6초 뒤 자동 저장되거나 [💾 전광판 설정 저장]을 눌러 즉시 오버레이에 송출할 수 있습니다.</span>
+          <span>* 입력·배지·속도 변경은 아래 실시간 미리보기에만 표시되며, [💾 전광판 설정 저장 및 즉시 송출]을 눌러야 실제 오버레이 내용이 교체됩니다.</span>
           {saveStatus === "saved" && <span className="text-emerald-400 font-semibold">오버레이 실시간 송출됨</span>}
         </div>
       </div>
@@ -302,22 +350,29 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
       <div className="rounded-lg border border-white/10 bg-neutral-900/60 p-3 space-y-2">
         <div className="text-[11px] font-semibold text-neutral-400 flex items-center justify-between">
           <span>👀 전광판 실시간 미리보기</span>
-          <span className="text-[10px] text-neutral-500">실제 오버레이 송출 화면과 동일</span>
+          <span className="text-[10px] text-neutral-500">
+            {hasUnsavedChanges ? "편집 중 미리보기 (버튼을 눌러야 실제 송출 교체)" : "실제 오버레이 송출 화면과 동일"}
+          </span>
         </div>
-        <div className="relative h-12 w-full rounded-md border border-white/10 bg-neutral-950 overflow-hidden">
-          <MarqueeTickerOverlay
-            settings={{
-              enabled: true,
-              badgeText,
-              badgeBgColor,
-              badgeTextColor: "#ffffff",
-              text,
-              speedSec,
-              fontSizePx,
-              textColor: "#ffffff",
-              bgColor: "rgba(10, 10, 10, 0.95)",
-            }}
-          />
+        <div className="relative h-12 w-full rounded-md border border-white/10 bg-neutral-950 overflow-hidden flex items-center justify-center">
+          {text.trim() ? (
+            <MarqueeTickerOverlay
+              inlinePreview
+              settings={{
+                enabled: true,
+                badgeText,
+                badgeBgColor,
+                badgeTextColor: "#ffffff",
+                text,
+                speedSec,
+                fontSizePx,
+                textColor: "#ffffff",
+                bgColor: "rgba(10, 10, 10, 0.95)",
+              }}
+            />
+          ) : (
+            <span className="text-[11px] text-neutral-500">문구를 입력하면 여기에 전광판 흐름 미리보기가 표시됩니다.</span>
+          )}
         </div>
       </div>
     </div>

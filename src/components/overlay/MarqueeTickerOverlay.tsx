@@ -6,32 +6,40 @@ import type { TickerSettings } from "@/types";
 type Props = {
   settings?: TickerSettings | null;
   className?: string;
+  /** 관리자 화면 실시간 미리보기용: viewport fixed 대신 부모 박스 내부에 인라인 렌더링 */
+  inlinePreview?: boolean;
 };
 
-export function MarqueeTickerOverlay({ settings, className = "" }: Props) {
-  if (!settings || !settings.enabled) return null;
+export function MarqueeTickerOverlay({
+  settings,
+  className = "",
+  inlinePreview = false,
+}: Props) {
+  const badgeText = settings?.badgeText || "NOTICE";
+  const badgeBgColor = settings?.badgeBgColor || "#dc2626"; // red-600
+  const badgeTextColor = settings?.badgeTextColor || "#ffffff";
+  const rawText = settings?.text || "";
+  const speedSec = Math.max(5, Number(settings?.speedSec) || 35);
+  const fontSizePx = Math.max(11, Number(settings?.fontSizePx) || 14);
+  const textColor = settings?.textColor || "#ffffff";
+  const bgColor = settings?.bgColor || "rgba(10, 10, 10, 0.85)";
 
-  const badgeText = settings.badgeText || "NOTICE";
-  const badgeBgColor = settings.badgeBgColor || "#dc2626"; // red-600
-  const badgeTextColor = settings.badgeTextColor || "#ffffff";
-  const rawText = settings.text || "";
-  const speedSec = Math.max(5, settings.speedSec || 35);
-  const fontSizePx = Math.max(11, settings.fontSizePx || 14);
-  const textColor = settings.textColor || "#ffffff";
-  const bgColor = settings.bgColor || "rgba(10, 10, 10, 0.85)";
-
-  if (!rawText.trim()) return null;
-
-  // Seamless marquee: duplicate content twice to create infinite loop
+  // 훅 호출 순서를 유지하기 위해 early return 전에 계산
   const formattedContent = useMemo(() => {
-    // If text already has separators, preserve them; otherwise add nice separators
     const content = rawText.trim();
+    if (!content) return "";
     return `${content} \u00A0\u00A0\u00A0✦\u00A0\u00A0\u00A0 `;
   }, [rawText]);
 
+  if (!settings || !settings.enabled || !formattedContent) return null;
+
+  const positionCls = inlinePreview
+    ? "relative w-full h-full"
+    : "fixed inset-x-0 bottom-0 z-50 h-11 border-t border-white/10";
+
   return (
     <div
-      className={`fixed inset-x-0 bottom-0 z-50 flex items-center h-11 border-t border-white/10 select-none overflow-hidden ${className}`}
+      className={`${positionCls} flex items-center select-none overflow-hidden ${className}`}
       style={{ backgroundColor: bgColor }}
     >
       {/* 1. 좌측 고정 배지 (NOTICE / 공지 등) */}
@@ -45,54 +53,37 @@ export function MarqueeTickerOverlay({ settings, className = "" }: Props) {
         </div>
       </div>
 
-      {/* 2. 우측 횡스크롤 티커 영역 */}
+      {/* 2. 우측 횡스크롤 티커 영역 (4복제 w-max 기준 -25% = 정확히 1구간 무한 루프) */}
       <div className="relative flex-1 overflow-hidden h-full flex items-center">
         <div
-          className="ticker-track flex whitespace-nowrap will-change-transform"
+          className="ticker-track flex w-max whitespace-nowrap will-change-transform"
           style={{
-            animation: `marquee-scroll ${speedSec}s linear infinite`,
+            animation: `marquee-ticker-scroll ${speedSec}s linear infinite`,
           }}
         >
-          <span
-            className="inline-block font-bold tracking-wide text-shadow-sm"
-            style={{
-              fontSize: `${fontSizePx}px`,
-              color: textColor,
-              textShadow: "0 1px 3px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.8)",
-            }}
-          >
-            {formattedContent}
-          </span>
-          <span
-            className="inline-block font-bold tracking-wide text-shadow-sm"
-            style={{
-              fontSize: `${fontSizePx}px`,
-              color: textColor,
-              textShadow: "0 1px 3px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.8)",
-            }}
-          >
-            {formattedContent}
-          </span>
-          <span
-            className="inline-block font-bold tracking-wide text-shadow-sm"
-            style={{
-              fontSize: `${fontSizePx}px`,
-              color: textColor,
-              textShadow: "0 1px 3px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.8)",
-            }}
-          >
-            {formattedContent}
-          </span>
+          {[0, 1, 2, 3].map((idx) => (
+            <span
+              key={idx}
+              className="inline-block shrink-0 font-bold tracking-wide"
+              style={{
+                fontSize: `${fontSizePx}px`,
+                color: textColor,
+                textShadow: "0 1px 3px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.8)",
+              }}
+            >
+              {formattedContent}
+            </span>
+          ))}
         </div>
       </div>
 
-      <style jsx>{`
-        @keyframes marquee-scroll {
+      <style>{`
+        @keyframes marquee-ticker-scroll {
           0% {
-            transform: translateX(0%);
+            transform: translate3d(0%, 0, 0);
           }
           100% {
-            transform: translateX(-33.3333%);
+            transform: translate3d(-25%, 0, 0);
           }
         }
       `}</style>

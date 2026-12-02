@@ -1,6 +1,62 @@
 import type { MealBattleParticipant, MealBattleState, Member } from "@/types";
 import { isOperatingSettlementMember } from "@/lib/settlement-utils";
 
+export type MealBattleTeam = "" | "A" | "B";
+
+/** 멤버 ID의 현재 팀(A / B / 미배정) 조회 */
+export function getMealBattleMemberTeam(
+  mealBattle: Pick<MealBattleState, "teamAMemberIds" | "teamBMemberIds"> | undefined,
+  memberId: string
+): MealBattleTeam {
+  if ((mealBattle?.teamAMemberIds || []).includes(memberId)) return "A";
+  if ((mealBattle?.teamBMemberIds || []).includes(memberId)) return "B";
+  return "";
+}
+
+/** 식대전 팀 배정 상태 계산 (A/B 지정 시 팀대전 자동 활성화, 미배정 시 양쪽 목록에서 제거) */
+export function assignMealBattleMemberTeamState(
+  mealBattle: MealBattleState | undefined,
+  memberId: string,
+  team: MealBattleTeam,
+  opts?: { autoEnableTeamBattle?: boolean }
+): MealBattleState {
+  const base = (mealBattle || {}) as MealBattleState;
+  const a = (base.teamAMemberIds || []).filter((id) => id !== memberId);
+  const b = (base.teamBMemberIds || []).filter((id) => id !== memberId);
+  const nextA = team === "A" ? [...a, memberId] : a;
+  const nextB = team === "B" ? [...b, memberId] : b;
+  const shouldEnable = opts?.autoEnableTeamBattle !== false && (team === "A" || team === "B");
+  return {
+    ...base,
+    ...(shouldEnable ? { teamBattleEnabled: true } : {}),
+    teamAMemberIds: nextA,
+    teamBMemberIds: nextB,
+  };
+}
+
+/** 참가 ON 멤버 기준 A팀 / B팀 / 미배정 요약 집계 */
+export function getMealBattleTeamRosterSummary(mealBattle: MealBattleState | undefined) {
+  const participants = mealBattle?.participants || [];
+  const participantIds = new Set(participants.map((p) => p.memberId));
+  const rawA = new Set((mealBattle?.teamAMemberIds || []).filter((id) => participantIds.has(id)));
+  const rawB = new Set(
+    (mealBattle?.teamBMemberIds || []).filter((id) => participantIds.has(id) && !rawA.has(id))
+  );
+  let unassignedCount = 0;
+  for (const p of participants) {
+    if (!rawA.has(p.memberId) && !rawB.has(p.memberId)) {
+      unassignedCount += 1;
+    }
+  }
+  return {
+    teamAIds: rawA,
+    teamBIds: rawB,
+    teamACount: rawA.size,
+    teamBCount: rawB.size,
+    unassignedCount,
+  };
+}
+
 /** 후원 금액(원)을 식대전 점수 증분으로 환산: 만 원 단위 올림, 최소 1 */
 export function mealBattleDonationScoreDelta(amount: number, useRawAmount = false): number {
   if (amount <= 0) return 0;

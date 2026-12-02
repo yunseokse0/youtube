@@ -9,6 +9,11 @@ import {
 } from "./battle-donation-sync";
 import type { AppState, Donor, MealBattleState } from "@/types";
 import { defaultState } from "@/lib/state";
+import {
+  assignMealBattleMemberTeamState,
+  getMealBattleMemberTeam,
+  getMealBattleTeamRosterSummary,
+} from "./meal-battle-donation";
 
 describe("recalculateMealParticipantScoresFromDonors", () => {
   it("sums raw donation amounts when team battle uses raw score", () => {
@@ -241,5 +246,53 @@ describe("enableMealBattleDonationSync", () => {
       startedAt: 9_999,
     });
     expect(out.mealBattle.participants[0]?.donationLinkStartedAt).toBe(1_000);
+  });
+});
+
+describe("meal battle Team A / B assignment helpers", () => {
+  it("assigns ON member to team A or B, auto-enables teamBattleEnabled, and moves cleanly between teams", () => {
+    const base: MealBattleState = {
+      ...defaultState().mealBattle,
+      teamBattleEnabled: false,
+      participants: [
+        { memberId: "m1", name: "수린", score: 0, goal: 100, color: "#60a5fa", donationLinkActive: true },
+        { memberId: "m2", name: "진아", score: 0, goal: 100, color: "#f87171", donationLinkActive: true },
+        { memberId: "m3", name: "제킹", score: 0, goal: 100, color: "#34d399", donationLinkActive: true },
+      ],
+      teamAMemberIds: [],
+      teamBMemberIds: [],
+    };
+
+    // m1 → A팀 지정 시 teamBattleEnabled 자동 활성화
+    const step1 = assignMealBattleMemberTeamState(base, "m1", "A");
+    expect(step1.teamBattleEnabled).toBe(true);
+    expect(getMealBattleMemberTeam(step1, "m1")).toBe("A");
+    expect(step1.teamAMemberIds).toEqual(["m1"]);
+    expect(step1.teamBMemberIds).toEqual([]);
+
+    // m1을 B팀으로 이동 시 A팀에서 제거되고 B팀에 추가
+    const step2 = assignMealBattleMemberTeamState(step1, "m1", "B");
+    expect(getMealBattleMemberTeam(step2, "m1")).toBe("B");
+    expect(step2.teamAMemberIds).toEqual([]);
+    expect(step2.teamBMemberIds).toEqual(["m1"]);
+
+    // m2 → A팀 추가 후 인원 요약 확인 (A=1명, B=1명, 미배정=1명)
+    const step3 = assignMealBattleMemberTeamState(step2, "m2", "A");
+    expect(getMealBattleTeamRosterSummary(step3)).toMatchObject({
+      teamACount: 1,
+      teamBCount: 1,
+      unassignedCount: 1,
+    });
+
+    // 참가 OFF 시 teamBattleEnabled를 강제 변경하지 않고 양 팀에서 제거
+    const step4 = assignMealBattleMemberTeamState(
+      { ...step3, teamBattleEnabled: false },
+      "m1",
+      "",
+      { autoEnableTeamBattle: false }
+    );
+    expect(step4.teamBattleEnabled).toBe(false);
+    expect(getMealBattleMemberTeam(step4, "m1")).toBe("");
+    expect(step4.teamBMemberIds).toEqual([]);
   });
 });

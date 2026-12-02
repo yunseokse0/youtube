@@ -19,12 +19,14 @@ import {
   resolveDonationAggregateFromAt,
   resolveDay777Calc,
   resolvePongdangManualMode,
+  resolvePongdangShowContributionExcluded,
   type OverlayPresetLike,
 } from "@/lib/overlay-params";
 import { overlayPresetsStorageKey, normalizeDonorsArray } from "@/lib/state";
 import {
   buildOverlayRankedMembers,
   normalizeMemberRankingMetric,
+  resolveOverlayContributionExcludedMemberIds,
   type MemberRankingMetric,
 } from "@/lib/utils";
 import type { AppState, Member } from "@/types";
@@ -194,6 +196,7 @@ function RankChangeOverlayInner() {
           : []
         ).concat(state?.contributionExcludedMemberIds || [])
       );
+      const tpShowContributionExcluded = resolvePongdangShowContributionExcluded(sp, tp, { ready }, state as AppState);
       const tpRanked = buildOverlayRankedMembers(
         tpUnpinned,
         memberPositionsMap,
@@ -204,9 +207,10 @@ function RankChangeOverlayInner() {
         {
           fixedPositionMemberIds: (state as AppState | null)?.fixedPositionMemberIds,
           memberPositionMode: (state as AppState | null)?.memberPositionMode,
-          contributionExcludedMemberIds: isTpPongdang && state?.pongdangShowContributionExcluded !== false
-            ? []
-            : Array.from(tpContributionExcludedSet),
+          contributionExcludedMemberIds: resolveOverlayContributionExcludedMemberIds(
+            tpContributionExcludedSet,
+            { isPongdangTable: isTpPongdang, pongdangShowContributionExcluded: tpShowContributionExcluded }
+          ),
           rankAllParticipants: isTpPongdang,
         }
       );

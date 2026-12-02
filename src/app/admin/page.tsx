@@ -319,8 +319,12 @@ function normalizeSigMatchName(rawName?: string | null): string {
 }
 import {
   applyMealBattleDonationToParticipants,
+  assignMealBattleMemberTeamState,
   ensureMealBattleParticipantRow,
+  getMealBattleMemberTeam,
+  getMealBattleTeamRosterSummary,
   mealBattleUsesRawDonationScore,
+  type MealBattleTeam,
 } from "@/lib/meal-battle-donation";
 import {
   applyMealBattleDonationsFromTime,
@@ -8203,6 +8207,11 @@ function AdminPageInner() {
       } else if (!checked && exists) {
         participants = existing.filter((p) => p.memberId !== memberId);
       }
+      const clearedBattle = checked
+        ? prev.mealBattle
+        : assignMealBattleMemberTeamState(prev.mealBattle, memberId, "", {
+            autoEnableTeamBattle: false,
+          });
       const next: AppState = {
         ...prev,
         donationSyncMode:
@@ -8210,10 +8219,10 @@ function AdminPageInner() {
             ? "mealBattle"
             : prev.donationSyncMode || "mealBattle",
         mealBattle: {
-          ...prev.mealBattle,
+          ...clearedBattle,
           participants: checked
             ? recalculateMealParticipantScoresFromDonors(
-                { ...prev.mealBattle, participants },
+                { ...clearedBattle, participants },
                 prev.donors,
                 prev
               )
@@ -8233,6 +8242,8 @@ function AdminPageInner() {
           mealBattle: {
             ...prev.mealBattle,
             participants: [],
+            teamAMemberIds: [],
+            teamBMemberIds: [],
           },
           updatedAt: Date.now(),
         };
@@ -8383,25 +8394,87 @@ function AdminPageInner() {
     });
   };
 
-  const setMealBattleMemberTeam = (memberId: string, team: "" | "A" | "B") => {
+  const setMealBattleMemberTeam = (memberId: string, team: MealBattleTeam) => {
     setState((prev: AppState) => {
       const member = prev.members.find((m) => m.id === memberId);
       if (member && isOperatingSettlementMember(member, prev.memberPositions)) return prev;
-      const a = (prev.mealBattle?.teamAMemberIds || []).filter((id) => id !== memberId);
-      const b = (prev.mealBattle?.teamBMemberIds || []).filter((id) => id !== memberId);
-      const nextA = team === "A" ? [...a, memberId] : a;
-      const nextB = team === "B" ? [...b, memberId] : b;
       const next: AppState = {
         ...prev,
-        mealBattle: {
-          ...prev.mealBattle,
-          teamAMemberIds: nextA,
-          teamBMemberIds: nextB,
-        },
+        mealBattle: assignMealBattleMemberTeamState(prev.mealBattle, memberId, team),
+        updatedAt: Date.now(),
       };
       persistState(next);
       return next;
     });
+  };
+
+  const toggleMealBattleMemberTeam = (memberId: string, target: "A" | "B") => {
+    const current = getMealBattleMemberTeam(state.mealBattle, memberId);
+    setMealBattleMemberTeam(memberId, current === target ? "" : target);
+  };
+
+  const clearAllMealBattleTeams = () => {
+    setState((prev: AppState) => {
+      const next: AppState = {
+        ...prev,
+        mealBattle: {
+          ...prev.mealBattle,
+          teamAMemberIds: [],
+          teamBMemberIds: [],
+        },
+        updatedAt: Date.now(),
+      };
+      persistState(next);
+      return next;
+    });
+  };
+
+  const renderMealBattleTeamToggleButtons = (
+    memberId: string,
+    opts?: { showUnassignedBtn?: boolean; compact?: boolean }
+  ) => {
+    const currentTeam = getMealBattleMemberTeam(state.mealBattle, memberId);
+    const labelA = state.mealBattle?.teamAName?.trim() || "A팀";
+    const labelB = state.mealBattle?.teamBName?.trim() || "B팀";
+    const padCls = opts?.compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-xs";
+    return (
+      <div className="inline-flex items-center gap-1 shrink-0" role="group" aria-label="팀 선택">
+        <button
+          type="button"
+          onClick={() => toggleMealBattleMemberTeam(memberId, "A")}
+          title={`${labelA}으로 지정 (다시 클릭하면 해제)`}
+          className={`rounded font-semibold transition ${padCls} ${
+            currentTeam === "A"
+              ? "bg-blue-600 text-white shadow-sm ring-1 ring-blue-300/60"
+              : "bg-neutral-800 text-neutral-300 hover:bg-blue-950/60 hover:text-blue-200 border border-white/10"
+          }`}
+        >
+          {labelA}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleMealBattleMemberTeam(memberId, "B")}
+          title={`${labelB}으로 지정 (다시 클릭하면 해제)`}
+          className={`rounded font-semibold transition ${padCls} ${
+            currentTeam === "B"
+              ? "bg-rose-600 text-white shadow-sm ring-1 ring-rose-300/60"
+              : "bg-neutral-800 text-neutral-300 hover:bg-rose-950/60 hover:text-rose-200 border border-white/10"
+          }`}
+        >
+          {labelB}
+        </button>
+        {opts?.showUnassignedBtn && currentTeam !== "" && (
+          <button
+            type="button"
+            onClick={() => setMealBattleMemberTeam(memberId, "")}
+            className={`rounded bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-200 border border-white/10 ${padCls}`}
+            title="팀 배정 해제"
+          >
+            해제
+          </button>
+        )}
+      </div>
+    );
   };
 
   const resetMealMatchScores = () => {
@@ -15993,59 +16066,114 @@ function AdminPageInner() {
                 </div>
 
                 <div className="rounded-lg border border-emerald-500/25 bg-emerald-950/15 p-3 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-emerald-200">
-                      👥 식사 대전 참가 멤버 넣기 / 배제 ({mealParticipants.length}명 참가 중)
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        className="rounded bg-emerald-700 hover:bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white"
-                        onClick={() => setAllMealParticipants(true)}
-                      >
-                        전원 참가
-                      </button>
-                      <button
-                        type="button"
-                        className="rounded bg-neutral-700 hover:bg-neutral-600 px-2.5 py-1 text-[11px] font-semibold text-neutral-200"
-                        onClick={() => setAllMealParticipants(false)}
-                      >
-                        전원 배제
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-x-3 gap-y-1.5">
-                    {mealBattleSelectableMembers.map((m) => {
-                      const p = mealParticipants.find((x) => x.memberId === m.id);
-                      return (
-                        <div key={`meal-quick-part-${m.id}`} className="flex items-center gap-1 text-xs text-neutral-200">
-                          <label className="flex cursor-pointer items-center gap-1">
-                            <input
-                              type="checkbox"
-                              className="rounded border-white/20"
-                              checked={Boolean(p)}
-                              onChange={(e) => toggleMealParticipant(m.id, e.target.checked)}
-                            />
-                            <span className="truncate max-w-[100px]">{m.name}</span>
-                          </label>
-                          {p && (
+                  {(() => {
+                    const teamSummary = getMealBattleTeamRosterSummary(state.mealBattle);
+                    const teamAName = state.mealBattle?.teamAName?.trim() || "A팀";
+                    const teamBName = state.mealBattle?.teamBName?.trim() || "B팀";
+                    return (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold text-emerald-200">
+                              👥 식사 대전 참가 멤버 넣기 / 배제 ({mealParticipants.length}명 참가 중)
+                            </span>
+                            {(teamSummary.teamACount > 0 || teamSummary.teamBCount > 0 || state.mealBattle?.teamBattleEnabled) && (
+                              <span className="inline-flex items-center gap-1.5 text-[11px]">
+                                <span className="rounded bg-blue-950/80 border border-blue-500/40 px-1.5 py-0.5 text-blue-200 font-semibold">
+                                  {teamAName} {teamSummary.teamACount}명
+                                </span>
+                                <span className="rounded bg-rose-950/80 border border-rose-500/40 px-1.5 py-0.5 text-rose-200 font-semibold">
+                                  {teamBName} {teamSummary.teamBCount}명
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
                             <button
                               type="button"
-                              onClick={() => toggleMealDonationLink(m.id)}
-                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                                p.donationLinkActive
-                                  ? "bg-amber-700 text-white hover:bg-amber-600"
-                                  : "bg-neutral-700 text-neutral-300 hover:bg-neutral-600"
+                              className={`rounded px-2.5 py-1 text-[11px] font-semibold transition ${
+                                state.mealBattle?.teamBattleEnabled
+                                  ? "bg-violet-600 hover:bg-violet-500 text-white"
+                                  : "bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border border-white/10"
                               }`}
-                              title="후원 책정 ON/OFF 전환"
+                              onClick={() => updateMealBattle({ teamBattleEnabled: !state.mealBattle?.teamBattleEnabled })}
+                              title="팀대전(A팀 vs B팀) 오버레이 적용 ON/OFF"
                             >
-                              {p.donationLinkActive ? "연동ON" : "OFF"}
+                              팀대전 {state.mealBattle?.teamBattleEnabled ? "ON" : "OFF"}
                             </button>
-                          )}
+                            {(teamSummary.teamACount > 0 || teamSummary.teamBCount > 0) && (
+                              <button
+                                type="button"
+                                className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 px-2 py-1 text-[11px] font-semibold text-neutral-300"
+                                onClick={clearAllMealBattleTeams}
+                              >
+                                팀 배정 초기화
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="rounded bg-emerald-700 hover:bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                              onClick={() => setAllMealParticipants(true)}
+                            >
+                              전원 참가
+                            </button>
+                            <button
+                              type="button"
+                              className="rounded bg-neutral-700 hover:bg-neutral-600 px-2.5 py-1 text-[11px] font-semibold text-neutral-200"
+                              onClick={() => setAllMealParticipants(false)}
+                            >
+                              전원 배제
+                            </button>
+                          </div>
                         </div>
-                      );
-                    })}
-                  </div>
+                        <div className="text-[11px] text-neutral-400">
+                          멤버 참가(체크) ON 상태에서 바로 <strong className="text-blue-300">{teamAName}</strong> / <strong className="text-rose-300">{teamBName}</strong> 버튼으로 팀을 선택할 수 있습니다. (팀 선택 시 팀대전 자동 ON)
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {mealBattleSelectableMembers.map((m) => {
+                            const p = mealParticipants.find((x) => x.memberId === m.id);
+                            return (
+                              <div
+                                key={`meal-quick-part-${m.id}`}
+                                className={`flex items-center gap-1.5 text-xs text-neutral-200 rounded px-2 py-1 border ${
+                                  p
+                                    ? "border-emerald-500/35 bg-black/30"
+                                    : "border-transparent bg-transparent"
+                                }`}
+                              >
+                                <label className="flex cursor-pointer items-center gap-1">
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-white/20"
+                                    checked={Boolean(p)}
+                                    onChange={(e) => toggleMealParticipant(m.id, e.target.checked)}
+                                  />
+                                  <span className="truncate max-w-[100px] font-medium">{m.name}</span>
+                                </label>
+                                {p && (
+                                  <>
+                                    {renderMealBattleTeamToggleButtons(m.id, { compact: true })}
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleMealDonationLink(m.id)}
+                                      className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                        p.donationLinkActive
+                                          ? "bg-amber-700 text-white hover:bg-amber-600"
+                                          : "bg-neutral-700 text-neutral-300 hover:bg-neutral-600"
+                                      }`}
+                                      title="후원 책정 ON/OFF 전환"
+                                    >
+                                      {p.donationLinkActive ? "연동ON" : "OFF"}
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
 
                 {renderBattleOverlayTimerControls({ id: "meal-battle-overlay-timer" })}
@@ -16346,53 +16474,35 @@ function AdminPageInner() {
 
                       </div>
 
-                      <div className="text-xs text-neutral-400">전체 멤버를 A팀·B팀·미배정 중 하나로 지정합니다. 식대전 참가자만 점수가 합산됩니다. 운영비는 대전 참가 대상이 아닙니다.</div>
+                      <div className="text-xs text-neutral-400">참가 ON 상태인 멤버를 A팀·B팀·미배정 중 하나로 지정합니다. 식대전 참가자만 점수가 합산됩니다. (운영비 제외)</div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[220px] overflow-y-auto pr-1">
+                      {mealParticipants.length === 0 ? (
 
-                        {state.members
+                        <div className="rounded border border-dashed border-white/10 bg-black/20 px-3 py-2 text-xs text-neutral-500">
 
-                          .filter((m) => !isOperatingSettlementMember(m, state.memberPositions))
+                          먼저 위 「식사 대전 참가 멤버 넣기 / 배제」에서 멤버를 참가(ON)로 체크하면 A팀 / B팀을 지정할 수 있습니다.
 
-                          .map((m) => {
+                        </div>
 
-                          const inA = (state.mealBattle?.teamAMemberIds || []).includes(m.id);
+                      ) : (
 
-                          const inB = (state.mealBattle?.teamBMemberIds || []).includes(m.id);
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[240px] overflow-y-auto pr-1">
 
-                          const val = inA ? "A" : inB ? "B" : "";
+                          {mealParticipants.map((row) => (
 
-                          return (
+                            <div key={`team-assign-${row.memberId}`} className="flex items-center justify-between gap-2 rounded border border-white/10 bg-[#1f1f1f] px-2.5 py-1.5">
 
-                            <div key={m.id} className="flex items-center justify-between gap-2 rounded border border-white/10 bg-[#1f1f1f] px-2 py-1.5">
+                              <span className="text-sm truncate">{row.name}</span>
 
-                              <span className="text-sm truncate">{m.name}</span>
-
-                              <select
-
-                                className="text-xs px-2 py-1 rounded bg-neutral-900 border border-white/10 shrink-0"
-
-                                value={val}
-
-                                onChange={(e) => setMealBattleMemberTeam(m.id, e.target.value as "" | "A" | "B")}
-
-                              >
-
-                                <option value="">미배정</option>
-
-                                <option value="A">{state.mealBattle?.teamAName || "A팀"}</option>
-
-                                <option value="B">{state.mealBattle?.teamBName || "B팀"}</option>
-
-                              </select>
+                              {renderMealBattleTeamToggleButtons(row.memberId, { showUnassignedBtn: true })}
 
                             </div>
 
-                          );
+                          ))}
 
-                        })}
+                        </div>
 
-                      </div>
+                      )}
 
                     </>
 
@@ -16888,6 +16998,8 @@ function AdminPageInner() {
 
                         <div className="flex items-center gap-2 shrink-0">
 
+                          {p && renderMealBattleTeamToggleButtons(m.id, { compact: true })}
+
                           <input
 
                             type="color"
@@ -16955,6 +17067,8 @@ function AdminPageInner() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 justify-end">
+
+                        {renderMealBattleTeamToggleButtons(row.memberId, { showUnassignedBtn: true })}
 
                         <label className="flex items-center gap-1 text-xs text-neutral-400">
 
