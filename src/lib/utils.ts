@@ -325,6 +325,7 @@ export function buildOverlayRankedMembers(
       .filter(Boolean)
   );
   const isContribExcluded = (m: Member): boolean => {
+    if (rankAllParticipants) return false;
     if (contribExcludedIds.size === 0) return false;
     const id = String(m.id || "").trim();
     const name = String(m.name || "").trim();

@@ -197,4 +197,39 @@ describe("기여도 제외 멤버 퐁당퐁당 전용 표시 검증", () => {
       })
     ).toEqual(["m1", "m3"]);
   });
+
+  it("9. rankAllParticipants=true이면 contributionExcludedMemberIds가 직접 전달되더라도 제킹(0점)이 1등 위에 고정되지 않는다", () => {
+    const pongdangMembers: Member[] = [
+      { id: "m2", name: "진아", account: 0, toon: 0, contribution: 0 },
+      { id: "m3", name: "제킹", account: 0, toon: 0, contribution: 0 },
+      { id: "m_surin", name: "수린", account: 0, toon: 0, contribution: 364000 },
+      { id: "m_guest5", name: "게스트5", account: 0, toon: 0, contribution: 185000 },
+    ];
+    const positions: Record<string, string> = {
+      m3: "실장",
+      m_surin: "여왕",
+      m2: "황족",
+      m_guest5: "게스트",
+    };
+
+    const ranked = buildOverlayRankedMembers(
+      pongdangMembers,
+      positions,
+      (m) => positions[m.id] || "",
+      pongdangMembers,
+      undefined,
+      "contribution",
+      {
+        contributionExcludedMemberIds: ["m3"],
+        rankAllParticipants: true,
+      }
+    );
+
+    expect(ranked.map((r) => ({ name: r.m.name, rank: r.rank }))).toEqual([
+      { name: "수린", rank: 1 },
+      { name: "게스트5", rank: 2 },
+      { name: "진아", rank: 3 },
+      { name: "제킹", rank: 4 },
+    ]);
+  });
 });

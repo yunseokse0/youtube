@@ -33,6 +33,13 @@ import {
 } from "@/lib/donation-ingest-mode";
 import { sliceDonorListPage } from "@/lib/donor-list-pagination";
 import {
+  getSigMatchMemberTeam,
+  getSigMatchTeamSummary,
+  setSigMatchPoolMemberTeam,
+  SIG_TEAM_A_POOL_ID,
+  SIG_TEAM_B_POOL_ID,
+} from "@/lib/sig-match-teams";
+import {
   isZubzubBonusContributionLog,
   mergeContributionLogMetadata,
   mergeDeletedContributionLogIds,
@@ -7787,6 +7794,49 @@ function AdminPageInner() {
     });
   };
 
+  /** 시그 대전 멤버별 A팀 / B팀 배정(sigMatchPools 동기화) */
+  const setSigMatchMemberTeam = (memberId: string, team: "A" | "B" | "") => {
+    setState((prev: AppState) => {
+      const valid = new Set(prev.members.map((m) => m.id));
+      const nextPools = setSigMatchPoolMemberTeam(
+        prev.sigMatchSettings?.sigMatchPools,
+        valid,
+        memberId,
+        team
+      );
+      const next: AppState = {
+        ...prev,
+        sigMatchSettings: {
+          ...prev.sigMatchSettings,
+          sigMatchPools: nextPools,
+        },
+        updatedAt: Date.now(),
+      };
+      persistState(next, { omitDonationFields: true, omitHighSocietyFields: true });
+      return next;
+    });
+  };
+
+  const toggleSigMatchMemberTeam = (memberId: string, targetTeam: "A" | "B") => {
+    const current = getSigMatchMemberTeam(state.sigMatchSettings?.sigMatchPools, memberId);
+    setSigMatchMemberTeam(memberId, current === targetTeam ? "" : targetTeam);
+  };
+
+  const clearAllSigMatchTeams = () => {
+    setState((prev: AppState) => {
+      const next: AppState = {
+        ...prev,
+        sigMatchSettings: {
+          ...prev.sigMatchSettings,
+          sigMatchPools: [],
+        },
+        updatedAt: Date.now(),
+      };
+      persistState(next, { omitDonationFields: true, omitHighSocietyFields: true });
+      return next;
+    });
+  };
+
   const setAllSigDonationLinks = (active: boolean) => {
     setState((prev: AppState) => {
       const playable = prev.members.filter(
@@ -8460,44 +8510,46 @@ function AdminPageInner() {
     });
   };
 
-  const renderMealBattleTeamToggleButtons = (
-    memberId: string,
-    opts?: { showUnassignedBtn?: boolean; compact?: boolean }
-  ) => {
-    const currentTeam = getMealBattleMemberTeam(state.mealBattle, memberId);
-    const labelA = state.mealBattle?.teamAName?.trim() || "A팀";
-    const labelB = state.mealBattle?.teamBName?.trim() || "B팀";
-    const padCls = opts?.compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-xs";
+  const renderBattleTeamToggleButtons = (params: {
+    currentTeam: "A" | "B" | "";
+    labelA: string;
+    labelB: string;
+    onToggle: (team: "A" | "B") => void;
+    onClear: () => void;
+    showUnassignedBtn?: boolean;
+    compact?: boolean;
+  }) => {
+    const padCls = params.compact ? "px-1.5 py-0.5 text-[10px]" : "px-2 py-1 text-xs";
     return (
       <div className="inline-flex items-center gap-1 shrink-0" role="group" aria-label="팀 선택">
         <button
           type="button"
-          onClick={() => toggleMealBattleMemberTeam(memberId, "A")}
-          title={`${labelA}으로 지정 (다시 클릭하면 해제)`}
+          onClick={() => params.onToggle("A")}
+          title={`${params.labelA}으로 지정 (다시 클릭하면 해제)`}
           className={`rounded font-semibold transition ${padCls} ${
-            currentTeam === "A"
+            params.currentTeam === "A"
               ? "bg-blue-600 text-white shadow-sm ring-1 ring-blue-300/60"
               : "bg-neutral-800 text-neutral-300 hover:bg-blue-950/60 hover:text-blue-200 border border-white/10"
           }`}
         >
-          {labelA}
+          {params.labelA}
         </button>
         <button
           type="button"
-          onClick={() => toggleMealBattleMemberTeam(memberId, "B")}
-          title={`${labelB}으로 지정 (다시 클릭하면 해제)`}
+          onClick={() => params.onToggle("B")}
+          title={`${params.labelB}으로 지정 (다시 클릭하면 해제)`}
           className={`rounded font-semibold transition ${padCls} ${
-            currentTeam === "B"
+            params.currentTeam === "B"
               ? "bg-rose-600 text-white shadow-sm ring-1 ring-rose-300/60"
               : "bg-neutral-800 text-neutral-300 hover:bg-rose-950/60 hover:text-rose-200 border border-white/10"
           }`}
         >
-          {labelB}
+          {params.labelB}
         </button>
-        {opts?.showUnassignedBtn && currentTeam !== "" && (
+        {params.showUnassignedBtn && params.currentTeam !== "" && (
           <button
             type="button"
-            onClick={() => setMealBattleMemberTeam(memberId, "")}
+            onClick={params.onClear}
             className={`rounded bg-neutral-800 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-200 border border-white/10 ${padCls}`}
             title="팀 배정 해제"
           >
@@ -8507,6 +8559,34 @@ function AdminPageInner() {
       </div>
     );
   };
+
+  const renderSigMatchTeamToggleButtons = (
+    memberId: string,
+    opts?: { showUnassignedBtn?: boolean; compact?: boolean }
+  ) =>
+    renderBattleTeamToggleButtons({
+      currentTeam: getSigMatchMemberTeam(state.sigMatchSettings?.sigMatchPools, memberId),
+      labelA: "A팀",
+      labelB: "B팀",
+      onToggle: (team) => toggleSigMatchMemberTeam(memberId, team),
+      onClear: () => setSigMatchMemberTeam(memberId, ""),
+      showUnassignedBtn: opts?.showUnassignedBtn,
+      compact: opts?.compact,
+    });
+
+  const renderMealBattleTeamToggleButtons = (
+    memberId: string,
+    opts?: { showUnassignedBtn?: boolean; compact?: boolean }
+  ) =>
+    renderBattleTeamToggleButtons({
+      currentTeam: getMealBattleMemberTeam(state.mealBattle, memberId),
+      labelA: state.mealBattle?.teamAName?.trim() || "A팀",
+      labelB: state.mealBattle?.teamBName?.trim() || "B팀",
+      onToggle: (team) => toggleMealBattleMemberTeam(memberId, team),
+      onClear: () => setMealBattleMemberTeam(memberId, ""),
+      showUnassignedBtn: opts?.showUnassignedBtn,
+      compact: opts?.compact,
+    });
 
   const resetMealMatchScores = () => {
     if (
@@ -15348,13 +15428,41 @@ function AdminPageInner() {
                   <div className="text-xs text-neutral-400">세션 종료 시 &quot;시그 인센티브 정산&quot;이 자동 생성됩니다. (count 모드: 점수 x 단가, amount 모드: 점수=금액)</div>
                 </div>
                 <div className="rounded-lg border border-white/10 bg-neutral-950/30 p-3 space-y-2">
-                  <div>
-                    <h4 className="text-sm font-semibold text-neutral-200">랭킹 표시 멤버 (참가자) · 후원 연동</h4>
-                    <p className="mt-1 text-xs text-neutral-500">
-                      체크가 전부 켜져 있으면 전원이 랭킹에 나갑니다(운영비 제외). 일부만 남기면 그 멤버만 표시·집계됩니다.
-                      「후원 연동 ON」인 참가자에게 엑셀과 동일하게 배정된 후원만 시그 점수에 반영됩니다. OFF면 엑셀/멤버 금액은 그대로이고 시그 점수만 제외됩니다.
-                    </p>
-                  </div>
+                  {(() => {
+                    const sigTeamSummary = getSigMatchTeamSummary(state.sigMatchSettings?.sigMatchPools);
+                    return (
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-sm font-semibold text-neutral-200">랭킹 표시 멤버 (참가자) · 팀 배정 · 후원 연동</h4>
+                            {(sigTeamSummary.teamACount > 0 || sigTeamSummary.teamBCount > 0) && (
+                              <span className="inline-flex items-center gap-1.5 text-[11px]">
+                                <span className="rounded bg-blue-950/80 border border-blue-500/40 px-1.5 py-0.5 text-blue-200 font-semibold">
+                                  A팀 {sigTeamSummary.teamACount}명
+                                </span>
+                                <span className="rounded bg-rose-950/80 border border-rose-500/40 px-1.5 py-0.5 text-rose-200 font-semibold">
+                                  B팀 {sigTeamSummary.teamBCount}명
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-xs text-neutral-500">
+                            체크 ON 상태에서 바로 <strong className="text-blue-300">A팀</strong> / <strong className="text-rose-300">B팀</strong> 버튼으로 팀을 지정할 수 있습니다.
+                            「후원 연동 ON」인 참가자에게 엑셀과 동일하게 배정된 후원만 시그 점수에 반영됩니다.
+                          </p>
+                        </div>
+                        {(sigTeamSummary.teamACount > 0 || sigTeamSummary.teamBCount > 0 || sigTeamSummary.otherPoolCount > 0) && (
+                          <button
+                            type="button"
+                            className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 px-2 py-1 text-[11px] font-semibold text-neutral-300"
+                            onClick={clearAllSigMatchTeams}
+                          >
+                            팀 배정 초기화
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
@@ -15409,7 +15517,14 @@ function AdminPageInner() {
                         .map((x) => x.id);
                       const link = resolveSigMatchDonationLink(state.sigMatchSettings, m.id);
                       return (
-                        <div key={`sig-part-${m.id}`} className="flex items-center gap-1.5 text-xs text-neutral-300">
+                        <div
+                          key={`sig-part-${m.id}`}
+                          className={`flex items-center gap-1.5 text-xs text-neutral-200 rounded px-2 py-1 border ${
+                            checked
+                              ? "border-amber-500/30 bg-black/30"
+                              : "border-transparent bg-transparent text-neutral-400"
+                          }`}
+                        >
                           <label className="flex cursor-pointer items-center gap-1.5">
                             <input
                               type="checkbox"
@@ -15450,8 +15565,9 @@ function AdminPageInner() {
                                 }
                               }}
                             />
-                            <span className="truncate max-w-[100px]">{m.name}</span>
+                            <span className="truncate max-w-[100px] font-medium">{m.name}</span>
                           </label>
+                          {checked && renderSigMatchTeamToggleButtons(m.id, { compact: true })}
                           <button
                             type="button"
                             disabled={!checked}
@@ -15504,7 +15620,19 @@ function AdminPageInner() {
                       {(state.sigMatchSettings.sigMatchPools || []).map((pool, pi) => (
                         <div key={pool.id} className="rounded border border-white/10 bg-neutral-900/60 p-2">
                           <div className="mb-2 flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-neutral-300">풀 {pi + 1}</span>
+                            <span className="text-xs font-medium text-neutral-300">
+                              {pool.id === SIG_TEAM_A_POOL_ID
+                                ? "A팀 (풀 1)"
+                                : pool.id === SIG_TEAM_B_POOL_ID
+                                  ? "B팀 (풀 2)"
+                                  : pi === 0
+                                    ? "풀 1 (A팀)"
+                                    : pi === 1
+                                      ? "풀 2 (B팀)"
+                                      : pi === 2
+                                        ? "풀 3 (C팀)"
+                                        : `풀 ${pi + 1}`}
+                            </span>
                             <button
                               type="button"
                               className="rounded bg-red-900/60 px-2 py-0.5 text-[11px] hover:bg-red-800/80"
@@ -15605,6 +15733,7 @@ function AdminPageInner() {
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-1 justify-end">
+                        {renderSigMatchTeamToggleButtons(row.memberId, { showUnassignedBtn: true, compact: true })}
                         <label className="flex items-center gap-1 text-[11px] text-neutral-400">
                           보정
                           <input

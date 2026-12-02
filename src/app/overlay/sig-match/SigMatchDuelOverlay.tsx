@@ -29,6 +29,7 @@ import {
   getSigMatchGaugeTheme,
   parseSigMatchGaugeThemeId,
 } from "@/lib/sig-match-gauge-theme";
+import { resolveSigMatchOverlayTeamPools } from "@/lib/sig-match-teams";
 
 type SigMatchSide = { ids: string[]; label: string; score: number; teamLabel?: string };
 
@@ -576,21 +577,23 @@ export default function SigMatchDuelOverlay({
       return { ids, label, score, teamLabel };
     };
 
+    const teamPools = resolveSigMatchOverlayTeamPools(pools);
+
     /** 풀 3개 이상: 상위 3개 풀 → 삼자 막대 (1:1:1·혼합 팀 등) */
-    if (pools.length >= 3) {
+    if (teamPools.mode === "triple") {
       const sides: [SigMatchSide, SigMatchSide, SigMatchSide] = [
-        makeSide(pools[0]!.memberIds, "1", "A팀"),
-        makeSide(pools[1]!.memberIds, "2", "B팀"),
-        makeSide(pools[2]!.memberIds, "3", "C팀"),
+        makeSide(teamPools.teamAMemberIds, "1", "A팀"),
+        makeSide(teamPools.teamBMemberIds, "2", "B팀"),
+        makeSide(teamPools.teamCMemberIds, "3", "C팀"),
       ];
       return { mode: "triple", sides };
     }
-    /** 풀 2개 → 좌·우만 (1:2, 2:1, 2:2 …) — 막대는 팀 합산 금액 */
-    if (pools.length >= 2) {
+    /** 풀 2개 또는 명시적 A팀/B팀 풀: 좌·우만 (1:2, 2:1, 2:2 …) — 막대는 팀 합산 금액 */
+    if (teamPools.mode === "dual") {
       return {
         mode: "dual",
-        left: makeSide(pools[0]!.memberIds, "LEFT", "A팀"),
-        right: makeSide(pools[1]!.memberIds, "RIGHT", "B팀"),
+        left: makeSide(teamPools.teamAMemberIds, "A팀", "A팀"),
+        right: makeSide(teamPools.teamBMemberIds, "B팀", "B팀"),
       };
     }
 
