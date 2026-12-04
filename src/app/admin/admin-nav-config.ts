@@ -76,6 +76,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
       { subKey: "ov-zubzub", label: "줍줍 오버레이", targetId: "block-zubzub-settings", icon: "🎁" },
       { subKey: "ov-battle-suite", label: "⚔️ 대전 오버레이 센터", targetId: "overlay-battle-suite", icon: "⚔️" },
       { subKey: "ov-donor-rankings", label: "후원 순위 오버레이", targetId: "donor-rankings-settings", icon: "👑" },
+      { subKey: "ov-personal-goal", label: "개인 목표 오버레이", targetId: "personal-goal-overlay-card", icon: "🎯" },
       { subKey: "ov-goal", label: "후원 목표바", targetId: "overlay-goal-shortcut", icon: "🎯" },
       { subKey: "ov-sig-inv", label: "시그 판매 관리", targetId: "sig-sales-inventory", icon: "🛒" },
       { subKey: "ov-sig", label: "수동 시그 판매", targetId: "sig-sales-manual-page", href: "/admin/sig-sales-manual", icon: "🎯" },

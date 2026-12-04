@@ -25,7 +25,10 @@ describe("Admin v9 Usability & Full Feature Verification", () => {
       const overlaySubKeys = overlayNav?.subItems?.map((s) => s.subKey);
       expect(overlaySubKeys).toContain("ov-manage");
       expect(overlaySubKeys).toContain("ov-donor-rankings");
+      expect(overlaySubKeys).toContain("ov-personal-goal");
       expect(overlaySubKeys).toContain("ov-goal");
+      const personalGoalSub = overlayNav?.subItems?.find((s) => s.subKey === "ov-personal-goal");
+      expect(personalGoalSub?.targetId).toBe("personal-goal-overlay-card");
       const goalSub = overlayNav?.subItems?.find((s) => s.subKey === "ov-goal");
       expect(goalSub?.targetId).toBe("overlay-goal-shortcut");
 
