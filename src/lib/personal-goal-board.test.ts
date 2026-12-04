@@ -203,4 +203,25 @@ describe("personal-goal-board", () => {
       )
     ).toBe("2,000,000/1,000,000(200%)");
   });
+
+  it("excludes members listed in personalGoalBoardV1.excludedMemberIds", () => {
+    const state = {
+      members: [
+        makeMember({ id: "m1", name: "자키", account: 500_000, goal: 1_000_000 }),
+        makeMember({ id: "m2", name: "수린", account: 800_000, goal: 1_000_000 }),
+        makeMember({ id: "m3", name: "서유하", account: 300_000, goal: 1_000_000 }),
+      ],
+      overlaySettings: {
+        [PERSONAL_GOAL_BOARD_STATE_KEY]: {
+          excludedMemberIds: ["m1"],
+        },
+      },
+    } as unknown as AppState;
+
+    const model = buildPersonalGoalBoardModel(state);
+    expect(model.rows.map((r) => r.name)).toEqual(["수린", "서유하"]);
+    expect(model.totalCurrent).toBe(1_100_000);
+    expect(model.totalGoal).toBe(2_000_000);
+    expect(model.totalPct).toBe(55);
+  });
 });

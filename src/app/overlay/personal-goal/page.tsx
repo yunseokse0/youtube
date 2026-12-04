@@ -151,7 +151,7 @@ function PersonalGoalOverlayInner() {
           personalGoalBoardV1: {
             titleText: "1등 : 식사대전 순서결정 & 추가 기여도 +3000",
             titlePosition: "bottom",
-            showTitleSummary: true,
+            showTitleSummary: false,
             defaultGoalAmount: 1_500_000,
             columns: 6,
             metric: "total",

@@ -364,10 +364,8 @@ export function PersonalGoalGridBoard({
   sharpRender?: boolean;
   fontScale?: number;
 }) {
-  const { config, rows, totalCurrent, totalGoal } = model;
+  const { config, rows } = model;
   const themeSpec = THEME_VISUAL_SPECS[config.theme] || THEME_VISUAL_SPECS.classic;
-  const animatedNumbers = config.animationMode !== "off";
-  const displayTotalCurrent = useCountUpNumber(totalCurrent, animatedNumbers);
 
   const cols = Math.max(1, Math.min(12, Math.min(config.columns, Math.max(1, rows.length))));
   const boardWidth = Math.max(320, config.widthPx);
@@ -380,13 +378,7 @@ export function PersonalGoalGridBoard({
 
   const titleLabel = config.titleText.trim();
   const hasTitleText = titleLabel.length > 0;
-  const showSummary = config.showTitleSummary && (totalGoal > 0 || totalCurrent > 0);
-  const showTitleBanner = config.titlePosition !== "hidden" && (hasTitleText || showSummary);
-  const summaryText = formatPersonalGoalProgressLabel(
-    displayTotalCurrent,
-    totalGoal,
-    config.amountFormat
-  );
+  const showTitleBanner = config.titlePosition !== "hidden" && hasTitleText;
 
   const renderTitleBanner = (position: "top" | "bottom") => {
     if (!showTitleBanner || config.titlePosition !== position) return null;
@@ -401,34 +393,21 @@ export function PersonalGoalGridBoard({
             textRendering: sharpRender ? "geometricPrecision" : "optimizeLegibility",
           }}
         >
-          {hasTitleText && (
-            <span
-              className="font-extrabold tracking-tight text-white"
-              style={{
-                fontSize: Math.max(13, Math.round(nameFontPx * 0.96)),
-                lineHeight: 1.25,
-                ...buildOverlayCellOutlineStyle({
-                  fontSizePx: nameFontPx,
-                  outlineColor: "#05070b",
-                  outlineWidthPx: 1.5,
-                  sharp: sharpRender,
-                }),
-              }}
-            >
-              {titleLabel}
-            </span>
-          )}
-          {showSummary && (
-            <span
-              className={`rounded border px-2.5 py-0.5 font-extrabold tabular-nums ${themeSpec.summaryBadgeClass}`}
-              style={{
-                fontSize: Math.max(12, Math.round(nameFontPx * 0.88)),
-                lineHeight: 1.25,
-              }}
-            >
-              {summaryText}
-            </span>
-          )}
+          <span
+            className="font-extrabold tracking-tight text-white"
+            style={{
+              fontSize: Math.max(13, Math.round(nameFontPx * 0.96)),
+              lineHeight: 1.25,
+              ...buildOverlayCellOutlineStyle({
+                fontSizePx: nameFontPx,
+                outlineColor: "#05070b",
+                outlineWidthPx: 1.5,
+                sharp: sharpRender,
+              }),
+            }}
+          >
+            {titleLabel}
+          </span>
         </div>
       </div>
     );

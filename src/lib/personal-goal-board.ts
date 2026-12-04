@@ -71,7 +71,9 @@ export type PersonalGoalBoardConfig = {
   widthPx: number;
   /** 최대 표시 멤버 수 (0이면 전체) */
   limit: number;
-  /** 오버레이 제외 멤버 목록(excludedMemberIds / pongdangExcludedMemberIds) 반영 여부 */
+  /** 개인 목표 전용 제외 멤버 ID 목록 */
+  excludedMemberIds: string[];
+  /** 오버레이 프리셋 제외 멤버 목록 연동 여부 */
   respectExcludedMembers: boolean;
 };
 
@@ -80,7 +82,7 @@ export const DEFAULT_PERSONAL_GOAL_BOARD_CONFIG: PersonalGoalBoardConfig = {
   animationMode: "both",
   titleText: "개인 목표",
   titlePosition: "bottom",
-  showTitleSummary: true,
+  showTitleSummary: false,
   defaultGoalAmount: 1_000_000,
   columns: 6,
   metric: "total",
@@ -90,7 +92,8 @@ export const DEFAULT_PERSONAL_GOAL_BOARD_CONFIG: PersonalGoalBoardConfig = {
   fromAt: 0,
   widthPx: 1120,
   limit: 0,
-  respectExcludedMembers: true,
+  excludedMemberIds: [],
+  respectExcludedMembers: false,
 };
 
 /** 예시 스크린샷 스타일에 맞춘 선명한 게이지 컬러 팔레트 */
@@ -165,6 +168,14 @@ export function normalizePersonalGoalBoardConfig(
         ? Math.floor(fromAtRaw)
         : 0;
 
+  const excludedMemberIds = Array.isArray(src.excludedMemberIds)
+    ? Array.from(
+        new Set(
+          src.excludedMemberIds.map((id) => String(id || "").trim()).filter(Boolean)
+        )
+      )
+    : [];
+
   return {
     theme,
     animationMode,
@@ -186,6 +197,7 @@ export function normalizePersonalGoalBoardConfig(
     fromAt,
     widthPx: clampInt(src.widthPx, DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.widthPx, 320, 1920),
     limit: clampInt(src.limit, DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.limit, 0, 60),
+    excludedMemberIds,
     respectExcludedMembers:
       typeof src.respectExcludedMembers === "boolean"
         ? src.respectExcludedMembers
@@ -309,9 +321,10 @@ export function buildPersonalGoalBoardModel(
         })
       : state;
 
-  const excludedSet = new Set<string>(
-    (opts?.excludedMemberIds || []).map((id) => String(id || "").trim()).filter(Boolean)
-  );
+  const excludedSet = new Set<string>([
+    ...config.excludedMemberIds,
+    ...(opts?.excludedMemberIds || []).map((id) => String(id || "").trim()).filter(Boolean),
+  ]);
   if (config.respectExcludedMembers && Array.isArray(effectiveState.overlayPresets)) {
     for (const preset of effectiveState.overlayPresets) {
       const list = Array.isArray((preset as { excludedMemberIds?: unknown })?.excludedMemberIds)

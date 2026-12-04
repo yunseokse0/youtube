@@ -467,6 +467,7 @@ import MissionBoardSlot from "@/components/MissionBoardSlot";
 import SigSalesHybridModal, { type SigSalesHybridTab } from "@/components/admin/SigSalesHybridModal";
 import SigSalesCompactCard from "@/components/admin/SigSalesCompactCard";
 import ToonaSigImportPanel from "@/components/admin/ToonaSigImportPanel";
+import { DraftNumberInput } from "@/components/admin/DraftNumberInput";
 
 type OverlayPreset = {
   id: string; name: string; scale: string; tableScale?: string; memberSize: string; totalSize: string;
@@ -22393,15 +22394,14 @@ function AdminPageInner() {
                   </label>
                   <label className="flex flex-col gap-1 text-neutral-400">
                     <span>공통 기본 목표 (원, 개별 미입력 시)</span>
-                    <input
-                      type="number"
+                    <DraftNumberInput
                       min={0}
-                      step={10000}
                       className="px-2.5 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100 font-mono"
                       value={personalGoalBoardConfig.defaultGoalAmount}
-                      onChange={(e) =>
+                      placeholder="1000000"
+                      onCommit={(val) =>
                         updatePersonalGoalBoardConfig({
-                          defaultGoalAmount: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                          defaultGoalAmount: Math.max(0, val),
                         })
                       }
                     />
@@ -22440,30 +22440,29 @@ function AdminPageInner() {
                     </select>
                   </label>
                   <label className="flex flex-col gap-1 text-neutral-400">
-                    <span>한 줄 칸 수 · 너비(px)</span>
+                    <span>한 줄 칸 수 (1~12) · 너비(px, 320~1920)</span>
                     <div className="flex gap-1.5">
-                      <input
-                        type="number"
+                      <DraftNumberInput
                         min={1}
                         max={12}
+                        emptyAsZero={false}
                         className="w-16 px-2 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100 font-mono"
                         value={personalGoalBoardConfig.columns}
-                        onChange={(e) =>
+                        onCommit={(val) =>
                           updatePersonalGoalBoardConfig({
-                            columns: Math.max(1, Math.min(12, Math.floor(Number(e.target.value) || 6))),
+                            columns: val,
                           })
                         }
                       />
-                      <input
-                        type="number"
+                      <DraftNumberInput
                         min={320}
                         max={1920}
-                        step={20}
+                        emptyAsZero={false}
                         className="flex-1 px-2 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100 font-mono"
                         value={personalGoalBoardConfig.widthPx}
-                        onChange={(e) =>
+                        onCommit={(val) =>
                           updatePersonalGoalBoardConfig({
-                            widthPx: Math.max(320, Math.min(1920, Math.floor(Number(e.target.value) || 1120))),
+                            widthPx: val,
                           })
                         }
                       />
@@ -22484,16 +22483,6 @@ function AdminPageInner() {
                         <option value="full">전체 원 (1,000,000)</option>
                         <option value="short">만원 축약 (100만)</option>
                       </select>
-                      <label className="inline-flex items-center gap-1 text-neutral-300 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={personalGoalBoardConfig.showTitleSummary}
-                          onChange={(e) =>
-                            updatePersonalGoalBoardConfig({ showTitleSummary: e.target.checked })
-                          }
-                        />
-                        <span>타이틀 합계(%)</span>
-                      </label>
                       <label className="inline-flex items-center gap-1 text-neutral-300 cursor-pointer">
                         <input
                           type="checkbox"
@@ -22591,6 +22580,41 @@ function AdminPageInner() {
                     </div>
                   </div>
                 </div>
+                <div className="rounded-lg border border-sky-500/25 bg-black/25 p-2.5 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-neutral-200 flex items-center gap-1.5">
+                      <span>👥</span> 참여 / 제외 멤버 ({state.members.filter((m: Member) => !personalGoalBoardConfig.excludedMemberIds.includes(m.id)).length}/{state.members.length}명)
+                    </span>
+                    <span className="text-[11px] text-neutral-400">
+                      클릭하여 제외(빨간색)하면 개인 목표 오버레이·합계에서 즉시 제외됩니다.
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {state.members.map((m: Member) => {
+                      const isExcluded = personalGoalBoardConfig.excludedMemberIds.includes(m.id);
+                      return (
+                        <button
+                          key={`pg-exclude-${m.id}`}
+                          type="button"
+                          onClick={() => {
+                            const nextExcluded = isExcluded
+                              ? personalGoalBoardConfig.excludedMemberIds.filter((id) => id !== m.id)
+                              : Array.from(new Set([...personalGoalBoardConfig.excludedMemberIds, m.id]));
+                            updatePersonalGoalBoardConfig({ excludedMemberIds: nextExcluded });
+                          }}
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition cursor-pointer flex items-center gap-1 ${
+                            isExcluded
+                              ? "bg-rose-950/60 border-rose-500/50 text-rose-300 line-through opacity-80 hover:opacity-100"
+                              : "bg-emerald-950/50 border-emerald-500/40 text-emerald-200 hover:bg-emerald-900/60"
+                          }`}
+                        >
+                          <span>{isExcluded ? "✕" : "✓"}</span>
+                          <span>{m.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <details className="rounded-lg border border-sky-500/25 bg-black/25">
                   <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-sky-200 flex items-center justify-between">
                     <span>🎯 멤버별 개인 목표 금액 (원) 개별 설정 · 실시간 수정</span>
@@ -22654,16 +22678,14 @@ function AdminPageInner() {
                             {m.name}
                             {m.operating ? " (운영)" : ""}
                           </span>
-                          <input
-                            type="number"
+                          <DraftNumberInput
                             min={0}
-                            step={10000}
+                            emptyAsZero={true}
+                            allowZeroDisplay={false}
                             className="w-32 px-2 py-1 rounded bg-black/50 border border-white/15 text-right font-mono text-sky-100 text-xs"
-                            value={m.goal && m.goal > 0 ? m.goal : ""}
+                            value={m.goal && m.goal > 0 ? m.goal : 0}
                             placeholder={`공통 ${personalGoalBoardConfig.defaultGoalAmount.toLocaleString("ko-KR")}`}
-                            onChange={(e) => {
-                              const raw = e.target.value.replace(/[^\d]/g, "");
-                              const parsed = raw ? Math.max(0, Math.floor(Number(raw) || 0)) : 0;
+                            onCommit={(parsed) => {
                               const nextGoal = parsed > 0 ? parsed : undefined;
                               setState((prev: AppState) => {
                                 let next: AppState = {
