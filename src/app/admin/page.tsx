@@ -162,12 +162,16 @@ import {
   resolveEffectiveDonorTarget,
 } from "@/lib/state";
 import {
+  PERSONAL_GOAL_ANIMATION_OPTIONS,
+  PERSONAL_GOAL_THEME_OPTIONS,
   buildPersonalGoalBoardPatch,
   readPersonalGoalBoardConfigFromState,
   type PersonalGoalAmountFormat,
+  type PersonalGoalAnimationMode,
   type PersonalGoalBoardConfig,
   type PersonalGoalMetric,
   type PersonalGoalSortMode,
+  type PersonalGoalThemeId,
   type PersonalGoalTitlePosition,
 } from "@/lib/personal-goal-board";
 import type { ContributionLog } from "@/types";
@@ -22270,6 +22274,9 @@ function AdminPageInner() {
                     <span className="font-bold text-sm text-sky-200 flex items-center gap-1.5">
                       <span>🎯</span> 개인 목표 (게이지 그리드) 오버레이
                     </span>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/35">
+                      전원 통합 · URL 1개로 관리
+                    </span>
                     <code className="text-sky-100 bg-black/40 px-2 py-0.5 rounded border border-white/10 text-xs break-all">
                       /overlay/personal-goal?u={overlayUserId}&host=obs
                     </code>
@@ -22301,6 +22308,60 @@ function AdminPageInner() {
                     >
                       예시 데모 ↗
                     </a>
+                  </div>
+                </div>
+                <div className="rounded-lg border border-sky-500/25 bg-black/30 p-2.5 space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-neutral-300 mr-1">🎨 테마 선택:</span>
+                    {PERSONAL_GOAL_THEME_OPTIONS.map((t) => {
+                      const active = personalGoalBoardConfig.theme === t.id;
+                      return (
+                        <button
+                          key={`pg-theme-${t.id}`}
+                          type="button"
+                          onClick={() =>
+                            updatePersonalGoalBoardConfig({
+                              theme: t.id as PersonalGoalThemeId,
+                            })
+                          }
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-semibold transition cursor-pointer ${
+                            active
+                              ? "border-sky-400 bg-sky-600/35 text-white shadow-sm"
+                              : "border-white/10 bg-neutral-900/80 text-neutral-300 hover:border-white/25 hover:text-white"
+                          }`}
+                        >
+                          <span
+                            className="inline-block w-2.5 h-2.5 rounded-full border border-white/40"
+                            style={{ background: t.swatch }}
+                          />
+                          <span>{t.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-neutral-300 mr-1">✨ 게이지 애니메이션:</span>
+                    {PERSONAL_GOAL_ANIMATION_OPTIONS.map((a) => {
+                      const active = personalGoalBoardConfig.animationMode === a.id;
+                      return (
+                        <button
+                          key={`pg-anim-${a.id}`}
+                          type="button"
+                          onClick={() =>
+                            updatePersonalGoalBoardConfig({
+                              animationMode: a.id as PersonalGoalAnimationMode,
+                            })
+                          }
+                          className={`px-2.5 py-1 rounded-md border text-xs font-semibold transition cursor-pointer ${
+                            active
+                              ? "border-emerald-400 bg-emerald-600/35 text-emerald-100 shadow-sm"
+                              : "border-white/10 bg-neutral-900/80 text-neutral-300 hover:border-white/25 hover:text-white"
+                          }`}
+                        >
+                          {a.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">

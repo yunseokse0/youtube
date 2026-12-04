@@ -11,9 +11,11 @@ import { clampWidthToViewport } from "@/lib/overlay-mobile-fit";
 import {
   buildPersonalGoalBoardModel,
   type PersonalGoalAmountFormat,
+  type PersonalGoalAnimationMode,
   type PersonalGoalBoardConfig,
   type PersonalGoalMetric,
   type PersonalGoalSortMode,
+  type PersonalGoalThemeId,
   type PersonalGoalTitlePosition,
 } from "@/lib/personal-goal-board";
 import { PersonalGoalGridBoard } from "@/components/overlay/PersonalGoalGridBoard";
@@ -114,6 +116,28 @@ function PersonalGoalOverlayInner() {
     const excludeOpRaw = (sp.get("excludeOperating") || "").trim().toLowerCase();
     if (excludeOpRaw === "true") out.excludeOperating = true;
     else if (excludeOpRaw === "false") out.excludeOperating = false;
+
+    const themeParam = (sp.get("theme") || "").trim();
+    if (
+      themeParam === "classic" ||
+      themeParam === "darkSlate" ||
+      themeParam === "neon" ||
+      themeParam === "gold" ||
+      themeParam === "violet" ||
+      themeParam === "emerald"
+    ) {
+      out.theme = themeParam as PersonalGoalThemeId;
+    }
+
+    const animParam = (sp.get("animation") || "").trim();
+    if (
+      animParam === "both" ||
+      animParam === "sweep" ||
+      animParam === "pulse" ||
+      animParam === "off"
+    ) {
+      out.animationMode = animParam as PersonalGoalAnimationMode;
+    }
 
     return out;
   }, [sp]);

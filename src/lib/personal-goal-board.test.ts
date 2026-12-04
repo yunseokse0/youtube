@@ -42,6 +42,8 @@ describe("personal-goal-board", () => {
     } as unknown as AppState;
 
     const patched = buildPersonalGoalBoardPatch(base, {
+      theme: "neon",
+      animationMode: "sweep",
       titleText: "1등 : 식사대전 순서결정 & 추가 기여도 +3000",
       defaultGoalAmount: 1_500_000,
       columns: 6,
@@ -50,6 +52,8 @@ describe("personal-goal-board", () => {
     });
 
     const loaded = readPersonalGoalBoardConfigFromState(patched);
+    expect(loaded.theme).toBe("neon");
+    expect(loaded.animationMode).toBe("sweep");
     expect(loaded.titleText).toBe("1등 : 식사대전 순서결정 & 추가 기여도 +3000");
     expect(loaded.defaultGoalAmount).toBe(1_500_000);
     expect(loaded.columns).toBe(6);
@@ -59,9 +63,13 @@ describe("personal-goal-board", () => {
     ).toBeDefined();
 
     const clamped = normalizePersonalGoalBoardConfig({
+      theme: "invalid-theme" as any,
+      animationMode: "invalid" as any,
       columns: 99,
       widthPx: 100,
     });
+    expect(clamped.theme).toBe("classic");
+    expect(clamped.animationMode).toBe("both");
     expect(clamped.columns).toBe(12);
     expect(clamped.widthPx).toBe(320);
   });

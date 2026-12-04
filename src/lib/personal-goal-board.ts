@@ -10,8 +10,43 @@ export type PersonalGoalMetric = "total" | "account" | "toon" | "contribution";
 export type PersonalGoalSortMode = "metric_desc" | "pct_desc" | "roster";
 export type PersonalGoalAmountFormat = "full" | "short";
 export type PersonalGoalTitlePosition = "bottom" | "top" | "hidden";
+export type PersonalGoalThemeId =
+  | "classic"
+  | "darkSlate"
+  | "neon"
+  | "gold"
+  | "violet"
+  | "emerald";
+export type PersonalGoalAnimationMode = "both" | "sweep" | "pulse" | "off";
+
+export const PERSONAL_GOAL_THEME_OPTIONS: ReadonlyArray<{
+  id: PersonalGoalThemeId;
+  label: string;
+  swatch: string;
+}> = [
+  { id: "classic", label: "기본 (예시 스타일)", swatch: "#3b82f6" },
+  { id: "darkSlate", label: "다크 글래스", swatch: "#475569" },
+  { id: "neon", label: "다크 네온", swatch: "#22d3ee" },
+  { id: "gold", label: "골드 럭셔리", swatch: "#f59e0b" },
+  { id: "violet", label: "바이올렛", swatch: "#a855f7" },
+  { id: "emerald", label: "에메랄드", swatch: "#10b981" },
+];
+
+export const PERSONAL_GOAL_ANIMATION_OPTIONS: ReadonlyArray<{
+  id: PersonalGoalAnimationMode;
+  label: string;
+}> = [
+  { id: "both", label: "모두 (스윕+펄스)" },
+  { id: "sweep", label: "스윕" },
+  { id: "pulse", label: "펄스" },
+  { id: "off", label: "끄기" },
+];
 
 export type PersonalGoalBoardConfig = {
+  /** 테마 ID (단일 오버레이 전체에 즉시 반영) */
+  theme: PersonalGoalThemeId;
+  /** 게이지 애니메이션 모드 */
+  animationMode: PersonalGoalAnimationMode;
   /** 타이틀 배너 문구 (예: "1등 : 식사대전 순서결정 & 추가 기여도 +3000" 또는 "개인 목표") */
   titleText: string;
   /** 타이틀 배너 위치 (예시 스크린샷 기준 하단 기본) */
@@ -30,7 +65,7 @@ export type PersonalGoalBoardConfig = {
   amountFormat: PersonalGoalAmountFormat;
   /** 운영비 멤버 제외 여부 */
   excludeOperating: boolean;
-  /** 집계 시작 시각(epoch ms, 0이면 전체) */
+  /** 집계 시작 시각(epoch ms, 0이면 전체, -1이면 연동 OFF) */
   fromAt: number;
   /** 오버레이 기본 너비(px) */
   widthPx: number;
@@ -41,6 +76,8 @@ export type PersonalGoalBoardConfig = {
 };
 
 export const DEFAULT_PERSONAL_GOAL_BOARD_CONFIG: PersonalGoalBoardConfig = {
+  theme: "classic",
+  animationMode: "both",
   titleText: "개인 목표",
   titlePosition: "bottom",
   showTitleSummary: true,
@@ -82,6 +119,20 @@ export function normalizePersonalGoalBoardConfig(
   raw: Partial<PersonalGoalBoardConfig> | Record<string, unknown> | null | undefined
 ): PersonalGoalBoardConfig {
   const src = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const themeRaw = String(src.theme || "").trim();
+  const theme: PersonalGoalThemeId =
+    themeRaw === "darkSlate" ||
+    themeRaw === "neon" ||
+    themeRaw === "gold" ||
+    themeRaw === "violet" ||
+    themeRaw === "emerald"
+      ? themeRaw
+      : "classic";
+  const animRaw = String(src.animationMode || "").trim();
+  const animationMode: PersonalGoalAnimationMode =
+    animRaw === "sweep" || animRaw === "pulse" || animRaw === "off"
+      ? animRaw
+      : "both";
   const metricRaw = String(src.metric || "").trim();
   const metric: PersonalGoalMetric =
     metricRaw === "account" || metricRaw === "toon" || metricRaw === "contribution"
@@ -115,6 +166,8 @@ export function normalizePersonalGoalBoardConfig(
         : 0;
 
   return {
+    theme,
+    animationMode,
     titleText,
     titlePosition,
     showTitleSummary:
