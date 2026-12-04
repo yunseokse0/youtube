@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { buildOverlayCellOutlineStyle } from "@/lib/text-outline-style";
 import { darkenHexColor } from "@/lib/goal-bar-style";
 import {
-  formatPersonalGoalProgressLabel,
+  formatPersonalGoalAmount,
   type PersonalGoalAmountFormat,
   type PersonalGoalAnimationMode,
   type PersonalGoalBoardModel,
@@ -23,138 +22,145 @@ function lightenHexColor(hex: string, amount = 0.14): string {
 }
 
 type ThemeVisualSpec = {
-  frameStyle: CSSProperties;
-  cellBg: string;
-  headerBg: string;
-  headerBorder: string;
+  shellStyle: CSSProperties;
+  cardBg: string;
+  cardBorder: string;
   trackBg: string;
+  trackBorder: string;
+  accentColor: string;
   nameColor: string;
   achievedNameColor: string;
   achievedGlow: string;
   bannerStyle: CSSProperties;
-  summaryBadgeClass: string;
+  bannerDotColor: string;
 };
 
 const THEME_VISUAL_SPECS: Record<PersonalGoalThemeId, ThemeVisualSpec> = {
   classic: {
-    frameStyle: {
-      borderColor: "#2a2e39",
-      background: "#161820",
-      boxShadow: "0 8px 24px rgba(0,0,0,0.65)",
+    shellStyle: {
+      borderColor: "rgba(255, 255, 255, 0.12)",
+      background: "linear-gradient(180deg, rgba(20, 23, 32, 0.92) 0%, rgba(12, 14, 20, 0.95) 100%)",
+      boxShadow: "0 14px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08)",
     },
-    cellBg: "#101218",
-    headerBg: "#12141b",
-    headerBorder: "#252935",
-    trackBg: "#f1f3f6",
-    nameColor: "#ffffff",
-    achievedNameColor: "#5ce63a",
-    achievedGlow: "0 0 8px rgba(92,230,58,0.45), 0 1px 2px rgba(0,0,0,0.9)",
-    bannerStyle: {
-      borderColor: "#3a3f4b",
-      background: "rgba(20, 23, 31, 0.95)",
-      boxShadow: "0 6px 18px rgba(0,0,0,0.55)",
-    },
-    summaryBadgeClass: "border-emerald-400/35 bg-emerald-950/60 text-emerald-200",
-  },
-  darkSlate: {
-    frameStyle: {
-      borderColor: "#475569",
-      background: "#0b0f19",
-      boxShadow: "0 10px 28px rgba(0,0,0,0.72)",
-    },
-    cellBg: "#0f172a",
-    headerBg: "#131c31",
-    headerBorder: "#334155",
-    trackBg: "#1e293b",
+    cardBg: "linear-gradient(180deg, rgba(30, 34, 46, 0.78) 0%, rgba(18, 20, 29, 0.92) 100%)",
+    cardBorder: "rgba(255, 255, 255, 0.1)",
+    trackBg: "rgba(7, 9, 14, 0.88)",
+    trackBorder: "rgba(255, 255, 255, 0.08)",
+    accentColor: "#94a3b8",
     nameColor: "#f8fafc",
     achievedNameColor: "#4ade80",
-    achievedGlow: "0 0 10px rgba(74,222,128,0.55), 0 1px 2px rgba(0,0,0,0.9)",
+    achievedGlow: "0 0 12px rgba(74, 222, 128, 0.48)",
     bannerStyle: {
-      borderColor: "#475569",
-      background: "rgba(15, 23, 42, 0.95)",
-      boxShadow: "0 6px 20px rgba(0,0,0,0.6)",
+      borderColor: "rgba(255, 255, 255, 0.14)",
+      background: "linear-gradient(180deg, rgba(26, 30, 42, 0.94) 0%, rgba(14, 16, 24, 0.96) 100%)",
+      boxShadow: "0 8px 22px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1)",
     },
-    summaryBadgeClass: "border-sky-400/40 bg-sky-950/65 text-sky-200",
+    bannerDotColor: "#e2e8f0",
+  },
+  darkSlate: {
+    shellStyle: {
+      borderColor: "rgba(148, 163, 184, 0.22)",
+      background: "linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(8, 13, 26, 0.95) 100%)",
+      boxShadow: "0 14px 36px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(148, 163, 184, 0.14)",
+    },
+    cardBg: "linear-gradient(180deg, rgba(24, 35, 61, 0.76) 0%, rgba(13, 20, 38, 0.92) 100%)",
+    cardBorder: "rgba(148, 163, 184, 0.16)",
+    trackBg: "rgba(5, 9, 19, 0.9)",
+    trackBorder: "rgba(148, 163, 184, 0.12)",
+    accentColor: "#38bdf8",
+    nameColor: "#f1f5f9",
+    achievedNameColor: "#4ade80",
+    achievedGlow: "0 0 12px rgba(74, 222, 128, 0.5)",
+    bannerStyle: {
+      borderColor: "rgba(148, 163, 184, 0.28)",
+      background: "linear-gradient(180deg, rgba(20, 30, 54, 0.94) 0%, rgba(10, 16, 32, 0.96) 100%)",
+      boxShadow: "0 8px 24px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(148, 163, 184, 0.16)",
+    },
+    bannerDotColor: "#38bdf8",
   },
   neon: {
-    frameStyle: {
-      borderColor: "rgba(34, 211, 238, 0.65)",
-      background: "#070b14",
-      boxShadow: "0 0 22px rgba(34, 211, 238, 0.25), 0 8px 24px rgba(0,0,0,0.75)",
+    shellStyle: {
+      borderColor: "rgba(34, 211, 238, 0.42)",
+      background: "linear-gradient(180deg, rgba(8, 14, 28, 0.94) 0%, rgba(4, 7, 16, 0.96) 100%)",
+      boxShadow: "0 0 28px rgba(34, 211, 238, 0.18), 0 14px 36px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(34, 211, 238, 0.2)",
     },
-    cellBg: "#0a1020",
-    headerBg: "#0d152a",
-    headerBorder: "rgba(34, 211, 238, 0.35)",
-    trackBg: "#111827",
+    cardBg: "linear-gradient(180deg, rgba(13, 24, 46, 0.82) 0%, rgba(7, 12, 26, 0.94) 100%)",
+    cardBorder: "rgba(34, 211, 238, 0.22)",
+    trackBg: "rgba(3, 6, 15, 0.92)",
+    trackBorder: "rgba(34, 211, 238, 0.18)",
+    accentColor: "#22d3ee",
     nameColor: "#e0f2fe",
     achievedNameColor: "#34d399",
-    achievedGlow: "0 0 12px rgba(52,211,153,0.7), 0 0 4px rgba(34,211,238,0.6)",
+    achievedGlow: "0 0 14px rgba(52, 211, 153, 0.68)",
     bannerStyle: {
-      borderColor: "rgba(34, 211, 238, 0.6)",
-      background: "rgba(8, 13, 28, 0.95)",
-      boxShadow: "0 0 16px rgba(34, 211, 238, 0.22), 0 6px 18px rgba(0,0,0,0.65)",
+      borderColor: "rgba(34, 211, 238, 0.45)",
+      background: "linear-gradient(180deg, rgba(10, 19, 38, 0.95) 0%, rgba(5, 10, 22, 0.97) 100%)",
+      boxShadow: "0 0 18px rgba(34, 211, 238, 0.2), 0 8px 22px rgba(0, 0, 0, 0.65)",
     },
-    summaryBadgeClass: "border-cyan-400/50 bg-cyan-950/70 text-cyan-200",
+    bannerDotColor: "#22d3ee",
   },
   gold: {
-    frameStyle: {
-      borderColor: "rgba(245, 158, 11, 0.72)",
-      background: "#171208",
-      boxShadow: "0 0 18px rgba(245, 158, 11, 0.22), 0 8px 24px rgba(0,0,0,0.7)",
+    shellStyle: {
+      borderColor: "rgba(245, 158, 11, 0.44)",
+      background: "linear-gradient(180deg, rgba(26, 19, 8, 0.94) 0%, rgba(14, 10, 4, 0.96) 100%)",
+      boxShadow: "0 0 24px rgba(245, 158, 11, 0.16), 0 14px 36px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(253, 224, 71, 0.18)",
     },
-    cellBg: "#1c160a",
-    headerBg: "#21190b",
-    headerBorder: "rgba(245, 158, 11, 0.42)",
-    trackBg: "#f9f3e3",
+    cardBg: "linear-gradient(180deg, rgba(38, 28, 11, 0.82) 0%, rgba(20, 14, 5, 0.94) 100%)",
+    cardBorder: "rgba(245, 158, 11, 0.24)",
+    trackBg: "rgba(10, 7, 2, 0.92)",
+    trackBorder: "rgba(245, 158, 11, 0.18)",
+    accentColor: "#fbbf24",
     nameColor: "#fef3c7",
     achievedNameColor: "#fde047",
-    achievedGlow: "0 0 10px rgba(253,224,71,0.65), 0 1px 2px rgba(0,0,0,0.95)",
+    achievedGlow: "0 0 14px rgba(253, 224, 71, 0.62)",
     bannerStyle: {
-      borderColor: "rgba(245, 158, 11, 0.68)",
-      background: "rgba(26, 20, 8, 0.95)",
-      boxShadow: "0 0 14px rgba(245, 158, 11, 0.2), 0 6px 18px rgba(0,0,0,0.65)",
+      borderColor: "rgba(245, 158, 11, 0.48)",
+      background: "linear-gradient(180deg, rgba(32, 23, 9, 0.95) 0%, rgba(18, 13, 5, 0.97) 100%)",
+      boxShadow: "0 0 16px rgba(245, 158, 11, 0.18), 0 8px 22px rgba(0, 0, 0, 0.65)",
     },
-    summaryBadgeClass: "border-amber-400/50 bg-amber-950/70 text-amber-200",
+    bannerDotColor: "#fbbf24",
   },
   violet: {
-    frameStyle: {
-      borderColor: "rgba(168, 85, 247, 0.72)",
-      background: "#160726",
-      boxShadow: "0 0 20px rgba(168, 85, 247, 0.28), 0 8px 24px rgba(0,0,0,0.72)",
+    shellStyle: {
+      borderColor: "rgba(192, 132, 252, 0.38)",
+      background: "linear-gradient(180deg, rgba(25, 11, 44, 0.94) 0%, rgba(13, 6, 24, 0.96) 100%)",
+      boxShadow: "0 0 26px rgba(168, 85, 247, 0.2), 0 14px 36px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(216, 180, 254, 0.16)",
     },
-    cellBg: "#1b0930",
-    headerBg: "#230c3d",
-    headerBorder: "rgba(192, 132, 252, 0.35)",
-    trackBg: "#f3ecff",
-    nameColor: "#f3e8ff",
+    cardBg: "linear-gradient(180deg, rgba(38, 16, 66, 0.8) 0%, rgba(20, 8, 36, 0.94) 100%)",
+    cardBorder: "rgba(192, 132, 252, 0.22)",
+    trackBg: "rgba(10, 4, 20, 0.92)",
+    trackBorder: "rgba(192, 132, 252, 0.18)",
+    accentColor: "#c084fc",
+    nameColor: "#f5f3ff",
     achievedNameColor: "#86efac",
-    achievedGlow: "0 0 10px rgba(134,239,172,0.65), 0 1px 2px rgba(0,0,0,0.9)",
+    achievedGlow: "0 0 14px rgba(134, 239, 172, 0.6)",
     bannerStyle: {
-      borderColor: "rgba(168, 85, 247, 0.68)",
-      background: "rgba(27, 9, 48, 0.95)",
-      boxShadow: "0 0 16px rgba(168, 85, 247, 0.25), 0 6px 18px rgba(0,0,0,0.65)",
+      borderColor: "rgba(192, 132, 252, 0.44)",
+      background: "linear-gradient(180deg, rgba(32, 13, 56, 0.95) 0%, rgba(17, 7, 31, 0.97) 100%)",
+      boxShadow: "0 0 18px rgba(168, 85, 247, 0.22), 0 8px 22px rgba(0, 0, 0, 0.65)",
     },
-    summaryBadgeClass: "border-purple-400/50 bg-purple-950/70 text-purple-200",
+    bannerDotColor: "#c084fc",
   },
   emerald: {
-    frameStyle: {
-      borderColor: "rgba(16, 185, 129, 0.72)",
-      background: "#051b15",
-      boxShadow: "0 0 18px rgba(16, 185, 129, 0.24), 0 8px 24px rgba(0,0,0,0.7)",
+    shellStyle: {
+      borderColor: "rgba(52, 211, 153, 0.4)",
+      background: "linear-gradient(180deg, rgba(6, 28, 21, 0.94) 0%, rgba(3, 15, 11, 0.96) 100%)",
+      boxShadow: "0 0 24px rgba(16, 185, 129, 0.18), 0 14px 36px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(110, 231, 183, 0.16)",
     },
-    cellBg: "#062119",
-    headerBg: "#082b21",
-    headerBorder: "rgba(52, 211, 153, 0.35)",
-    trackBg: "#ecfdf5",
+    cardBg: "linear-gradient(180deg, rgba(9, 42, 31, 0.8) 0%, rgba(5, 23, 17, 0.94) 100%)",
+    cardBorder: "rgba(52, 211, 153, 0.22)",
+    trackBg: "rgba(2, 12, 9, 0.92)",
+    trackBorder: "rgba(52, 211, 153, 0.18)",
+    accentColor: "#34d399",
     nameColor: "#ecfdf5",
     achievedNameColor: "#fde047",
-    achievedGlow: "0 0 10px rgba(253,224,71,0.55), 0 1px 2px rgba(0,0,0,0.9)",
+    achievedGlow: "0 0 14px rgba(253, 224, 71, 0.56)",
     bannerStyle: {
-      borderColor: "rgba(16, 185, 129, 0.68)",
-      background: "rgba(6, 33, 25, 0.95)",
-      boxShadow: "0 0 14px rgba(16, 185, 129, 0.22), 0 6px 18px rgba(0,0,0,0.65)",
+      borderColor: "rgba(52, 211, 153, 0.44)",
+      background: "linear-gradient(180deg, rgba(8, 36, 27, 0.95) 0%, rgba(4, 19, 14, 0.97) 100%)",
+      boxShadow: "0 0 16px rgba(16, 185, 129, 0.2), 0 8px 22px rgba(0, 0, 0, 0.65)",
     },
-    summaryBadgeClass: "border-emerald-400/50 bg-emerald-950/70 text-emerald-200",
+    bannerDotColor: "#34d399",
   },
 };
 
@@ -202,7 +208,7 @@ function PersonalGoalGaugeCell({
   nameFontPx,
   gaugeHeightPx,
   fontScale,
-  sharpRender,
+  compactCard,
 }: {
   row: PersonalGoalRow;
   themeSpec: ThemeVisualSpec;
@@ -212,7 +218,7 @@ function PersonalGoalGaugeCell({
   nameFontPx: number;
   gaugeHeightPx: number;
   fontScale: number;
-  sharpRender: boolean;
+  compactCard: boolean;
 }) {
   const animatedNumbers = animationMode !== "off";
   const showSweep = animationMode === "sweep" || animationMode === "both";
@@ -232,87 +238,137 @@ function PersonalGoalGaugeCell({
     prevCurrentRef.current = row.current;
   }, [row.current, animatedNumbers]);
 
-  const label = formatPersonalGoalProgressLabel(
-    displayCurrent,
-    row.goal,
-    amountFormat
-  );
-  const charLen = label.length;
+  const pctRounded = row.goal > 0 ? Math.max(0, Math.round(row.rawPct)) : 0;
+  const amountLabel =
+    row.goal > 0
+      ? `${formatPersonalGoalAmount(displayCurrent, amountFormat)} / ${formatPersonalGoalAmount(row.goal, amountFormat)}`
+      : displayCurrent > 0
+        ? formatPersonalGoalAmount(displayCurrent, amountFormat)
+        : "목표 미설정";
+
+  const charLen = amountLabel.length;
   const amountFontPx = (() => {
-    const target = cellApproxWidth / Math.max(11, charLen * 0.63);
-    return Math.max(10, Math.min(18, Math.round(target * fontScale)));
+    const innerWidth = Math.max(90, cellApproxWidth - (compactCard ? 16 : 22));
+    const target = innerWidth / Math.max(9.5, charLen * 0.56);
+    return Math.max(10, Math.min(14, Math.round(target * fontScale)));
   })();
-  const amountOutline: CSSProperties = buildOverlayCellOutlineStyle({
-    fontSizePx: amountFontPx,
-    outlineColor: "#0a0c10",
-    outlineWidthPx: amountFontPx <= 12 ? 1.8 : 2.1,
-    sharp: sharpRender,
-  });
-  const fillBg = `linear-gradient(180deg, ${lightenHexColor(row.color, 0.16)} 0%, ${row.color} 55%, ${darkenHexColor(row.color, 0.2)} 100%)`;
+
+  const fillBg = `linear-gradient(90deg, ${darkenHexColor(row.color, 0.16)} 0%, ${row.color} 55%, ${lightenHexColor(row.color, 0.2)} 100%)`;
+  const hasProgress = row.fillPct > 0;
 
   return (
     <div
-      className="flex min-w-0 flex-col overflow-hidden"
+      className="relative flex min-w-0 flex-col justify-between overflow-hidden rounded-xl border transition-all duration-300"
       style={{
-        background: themeSpec.cellBg,
+        padding: compactCard ? "7px 8px" : "8px 10px",
+        gap: compactCard ? 6 : 7,
+        background: themeSpec.cardBg,
+        borderColor: row.achieved
+          ? `${themeSpec.achievedNameColor}b8`
+          : bumped
+            ? `${row.color}cc`
+            : themeSpec.cardBorder,
         boxShadow: row.achieved
-          ? `inset 0 0 0 1.5px ${themeSpec.achievedNameColor}cc`
-          : undefined,
+          ? `0 0 16px ${themeSpec.achievedNameColor}30, inset 0 1px 0 rgba(255,255,255,0.12)`
+          : "inset 0 1px 0 rgba(255,255,255,0.08), 0 4px 12px rgba(0,0,0,0.32)",
       }}
     >
-      {/* 상단 멤버 이름 헤더 */}
+      {/* 상단 포인트 라인 (멤버 컬러) */}
       <div
-        className="flex items-center justify-center gap-1 px-1.5 py-1"
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
         style={{
-          minHeight: Math.max(24, Math.round(nameFontPx * 1.65)),
           background: row.achieved
-            ? `linear-gradient(180deg, ${themeSpec.headerBg} 0%, rgba(92,230,58,0.14) 100%)`
-            : themeSpec.headerBg,
-          borderBottom: `1px solid ${row.achieved ? `${themeSpec.achievedNameColor}66` : themeSpec.headerBorder}`,
+            ? `linear-gradient(90deg, transparent 0%, ${themeSpec.achievedNameColor} 50%, transparent 100%)`
+            : `linear-gradient(90deg, transparent 0%, ${row.color}cc 50%, transparent 100%)`,
+          opacity: row.achieved || hasProgress ? 0.95 : 0.45,
         }}
-      >
+      />
+
+      {/* 상단: 멤버 이름 + 달성률(%) 배지 */}
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span
+            aria-hidden
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{
+              background: row.achieved ? themeSpec.achievedNameColor : row.color,
+              boxShadow: row.achieved
+                ? `0 0 8px ${themeSpec.achievedNameColor}`
+                : `0 0 6px ${row.color}99`,
+            }}
+          />
+          <span
+            className="truncate font-bold tracking-tight transition-transform duration-300"
+            style={{
+              fontSize: nameFontPx,
+              lineHeight: 1.2,
+              color: row.achieved ? themeSpec.achievedNameColor : themeSpec.nameColor,
+              textShadow: row.achieved
+                ? themeSpec.achievedGlow
+                : "0 1px 2px rgba(0,0,0,0.65)",
+              transform: bumped ? "scale(1.04)" : "scale(1)",
+            }}
+          >
+            {row.name}
+          </span>
+        </div>
+
         <span
-          className="truncate font-extrabold tracking-tight transition-transform duration-300"
+          className="shrink-0 rounded-full border px-2 py-0.5 font-extrabold tabular-nums leading-none"
           style={{
-            fontSize: nameFontPx,
-            lineHeight: 1.15,
-            color: row.achieved ? themeSpec.achievedNameColor : themeSpec.nameColor,
-            textShadow: row.achieved
-              ? themeSpec.achievedGlow
-              : "0 1px 2px rgba(0,0,0,0.9)",
-            transform: bumped ? "scale(1.06)" : "scale(1)",
+            fontSize: Math.max(10, Math.round(nameFontPx * 0.76)),
+            borderColor: row.achieved
+              ? `${themeSpec.achievedNameColor}77`
+              : hasProgress
+                ? `${row.color}66`
+                : "rgba(255,255,255,0.1)",
+            background: row.achieved
+              ? "rgba(34, 197, 94, 0.16)"
+              : hasProgress
+                ? `${row.color}24`
+                : "rgba(255,255,255,0.05)",
+            color: row.achieved
+              ? themeSpec.achievedNameColor
+              : hasProgress
+                ? lightenHexColor(row.color, 0.42)
+                : "rgba(255,255,255,0.52)",
           }}
         >
-          {row.name}
+          {row.goal > 0 ? (row.achieved ? `✓ ${pctRounded}%` : `${pctRounded}%`) : "-"}
         </span>
       </div>
 
-      {/* 하단 채워지는 게이지 + 현재/목표(퍼센트%) */}
+      {/* 하단: 다크 인셋 게이지 트랙 + 진행 바 + 현재 / 목표 */}
       <div
-        className="relative flex w-full items-center justify-center overflow-hidden"
-        style={{ height: gaugeHeightPx, background: themeSpec.trackBg }}
+        className="relative flex w-full items-center justify-center overflow-hidden rounded-lg border"
+        style={{
+          height: gaugeHeightPx,
+          background: themeSpec.trackBg,
+          borderColor: themeSpec.trackBorder,
+          boxShadow: "inset 0 2px 5px rgba(0, 0, 0, 0.72)",
+        }}
       >
         {/* 좌->우 진행 게이지 바 */}
         <div
-          className={`pg-bar-fill absolute inset-y-0 left-0 overflow-hidden transition-all duration-700 ease-out${
-            showPulse && row.fillPct > 0 ? " pg-bar-pulse" : ""
+          className={`pg-bar-fill absolute inset-y-0 left-0 overflow-hidden rounded-[6px] transition-all duration-700 ease-out${
+            showPulse && hasProgress ? " pg-bar-pulse" : ""
           }`}
           style={{
             width: `${row.fillPct}%`,
             background: fillBg,
-            boxShadow:
-              row.fillPct > 0
-                ? `inset 0 1px 0 rgba(255,255,255,0.45), 1px 0 8px ${row.color}88`
-                : undefined,
+            boxShadow: hasProgress
+              ? `inset 0 1px 0 rgba(255,255,255,0.38), 0 0 12px ${row.color}70`
+              : undefined,
           }}
         >
-          {showSweep && row.fillPct > 0 && (
+          {showSweep && hasProgress && (
             <div
               aria-hidden
               className="pg-bar-sweep pointer-events-none absolute inset-y-0 left-0 w-[45%]"
               style={{
                 background:
-                  "linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.42) 50%, rgba(255,255,255,0) 100%)",
+                  "linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.38) 50%, rgba(255,255,255,0) 100%)",
               }}
             />
           )}
@@ -321,8 +377,8 @@ function PersonalGoalGaugeCell({
               aria-hidden
               className="pointer-events-none absolute inset-y-0 right-0 w-[2px]"
               style={{
-                background: "rgba(255,255,255,0.72)",
-                boxShadow: "0 0 6px rgba(255,255,255,0.65)",
+                background: "rgba(255,255,255,0.82)",
+                boxShadow: "0 0 6px rgba(255,255,255,0.7)",
               }}
             />
           )}
@@ -332,23 +388,25 @@ function PersonalGoalGaugeCell({
         {bumped && (
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-0 z-[1] bg-white/25 animate-pulse"
+            className="pointer-events-none absolute inset-0 z-[1] bg-white/20 animate-pulse"
           />
         )}
 
-        {/* 금액 텍스트: 현재/목표(퍼센트%) */}
+        {/* 금액 텍스트: 현재 / 목표 */}
         <span
-          className="relative z-[2] whitespace-nowrap px-1 text-center font-black tabular-nums tracking-tighter transition-transform duration-300"
+          className="relative z-[2] whitespace-nowrap px-2 text-center font-bold tabular-nums tracking-tight transition-transform duration-300"
           style={{
             fontSize: amountFontPx,
             lineHeight: 1.1,
-            color: "#ffffff",
-            WebkitTextFillColor: "#ffffff",
-            transform: bumped ? "scale(1.04)" : "scale(1)",
-            ...amountOutline,
+            color: row.goal === 0 && displayCurrent === 0 ? "rgba(255,255,255,0.44)" : "#ffffff",
+            textShadow:
+              row.goal === 0 && displayCurrent === 0
+                ? "none"
+                : "0 1px 2px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.72)",
+            transform: bumped ? "scale(1.03)" : "scale(1)",
           }}
         >
-          {label}
+          {amountLabel}
         </span>
       </div>
     </div>
@@ -369,41 +427,47 @@ export function PersonalGoalGridBoard({
 
   const cols = Math.max(1, Math.min(12, Math.min(config.columns, Math.max(1, rows.length))));
   const boardWidth = Math.max(320, config.widthPx);
-  const cellApproxWidth = boardWidth / cols;
+  const compactCard = cols >= 8 || boardWidth / cols < 145;
+  const gridGapPx = compactCard ? 6 : 8;
+  const shellPadPx = compactCard ? 7 : 9;
+  const cellApproxWidth =
+    (boardWidth - shellPadPx * 2 - gridGapPx * Math.max(0, cols - 1)) / cols;
   const nameFontPx = Math.max(
     12,
-    Math.min(22, Math.round((cellApproxWidth < 135 ? 13 : 16) * fontScale))
+    Math.min(17, Math.round((cellApproxWidth < 140 ? 12.5 : 14) * fontScale))
   );
-  const gaugeHeightPx = Math.max(30, Math.round(nameFontPx * 2.15));
+  const gaugeHeightPx = Math.max(24, Math.min(30, Math.round(nameFontPx * 1.85)));
 
   const titleLabel = config.titleText.trim();
-  const hasTitleText = titleLabel.length > 0;
-  const showTitleBanner = config.titlePosition !== "hidden" && hasTitleText;
+  const showTitleBanner = config.titlePosition !== "hidden" && titleLabel.length > 0;
 
   const renderTitleBanner = (position: "top" | "bottom") => {
     if (!showTitleBanner || config.titlePosition !== position) return null;
     return (
       <div
-        className={`flex justify-center ${position === "top" ? "mb-1.5" : "mt-1.5"}`}
+        className={`flex justify-center ${position === "top" ? "mb-2" : "mt-2"}`}
       >
         <div
-          className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-md border px-4 py-1.5"
+          className="inline-flex max-w-full items-center gap-2 rounded-full border px-4 py-1 backdrop-blur-md"
           style={{
             ...themeSpec.bannerStyle,
             textRendering: sharpRender ? "geometricPrecision" : "optimizeLegibility",
           }}
         >
           <span
-            className="font-extrabold tracking-tight text-white"
+            aria-hidden
+            className="h-2 w-2 shrink-0 rounded-full"
             style={{
-              fontSize: Math.max(13, Math.round(nameFontPx * 0.96)),
+              background: themeSpec.bannerDotColor,
+              boxShadow: `0 0 8px ${themeSpec.bannerDotColor}`,
+            }}
+          />
+          <span
+            className="truncate font-bold tracking-tight text-white/95"
+            style={{
+              fontSize: Math.max(12, Math.round(nameFontPx * 0.94)),
               lineHeight: 1.25,
-              ...buildOverlayCellOutlineStyle({
-                fontSizePx: nameFontPx,
-                outlineColor: "#05070b",
-                outlineWidthPx: 1.5,
-                sharp: sharpRender,
-              }),
+              textShadow: "0 1px 3px rgba(0, 0, 0, 0.85)",
             }}
           >
             {titleLabel}
@@ -421,16 +485,20 @@ export function PersonalGoalGridBoard({
       {renderTitleBanner("top")}
 
       {rows.length === 0 ? (
-        <div className="rounded-lg border border-[#353945] bg-[#12141b]/95 px-4 py-3 text-center text-sm font-semibold text-neutral-300 shadow-lg">
+        <div
+          className="rounded-2xl border px-4 py-3 text-center text-sm font-semibold text-neutral-300 backdrop-blur-md"
+          style={themeSpec.shellStyle}
+        >
           표시할 멤버가 없습니다. 백오피스 멤버 관리에서 멤버를 추가하세요.
         </div>
       ) : (
         <div
-          className="grid overflow-hidden rounded-[6px] border-2"
+          className="grid rounded-2xl border backdrop-blur-md"
           style={{
-            ...themeSpec.frameStyle,
+            ...themeSpec.shellStyle,
+            padding: shellPadPx,
             gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-            gap: 2,
+            gap: gridGapPx,
           }}
         >
           {rows.map((row) => (
@@ -444,7 +512,7 @@ export function PersonalGoalGridBoard({
               nameFontPx={nameFontPx}
               gaugeHeightPx={gaugeHeightPx}
               fontScale={fontScale}
-              sharpRender={sharpRender}
+              compactCard={compactCard}
             />
           ))}
         </div>
@@ -467,7 +535,7 @@ export function PersonalGoalGridBoard({
             filter: brightness(1);
           }
           50% {
-            filter: brightness(1.13);
+            filter: brightness(1.12);
           }
         }
         .pg-bar-sweep {
