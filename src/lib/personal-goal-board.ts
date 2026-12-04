@@ -1,0 +1,339 @@
+import type { AppState, Member } from "@/types";
+import { formatDonorsAmount, formatManThousand } from "@/lib/state";
+import { isOperatingSettlementMember } from "@/lib/settlement-utils";
+import { resolveMemberDisplayColor } from "@/lib/member-display-color";
+import { applyOverlayDonationDisplayTotals } from "@/lib/overlay-donation-aggregate";
+
+export const PERSONAL_GOAL_BOARD_STATE_KEY = "personalGoalBoardV1";
+
+export type PersonalGoalMetric = "total" | "account" | "toon" | "contribution";
+export type PersonalGoalSortMode = "metric_desc" | "pct_desc" | "roster";
+export type PersonalGoalAmountFormat = "full" | "short";
+export type PersonalGoalTitlePosition = "bottom" | "top" | "hidden";
+
+export type PersonalGoalBoardConfig = {
+  /** 타이틀 배너 문구 (예: "1등 : 식사대전 순서결정 & 추가 기여도 +3000" 또는 "개인 목표") */
+  titleText: string;
+  /** 타이틀 배너 위치 (예시 스크린샷 기준 하단 기본) */
+  titlePosition: PersonalGoalTitlePosition;
+  /** 타이틀 옆 합계 현재/목표(퍼센트%) 표기 여부 */
+  showTitleSummary: boolean;
+  /** 멤버 개별 goal이 0일 때 적용할 기본 목표(원) */
+  defaultGoalAmount: number;
+  /** 그리드 열 수 (기본 6, 예시 6x2) */
+  columns: number;
+  /** 현재 금액 기준 */
+  metric: PersonalGoalMetric;
+  /** 카드 정렬 기준 */
+  sortMode: PersonalGoalSortMode;
+  /** 금액 포맷 (전체 원 쉼표 | 만원 축약) */
+  amountFormat: PersonalGoalAmountFormat;
+  /** 운영비 멤버 제외 여부 */
+  excludeOperating: boolean;
+  /** 집계 시작 시각(epoch ms, 0이면 전체) */
+  fromAt: number;
+  /** 오버레이 기본 너비(px) */
+  widthPx: number;
+  /** 최대 표시 멤버 수 (0이면 전체) */
+  limit: number;
+  /** 오버레이 제외 멤버 목록(excludedMemberIds / pongdangExcludedMemberIds) 반영 여부 */
+  respectExcludedMembers: boolean;
+};
+
+export const DEFAULT_PERSONAL_GOAL_BOARD_CONFIG: PersonalGoalBoardConfig = {
+  titleText: "개인 목표",
+  titlePosition: "bottom",
+  showTitleSummary: true,
+  defaultGoalAmount: 1_000_000,
+  columns: 6,
+  metric: "total",
+  sortMode: "metric_desc",
+  amountFormat: "full",
+  excludeOperating: true,
+  fromAt: 0,
+  widthPx: 1120,
+  limit: 0,
+  respectExcludedMembers: true,
+};
+
+/** 예시 스크린샷 스타일에 맞춘 선명한 게이지 컬러 팔레트 */
+const PERSONAL_GOAL_GAUGE_PALETTE = [
+  "#3b82f6", // 코발트 블루
+  "#ef4444", // 레드
+  "#16a34a", // 그린
+  "#7c3aed", // 바이올렛
+  "#d97706", // 앰버/골드
+  "#2563eb", // 블루
+  "#e11d48", // 로즈
+  "#0d9488", // 틸
+  "#9333ea", // 퍼플
+  "#ea580c", // 오렌지
+  "#0284c7", // 스카이블루
+  "#65a30d", // 라임그린
+] as const;
+
+function clampInt(raw: unknown, fallback: number, min: number, max: number): number {
+  const n = Math.floor(Number(raw));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+export function normalizePersonalGoalBoardConfig(
+  raw: Partial<PersonalGoalBoardConfig> | Record<string, unknown> | null | undefined
+): PersonalGoalBoardConfig {
+  const src = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const metricRaw = String(src.metric || "").trim();
+  const metric: PersonalGoalMetric =
+    metricRaw === "account" || metricRaw === "toon" || metricRaw === "contribution"
+      ? metricRaw
+      : "total";
+  const sortRaw = String(src.sortMode || "").trim();
+  const sortMode: PersonalGoalSortMode =
+    sortRaw === "pct_desc" || sortRaw === "roster" ? sortRaw : "metric_desc";
+  const amountFormat: PersonalGoalAmountFormat =
+    String(src.amountFormat || "").trim() === "short" ? "short" : "full";
+  const titlePosRaw = String(src.titlePosition || "").trim();
+  const titlePosition: PersonalGoalTitlePosition =
+    titlePosRaw === "top" || titlePosRaw === "hidden" ? titlePosRaw : "bottom";
+
+  const titleText =
+    typeof src.titleText === "string"
+      ? src.titleText.trim()
+      : DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.titleText;
+
+  const defaultGoalRaw = Number(src.defaultGoalAmount);
+  const defaultGoalAmount = Number.isFinite(defaultGoalRaw) && defaultGoalRaw >= 0
+    ? Math.floor(defaultGoalRaw)
+    : DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.defaultGoalAmount;
+
+  const fromAtRaw = Number(src.fromAt);
+  const fromAt =
+    fromAtRaw === -1
+      ? -1
+      : Number.isFinite(fromAtRaw) && fromAtRaw > 0
+        ? Math.floor(fromAtRaw)
+        : 0;
+
+  return {
+    titleText,
+    titlePosition,
+    showTitleSummary:
+      typeof src.showTitleSummary === "boolean"
+        ? src.showTitleSummary
+        : DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.showTitleSummary,
+    defaultGoalAmount,
+    columns: clampInt(src.columns, DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.columns, 1, 12),
+    metric,
+    sortMode,
+    amountFormat,
+    excludeOperating:
+      typeof src.excludeOperating === "boolean"
+        ? src.excludeOperating
+        : DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.excludeOperating,
+    fromAt,
+    widthPx: clampInt(src.widthPx, DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.widthPx, 320, 1920),
+    limit: clampInt(src.limit, DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.limit, 0, 60),
+    respectExcludedMembers:
+      typeof src.respectExcludedMembers === "boolean"
+        ? src.respectExcludedMembers
+        : DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.respectExcludedMembers,
+  };
+}
+
+export function readPersonalGoalBoardConfigFromState(
+  state: AppState | null | undefined
+): PersonalGoalBoardConfig {
+  const os = state?.overlaySettings;
+  if (!os || typeof os !== "object") {
+    return { ...DEFAULT_PERSONAL_GOAL_BOARD_CONFIG };
+  }
+  const raw = (os as Record<string, unknown>)[PERSONAL_GOAL_BOARD_STATE_KEY];
+  return normalizePersonalGoalBoardConfig(raw as Record<string, unknown> | undefined);
+}
+
+export function buildPersonalGoalBoardPatch(
+  state: AppState,
+  patch: Partial<PersonalGoalBoardConfig>
+): AppState {
+  const current = readPersonalGoalBoardConfigFromState(state);
+  const nextConfig = normalizePersonalGoalBoardConfig({ ...current, ...patch });
+  const prevOs =
+    state.overlaySettings && typeof state.overlaySettings === "object"
+      ? (state.overlaySettings as Record<string, unknown>)
+      : {};
+  return {
+    ...state,
+    overlaySettings: {
+      ...prevOs,
+      [PERSONAL_GOAL_BOARD_STATE_KEY]: nextConfig,
+    } as AppState["overlaySettings"],
+    updatedAt: Date.now(),
+  };
+}
+
+export function formatPersonalGoalAmount(
+  amount: number,
+  format: PersonalGoalAmountFormat = "full",
+  locale = "ko-KR"
+): string {
+  const safe = Math.floor(Number(amount) || 0);
+  if (format === "short") {
+    return `${formatManThousand(safe)}만`;
+  }
+  return formatDonorsAmount(safe, "full", locale);
+}
+
+export function formatPersonalGoalProgressLabel(
+  current: number,
+  goal: number,
+  format: PersonalGoalAmountFormat = "full",
+  locale = "ko-KR"
+): string {
+  const safeCurrent = Math.max(0, Math.floor(Number(current) || 0));
+  const safeGoal = Math.max(0, Math.floor(Number(goal) || 0));
+  const pct = safeGoal > 0 ? Math.round((safeCurrent / safeGoal) * 100) : 0;
+  return `${formatPersonalGoalAmount(safeCurrent, format, locale)}/${formatPersonalGoalAmount(safeGoal, format, locale)}(${pct}%)`;
+}
+
+export type PersonalGoalRow = {
+  id: string;
+  name: string;
+  current: number;
+  goal: number;
+  /** 실제 달성 퍼센트 (초과 달성 시 100 이상 가능) */
+  rawPct: number;
+  /** 게이지 바 채움 퍼센트 (0~100) */
+  fillPct: number;
+  achieved: boolean;
+  color: string;
+};
+
+export type PersonalGoalBoardModel = {
+  config: PersonalGoalBoardConfig;
+  rows: PersonalGoalRow[];
+  totalCurrent: number;
+  totalGoal: number;
+  totalPct: number;
+};
+
+function resolveMemberCurrentByMetric(m: Member, metric: PersonalGoalMetric): number {
+  const account = Math.max(0, Math.floor(Number(m.account) || 0));
+  const toon = Math.max(0, Math.floor(Number(m.toon) || 0));
+  const contribution = Math.floor(Number(m.contribution) || 0);
+  if (metric === "account") return account;
+  if (metric === "toon") return toon;
+  if (metric === "contribution") return Math.max(0, contribution);
+  return account + toon;
+}
+
+export function buildPersonalGoalBoardModel(
+  state: AppState | null | undefined,
+  opts?: {
+    configOverride?: Partial<PersonalGoalBoardConfig>;
+    excludedMemberIds?: string[];
+  }
+): PersonalGoalBoardModel {
+  const stored = readPersonalGoalBoardConfigFromState(state);
+  const config = normalizePersonalGoalBoardConfig({
+    ...stored,
+    ...(opts?.configOverride || {}),
+  });
+
+  if (!state || !Array.isArray(state.members) || state.members.length === 0) {
+    return {
+      config,
+      rows: [],
+      totalCurrent: 0,
+      totalGoal: 0,
+      totalPct: 0,
+    };
+  }
+
+  const effectiveState =
+    config.fromAt === -1 || config.fromAt > 0
+      ? applyOverlayDonationDisplayTotals(state, {
+          fromAt: config.fromAt,
+        })
+      : state;
+
+  const excludedSet = new Set<string>(
+    (opts?.excludedMemberIds || []).map((id) => String(id || "").trim()).filter(Boolean)
+  );
+  if (config.respectExcludedMembers && Array.isArray(effectiveState.overlayPresets)) {
+    for (const preset of effectiveState.overlayPresets) {
+      const list = Array.isArray((preset as { excludedMemberIds?: unknown })?.excludedMemberIds)
+        ? ((preset as { excludedMemberIds?: string[] }).excludedMemberIds || [])
+        : [];
+      for (const id of list) {
+        const s = String(id || "").trim();
+        if (s) excludedSet.add(s);
+      }
+    }
+  }
+
+  const positions = effectiveState.memberPositions;
+  const memberIds = effectiveState.members.map((m) => m.id);
+  const customColors = effectiveState.mealBattle?.memberGaugeColors;
+
+  const eligible = effectiveState.members.filter((m) => {
+    const id = String(m?.id || "").trim();
+    if (!id) return false;
+    if (excludedSet.has(id)) return false;
+    if (config.excludeOperating && isOperatingSettlementMember(m, positions)) return false;
+    return true;
+  });
+
+  const mapped: Array<PersonalGoalRow & { rosterIndex: number }> = eligible.map((m, idx) => {
+    const memberGoal = Math.max(0, Math.floor(Number(m.goal) || 0));
+    const goal = memberGoal > 0 ? memberGoal : config.defaultGoalAmount;
+    const current = resolveMemberCurrentByMetric(m, config.metric);
+    const rawPct = goal > 0 ? (current / goal) * 100 : 0;
+    const fillPct = goal > 0 ? Math.max(0, Math.min(100, rawPct)) : 0;
+    const explicitOverride =
+      customColors && typeof customColors[m.id] === "string"
+        ? String(customColors[m.id]).trim()
+        : "";
+    const color = explicitOverride
+      ? resolveMemberDisplayColor(m.id, { colorByMemberId: customColors, memberIds })
+      : PERSONAL_GOAL_GAUGE_PALETTE[idx % PERSONAL_GOAL_GAUGE_PALETTE.length];
+    return {
+      id: m.id,
+      name: m.name,
+      current,
+      goal,
+      rawPct,
+      fillPct,
+      achieved: goal > 0 && current >= goal,
+      color,
+      rosterIndex: idx,
+    };
+  });
+
+  mapped.sort((a, b) => {
+    if (config.sortMode === "roster") return a.rosterIndex - b.rosterIndex;
+    if (config.sortMode === "pct_desc") {
+      if (b.rawPct !== a.rawPct) return b.rawPct - a.rawPct;
+      if (b.current !== a.current) return b.current - a.current;
+      return a.rosterIndex - b.rosterIndex;
+    }
+    if (b.current !== a.current) return b.current - a.current;
+    if (b.rawPct !== a.rawPct) return b.rawPct - a.rawPct;
+    return a.rosterIndex - b.rosterIndex;
+  });
+
+  const rows: PersonalGoalRow[] = (
+    config.limit > 0 ? mapped.slice(0, config.limit) : mapped
+  ).map(({ rosterIndex: _r, ...row }) => row);
+
+  const totalCurrent = rows.reduce((sum, r) => sum + r.current, 0);
+  const totalGoal = rows.reduce((sum, r) => sum + r.goal, 0);
+  const totalPct = totalGoal > 0 ? Math.round((totalCurrent / totalGoal) * 100) : 0;
+
+  return {
+    config,
+    rows,
+    totalCurrent,
+    totalGoal,
+    totalPct,
+  };
+}

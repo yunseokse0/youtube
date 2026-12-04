@@ -4031,6 +4031,7 @@ export type VisualSettingsPatch = Partial<
     | "sigRollingMeta"
     | "sigMatchSettings"
     | "donorRankingsUpdatedAt"
+    | "overlaySettings"
   >
 >;
 
@@ -4089,9 +4090,23 @@ export async function saveVisualSettingsPatchAsync(
   )
     ? local!.sigInventory
     : base.sigInventory;
+  const sanitizedPatchOverlaySettings =
+    patch.overlaySettings && typeof patch.overlaySettings === "object"
+      ? overlaySettingsPatchWithoutObsText(patch.overlaySettings)
+      : undefined;
+  const mergedOverlaySettings =
+    sanitizedPatchOverlaySettings
+      ? ({
+          ...((base.overlaySettings && typeof base.overlaySettings === "object"
+            ? (base.overlaySettings as Record<string, unknown>)
+            : {})),
+          ...((sanitizedPatchOverlaySettings as Record<string, unknown>) || {}),
+        } as AppState["overlaySettings"])
+      : base.overlaySettings;
   const mergedLocal: AppState = normalizeStateForPersistence({
     ...base,
     ...patch,
+    ...(sanitizedPatchOverlaySettings ? { overlaySettings: mergedOverlaySettings } : {}),
     members: preservedMembers,
     donors: preservedDonors,
     sigInventory: preservedSigInventory,
@@ -4110,7 +4125,11 @@ export async function saveVisualSettingsPatchAsync(
   notifyBroadcastStateLocalUpdated(userId, now);
   const apiPatch: Record<string, unknown> = { updatedAt: now };
   for (const key of Object.keys(patch) as (keyof VisualSettingsPatch)[]) {
-    if (patch[key] !== undefined) apiPatch[key] = patch[key];
+    if (key === "overlaySettings" && sanitizedPatchOverlaySettings) {
+      apiPatch.overlaySettings = sanitizedPatchOverlaySettings;
+    } else if (patch[key] !== undefined) {
+      apiPatch[key] = patch[key];
+    }
   }
   try {
     return await enqueueServerSave(JSON.stringify(apiPatch), userId, mergedLocal);

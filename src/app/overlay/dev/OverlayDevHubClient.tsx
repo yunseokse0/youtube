@@ -199,6 +199,13 @@ export default function OverlayDevHubClient() {
         obsPath: `/overlay/goal?u={u}&host=obs`,
       },
       {
+        id: "personal-goal",
+        title: "개인 목표 (게이지 그리드)",
+        desc: "멤버별 채워지는 게이지 + 현재/목표(퍼센트) + 하단/상단 타이틀 배너.",
+        obsPath: `/overlay/personal-goal?u={u}&host=obs`,
+        testPath: `/overlay/personal-goal?u={u}&demo=1`,
+      },
+      {
         id: "sig-match",
         title: "시그 대전",
         desc: "시그 매치 게이지·듀얼 UI.",

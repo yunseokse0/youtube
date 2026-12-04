@@ -161,6 +161,15 @@ import {
   type OverlayConfig,
   resolveEffectiveDonorTarget,
 } from "@/lib/state";
+import {
+  buildPersonalGoalBoardPatch,
+  readPersonalGoalBoardConfigFromState,
+  type PersonalGoalAmountFormat,
+  type PersonalGoalBoardConfig,
+  type PersonalGoalMetric,
+  type PersonalGoalSortMode,
+  type PersonalGoalTitlePosition,
+} from "@/lib/personal-goal-board";
 import type { ContributionLog } from "@/types";
 import {
   buildAppStateFromDailyLogRestore,
@@ -2037,6 +2046,7 @@ function AdminPageInner() {
     return v.length > 0 ? v : PLACEHOLDER_MISSIONS;
   }, [state.missions]);
   const PRESET_TEMPLATES: { name: string; preset: Partial<OverlayPreset> }[] = [
+    { name: "개인 목표 (게이지)", preset: { showMembers: false, showTotal: false, showPersonalGoal: true, personalGoalTheme: "goalGrid", personalGoalLimit: "12", personalGoalAnchor: "bc" } },
     { name: "바이올렛 럭셔리 (xplay 스타일)", preset: { theme: "excelViolet", membersTheme: "excelViolet", totalTheme: "excelViolet", showMembers: true, showTotal: true, tableOnly: true, showCustomColumn: true, showCombinedColumn: false, showContributionColumn: true, showRestroomColumn: false, tableBgOpacity: "85", tableGridLines: true, tableVerticalLines: false, tableBorderGlow: "neon", tableBorderRadius: "12", tablePanelBorderWidth: "1.5", tablePanelBorderColor: "#a855f7", tableHeaderBgColor: "#2e0854", tableRowEvenBg: "rgba(42, 12, 70, 0.60)", tableRowOddBg: "rgba(22, 6, 38, 0.60)", contributionColor: "#c084fc", accountHeaderLabel: "계좌후원", toonHeaderLabel: "웹후원", customHeaderLabel: "상벌금", tableFree: true, tableX: "80", tableY: "20", anchor: "tr" } },
     { name: "엑셀표만", preset: { theme: "excel", showMembers: true, showTotal: true, tableOnly: true, showRestroomColumn: true } },
     { name: "방송 엑셀(계좌·투네)", preset: { theme: "excelLive", membersTheme: "excelLive", totalTheme: "excelLive", showMembers: true, showTotal: true, tableOnly: true, showCombinedColumn: false, showContributionColumn: true, showRestroomColumn: true, accountHeaderLabel: "계좌", toonHeaderLabel: "투네이션", restroomHeaderLabel: "화장실", tableBgOpacity: "85", donorsFormat: "full", tableFree: true, tableX: "3", tableY: "88", anchor: "bl" } },
@@ -2182,11 +2192,13 @@ function AdminPageInner() {
   const [mealBattleFromAt, setMealBattleFromAt] = useState("");
   const [sigMatchFromAt, setSigMatchFromAt] = useState("");
   const [pongdangFromAtInput, setPongdangFromAtInput] = useState("");
+  const [personalGoalFromAtInput, setPersonalGoalFromAtInput] = useState("");
   const [customCellTargetPresetId, setCustomCellTargetPresetId] = useState<string>("");
   useEffect(() => {
     setMealBattleFromAt((prev) => prev || formatMealBattleFromAtInput(Date.now()));
     setSigMatchFromAt((prev) => prev || formatMealBattleFromAtInput(Date.now()));
     setPongdangFromAtInput((prev) => prev || formatMealBattleFromAtInput(Date.now()));
+    setPersonalGoalFromAtInput((prev) => prev || formatMealBattleFromAtInput(Date.now()));
   }, []);
   const [mealBattleApplyMemberIds, setMealBattleApplyMemberIds] = useState<string[] | null>(null);
   const [battleScalePct, setBattleScalePct] = useState("100");
@@ -6766,6 +6778,12 @@ function AdminPageInner() {
     return `${window.location.origin}/overlay/high-society${uid ? `?u=${encodeURIComponent(uid)}` : ""}`;
   }, [overlayUserId, user?.id]);
 
+  const buildPersonalGoalLiveUrl = useCallback((): string => {
+    if (typeof window === "undefined") return "/overlay/personal-goal";
+    const uid = overlayUserId || user?.id || "";
+    return `${window.location.origin}/overlay/personal-goal${uid ? `?u=${encodeURIComponent(uid)}&host=obs` : "?host=obs"}`;
+  }, [overlayUserId, user?.id]);
+
   const sigMatchPreviewUrlRef = useRef("");
   const [sigMatchPreviewIframeSrc, setSigMatchPreviewIframeSrc] = useState("");
   const mealMatchPreviewUrlRef = useRef("");
@@ -8113,6 +8131,25 @@ function AdminPageInner() {
         updatedAt: Date.now(),
       };
       persistVisualSettings(next, { donorRankingsOverlayConfig: next.donorRankingsOverlayConfig });
+      return next;
+    });
+  };
+
+  const personalGoalBoardConfig = useMemo(
+    () => readPersonalGoalBoardConfigFromState(state),
+    [state]
+  );
+
+  useEffect(() => {
+    if (personalGoalBoardConfig.fromAt > 0) {
+      setPersonalGoalFromAtInput(formatMealBattleFromAtInput(personalGoalBoardConfig.fromAt));
+    }
+  }, [personalGoalBoardConfig.fromAt]);
+
+  const updatePersonalGoalBoardConfig = (patch: Partial<PersonalGoalBoardConfig>) => {
+    setState((prev: AppState) => {
+      const next = buildPersonalGoalBoardPatch(prev, patch);
+      persistVisualSettings(next, { overlaySettings: next.overlaySettings });
       return next;
     });
   };
@@ -22224,6 +22261,374 @@ function AdminPageInner() {
                   </button>
                 </div>
               </div>
+              <div
+                id="personal-goal-overlay-card"
+                className="mb-3 rounded-xl border border-sky-500/40 bg-sky-950/25 p-3.5 space-y-3 shadow-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-sm text-sky-200 flex items-center gap-1.5">
+                      <span>🎯</span> 개인 목표 (게이지 그리드) 오버레이
+                    </span>
+                    <code className="text-sky-100 bg-black/40 px-2 py-0.5 rounded border border-white/10 text-xs break-all">
+                      /overlay/personal-goal?u={overlayUserId}&host=obs
+                    </code>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      className={`px-2.5 py-1 rounded text-xs shrink-0 font-medium ${copiedId === "dash-personal-goal-inline" ? "bg-emerald-600 text-white" : "bg-neutral-700 hover:bg-neutral-600 text-neutral-200"}`}
+                      onClick={() => {
+                        void copyUrl(buildPersonalGoalLiveUrl(), "dash-personal-goal-inline");
+                      }}
+                    >
+                      {copiedId === "dash-personal-goal-inline" ? "복사됨!" : "URL 복사"}
+                    </button>
+                    <button
+                      type="button"
+                      className="px-2.5 py-1 rounded bg-[#6366f1] hover:bg-[#4f46e5] text-xs font-semibold text-white shadow-sm"
+                      onClick={() =>
+                        window.open(buildPersonalGoalLiveUrl(), "_blank", "noopener,noreferrer")
+                      }
+                    >
+                      오버레이 열기 ↗
+                    </button>
+                    <a
+                      href={`/overlay/personal-goal?u=${encodeURIComponent(overlayUserId)}&demo=1`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-2.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-xs font-medium text-sky-300 border border-sky-500/30"
+                    >
+                      예시 데모 ↗
+                    </a>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                  <label className="flex flex-col gap-1 text-neutral-400 sm:col-span-2">
+                    <span>타이틀 문구</span>
+                    <input
+                      type="text"
+                      className="px-2.5 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100"
+                      value={personalGoalBoardConfig.titleText}
+                      placeholder="예: 1등 : 식사대전 순서결정 & 추가 기여도 +3000"
+                      onChange={(e) => updatePersonalGoalBoardConfig({ titleText: e.target.value })}
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-neutral-400">
+                    <span>타이틀 위치</span>
+                    <select
+                      className="px-2 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100"
+                      value={personalGoalBoardConfig.titlePosition}
+                      onChange={(e) =>
+                        updatePersonalGoalBoardConfig({
+                          titlePosition: e.target.value as PersonalGoalTitlePosition,
+                        })
+                      }
+                    >
+                      <option value="bottom">하단 배너</option>
+                      <option value="top">상단 배너</option>
+                      <option value="hidden">숨김</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-neutral-400">
+                    <span>공통 기본 목표 (원, 개별 미입력 시)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={10000}
+                      className="px-2.5 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100 font-mono"
+                      value={personalGoalBoardConfig.defaultGoalAmount}
+                      onChange={(e) =>
+                        updatePersonalGoalBoardConfig({
+                          defaultGoalAmount: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                        })
+                      }
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-neutral-400">
+                    <span>금액 기준</span>
+                    <select
+                      className="px-2 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100"
+                      value={personalGoalBoardConfig.metric}
+                      onChange={(e) =>
+                        updatePersonalGoalBoardConfig({
+                          metric: e.target.value as PersonalGoalMetric,
+                        })
+                      }
+                    >
+                      <option value="total">총 후원 (계좌+투네)</option>
+                      <option value="account">계좌만</option>
+                      <option value="toon">투네만</option>
+                      <option value="contribution">기여도</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-neutral-400">
+                    <span>정렬 기준</span>
+                    <select
+                      className="px-2 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100"
+                      value={personalGoalBoardConfig.sortMode}
+                      onChange={(e) =>
+                        updatePersonalGoalBoardConfig({
+                          sortMode: e.target.value as PersonalGoalSortMode,
+                        })
+                      }
+                    >
+                      <option value="metric_desc">금액 높은 순</option>
+                      <option value="pct_desc">달성률(%) 순</option>
+                      <option value="roster">멤버 목록 순서</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-neutral-400">
+                    <span>한 줄 칸 수 · 너비(px)</span>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={12}
+                        className="w-16 px-2 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100 font-mono"
+                        value={personalGoalBoardConfig.columns}
+                        onChange={(e) =>
+                          updatePersonalGoalBoardConfig({
+                            columns: Math.max(1, Math.min(12, Math.floor(Number(e.target.value) || 6))),
+                          })
+                        }
+                      />
+                      <input
+                        type="number"
+                        min={320}
+                        max={1920}
+                        step={20}
+                        className="flex-1 px-2 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100 font-mono"
+                        value={personalGoalBoardConfig.widthPx}
+                        onChange={(e) =>
+                          updatePersonalGoalBoardConfig({
+                            widthPx: Math.max(320, Math.min(1920, Math.floor(Number(e.target.value) || 1120))),
+                          })
+                        }
+                      />
+                    </div>
+                  </label>
+                  <label className="flex flex-col gap-1 text-neutral-400">
+                    <span>금액 표기 · 옵션</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        className="px-2 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100"
+                        value={personalGoalBoardConfig.amountFormat}
+                        onChange={(e) =>
+                          updatePersonalGoalBoardConfig({
+                            amountFormat: e.target.value as PersonalGoalAmountFormat,
+                          })
+                        }
+                      >
+                        <option value="full">전체 원 (1,000,000)</option>
+                        <option value="short">만원 축약 (100만)</option>
+                      </select>
+                      <label className="inline-flex items-center gap-1 text-neutral-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={personalGoalBoardConfig.showTitleSummary}
+                          onChange={(e) =>
+                            updatePersonalGoalBoardConfig({ showTitleSummary: e.target.checked })
+                          }
+                        />
+                        <span>타이틀 합계(%)</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1 text-neutral-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={personalGoalBoardConfig.excludeOperating}
+                          onChange={(e) =>
+                            updatePersonalGoalBoardConfig({ excludeOperating: e.target.checked })
+                          }
+                        />
+                        <span>운영비 제외</span>
+                      </label>
+                    </div>
+                  </label>
+                </div>
+                <div className="rounded-lg border border-sky-500/30 bg-black/30 p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-sky-200">⏱️ 후원 연동 기준:</span>
+                    <span className="px-2 py-0.5 rounded bg-sky-950/90 border border-sky-400/35 font-mono text-[11px] text-sky-100">
+                      {personalGoalBoardConfig.fromAt === -1 ? (
+                        <span className="text-rose-300 font-bold">⛔ 연동 OFF (0원 고정)</span>
+                      ) : personalGoalBoardConfig.fromAt > 0 ? (
+                        <span className="text-sky-200">
+                          {new Date(personalGoalBoardConfig.fromAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })} 이후 후원 연동
+                        </span>
+                      ) : (
+                        <span className="text-emerald-300 font-bold">✅ 전체 기간 연동</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      className={`px-2.5 py-1 rounded border text-xs font-semibold transition ${
+                        personalGoalBoardConfig.fromAt === 0
+                          ? "bg-emerald-700/80 border-emerald-400 text-white"
+                          : "bg-emerald-950/70 hover:bg-emerald-900 border-emerald-500/40 text-emerald-200"
+                      }`}
+                      onClick={() => updatePersonalGoalBoardConfig({ fromAt: 0 })}
+                    >
+                      ✅ 전체 기간
+                    </button>
+                    <button
+                      type="button"
+                      className="px-2.5 py-1 rounded bg-sky-950/80 hover:bg-sky-900 border border-sky-400/40 text-sky-200 text-xs font-semibold transition"
+                      onClick={() => {
+                        const now = Date.now();
+                        setPersonalGoalFromAtInput(formatMealBattleFromAtInput(now));
+                        updatePersonalGoalBoardConfig({ fromAt: now });
+                      }}
+                      title="지금 시각 이후에 들어오는 후원만 개인 목표 게이지에 누적합니다(0원부터 새로 시작)"
+                    >
+                      ⏱️ 현재 시간부터
+                    </button>
+                    <button
+                      type="button"
+                      className="px-2.5 py-1 rounded bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-200 text-xs font-semibold transition"
+                      onClick={() => {
+                        const now = Date.now();
+                        setPersonalGoalFromAtInput(formatMealBattleFromAtInput(now));
+                        updatePersonalGoalBoardConfig({ fromAt: now });
+                      }}
+                      title="개인 목표 현재 금액을 0원으로 초기화하고 지금부터 새로 누적합니다"
+                    >
+                      🔄 초기화 (0원)
+                    </button>
+                    <button
+                      type="button"
+                      className={`px-2.5 py-1 rounded border text-xs font-semibold transition ${
+                        personalGoalBoardConfig.fromAt === -1
+                          ? "bg-rose-700/80 border-rose-400 text-white"
+                          : "bg-neutral-800 hover:bg-neutral-700 border-white/15 text-neutral-300"
+                      }`}
+                      onClick={() => updatePersonalGoalBoardConfig({ fromAt: -1 })}
+                      title="개인 목표 후원 연동을 중지하고 0원으로 고정합니다"
+                    >
+                      ⛔ 연동 OFF
+                    </button>
+                    <div className="flex items-center gap-1 pl-1.5 border-l border-white/10">
+                      <span className="text-[11px] text-neutral-400">📅 특정 일시:</span>
+                      <input
+                        type="datetime-local"
+                        className="px-2 py-1 rounded bg-neutral-900/90 border border-white/15 text-[11px] text-neutral-100 font-mono"
+                        value={personalGoalFromAtInput}
+                        onChange={(e) => setPersonalGoalFromAtInput(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="px-2 py-1 rounded bg-sky-700 hover:bg-sky-600 text-white text-xs font-semibold transition"
+                        onClick={() => {
+                          const ms = parseMealBattleFromAtInput(personalGoalFromAtInput, 0);
+                          if (ms > 0) updatePersonalGoalBoardConfig({ fromAt: ms });
+                        }}
+                      >
+                        이 시각부터
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <details className="rounded-lg border border-sky-500/25 bg-black/25">
+                  <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-sky-200 flex items-center justify-between">
+                    <span>🎯 멤버별 개인 목표 금액 (원) 개별 설정 · 실시간 수정</span>
+                    <span className="text-[11px] text-neutral-400 font-normal">
+                      {state.members.filter((m) => (m.goal || 0) > 0).length}명 개별 지정 / 미입력 시 공통 목표 ({personalGoalBoardConfig.defaultGoalAmount.toLocaleString("ko-KR")}원)
+                    </span>
+                  </summary>
+                  <div className="p-3 border-t border-white/10 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="text-neutral-400">
+                        입력 즉시 서버·OBS에 반영되며, 100% 달성 이후 들어오는 후원도 계속 누적(예: 125%)됩니다.
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          className="px-2 py-1 rounded bg-sky-800/80 hover:bg-sky-700 text-sky-100 border border-sky-500/30 font-medium"
+                          onClick={() => {
+                            const targetGoal = personalGoalBoardConfig.defaultGoalAmount;
+                            setState((prev: AppState) => {
+                              const next: AppState = {
+                                ...prev,
+                                members: prev.members.map((m: Member) => ({
+                                  ...m,
+                                  goal: targetGoal > 0 ? targetGoal : undefined,
+                                })),
+                                updatedAt: Date.now(),
+                              };
+                              persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
+                              return next;
+                            });
+                          }}
+                        >
+                          전원 공통 목표({personalGoalBoardConfig.defaultGoalAmount.toLocaleString("ko-KR")}원) 일괄 적용
+                        </button>
+                        <button
+                          type="button"
+                          className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border border-white/10 font-medium"
+                          onClick={() => {
+                            setState((prev: AppState) => {
+                              const next: AppState = {
+                                ...prev,
+                                members: prev.members.map((m: Member) => ({ ...m, goal: undefined })),
+                                updatedAt: Date.now(),
+                              };
+                              persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
+                              return next;
+                            });
+                          }}
+                        >
+                          개별 목표 비우기 (공통 목표 사용)
+                        </button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {state.members.map((m: Member) => (
+                        <label
+                          key={`pg-member-goal-${m.id}`}
+                          className="flex items-center justify-between gap-2 rounded border border-white/10 bg-neutral-900/80 px-2.5 py-1.5 text-xs"
+                        >
+                          <span className="truncate font-semibold text-neutral-200 max-w-[90px]">
+                            {m.name}
+                            {m.operating ? " (운영)" : ""}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            step={10000}
+                            className="w-32 px-2 py-1 rounded bg-black/50 border border-white/15 text-right font-mono text-sky-100 text-xs"
+                            value={m.goal && m.goal > 0 ? m.goal : ""}
+                            placeholder={`공통 ${personalGoalBoardConfig.defaultGoalAmount.toLocaleString("ko-KR")}`}
+                            onChange={(e) => {
+                              const raw = e.target.value.replace(/[^\d]/g, "");
+                              const parsed = raw ? Math.max(0, Math.floor(Number(raw) || 0)) : 0;
+                              const nextGoal = parsed > 0 ? parsed : undefined;
+                              setState((prev: AppState) => {
+                                let next: AppState = {
+                                  ...prev,
+                                  members: prev.members.map((x: Member) =>
+                                    x.id === m.id ? { ...x, goal: nextGoal } : x
+                                  ),
+                                  updatedAt: Date.now(),
+                                };
+                                if (normalizeDonorsArray(next.donors).length > 0) {
+                                  next = syncMemberTotalsFromDonors(next);
+                                }
+                                persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
+                                return next;
+                              });
+                            }}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </details>
+                <p className="text-[11px] text-neutral-400">
+                  각 멤버 카드 게이지에 <code className="text-sky-200">현재/목표(퍼센트%)</code>가 표시되며, 100% 달성 이후 후원도 계속 누적 책정됩니다.
+                </p>
+              </div>
               <div id="donor-rankings-settings" className="mb-3 rounded-xl border border-fuchsia-500/35 bg-fuchsia-950/25 p-3.5 space-y-3 shadow-lg">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
                   <div>
@@ -28202,6 +28607,7 @@ function AdminPageInner() {
                                   <select className="px-2 py-1 rounded bg-neutral-900/80 border border-white/10 text-sm" value={p.personalGoalTheme || "goalClassic"} onChange={(e) => updatePreset(p.id, { personalGoalTheme: e.target.value })}>
                                     <option value="goalClassic">개인골 클래식</option>
                                     <option value="goalNeon">개인골 네온</option>
+                                    <option value="goalGrid">개인목표 게이지 그리드</option>
                                   </select>
                                   {managePositionInPrism && (
                                     <>

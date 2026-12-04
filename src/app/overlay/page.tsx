@@ -133,6 +133,8 @@ import {
 } from "@/lib/text-outline-style";
 import { useSSEConnection } from "@/lib/sse-client";
 import { ZubzubOverlayBanner, type ZubzubClaimedEvent } from "@/components/overlay/ZubzubOverlayBanner";
+import { buildPersonalGoalBoardModel } from "@/lib/personal-goal-board";
+import { PersonalGoalGridBoard } from "@/components/overlay/PersonalGoalGridBoard";
 import { MarqueeTickerOverlay } from "@/components/overlay/MarqueeTickerOverlay";
 import { useGoalPresetAutoEscalate } from "@/hooks/useGoalPresetAutoEscalate";
 import { resolveAnimatedSourceForEmbed } from "@/lib/gif-url";
@@ -2070,7 +2072,7 @@ function PersonalGoalBoard({
               </span>
             </div>
             <div className={`overlay-goal-bar ${barBgClass} overflow-hidden`} style={{ height: barH, borderRadius: 999 }}>
-              <div style={{ width: `${it.pct}%`, height: "100%", background: accent, borderRadius: 999 }} />
+              <div style={{ width: `${Math.min(100, Math.max(0, it.pct))}%`, height: "100%", background: accent, borderRadius: 999 }} />
             </div>
           </div>
         )})}
@@ -3081,9 +3083,24 @@ function OverlayInner() {
     return Boolean(activePreset?.showTeamBattle);
   })();
   const teamBattleAnchor = (sp.get("teamBattleAnchor") || activePreset?.teamBattleAnchor || "tc").toLowerCase();
-  const personalGoalAnchor = (sp.get("personalGoalAnchor") || "tl").toLowerCase();
-  const personalGoalLimit = Math.max(1, Math.min(12, parseInt(sp.get("personalGoalLimit") || "3", 10)));
-  const personalGoalTheme = (sp.get("personalGoalTheme") || "goalClassic") as "goalClassic" | "goalNeon";
+  const personalGoalAnchor = (sp.get("personalGoalAnchor") || activePreset?.personalGoalAnchor || "tl").toLowerCase();
+  const personalGoalTheme = (
+    sp.get("personalGoalTheme") ||
+    activePreset?.personalGoalTheme ||
+    "goalClassic"
+  ) as "goalClassic" | "goalNeon" | "goalGrid";
+  const personalGoalLimit = Math.max(
+    1,
+    Math.min(
+      36,
+      parseInt(
+        sp.get("personalGoalLimit") ||
+          activePreset?.personalGoalLimit ||
+          (personalGoalTheme === "goalGrid" ? "12" : "3"),
+        10
+      ) || (personalGoalTheme === "goalGrid" ? 12 : 3)
+    )
+  );
   const personalGoalFree = (sp.get("personalGoalFree") || "false").toLowerCase() === "true";
   const personalGoalXParam = sp.get("personalGoalX");
   const personalGoalYParam = sp.get("personalGoalY");
@@ -4153,12 +4170,26 @@ function OverlayInner() {
       .map((m) => {
         const goal = Math.max(0, m.goal || 0);
         const current = Math.max(0, (m.account || 0) + (m.toon || 0));
-        const pct = goal > 0 ? Math.min(100, (current / goal) * 100) : 0;
+        const pct = goal > 0 ? (current / goal) * 100 : 0;
         return { id: m.id, name: m.name, current, goal, pct };
       })
       .sort((a, b) => b.pct - a.pct)
       .slice(0, personalGoalLimit);
   }, [members, personalGoalLimit]);
+  const personalGoalGridModel = useMemo(() => {
+    const baseState = s
+      ? ({ ...s, members } as AppState)
+      : ({ members, donors: [] } as unknown as AppState);
+    return buildPersonalGoalBoardModel(baseState, {
+      excludedMemberIds: Array.from(excludedMemberIdsSet),
+      configOverride: {
+        ...(donationAggregateFromAt != null ? { fromAt: 0 } : {}),
+        ...(sp.get("personalGoalLimit") || activePreset?.personalGoalLimit
+          ? { limit: personalGoalLimit }
+          : {}),
+      },
+    });
+  }, [s, members, excludedMemberIdsSet, donationAggregateFromAt, sp, activePreset?.personalGoalLimit, personalGoalLimit]);
   const liveGoalCurrent = useMemo(
     () => members.reduce((sum, m) => sum + Math.max(0, Number(m.account || 0)) + Math.max(0, Number(m.toon || 0)), 0),
     [members]
@@ -5077,11 +5108,19 @@ function OverlayInner() {
   const sumPosClass = hasFreePos ? "" : posClass(sumAnchor);
   const personalGoalPosClass = posClass(personalGoalAnchor);
   const renderPersonalGoal = () => {
-    const content = (
-      <>
-        <PersonalGoalBoard items={personalGoals} themeId={personalGoalTheme} fontSize={memberSize} />
-      </>
-    );
+    const content =
+      personalGoalTheme === "goalGrid" ? (
+        <PersonalGoalGridBoard
+          model={personalGoalGridModel}
+          sharpRender={overlayTextSharpRender}
+        />
+      ) : (
+        <PersonalGoalBoard
+          items={personalGoals}
+          themeId={personalGoalTheme === "goalNeon" ? "goalNeon" : "goalClassic"}
+          fontSize={memberSize}
+        />
+      );
     if (hasPersonalGoalFreePos) {
       return (
         <div className="absolute inset-0 pointer-events-none z-[9985]">
