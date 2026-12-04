@@ -29,6 +29,9 @@ export function pickSettingsPreservedAcrossSettlementReset(
     ...(state.pongdangShowContributionExcluded !== undefined
       ? { pongdangShowContributionExcluded: state.pongdangShowContributionExcluded }
       : {}),
+    ...(state.normalShowContributionExcluded !== undefined
+      ? { normalShowContributionExcluded: state.normalShowContributionExcluded }
+      : {}),
     ...(state.pongdangManualMode !== undefined ? { pongdangManualMode: state.pongdangManualMode } : {}),
     ...(state.pongdangExcludedMemberIds !== undefined
       ? { pongdangExcludedMemberIds: state.pongdangExcludedMemberIds }

@@ -202,6 +202,7 @@ function overlayCoreFields(
     pongdangExcludedMemberIds: state.pongdangExcludedMemberIds || [],
     pongdangIncludeZubzub: state.pongdangIncludeZubzub,
     pongdangShowContributionExcluded: state.pongdangShowContributionExcluded,
+    normalShowContributionExcluded: state.normalShowContributionExcluded,
     tableSplit: (state as unknown as Record<string, unknown>).tableSplit,
     showRankColumn: state.showRankColumn,
     showRoleColumn: state.showRoleColumn,

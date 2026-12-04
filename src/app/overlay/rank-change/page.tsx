@@ -20,6 +20,7 @@ import {
   resolveDay777Calc,
   resolvePongdangManualMode,
   resolvePongdangShowContributionExcluded,
+  resolveNormalShowContributionExcluded,
   type OverlayPresetLike,
 } from "@/lib/overlay-params";
 import { overlayPresetsStorageKey, normalizeDonorsArray } from "@/lib/state";
@@ -189,14 +190,14 @@ function RankChangeOverlayInner() {
       const tpUnpinned = tpMembers.filter((m) => !pinnedFilter(m));
       const tpMetric = normalizeMemberRankingMetric(tp.rankingMetric || tp.memberRankingMetric || memberRankingMetric);
       const tpContributionExcludedSet = new Set(
-        (Array.isArray(tp.contributionExcludedMemberIds)
-          ? tp.contributionExcludedMemberIds
+        Array.isArray(tp.contributionExcludedMemberIds)
+          ? tp.contributionExcludedMemberIds.map((s) => String(s || "").trim()).filter(Boolean)
           : typeof tp.contributionExcludedMemberIds === "string"
-          ? String(tp.contributionExcludedMemberIds).split(",").map((s) => s.trim())
-          : []
-        ).concat(state?.contributionExcludedMemberIds || [])
+          ? String(tp.contributionExcludedMemberIds).split(",").map((s) => s.trim()).filter(Boolean)
+          : (state?.contributionExcludedMemberIds || []).map((s) => String(s || "").trim()).filter(Boolean)
       );
       const tpShowContributionExcluded = resolvePongdangShowContributionExcluded(sp, tp, { ready }, state as AppState);
+      const tpNormalShowContributionExcluded = resolveNormalShowContributionExcluded(sp, tp, { ready }, state as AppState);
       const tpRanked = buildOverlayRankedMembers(
         tpUnpinned,
         memberPositionsMap,
@@ -209,9 +210,13 @@ function RankChangeOverlayInner() {
           memberPositionMode: (state as AppState | null)?.memberPositionMode,
           contributionExcludedMemberIds: resolveOverlayContributionExcludedMemberIds(
             tpContributionExcludedSet,
-            { isPongdangTable: isTpPongdang, pongdangShowContributionExcluded: tpShowContributionExcluded }
+            {
+              isPongdangTable: isTpPongdang,
+              pongdangShowContributionExcluded: tpShowContributionExcluded,
+              normalShowContributionExcluded: tpNormalShowContributionExcluded,
+            }
           ),
-          rankAllParticipants: isTpPongdang,
+          rankAllParticipants: isTpPongdang || tpNormalShowContributionExcluded,
         }
       );
       return {

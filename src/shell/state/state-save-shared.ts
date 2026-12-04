@@ -305,7 +305,7 @@ export function mergePartialState(
   if ("contributionExcludedMemberIds" in patch) {
     const patchExcluded = Array.isArray(patch.contributionExcludedMemberIds) ? patch.contributionExcludedMemberIds : [];
     const baseExcluded = Array.isArray(base.contributionExcludedMemberIds) ? base.contributionExcludedMemberIds : [];
-    if (!patchSettlementReset && patchExcluded.length === 0 && baseExcluded.length > 0) {
+    if (!patchSettlementReset && !membersAuthoritative && patchExcluded.length === 0 && baseExcluded.length > 0) {
       next.contributionExcludedMemberIds = baseExcluded;
       logger.warn("contributionExcludedMemberIds empty wipe blocked", { userId });
     } else {

@@ -213,6 +213,7 @@ export function buildOverlaySyncSignature(state: AppState | null): string {
     pongdangExcludedMemberIds: state.pongdangExcludedMemberIds || [],
     pongdangIncludeZubzub: Boolean(state.pongdangIncludeZubzub ?? state.zubzubSettings?.applyContributionToPongdang),
     pongdangShowContributionExcluded: Boolean(state.pongdangShowContributionExcluded !== false),
+    normalShowContributionExcluded: Boolean(state.normalShowContributionExcluded === true),
     generalTimer,
     matchTimer,
     matchTimerEnabled: state.matchTimerEnabled || {},

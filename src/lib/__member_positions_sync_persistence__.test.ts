@@ -156,6 +156,15 @@ describe("member positions & settings persistence & synchronization", () => {
       const merged = mergePartialState(baseServerState, resetPatch, {}, "test_user");
       expect(merged.memberPositions).toEqual({});
     });
+
+    it("allows clearing contributionExcludedMemberIds when membersAuthoritative: true", () => {
+      const clearPatch = {
+        membersAuthoritative: true,
+        contributionExcludedMemberIds: [],
+      };
+      const merged = mergePartialState(baseServerState, clearPatch, {}, "test_user");
+      expect(merged.contributionExcludedMemberIds).toEqual([]);
+    });
   });
 
   describe("buildRankLinkedMemberPositions with name and id resolution", () => {

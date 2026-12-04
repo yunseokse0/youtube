@@ -3,6 +3,7 @@ import type { AppState, Member } from "@/types";
 import { defaultState } from "@/lib/state";
 import {
   resolvePongdangShowContributionExcluded,
+  resolveNormalShowContributionExcluded,
   presetToParams,
   type OverlayPresetLike,
 } from "@/lib/overlay-params";
@@ -231,5 +232,31 @@ describe("기여도 제외 멤버 퐁당퐁당 전용 표시 검증", () => {
       { name: "진아", rank: 3 },
       { name: "제킹", rank: 4 },
     ]);
+  });
+
+  it("10. 일반 엑셀표에서 normalShowContributionExcluded=true 설정 시 제외 멤버도 기여도 숫자와 순위에 반영된다", () => {
+    const preset: OverlayPresetLike = {
+      id: "ov_normal_1",
+      name: "일반 방송 엑셀",
+      theme: "excelGold",
+      membersTheme: "excelGold",
+      contributionExcludedMemberIds: ["m1", "m3"],
+      normalShowContributionExcluded: true,
+    };
+    const rawSp = new URLSearchParams("p=ov_normal_1&u=zakiexcel&host=obs");
+    expect(resolveNormalShowContributionExcluded(rawSp, preset, { ready: true })).toBe(true);
+    expect(presetToParams(preset).get("normalShowContributionExcluded")).toBe("true");
+
+    const effectiveExcluded = resolveOverlayContributionExcludedMemberIds(["m1", "m3"], {
+      isPongdangTable: false,
+      normalShowContributionExcluded: true,
+    });
+    expect(effectiveExcluded).toEqual([]);
+
+    const defaultExcluded = resolveOverlayContributionExcludedMemberIds(["m1", "m3"], {
+      isPongdangTable: false,
+      normalShowContributionExcluded: false,
+    });
+    expect(defaultExcluded).toEqual(["m1", "m3"]);
   });
 });

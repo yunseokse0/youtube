@@ -271,15 +271,19 @@ export function shouldEnableOverlayExcelSplit(
   return true;
 }
 
-/** 퐁당퐁당 표에서 기여도 표시·포함 모드일 때는 기여도 제외 ID를 해제하여 전원 순위 경쟁에 포함한다. */
+/** 퐁당퐁당 표 또는 일반 엑셀표 기여도 책정 옵션이 켜진 경우 기여도 제외 ID를 해제하여 전원 순위 경쟁에 포함한다. */
 export function resolveOverlayContributionExcludedMemberIds(
   excludedIds: Iterable<string>,
   opts?: {
     isPongdangTable?: boolean;
     pongdangShowContributionExcluded?: boolean;
+    normalShowContributionExcluded?: boolean;
   }
 ): string[] {
   if (opts?.isPongdangTable && opts?.pongdangShowContributionExcluded !== false) {
+    return [];
+  }
+  if (!opts?.isPongdangTable && opts?.normalShowContributionExcluded === true) {
     return [];
   }
   return Array.from(excludedIds);

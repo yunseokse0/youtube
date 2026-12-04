@@ -45,6 +45,7 @@ import {
   mergeDeletedContributionLogIds,
 } from "@/lib/contribution-log-merge";
 import ToonaHubPanel, { TOONA_HUB_REFRESH_EVENT } from "@/components/admin/ToonaHubPanel";
+import { RestroomPopupModal } from "@/components/admin/RestroomPopupModal";
 import { ZubzubAdminPanel } from "@/components/admin/ZubzubAdminPanel";
 import { TickerAdminPanel } from "@/components/admin/TickerAdminPanel";
 import { GoalBar } from "@/components/GoalBar";
@@ -472,6 +473,7 @@ import SigSalesHybridModal, { type SigSalesHybridTab } from "@/components/admin/
 import SigSalesCompactCard from "@/components/admin/SigSalesCompactCard";
 import ToonaSigImportPanel from "@/components/admin/ToonaSigImportPanel";
 import { DraftNumberInput } from "@/components/admin/DraftNumberInput";
+import { DraftTextInput } from "@/components/admin/DraftTextInput";
 
 type OverlayPreset = {
   id: string; name: string; scale: string; tableScale?: string; memberSize: string; totalSize: string;
@@ -503,6 +505,8 @@ type OverlayPreset = {
   pongdangIncludeZubzub?: boolean;
   /** 퐁당퐁당 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시 여부 */
   pongdangShowContributionExcluded?: boolean;
+  /** 일반(비-퐁당) 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시·책정 여부 */
+  normalShowContributionExcluded?: boolean;
   /** 표에서 제외할 멤버 ID 목록 */
   excludedMemberIds?: string[];
   /** 기여도 표시 제외 멤버 ID 목록 (기여도를 - 로 표시) */
@@ -1727,6 +1731,7 @@ function AdminPageInner() {
   /** plus | minus | unlimited */
   const [restroomMode, setRestroomMode] = useState<"plus" | "minus" | "unlimited">("minus");
   const [restroomNote, setRestroomNote] = useState("");
+  const [restroomPopupOpen, setRestroomPopupOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [newMemberName, setNewMemberName] = useState("");
   const [chatDraft, setChatDraft] = useState("");
@@ -12720,8 +12725,9 @@ function AdminPageInner() {
         ...prev,
         members,
         restroomLogs: [...(prev.restroomLogs || []), log],
+        updatedAt: Date.now(),
       };
-      persistState(next, { includeDonationFields: true });
+      persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
       return next;
     });
   }, [persistState]);
@@ -12743,8 +12749,9 @@ function AdminPageInner() {
         ...prev,
         members,
         restroomLogs: log ? [...(prev.restroomLogs || []), log] : prev.restroomLogs || [],
+        updatedAt: Date.now(),
       };
-      persistState(next, { includeDonationFields: true });
+      persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
       return next;
     });
   }, [persistState]);
@@ -13987,6 +13994,14 @@ function AdminPageInner() {
                 title="대표 시그 줍줍 설정 및 대기열을 관리합니다"
               >
                 <span>🎁</span> 줍줍 관리
+              </button>
+              <button
+                type="button"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold text-cyan-200 bg-[#071923] border border-cyan-500/35 hover:bg-[#0d2a3a] transition flex items-center gap-1.5"
+                onClick={() => setRestroomPopupOpen(true)}
+                title="화장실 기록부 팝업을 열어 1클릭 추가·차감·삭제합니다"
+              >
+                <span>🚻</span> 화장실 관리
               </button>
               <button
                 type="button"
@@ -21111,11 +21126,20 @@ function AdminPageInner() {
               title="화장실 기록부"
               className={panelCardClass}
             >
-              <p className="text-sm text-neutral-400 mb-3">
-                엑셀표「화장실」열에만 반영됩니다. 후원·투네 자동 연동 없음 — 수동 차감/추가/무제한만 가능합니다.
-                차감 모드에서 횟수를 비우거나 0이면 해당 멤버 화장실을 0으로 초기화합니다. 무제한은 표에{" "}
-                <span className="text-cyan-200">{RESTROOM_UNLIMITED_SYMBOL}</span> 로 표시됩니다.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <p className="text-sm text-neutral-400">
+                  엑셀표「화장실」열에만 반영됩니다. 후원·투네 자동 연동 없음 — 수동 차감/추가/무제한만 가능합니다.
+                  차감 모드에서 횟수를 비우거나 0이면 해당 멤버 화장실을 0으로 초기화합니다. 무제한은 표에{" "}
+                  <span className="text-cyan-200">{RESTROOM_UNLIMITED_SYMBOL}</span> 로 표시됩니다.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setRestroomPopupOpen(true)}
+                  className="shrink-0 px-3 py-1.5 rounded-lg bg-cyan-700/80 hover:bg-cyan-600 border border-cyan-400/40 text-xs font-bold text-white shadow-sm transition flex items-center gap-1.5"
+                >
+                  <span>🚻</span> 팝업으로 빠른 추가·삭제
+                </button>
+              </div>
               <div className="grid grid-cols-1 lg:grid-cols-[auto_1fr_auto_auto_auto] gap-3">
                 <select
                   className="px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
@@ -21218,8 +21242,9 @@ function AdminPageInner() {
                                           ...prev,
                                           members,
                                           restroomLogs: (prev.restroomLogs || []).filter((x) => x.id !== log.id),
+                                          updatedAt: Date.now(),
                                         };
-                                        persistState(next, { includeDonationFields: true });
+                                        persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
                                         return next;
                                       });
                                     });
@@ -21235,8 +21260,9 @@ function AdminPageInner() {
                                         const next: AppState = {
                                           ...prev,
                                           restroomLogs: (prev.restroomLogs || []).filter((x) => x.id !== log.id),
+                                          updatedAt: Date.now(),
                                         };
-                                        persistState(next, { includeDonationFields: true });
+                                        persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
                                         return next;
                                       });
                                     });
@@ -22424,13 +22450,15 @@ function AdminPageInner() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
                   <label className="flex flex-col gap-1 text-neutral-400 sm:col-span-2">
-                    <span>타이틀 문구</span>
-                    <input
-                      type="text"
+                    <span>
+                      타이틀 문구{" "}
+                      <span className="text-[10px] text-neutral-500">(Enter · 입력 완료 시 반영)</span>
+                    </span>
+                    <DraftTextInput
                       className="px-2.5 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100"
                       value={personalGoalBoardConfig.titleText}
-                      placeholder="예: 1등 : 식사대전 순서결정 & 추가 기여도 +3000"
-                      onChange={(e) => updatePersonalGoalBoardConfig({ titleText: e.target.value })}
+                      placeholder="예: 조기퇴근 목표 또는 개인 목표"
+                      onCommit={(val) => updatePersonalGoalBoardConfig({ titleText: val })}
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-neutral-400">
@@ -22704,7 +22732,7 @@ function AdminPageInner() {
                   <div className="p-3 border-t border-white/10 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                       <span className="text-neutral-400">
-                        목표 금액·게이지 색상·제외 여부가 즉시 서버·OBS에 반영되며, 100% 달성 이후 후원도 계속 누적(예: 125%)됩니다.
+                        목표 금액은 입력 완료(Enter · 포커스 해제) 시 서버·OBS에 반영되며, 100% 달성 이후 후원도 계속 누적(예: 125%)됩니다.
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {Object.keys(personalGoalBoardConfig.memberColors).length > 0 && (
@@ -24967,7 +24995,30 @@ function AdminPageInner() {
                                         {Boolean(p.day777Calc) ? "시그 분리 (777 ON)" : "일반 합산 (777 OFF 기본)"}
                                       </button>
                                     ) : (
-                                      <span className="text-[10px] text-neutral-400 font-medium">기존 엑셀 (전액 기여도 반영)</span>
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="text-[10px] text-neutral-400 font-medium">기존 엑셀 (전액 기여도 반영)</span>
+                                        <span className="text-neutral-600">·</span>
+                                        <span className="text-xs text-neutral-300 font-semibold">일반 엑셀표 기여도 책정:</span>
+                                        <button
+                                          type="button"
+                                          className={`px-2 py-0.5 rounded border text-xs font-semibold transition ${
+                                            Boolean(p.normalShowContributionExcluded)
+                                              ? "border-emerald-500 text-emerald-200 bg-emerald-950/60"
+                                              : "border-white/10 bg-neutral-800 text-neutral-400 hover:text-white"
+                                          }`}
+                                          onClick={() => {
+                                            const nextVal = !Boolean(p.normalShowContributionExcluded);
+                                            updatePreset(p.id, { normalShowContributionExcluded: nextVal });
+                                            setGlobalPreviewBump((n) => n + 1);
+                                          }}
+                                          title="활성화 시 일반 엑셀표에서도 기여도 제외 멤버의 기여도를 정상 책정하고 순위에 포함합니다."
+                                        >
+                                          {Boolean(p.normalShowContributionExcluded)
+                                            ? "✓ 제외 멤버도 기여도 책정"
+                                            : "제외 멤버 '-' 처리 (기본)"}
+                                        </button>
+                                        <InfoTooltip text="기여도 제외 멤버 중 기여도를 다시 책정해야 할 때 켜면, 이 일반 엑셀표에서는 전원 기여도가 정상 계산·표시됩니다. 특정 멤버 1명만 복원하려면 아래 '기여도 표시 제외 멤버 설정'에서 해당 멤버만 클릭하세요." />
+                                      </div>
                                     )}
                                   </div>
 
@@ -25204,7 +25255,7 @@ function AdminPageInner() {
                                             const isExcluded = current.includes(rep.id);
                                             const next = isExcluded ? current.filter((id: string) => id !== rep.id) : [...current, rep.id];
                                             updatePreset(p.id, { contributionExcludedMemberIds: next });
-                                            toggleContributionExcludedMember(rep.id);
+                                            toggleContributionExcludedMember(rep.id, !isExcluded);
                                             setGlobalPreviewBump((n) => n + 1);
                                           }
                                         }}
@@ -25248,7 +25299,7 @@ function AdminPageInner() {
                                           onClick={() => {
                                             const next = isExcluded ? excludedList.filter((id: string) => id !== m.id) : [...excludedList, m.id];
                                             updatePreset(p.id, { contributionExcludedMemberIds: next });
-                                            toggleContributionExcludedMember(m.id);
+                                            toggleContributionExcludedMember(m.id, !isExcluded);
                                             setGlobalPreviewBump((n) => n + 1);
                                           }}
                                           title={isExcluded ? "클릭하여 기여도 숫자로 복원" : "클릭하여 기여도 '-' 로 대체"}
@@ -27598,9 +27649,32 @@ function AdminPageInner() {
                                         </span>
                                       </>
                                     ) : (
-                                      <span className="text-[10px] text-neutral-500">
-                                        기존 엑셀표는 후원 금액 그대로 기여도(777,000원 포함). 시그 단가 기여도는 퐁당퐁당 엑셀만.
-                                      </span>
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="text-[10px] text-neutral-500">
+                                          기존 엑셀표는 후원 금액 그대로 기여도(777,000원 포함). 시그 단가 기여도는 퐁당퐁당 엑셀만.
+                                        </span>
+                                        <div className="flex items-center gap-1.5">
+                                          <span className="text-xs text-neutral-400">일반 엑셀표 기여도 책정:</span>
+                                          <button
+                                            type="button"
+                                            className={`px-2 py-0.5 rounded border text-xs font-semibold ${
+                                              Boolean(p.normalShowContributionExcluded)
+                                                ? "border-emerald-500 text-emerald-200 bg-emerald-950/60"
+                                                : "border-white/10 text-neutral-400 hover:text-white"
+                                            }`}
+                                            onClick={() => {
+                                              const nextVal = !Boolean(p.normalShowContributionExcluded);
+                                              updatePreset(p.id, { normalShowContributionExcluded: nextVal });
+                                              setGlobalPreviewBump((n) => n + 1);
+                                            }}
+                                            title="활성화 시 일반 엑셀표에서도 기여도 제외 멤버의 기여도를 정상 책정하고 순위에 포함합니다."
+                                          >
+                                            {Boolean(p.normalShowContributionExcluded)
+                                              ? "✓ 제외 멤버도 기여도 책정"
+                                              : "제외 멤버 '-' 처리 (기본)"}
+                                          </button>
+                                        </div>
+                                      </div>
                                     )}
                                   </div>
                                   {(p.membersTheme === "excelPongdang" || p.theme === "excelPongdang" || Boolean(p.day777Calc) || String(p.name || "").includes("퐁당")) && (
@@ -28047,7 +28121,7 @@ function AdminPageInner() {
                                                 const isExcluded = current.includes(rep.id);
                                                 const next = isExcluded ? current.filter((id: string) => id !== rep.id) : [...current, rep.id];
                                                 updatePreset(p.id, { contributionExcludedMemberIds: next });
-                                                toggleContributionExcludedMember(rep.id);
+                                                toggleContributionExcludedMember(rep.id, !isExcluded);
                                                 setGlobalPreviewBump((n) => n + 1);
                                               }
                                             }}
@@ -28091,7 +28165,7 @@ function AdminPageInner() {
                                               onClick={() => {
                                                 const next = isExcluded ? excludedList.filter((id: string) => id !== m.id) : [...excludedList, m.id];
                                                 updatePreset(p.id, { contributionExcludedMemberIds: next });
-                                                toggleContributionExcludedMember(m.id);
+                                                toggleContributionExcludedMember(m.id, !isExcluded);
                                                 setGlobalPreviewBump((n) => n + 1);
                                               }}
                                               title={isExcluded ? "클릭하여 기여도 숫자로 복원" : "클릭하여 기여도 '-' 로 대체"}
@@ -29789,6 +29863,58 @@ function AdminPageInner() {
           </div>
         </div>
       )}
+
+      <RestroomPopupModal
+        open={restroomPopupOpen}
+        onClose={() => setRestroomPopupOpen(false)}
+        members={state.members}
+        restroomLogs={state.restroomLogs || []}
+        onApplyDelta={(memberId, delta, amount, note) =>
+          applyRestroomChange(memberId, delta, amount, note || "")
+        }
+        onSetAbsolute={(memberId, nextValue, note) =>
+          setMemberRestroomValue(memberId, nextValue, note || "")
+        }
+        onUndoLog={(log) => {
+          setState((prev: AppState) => {
+            const members = prev.members.map((m: Member) =>
+              m.id === log.memberId
+                ? { ...m, restroom: restroomValueAfterUndoLog(m.restroom, log) }
+                : m
+            );
+            const next: AppState = {
+              ...prev,
+              members,
+              restroomLogs: (prev.restroomLogs || []).filter((x) => x.id !== log.id),
+              updatedAt: Date.now(),
+            };
+            persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
+            return next;
+          });
+        }}
+        onDeleteLog={(logId) => {
+          setState((prev: AppState) => {
+            const next: AppState = {
+              ...prev,
+              restroomLogs: (prev.restroomLogs || []).filter((x) => x.id !== logId),
+              updatedAt: Date.now(),
+            };
+            persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
+            return next;
+          });
+        }}
+        onClearLogs={() => {
+          setState((prev: AppState) => {
+            const next: AppState = {
+              ...prev,
+              restroomLogs: [],
+              updatedAt: Date.now(),
+            };
+            persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
+            return next;
+          });
+        }}
+      />
 
       {/* 정산 리셋 후 기여도 다시 가져오기 (복원 센터) 모달 */}
       {contributionRestoreModalOpen && (

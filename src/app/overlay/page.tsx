@@ -58,6 +58,7 @@ import {
   resolvePongdangManualMode,
   resolvePongdangIncludeZubzub,
   resolvePongdangShowContributionExcluded,
+  resolveNormalShowContributionExcluded,
   resolveMemberRankingMetric,
   resolveTableRowEvenBg,
   resolveTableRowOddBg,
@@ -3001,6 +3002,8 @@ function OverlayInner() {
     resolvePongdangIncludeZubzub(rawSp, effectivePreset, { ready }, s as AppState);
   const pongdangShowContributionExcluded =
     resolvePongdangShowContributionExcluded(rawSp, effectivePreset, { ready }, s as AppState);
+  const normalShowContributionExcluded =
+    resolveNormalShowContributionExcluded(rawSp, effectivePreset, { ready }, s as AppState);
   /** 퐁당퐁당 엑셀표(777데이 계산 또는 excelPongdang 테마 또는 퐁당 프리셋): 마이너스 기여도를 음수 그대로 표기 */
   const isPongdangTable = Boolean(
     day777Calc ||
@@ -4024,6 +4027,19 @@ function OverlayInner() {
     const rawPreset = (activePreset as OverlayPresetLike | null)?.contributionExcludedMemberIds;
     const rawGlobal = (s as AppState | null)?.contributionExcludedMemberIds;
 
+    // 서버 스냅샷(ready) 로드 후 프리셋에 명시적 제외 목록(빈 배열 포함)이 저장되어 있으면 프리셋 값을 우선 사용
+    if (ready && activePreset) {
+      if (Array.isArray(rawPreset)) {
+        return new Set(rawPreset.map((x) => String(x || "").trim()).filter(Boolean));
+      }
+      if (typeof rawPreset === "string") {
+        return new Set(rawPreset.split(",").map((x) => x.trim()).filter(Boolean));
+      }
+      if (Array.isArray(rawGlobal)) {
+        return new Set(rawGlobal.map((x) => String(x || "").trim()).filter(Boolean));
+      }
+    }
+
     const ids: string[] = [];
     if (rawUrl) {
       ids.push(...rawUrl.split(",").map((x) => x.trim()).filter(Boolean));
@@ -4037,19 +4053,21 @@ function OverlayInner() {
       ids.push(...rawGlobal.map((x) => String(x || "").trim()).filter(Boolean));
     }
     return new Set(ids);
-  }, [sp, activePreset, s?.contributionExcludedMemberIds]);
+  }, [sp, ready, activePreset, s?.contributionExcludedMemberIds]);
 
   const isContributionExcluded = useCallback(
     (m: Member | { id?: string; name?: string } | null | undefined) => {
       if (!m) return false;
       // 퐁당퐁당 엑셀표에서는 기여도 제외 멤버라도 기여도를 정상 표시
       if (isPongdangTable && pongdangShowContributionExcluded) return false;
+      // 일반 엑셀표에서 '제외 멤버도 기여도 책정' 옵션 활성화 시 정상 표시
+      if (!isPongdangTable && normalShowContributionExcluded) return false;
       if (contributionExcludedMemberIdsSet.size === 0) return false;
       const id = String(m.id || "").trim();
       const name = String(m.name || "").trim();
       return (Boolean(id) && contributionExcludedMemberIdsSet.has(id)) || (Boolean(name) && contributionExcludedMemberIdsSet.has(name));
     },
-    [contributionExcludedMemberIdsSet, isPongdangTable, pongdangShowContributionExcluded]
+    [contributionExcludedMemberIdsSet, isPongdangTable, pongdangShowContributionExcluded, normalShowContributionExcluded]
   );
 
   const members = useMemo(() => {
@@ -4582,9 +4600,9 @@ function OverlayInner() {
           memberPositionMode,
           contributionExcludedMemberIds: resolveOverlayContributionExcludedMemberIds(
             contributionExcludedMemberIdsSet,
-            { isPongdangTable, pongdangShowContributionExcluded }
+            { isPongdangTable, pongdangShowContributionExcluded, normalShowContributionExcluded }
           ),
-          rankAllParticipants: isPongdangTable,
+          rankAllParticipants: isPongdangTable || normalShowContributionExcluded,
         }
       ),
     [
@@ -4599,6 +4617,7 @@ function OverlayInner() {
       contributionExcludedMemberIdsSet,
       isPongdangTable,
       pongdangShowContributionExcluded,
+      normalShowContributionExcluded,
     ]
   );
   const donorsForRankFx = useMemo(() => {

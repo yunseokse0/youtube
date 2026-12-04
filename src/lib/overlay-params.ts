@@ -274,6 +274,8 @@ export type OverlayPresetLike = {
   contributionExcludedMemberIds?: string[] | string;
   /** 퐁당퐁당 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시 여부 (기본 true: 퐁당에서는 기여도 표시) */
   pongdangShowContributionExcluded?: boolean;
+  /** 일반(비-퐁당) 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시·책정 여부 (기본 false: '-' 대체) */
+  normalShowContributionExcluded?: boolean;
   /** 순위 산정 기준: contribution | donation | account | toon */
   rankingMetric?: MemberRankingMetric;
   memberRankingMetric?: MemberRankingMetric;
@@ -592,6 +594,8 @@ export function presetToParams(preset: OverlayPresetLike | null): URLSearchParam
   }
   if (preset.pongdangShowContributionExcluded === true) q.set("pongdangShowContributionExcluded", "true");
   else if (preset.pongdangShowContributionExcluded === false) q.set("pongdangShowContributionExcluded", "false");
+  if (preset.normalShowContributionExcluded === true) q.set("normalShowContributionExcluded", "true");
+  else if (preset.normalShowContributionExcluded === false) q.set("normalShowContributionExcluded", "false");
   const rankMetric = preset.rankingMetric || preset.memberRankingMetric;
   if (rankMetric && rankMetric !== "contribution") {
     q.set("rankingMetric", rankMetric);
@@ -708,6 +712,7 @@ const PRESET_BROADCAST_SKIP_KEYS = new Set([
   "contributionExcludedMemberIds",
   "pongdangIncludeZubzub",
   "pongdangShowContributionExcluded",
+  "normalShowContributionExcluded",
   "rankingMetric",
   "memberRankingMetric",
   "rankTop3Mode",
@@ -917,6 +922,7 @@ export const ADMIN_PREVIEW_HOT_RELOAD_PARAM_KEYS = [
   "contributionExcludedMemberIds",
   "pongdangIncludeZubzub",
   "pongdangShowContributionExcluded",
+  "normalShowContributionExcluded",
   "rankingMetric",
   "memberRankingMetric",
   "rankTop3Mode",
@@ -1343,6 +1349,7 @@ export const OVERLAY_LIVE_PRESET_STYLE_KEYS = new Set([
   "contributionExcludedMemberIds",
   "pongdangIncludeZubzub",
   "pongdangShowContributionExcluded",
+  "normalShowContributionExcluded",
   "rankingMetric",
   "memberRankingMetric",
   "tableBgOpacity",
@@ -2544,6 +2551,28 @@ export function resolvePongdangShowContributionExcluded(
   if (state?.pongdangShowContributionExcluded === false) return false;
   // 퐁당퐁당 엑셀표 기본값: true (기여도 제외 멤버도 기여도 정상 표시)
   return true;
+}
+
+/**
+ * 일반(비-퐁당) 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시·책정 여부
+ * 비활성화(false, 기본): 기여도 표시 제외 멤버는 '-' 로 대체 및 순위 산정 제외
+ * 활성화(true): 일반 엑셀표에서도 기여도 숫자가 정상 표시·책정되고 순위 경쟁에 포함됨
+ */
+export function resolveNormalShowContributionExcluded(
+  rawSp: SearchParamsLike,
+  preset: OverlayPresetLike | null,
+  opts: { ready: boolean },
+  state?: { normalShowContributionExcluded?: boolean } | null
+): boolean {
+  if (overlayThemeIsExcelPongdang(rawSp, preset, opts)) return false;
+  const merged = resolveLivePresetStyleParam("normalShowContributionExcluded", rawSp, presetToParams(preset), opts);
+  if (merged === "true") return true;
+  if (merged === "false") return false;
+  if (preset?.normalShowContributionExcluded === true) return true;
+  if (preset?.normalShowContributionExcluded === false) return false;
+  if (state?.normalShowContributionExcluded === true) return true;
+  if (state?.normalShowContributionExcluded === false) return false;
+  return false;
 }
 
 /**
