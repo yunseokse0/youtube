@@ -13,6 +13,7 @@ import {
   type PersonalGoalAmountFormat,
   type PersonalGoalAnimationMode,
   type PersonalGoalBoardConfig,
+  type PersonalGoalLayoutRows,
   type PersonalGoalMetric,
   type PersonalGoalSortMode,
   type PersonalGoalThemeId,
@@ -73,6 +74,14 @@ function PersonalGoalOverlayInner() {
     if (columnsRaw !== null && columnsRaw.trim() !== "") {
       const n = Number(columnsRaw);
       if (Number.isFinite(n) && n >= 1) out.columns = Math.floor(n);
+    }
+
+    const rowsRaw = sp.get("rows") ?? sp.get("layoutRows");
+    if (rowsRaw !== null && rowsRaw.trim() !== "") {
+      const n = Math.floor(Number(rowsRaw));
+      if (n === 0 || n === 1 || n === 2 || n === 3) {
+        out.layoutRows = n as PersonalGoalLayoutRows;
+      }
     }
 
     const metric = (sp.get("metric") || "").trim();

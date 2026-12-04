@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { darkenHexColor } from "@/lib/goal-bar-style";
 import {
   formatPersonalGoalAmount,
+  resolvePersonalGoalColumnCount,
   type PersonalGoalAmountFormat,
   type PersonalGoalAnimationMode,
   type PersonalGoalBoardModel,
@@ -425,7 +426,7 @@ export function PersonalGoalGridBoard({
   const { config, rows } = model;
   const themeSpec = THEME_VISUAL_SPECS[config.theme] || THEME_VISUAL_SPECS.classic;
 
-  const cols = Math.max(1, Math.min(12, Math.min(config.columns, Math.max(1, rows.length))));
+  const cols = resolvePersonalGoalColumnCount(rows.length, config);
   const boardWidth = Math.max(320, config.widthPx);
   const compactCard = cols >= 8 || boardWidth / cols < 145;
   const gridGapPx = compactCard ? 6 : 8;

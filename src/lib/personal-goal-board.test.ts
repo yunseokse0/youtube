@@ -7,6 +7,7 @@ import {
   formatPersonalGoalProgressLabel,
   normalizePersonalGoalBoardConfig,
   readPersonalGoalBoardConfigFromState,
+  resolvePersonalGoalColumnCount,
 } from "./personal-goal-board";
 
 function makeMember(partial: Partial<Member> & { id: string; name: string }): Member {
@@ -223,5 +224,45 @@ describe("personal-goal-board", () => {
     expect(model.totalCurrent).toBe(1_100_000);
     expect(model.totalGoal).toBe(2_000_000);
     expect(model.totalPct).toBe(55);
+  });
+
+  it("computes column count for 1/2/3 layoutRows presets and auto mode", () => {
+    expect(resolvePersonalGoalColumnCount(6, { columns: 6, layoutRows: 0 })).toBe(6);
+    expect(resolvePersonalGoalColumnCount(6, { columns: 6, layoutRows: 2 })).toBe(3);
+    expect(resolvePersonalGoalColumnCount(6, { columns: 6, layoutRows: 3 })).toBe(2);
+    expect(resolvePersonalGoalColumnCount(10, { columns: 6, layoutRows: 2 })).toBe(5);
+    expect(resolvePersonalGoalColumnCount(10, { columns: 6, layoutRows: 3 })).toBe(4);
+    expect(resolvePersonalGoalColumnCount(12, { columns: 6, layoutRows: 1 })).toBe(12);
+    expect(resolvePersonalGoalColumnCount(12, { columns: 6, layoutRows: 2 })).toBe(6);
+    expect(resolvePersonalGoalColumnCount(12, { columns: 6, layoutRows: 3 })).toBe(4);
+  });
+
+  it("normalizes and applies per-member gauge colors over defaults", () => {
+    const base = {
+      members: [
+        makeMember({ id: "m1", name: "진아", account: 500_000, goal: 1_000_000 }),
+        makeMember({ id: "m2", name: "수겸", account: 300_000, goal: 1_000_000 }),
+      ],
+      mealBattle: {
+        memberGaugeColors: { m1: "#112233", m2: "#445566" },
+      },
+      overlaySettings: {},
+    } as unknown as AppState;
+
+    const patched = buildPersonalGoalBoardPatch(base, {
+      layoutRows: 2,
+      memberColors: {
+        m1: "#F0A",
+        m2: "not-a-color",
+      },
+    });
+
+    const loaded = readPersonalGoalBoardConfigFromState(patched);
+    expect(loaded.layoutRows).toBe(2);
+    expect(loaded.memberColors).toEqual({ m1: "#ff00aa" });
+
+    const model = buildPersonalGoalBoardModel(patched);
+    expect(model.rows.find((r) => r.id === "m1")?.color).toBe("#ff00aa");
+    expect(model.rows.find((r) => r.id === "m2")?.color).toBe("#445566");
   });
 });

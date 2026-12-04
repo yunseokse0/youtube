@@ -163,12 +163,16 @@ import {
 } from "@/lib/state";
 import {
   PERSONAL_GOAL_ANIMATION_OPTIONS,
+  PERSONAL_GOAL_GAUGE_PALETTE,
+  PERSONAL_GOAL_LAYOUT_ROW_OPTIONS,
   PERSONAL_GOAL_THEME_OPTIONS,
   buildPersonalGoalBoardPatch,
   readPersonalGoalBoardConfigFromState,
+  resolvePersonalGoalColumnCount,
   type PersonalGoalAmountFormat,
   type PersonalGoalAnimationMode,
   type PersonalGoalBoardConfig,
+  type PersonalGoalLayoutRows,
   type PersonalGoalMetric,
   type PersonalGoalSortMode,
   type PersonalGoalThemeId,
@@ -22364,6 +22368,59 @@ function AdminPageInner() {
                       );
                     })}
                   </div>
+                  {(() => {
+                    const activeCount = state.members.filter((m: Member) => {
+                      if (personalGoalBoardConfig.excludedMemberIds.includes(m.id)) return false;
+                      if (
+                        personalGoalBoardConfig.excludeOperating &&
+                        isOperatingSettlementMember(m, state.memberPositions)
+                      ) {
+                        return false;
+                      }
+                      return true;
+                    }).length;
+                    const limitedCount =
+                      personalGoalBoardConfig.limit > 0
+                        ? Math.min(activeCount, personalGoalBoardConfig.limit)
+                        : activeCount;
+                    const effectiveCols = resolvePersonalGoalColumnCount(
+                      limitedCount,
+                      personalGoalBoardConfig
+                    );
+                    const actualRows =
+                      limitedCount > 0 ? Math.ceil(limitedCount / Math.max(1, effectiveCols)) : 0;
+                    return (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-neutral-300 mr-1">📐 줄 배치:</span>
+                        {PERSONAL_GOAL_LAYOUT_ROW_OPTIONS.map((opt) => {
+                          const active = personalGoalBoardConfig.layoutRows === opt.value;
+                          return (
+                            <button
+                              key={`pg-rows-${opt.value}`}
+                              type="button"
+                              onClick={() =>
+                                updatePersonalGoalBoardConfig({
+                                  layoutRows: opt.value as PersonalGoalLayoutRows,
+                                })
+                              }
+                              className={`px-2.5 py-1 rounded-md border text-xs font-semibold transition cursor-pointer ${
+                                active
+                                  ? "border-violet-400 bg-violet-600/35 text-violet-100 shadow-sm"
+                                  : "border-white/10 bg-neutral-900/80 text-neutral-300 hover:border-white/25 hover:text-white"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                        <span className="ml-1 px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[11px] text-sky-200 tabular-nums">
+                          {limitedCount > 0
+                            ? `표시 ${limitedCount}명 · ${effectiveCols}칸 × ${actualRows}줄`
+                            : "표시 멤버 없음"}
+                        </span>
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
                   <label className="flex flex-col gap-1 text-neutral-400 sm:col-span-2">
@@ -22440,7 +22497,14 @@ function AdminPageInner() {
                     </select>
                   </label>
                   <label className="flex flex-col gap-1 text-neutral-400">
-                    <span>한 줄 칸 수 (1~12) · 너비(px, 320~1920)</span>
+                    <span>
+                      한 줄 칸 수 (1~12) · 너비(px)
+                      {personalGoalBoardConfig.layoutRows > 0 && (
+                        <span className="ml-1 text-[10px] text-violet-300">
+                          ({personalGoalBoardConfig.layoutRows}줄 자동)
+                        </span>
+                      )}
+                    </span>
                     <div className="flex gap-1.5">
                       <DraftNumberInput
                         min={1}
@@ -22451,6 +22515,7 @@ function AdminPageInner() {
                         onCommit={(val) =>
                           updatePersonalGoalBoardConfig({
                             columns: val,
+                            layoutRows: 0,
                           })
                         }
                       />
@@ -22583,11 +22648,24 @@ function AdminPageInner() {
                 <div className="rounded-lg border border-sky-500/25 bg-black/25 p-2.5 space-y-2 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold text-neutral-200 flex items-center gap-1.5">
-                      <span>👥</span> 참여 / 제외 멤버 ({state.members.filter((m: Member) => !personalGoalBoardConfig.excludedMemberIds.includes(m.id)).length}/{state.members.length}명)
+                      <span>👥</span> 제외 멤버 설정 (참여{" "}
+                      {state.members.filter((m: Member) => !personalGoalBoardConfig.excludedMemberIds.includes(m.id)).length}
+                      명 · 제외 {personalGoalBoardConfig.excludedMemberIds.length}명)
                     </span>
-                    <span className="text-[11px] text-neutral-400">
-                      클릭하여 제외(빨간색)하면 개인 목표 오버레이·합계에서 즉시 제외됩니다.
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] text-neutral-400">
+                        클릭하여 제외(빨간색)하면 개인 목표 오버레이·줄 배치에서 즉시 제외됩니다.
+                      </span>
+                      {personalGoalBoardConfig.excludedMemberIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => updatePersonalGoalBoardConfig({ excludedMemberIds: [] })}
+                          className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/15 text-[11px] text-emerald-200 font-semibold"
+                        >
+                          전원 참여
+                        </button>
+                      )}
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {state.members.map((m: Member) => {
@@ -22604,20 +22682,21 @@ function AdminPageInner() {
                           }}
                           className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition cursor-pointer flex items-center gap-1 ${
                             isExcluded
-                              ? "bg-rose-950/60 border-rose-500/50 text-rose-300 line-through opacity-80 hover:opacity-100"
+                              ? "bg-rose-950/60 border-rose-500/50 text-rose-300 line-through opacity-85 hover:opacity-100"
                               : "bg-emerald-950/50 border-emerald-500/40 text-emerald-200 hover:bg-emerald-900/60"
                           }`}
                         >
                           <span>{isExcluded ? "✕" : "✓"}</span>
                           <span>{m.name}</span>
+                          {m.operating && <span className="text-[10px] opacity-75">(운영)</span>}
                         </button>
                       );
                     })}
                   </div>
                 </div>
-                <details className="rounded-lg border border-sky-500/25 bg-black/25">
+                <details open className="rounded-lg border border-sky-500/25 bg-black/25">
                   <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold text-sky-200 flex items-center justify-between">
-                    <span>🎯 멤버별 개인 목표 금액 (원) 개별 설정 · 실시간 수정</span>
+                    <span>🎯 멤버별 개인 목표 금액 · 게이지 컬러 · 제외 설정</span>
                     <span className="text-[11px] text-neutral-400 font-normal">
                       {state.members.filter((m) => (m.goal || 0) > 0).length}명 개별 지정 / 미입력 시 공통 목표 ({personalGoalBoardConfig.defaultGoalAmount.toLocaleString("ko-KR")}원)
                     </span>
@@ -22625,9 +22704,18 @@ function AdminPageInner() {
                   <div className="p-3 border-t border-white/10 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                       <span className="text-neutral-400">
-                        입력 즉시 서버·OBS에 반영되며, 100% 달성 이후 들어오는 후원도 계속 누적(예: 125%)됩니다.
+                        목표 금액·게이지 색상·제외 여부가 즉시 서버·OBS에 반영되며, 100% 달성 이후 후원도 계속 누적(예: 125%)됩니다.
                       </span>
                       <div className="flex flex-wrap gap-1.5">
+                        {Object.keys(personalGoalBoardConfig.memberColors).length > 0 && (
+                          <button
+                            type="button"
+                            className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-amber-200 border border-amber-500/30 font-medium"
+                            onClick={() => updatePersonalGoalBoardConfig({ memberColors: {} })}
+                          >
+                            🎨 게이지 컬러 초기화
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="px-2 py-1 rounded bg-sky-800/80 hover:bg-sky-700 text-sky-100 border border-sky-500/30 font-medium"
@@ -22669,47 +22757,114 @@ function AdminPageInner() {
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {state.members.map((m: Member) => (
-                        <label
-                          key={`pg-member-goal-${m.id}`}
-                          className="flex items-center justify-between gap-2 rounded border border-white/10 bg-neutral-900/80 px-2.5 py-1.5 text-xs"
-                        >
-                          <span className="truncate font-semibold text-neutral-200 max-w-[90px]">
-                            {m.name}
-                            {m.operating ? " (운영)" : ""}
-                          </span>
-                          <DraftNumberInput
-                            min={0}
-                            emptyAsZero={true}
-                            allowZeroDisplay={false}
-                            className="w-32 px-2 py-1 rounded bg-black/50 border border-white/15 text-right font-mono text-sky-100 text-xs"
-                            value={m.goal && m.goal > 0 ? m.goal : 0}
-                            placeholder={`공통 ${personalGoalBoardConfig.defaultGoalAmount.toLocaleString("ko-KR")}`}
-                            onCommit={(parsed) => {
-                              const nextGoal = parsed > 0 ? parsed : undefined;
-                              setState((prev: AppState) => {
-                                let next: AppState = {
-                                  ...prev,
-                                  members: prev.members.map((x: Member) =>
-                                    x.id === m.id ? { ...x, goal: nextGoal } : x
-                                  ),
-                                  updatedAt: Date.now(),
-                                };
-                                if (normalizeDonorsArray(next.donors).length > 0) {
-                                  next = syncMemberTotalsFromDonors(next);
-                                }
-                                persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
-                                return next;
-                              });
-                            }}
-                          />
-                        </label>
-                      ))}
+                      {state.members.map((m: Member, idx: number) => {
+                        const isExcluded = personalGoalBoardConfig.excludedMemberIds.includes(m.id);
+                        const customHex = personalGoalBoardConfig.memberColors[m.id] || "";
+                        const fallbackHex =
+                          (state.mealBattle?.memberGaugeColors?.[m.id] &&
+                          /^#[0-9a-fA-F]{6}$/.test(state.mealBattle.memberGaugeColors[m.id])
+                            ? state.mealBattle.memberGaugeColors[m.id]
+                            : PERSONAL_GOAL_GAUGE_PALETTE[idx % PERSONAL_GOAL_GAUGE_PALETTE.length]);
+                        const activeColor = customHex || fallbackHex;
+                        return (
+                          <div
+                            key={`pg-member-goal-${m.id}`}
+                            className={`flex items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-xs transition ${
+                              isExcluded
+                                ? "border-rose-500/35 bg-rose-950/20 opacity-70"
+                                : "border-white/10 bg-neutral-900/80"
+                            }`}
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <input
+                                type="color"
+                                value={activeColor}
+                                title={`${m.name} 게이지 색상 변경`}
+                                onChange={(e) => {
+                                  updatePersonalGoalBoardConfig({
+                                    memberColors: {
+                                      ...personalGoalBoardConfig.memberColors,
+                                      [m.id]: e.target.value,
+                                    },
+                                  });
+                                }}
+                                className="h-6 w-6 shrink-0 cursor-pointer rounded border border-white/20 bg-transparent p-0"
+                              />
+                              {customHex && (
+                                <button
+                                  type="button"
+                                  title="기본 색상으로 되돌리기"
+                                  onClick={() => {
+                                    const nextColors = { ...personalGoalBoardConfig.memberColors };
+                                    delete nextColors[m.id];
+                                    updatePersonalGoalBoardConfig({ memberColors: nextColors });
+                                  }}
+                                  className="px-1 py-0.5 rounded text-[10px] text-neutral-400 hover:text-white hover:bg-white/10 shrink-0"
+                                >
+                                  ↺
+                                </button>
+                              )}
+                              <span
+                                className={`truncate font-semibold max-w-[78px] ${
+                                  isExcluded ? "line-through text-rose-300" : "text-neutral-200"
+                                }`}
+                              >
+                                {m.name}
+                                {m.operating ? " (운영)" : ""}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <DraftNumberInput
+                                min={0}
+                                emptyAsZero={true}
+                                allowZeroDisplay={false}
+                                className="w-28 px-2 py-1 rounded bg-black/50 border border-white/15 text-right font-mono text-sky-100 text-xs"
+                                value={m.goal && m.goal > 0 ? m.goal : 0}
+                                placeholder={`공통 ${personalGoalBoardConfig.defaultGoalAmount.toLocaleString("ko-KR")}`}
+                                onCommit={(parsed) => {
+                                  const nextGoal = parsed > 0 ? parsed : undefined;
+                                  setState((prev: AppState) => {
+                                    let next: AppState = {
+                                      ...prev,
+                                      members: prev.members.map((x: Member) =>
+                                        x.id === m.id ? { ...x, goal: nextGoal } : x
+                                      ),
+                                      updatedAt: Date.now(),
+                                    };
+                                    if (normalizeDonorsArray(next.donors).length > 0) {
+                                      next = syncMemberTotalsFromDonors(next);
+                                    }
+                                    persistState(next, { includeDonationFields: true, memberFieldsAuthoritative: true });
+                                    return next;
+                                  });
+                                }}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const nextExcluded = isExcluded
+                                    ? personalGoalBoardConfig.excludedMemberIds.filter((id) => id !== m.id)
+                                    : Array.from(new Set([...personalGoalBoardConfig.excludedMemberIds, m.id]));
+                                  updatePersonalGoalBoardConfig({ excludedMemberIds: nextExcluded });
+                                }}
+                                title={isExcluded ? "오버레이에 다시 참여시키기" : "오버레이에서 제외하기"}
+                                className={`px-2 py-1 rounded text-[11px] font-semibold border transition cursor-pointer ${
+                                  isExcluded
+                                    ? "bg-rose-900/70 border-rose-400/50 text-rose-100 hover:bg-rose-800/80"
+                                    : "bg-neutral-800 border-white/15 text-neutral-300 hover:border-rose-400/50 hover:text-rose-200"
+                                }`}
+                              >
+                                {isExcluded ? "제외됨" : "참여"}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 </details>
                 <p className="text-[11px] text-neutral-400">
-                  각 멤버 카드 게이지에 <code className="text-sky-200">현재/목표(퍼센트%)</code>가 표시되며, 100% 달성 이후 후원도 계속 누적 책정됩니다.
+                  각 멤버 카드 상단에 <code className="text-sky-200">달성률(%)</code> 배지, 게이지 바에 <code className="text-sky-200">현재 / 목표</code>가 표시되며 100% 달성 이후 후원도 계속 누적 책정됩니다.
                 </p>
               </div>
               <div id="donor-rankings-settings" className="mb-3 rounded-xl border border-fuchsia-500/35 bg-fuchsia-950/25 p-3.5 space-y-3 shadow-lg">

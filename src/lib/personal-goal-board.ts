@@ -18,6 +18,17 @@ export type PersonalGoalThemeId =
   | "violet"
   | "emerald";
 export type PersonalGoalAnimationMode = "both" | "sweep" | "pulse" | "off";
+export type PersonalGoalLayoutRows = 0 | 1 | 2 | 3;
+
+export const PERSONAL_GOAL_LAYOUT_ROW_OPTIONS: ReadonlyArray<{
+  value: PersonalGoalLayoutRows;
+  label: string;
+}> = [
+  { value: 0, label: "칸 수 직접 지정" },
+  { value: 1, label: "1줄" },
+  { value: 2, label: "2줄" },
+  { value: 3, label: "3줄" },
+];
 
 export const PERSONAL_GOAL_THEME_OPTIONS: ReadonlyArray<{
   id: PersonalGoalThemeId;
@@ -57,6 +68,8 @@ export type PersonalGoalBoardConfig = {
   defaultGoalAmount: number;
   /** 그리드 열 수 (기본 6, 예시 6x2) */
   columns: number;
+  /** 줄 수 우선 배치 (0: 칸 수 직접 지정, 1: 1줄, 2: 2줄, 3: 3줄) */
+  layoutRows: PersonalGoalLayoutRows;
   /** 현재 금액 기준 */
   metric: PersonalGoalMetric;
   /** 카드 정렬 기준 */
@@ -73,6 +86,8 @@ export type PersonalGoalBoardConfig = {
   limit: number;
   /** 개인 목표 전용 제외 멤버 ID 목록 */
   excludedMemberIds: string[];
+  /** 개인 목표 전용 멤버별 게이지 컬러(#RRGGBB) */
+  memberColors: Record<string, string>;
   /** 오버레이 프리셋 제외 멤버 목록 연동 여부 */
   respectExcludedMembers: boolean;
 };
@@ -85,6 +100,7 @@ export const DEFAULT_PERSONAL_GOAL_BOARD_CONFIG: PersonalGoalBoardConfig = {
   showTitleSummary: false,
   defaultGoalAmount: 1_000_000,
   columns: 6,
+  layoutRows: 0,
   metric: "total",
   sortMode: "metric_desc",
   amountFormat: "full",
@@ -93,11 +109,12 @@ export const DEFAULT_PERSONAL_GOAL_BOARD_CONFIG: PersonalGoalBoardConfig = {
   widthPx: 1120,
   limit: 0,
   excludedMemberIds: [],
+  memberColors: {},
   respectExcludedMembers: false,
 };
 
 /** 예시 스크린샷 스타일에 맞춘 선명한 게이지 컬러 팔레트 */
-const PERSONAL_GOAL_GAUGE_PALETTE = [
+export const PERSONAL_GOAL_GAUGE_PALETTE = [
   "#3b82f6", // 코발트 블루
   "#ef4444", // 레드
   "#16a34a", // 그린
@@ -116,6 +133,28 @@ function clampInt(raw: unknown, fallback: number, min: number, max: number): num
   const n = Math.floor(Number(raw));
   if (!Number.isFinite(n)) return fallback;
   return Math.max(min, Math.min(max, n));
+}
+
+function normalizeHexColor(raw: unknown): string | null {
+  const s = String(raw || "").trim();
+  const m = s.match(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+  if (!m) return null;
+  if (m[1].length === 3) {
+    return `#${m[1][0]}${m[1][0]}${m[1][1]}${m[1][1]}${m[1][2]}${m[1][2]}`.toLowerCase();
+  }
+  return `#${m[1].toLowerCase()}`;
+}
+
+export function resolvePersonalGoalColumnCount(
+  memberCount: number,
+  config: Pick<PersonalGoalBoardConfig, "columns" | "layoutRows">
+): number {
+  const count = Math.max(0, Math.floor(Number(memberCount) || 0));
+  if (count <= 0) return 1;
+  if (config.layoutRows === 1 || config.layoutRows === 2 || config.layoutRows === 3) {
+    return Math.max(1, Math.min(16, Math.ceil(count / config.layoutRows)));
+  }
+  return Math.max(1, Math.min(12, Math.min(Math.max(1, config.columns || 1), count)));
 }
 
 export function normalizePersonalGoalBoardConfig(
@@ -176,6 +215,21 @@ export function normalizePersonalGoalBoardConfig(
       )
     : [];
 
+  const memberColors: Record<string, string> = {};
+  if (src.memberColors && typeof src.memberColors === "object" && !Array.isArray(src.memberColors)) {
+    for (const [rawId, rawHex] of Object.entries(src.memberColors as Record<string, unknown>)) {
+      const id = String(rawId || "").trim();
+      const hex = normalizeHexColor(rawHex);
+      if (id && hex) {
+        memberColors[id] = hex;
+      }
+    }
+  }
+
+  const layoutRowsRaw = Math.floor(Number(src.layoutRows));
+  const layoutRows: PersonalGoalLayoutRows =
+    layoutRowsRaw === 1 || layoutRowsRaw === 2 || layoutRowsRaw === 3 ? layoutRowsRaw : 0;
+
   return {
     theme,
     animationMode,
@@ -187,6 +241,7 @@ export function normalizePersonalGoalBoardConfig(
         : DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.showTitleSummary,
     defaultGoalAmount,
     columns: clampInt(src.columns, DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.columns, 1, 12),
+    layoutRows,
     metric,
     sortMode,
     amountFormat,
@@ -198,6 +253,7 @@ export function normalizePersonalGoalBoardConfig(
     widthPx: clampInt(src.widthPx, DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.widthPx, 320, 1920),
     limit: clampInt(src.limit, DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.limit, 0, 60),
     excludedMemberIds,
+    memberColors,
     respectExcludedMembers:
       typeof src.respectExcludedMembers === "boolean"
         ? src.respectExcludedMembers
@@ -355,13 +411,16 @@ export function buildPersonalGoalBoardModel(
     const current = resolveMemberCurrentByMetric(m, config.metric);
     const rawPct = goal > 0 ? (current / goal) * 100 : 0;
     const fillPct = goal > 0 ? Math.max(0, Math.min(100, rawPct)) : 0;
-    const explicitOverride =
+    const personalColor = config.memberColors[m.id];
+    const mealBattleColor =
       customColors && typeof customColors[m.id] === "string"
-        ? String(customColors[m.id]).trim()
-        : "";
-    const color = explicitOverride
-      ? resolveMemberDisplayColor(m.id, { colorByMemberId: customColors, memberIds })
-      : PERSONAL_GOAL_GAUGE_PALETTE[idx % PERSONAL_GOAL_GAUGE_PALETTE.length];
+        ? normalizeHexColor(customColors[m.id])
+        : null;
+    const color = personalColor
+      ? personalColor
+      : mealBattleColor
+        ? resolveMemberDisplayColor(m.id, { colorByMemberId: customColors, memberIds })
+        : PERSONAL_GOAL_GAUGE_PALETTE[idx % PERSONAL_GOAL_GAUGE_PALETTE.length];
     return {
       id: m.id,
       name: m.name,
