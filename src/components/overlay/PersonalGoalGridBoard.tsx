@@ -427,6 +427,8 @@ export function PersonalGoalGridBoard({
   const themeSpec = THEME_VISUAL_SPECS[config.theme] || THEME_VISUAL_SPECS.classic;
 
   const cols = resolvePersonalGoalColumnCount(rows.length, config);
+  const isVertical = config.layoutDirection === "vertical";
+  const verticalRowCount = isVertical ? Math.max(1, Math.ceil(rows.length / cols)) : 0;
   const boardWidth = Math.max(320, config.widthPx);
   const compactCard = cols >= 8 || boardWidth / cols < 145;
   const gridGapPx = compactCard ? 6 : 8;
@@ -490,7 +492,7 @@ export function PersonalGoalGridBoard({
           className="rounded-2xl border px-4 py-3 text-center text-sm font-semibold text-neutral-300 backdrop-blur-md"
           style={themeSpec.shellStyle}
         >
-          표시할 멤버가 없습니다. 백오피스 멤버 관리에서 멤버를 추가하세요.
+          표시할 항목이 없습니다. 멤버 참여를 켜거나 자유 항목을 추가하세요.
         </div>
       ) : (
         <div
@@ -499,6 +501,12 @@ export function PersonalGoalGridBoard({
             ...themeSpec.shellStyle,
             padding: shellPadPx,
             gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+            ...(isVertical && cols > 1
+              ? {
+                  gridAutoFlow: "column",
+                  gridTemplateRows: `repeat(${verticalRowCount}, minmax(0, 1fr))`,
+                }
+              : {}),
             gap: gridGapPx,
           }}
         >

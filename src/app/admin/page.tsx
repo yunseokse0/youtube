@@ -165,6 +165,7 @@ import {
 import {
   PERSONAL_GOAL_ANIMATION_OPTIONS,
   PERSONAL_GOAL_GAUGE_PALETTE,
+  PERSONAL_GOAL_LAYOUT_DIRECTION_OPTIONS,
   PERSONAL_GOAL_LAYOUT_ROW_OPTIONS,
   PERSONAL_GOAL_THEME_OPTIONS,
   buildPersonalGoalBoardPatch,
@@ -173,6 +174,8 @@ import {
   type PersonalGoalAmountFormat,
   type PersonalGoalAnimationMode,
   type PersonalGoalBoardConfig,
+  type PersonalGoalCustomEntry,
+  type PersonalGoalLayoutDirection,
   type PersonalGoalLayoutRows,
   type PersonalGoalMetric,
   type PersonalGoalSortMode,
@@ -2207,6 +2210,9 @@ function AdminPageInner() {
   const [sigMatchFromAt, setSigMatchFromAt] = useState("");
   const [pongdangFromAtInput, setPongdangFromAtInput] = useState("");
   const [personalGoalFromAtInput, setPersonalGoalFromAtInput] = useState("");
+  const [pgCustomName, setPgCustomName] = useState("");
+  const [pgCustomCurrent, setPgCustomCurrent] = useState("");
+  const [pgCustomGoal, setPgCustomGoal] = useState("");
   const [customCellTargetPresetId, setCustomCellTargetPresetId] = useState<string>("");
   useEffect(() => {
     setMealBattleFromAt((prev) => prev || formatMealBattleFromAtInput(Date.now()));
@@ -22395,7 +22401,7 @@ function AdminPageInner() {
                     })}
                   </div>
                   {(() => {
-                    const activeCount = state.members.filter((m: Member) => {
+                    const activeMemberCount = state.members.filter((m: Member) => {
                       if (personalGoalBoardConfig.excludedMemberIds.includes(m.id)) return false;
                       if (
                         personalGoalBoardConfig.excludeOperating &&
@@ -22405,10 +22411,15 @@ function AdminPageInner() {
                       }
                       return true;
                     }).length;
+                    const activeCustomCount = (personalGoalBoardConfig.customEntries || []).filter(
+                      (e) => !e.excluded
+                    ).length;
+                    const activeCount = activeMemberCount + activeCustomCount;
                     const limitedCount =
                       personalGoalBoardConfig.limit > 0
                         ? Math.min(activeCount, personalGoalBoardConfig.limit)
                         : activeCount;
+                    const isVertical = personalGoalBoardConfig.layoutDirection === "vertical";
                     const effectiveCols = resolvePersonalGoalColumnCount(
                       limitedCount,
                       personalGoalBoardConfig
@@ -22416,34 +22427,80 @@ function AdminPageInner() {
                     const actualRows =
                       limitedCount > 0 ? Math.ceil(limitedCount / Math.max(1, effectiveCols)) : 0;
                     return (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-semibold text-neutral-300 mr-1">📐 줄 배치:</span>
-                        {PERSONAL_GOAL_LAYOUT_ROW_OPTIONS.map((opt) => {
-                          const active = personalGoalBoardConfig.layoutRows === opt.value;
-                          return (
-                            <button
-                              key={`pg-rows-${opt.value}`}
-                              type="button"
-                              onClick={() =>
-                                updatePersonalGoalBoardConfig({
-                                  layoutRows: opt.value as PersonalGoalLayoutRows,
-                                })
-                              }
-                              className={`px-2.5 py-1 rounded-md border text-xs font-semibold transition cursor-pointer ${
-                                active
-                                  ? "border-violet-400 bg-violet-600/35 text-violet-100 shadow-sm"
-                                  : "border-white/10 bg-neutral-900/80 text-neutral-300 hover:border-white/25 hover:text-white"
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                        <span className="ml-1 px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[11px] text-sky-200 tabular-nums">
-                          {limitedCount > 0
-                            ? `표시 ${limitedCount}명 · ${effectiveCols}칸 × ${actualRows}줄`
-                            : "표시 멤버 없음"}
-                        </span>
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-neutral-300 mr-1">📐 레이아웃 방향:</span>
+                          {PERSONAL_GOAL_LAYOUT_DIRECTION_OPTIONS.map((opt) => {
+                            const active = personalGoalBoardConfig.layoutDirection === opt.value;
+                            return (
+                              <button
+                                key={`pg-dir-${opt.value}`}
+                                type="button"
+                                onClick={() => {
+                                  if (opt.value === "vertical") {
+                                    updatePersonalGoalBoardConfig({
+                                      layoutDirection: "vertical" as PersonalGoalLayoutDirection,
+                                      ...(personalGoalBoardConfig.widthPx >= 600
+                                        ? { widthPx: 360, layoutRows: 1, columns: 1 }
+                                        : {}),
+                                    });
+                                  } else {
+                                    updatePersonalGoalBoardConfig({
+                                      layoutDirection: "horizontal" as PersonalGoalLayoutDirection,
+                                      ...(personalGoalBoardConfig.widthPx <= 500
+                                        ? { widthPx: 1120, layoutRows: 0, columns: 6 }
+                                        : {}),
+                                    });
+                                  }
+                                }}
+                                className={`px-2.5 py-1 rounded-md border text-xs font-semibold transition cursor-pointer ${
+                                  active
+                                    ? "border-sky-400 bg-sky-600/35 text-sky-100 shadow-sm"
+                                    : "border-white/10 bg-neutral-900/80 text-neutral-300 hover:border-white/25 hover:text-white"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                          <span className="ml-1 px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[11px] text-sky-200 tabular-nums">
+                            {limitedCount > 0
+                              ? `표시 ${limitedCount}명 · ${isVertical ? "세로형" : "가로형"} ${effectiveCols}칸 × ${actualRows}줄`
+                              : "표시 대상 없음"}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-neutral-300 mr-1">
+                            {isVertical ? "↕ 세로 열 배치:" : "↔ 가로 줄 배치:"}
+                          </span>
+                          {PERSONAL_GOAL_LAYOUT_ROW_OPTIONS.map((opt) => {
+                            const active = personalGoalBoardConfig.layoutRows === opt.value;
+                            const label =
+                              opt.value === 0
+                                ? opt.label
+                                : isVertical
+                                  ? `${opt.value}열`
+                                  : opt.label;
+                            return (
+                              <button
+                                key={`pg-rows-${opt.value}`}
+                                type="button"
+                                onClick={() =>
+                                  updatePersonalGoalBoardConfig({
+                                    layoutRows: opt.value as PersonalGoalLayoutRows,
+                                  })
+                                }
+                                className={`px-2.5 py-1 rounded-md border text-xs font-semibold transition cursor-pointer ${
+                                  active
+                                    ? "border-violet-400 bg-violet-600/35 text-violet-100 shadow-sm"
+                                    : "border-white/10 bg-neutral-900/80 text-neutral-300 hover:border-white/25 hover:text-white"
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     );
                   })()}
@@ -22735,6 +22792,24 @@ function AdminPageInner() {
                         목표 금액은 입력 완료(Enter · 포커스 해제) 시 서버·OBS에 반영되며, 100% 달성 이후 후원도 계속 누적(예: 125%)됩니다.
                       </span>
                       <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          className="px-2 py-1 rounded bg-emerald-800/70 hover:bg-emerald-700 text-emerald-100 border border-emerald-500/35 font-medium cursor-pointer"
+                          onClick={() => updatePersonalGoalBoardConfig({ excludedMemberIds: [] })}
+                        >
+                          ✅ 전체 참여
+                        </button>
+                        <button
+                          type="button"
+                          className="px-2 py-1 rounded bg-rose-900/60 hover:bg-rose-800 text-rose-100 border border-rose-500/35 font-medium cursor-pointer"
+                          onClick={() =>
+                            updatePersonalGoalBoardConfig({
+                              excludedMemberIds: state.members.map((m: Member) => m.id),
+                            })
+                          }
+                        >
+                          🚫 전체 제외
+                        </button>
                         {Object.keys(personalGoalBoardConfig.memberColors).length > 0 && (
                           <button
                             type="button"
@@ -22787,6 +22862,9 @@ function AdminPageInner() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                       {state.members.map((m: Member, idx: number) => {
                         const isExcluded = personalGoalBoardConfig.excludedMemberIds.includes(m.id);
+                        const isOpHidden =
+                          personalGoalBoardConfig.excludeOperating &&
+                          isOperatingSettlementMember(m, state.memberPositions);
                         const customHex = personalGoalBoardConfig.memberColors[m.id] || "";
                         const fallbackHex =
                           (state.mealBattle?.memberGaugeColors?.[m.id] &&
@@ -22798,7 +22876,7 @@ function AdminPageInner() {
                           <div
                             key={`pg-member-goal-${m.id}`}
                             className={`flex items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-xs transition ${
-                              isExcluded
+                              isExcluded || isOpHidden
                                 ? "border-rose-500/35 bg-rose-950/20 opacity-70"
                                 : "border-white/10 bg-neutral-900/80"
                             }`}
@@ -22834,7 +22912,7 @@ function AdminPageInner() {
                               )}
                               <span
                                 className={`truncate font-semibold max-w-[78px] ${
-                                  isExcluded ? "line-through text-rose-300" : "text-neutral-200"
+                                  isExcluded || isOpHidden ? "line-through text-rose-300" : "text-neutral-200"
                                 }`}
                               >
                                 {m.name}
@@ -22867,27 +22945,221 @@ function AdminPageInner() {
                                   });
                                 }}
                               />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const nextExcluded = isExcluded
-                                    ? personalGoalBoardConfig.excludedMemberIds.filter((id) => id !== m.id)
-                                    : Array.from(new Set([...personalGoalBoardConfig.excludedMemberIds, m.id]));
-                                  updatePersonalGoalBoardConfig({ excludedMemberIds: nextExcluded });
-                                }}
-                                title={isExcluded ? "오버레이에 다시 참여시키기" : "오버레이에서 제외하기"}
-                                className={`px-2 py-1 rounded text-[11px] font-semibold border transition cursor-pointer ${
-                                  isExcluded
-                                    ? "bg-rose-900/70 border-rose-400/50 text-rose-100 hover:bg-rose-800/80"
-                                    : "bg-neutral-800 border-white/15 text-neutral-300 hover:border-rose-400/50 hover:text-rose-200"
-                                }`}
-                              >
-                                {isExcluded ? "제외됨" : "참여"}
-                              </button>
+                              {isOpHidden ? (
+                                <button
+                                  type="button"
+                                  onClick={() => updatePersonalGoalBoardConfig({ excludeOperating: false })}
+                                  title="현재 '운영비 제외' 옵션으로 숨김 상태 (클릭 시 운영비 포함)"
+                                  className="px-2 py-1 rounded text-[11px] font-semibold border border-amber-400/40 bg-amber-950/60 text-amber-200 hover:bg-amber-900/70 cursor-pointer"
+                                >
+                                  운영제외
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const nextExcluded = isExcluded
+                                      ? personalGoalBoardConfig.excludedMemberIds.filter((id) => id !== m.id)
+                                      : Array.from(new Set([...personalGoalBoardConfig.excludedMemberIds, m.id]));
+                                    updatePersonalGoalBoardConfig({ excludedMemberIds: nextExcluded });
+                                  }}
+                                  title={isExcluded ? "오버레이에 다시 참여시키기" : "오버레이에서 제외하기"}
+                                  className={`px-2 py-1 rounded text-[11px] font-semibold border transition cursor-pointer ${
+                                    isExcluded
+                                      ? "bg-rose-900/70 border-rose-400/50 text-rose-100 hover:bg-rose-800/80"
+                                      : "bg-neutral-800 border-white/15 text-neutral-300 hover:border-rose-400/50 hover:text-rose-200"
+                                  }`}
+                                >
+                                  {isExcluded ? "제외됨" : "참여"}
+                                </button>
+                              )}
                             </div>
                           </div>
                         );
                       })}
+                    </div>
+
+                    {/* 자유 목표 항목 추가 · 제외 · 삭제 */}
+                    <div className="pt-2 border-t border-white/10 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-emerald-200">
+                          ➕ 자유 목표 항목 추가 (멤버 외 별도 목표)
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <input
+                            type="text"
+                            placeholder="항목 이름 (예: 단체 목표)"
+                            value={pgCustomName}
+                            onChange={(e) => setPgCustomName(e.target.value)}
+                            className="w-36 px-2 py-1 rounded bg-black/50 border border-white/15 text-neutral-100 text-xs"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="현재 금액(0)"
+                            value={pgCustomCurrent}
+                            onChange={(e) => setPgCustomCurrent(e.target.value)}
+                            className="w-24 px-2 py-1 rounded bg-black/50 border border-white/15 text-right font-mono text-neutral-100 text-xs"
+                          />
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder={`목표(${personalGoalBoardConfig.defaultGoalAmount})`}
+                            value={pgCustomGoal}
+                            onChange={(e) => setPgCustomGoal(e.target.value)}
+                            className="w-28 px-2 py-1 rounded bg-black/50 border border-white/15 text-right font-mono text-sky-100 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const trimmed = pgCustomName.trim();
+                              if (!trimmed) return;
+                              const cur = Math.max(0, Math.floor(Number(pgCustomCurrent) || 0));
+                              const goal = Math.max(0, Math.floor(Number(pgCustomGoal) || 0));
+                              const nextEntry: PersonalGoalCustomEntry = {
+                                id: `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+                                name: trimmed,
+                                current: cur,
+                                goal,
+                              };
+                              updatePersonalGoalBoardConfig({
+                                customEntries: [
+                                  ...(personalGoalBoardConfig.customEntries || []),
+                                  nextEntry,
+                                ],
+                              });
+                              setPgCustomName("");
+                              setPgCustomCurrent("");
+                              setPgCustomGoal("");
+                            }}
+                            className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-xs cursor-pointer"
+                          >
+                            + 추가
+                          </button>
+                        </div>
+                      </div>
+
+                      {(personalGoalBoardConfig.customEntries || []).length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          {(personalGoalBoardConfig.customEntries || []).map((entry, idx) => {
+                            const activeColor =
+                              personalGoalBoardConfig.memberColors[entry.id] ||
+                              entry.color ||
+                              PERSONAL_GOAL_GAUGE_PALETTE[
+                                (state.members.length + idx) % PERSONAL_GOAL_GAUGE_PALETTE.length
+                              ];
+                            return (
+                              <div
+                                key={entry.id}
+                                className={`flex items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-xs ${
+                                  entry.excluded
+                                    ? "border-rose-500/35 bg-rose-950/20 opacity-70"
+                                    : "border-emerald-500/30 bg-emerald-950/20"
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <input
+                                    type="color"
+                                    value={activeColor}
+                                    title={`${entry.name} 게이지 색상 변경`}
+                                    onChange={(e) => {
+                                      updatePersonalGoalBoardConfig({
+                                        customEntries: (personalGoalBoardConfig.customEntries || []).map(
+                                          (item) =>
+                                            item.id === entry.id
+                                              ? { ...item, color: e.target.value }
+                                              : item
+                                        ),
+                                      });
+                                    }}
+                                    className="h-6 w-6 shrink-0 cursor-pointer rounded border border-white/20 bg-transparent p-0"
+                                  />
+                                  <span
+                                    className={`truncate font-semibold max-w-[78px] ${
+                                      entry.excluded ? "line-through text-rose-300" : "text-emerald-100"
+                                    }`}
+                                    title={entry.name}
+                                  >
+                                    {entry.name}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <DraftNumberInput
+                                    min={0}
+                                    emptyAsZero={true}
+                                    allowZeroDisplay={true}
+                                    className="w-20 px-1.5 py-1 rounded bg-black/50 border border-white/15 text-right font-mono text-neutral-100 text-[11px]"
+                                    value={entry.current}
+                                    onCommit={(parsed) => {
+                                      updatePersonalGoalBoardConfig({
+                                        customEntries: (personalGoalBoardConfig.customEntries || []).map(
+                                          (item) =>
+                                            item.id === entry.id
+                                              ? { ...item, current: Math.max(0, parsed) }
+                                              : item
+                                        ),
+                                      });
+                                    }}
+                                  />
+                                  <span className="text-neutral-500">/</span>
+                                  <DraftNumberInput
+                                    min={0}
+                                    emptyAsZero={true}
+                                    allowZeroDisplay={false}
+                                    className="w-20 px-1.5 py-1 rounded bg-black/50 border border-white/15 text-right font-mono text-sky-100 text-[11px]"
+                                    value={entry.goal}
+                                    placeholder={`공통`}
+                                    onCommit={(parsed) => {
+                                      updatePersonalGoalBoardConfig({
+                                        customEntries: (personalGoalBoardConfig.customEntries || []).map(
+                                          (item) =>
+                                            item.id === entry.id
+                                              ? { ...item, goal: Math.max(0, parsed) }
+                                              : item
+                                        ),
+                                      });
+                                    }}
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      updatePersonalGoalBoardConfig({
+                                        customEntries: (personalGoalBoardConfig.customEntries || []).map(
+                                          (item) =>
+                                            item.id === entry.id
+                                              ? { ...item, excluded: !item.excluded }
+                                              : item
+                                        ),
+                                      });
+                                    }}
+                                    className={`px-1.5 py-1 rounded text-[11px] font-semibold border cursor-pointer ${
+                                      entry.excluded
+                                        ? "bg-rose-900/70 border-rose-400/50 text-rose-100"
+                                        : "bg-neutral-800 border-white/15 text-neutral-300"
+                                    }`}
+                                  >
+                                    {entry.excluded ? "제외됨" : "참여"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="항목 삭제"
+                                    onClick={() => {
+                                      updatePersonalGoalBoardConfig({
+                                        customEntries: (personalGoalBoardConfig.customEntries || []).filter(
+                                          (item) => item.id !== entry.id
+                                        ),
+                                      });
+                                    }}
+                                    className="px-1.5 py-1 rounded bg-neutral-800 hover:bg-rose-900/70 text-neutral-400 hover:text-rose-200 border border-white/10 text-[11px] cursor-pointer"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </details>

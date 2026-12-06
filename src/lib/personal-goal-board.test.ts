@@ -265,4 +265,40 @@ describe("personal-goal-board", () => {
     expect(model.rows.find((r) => r.id === "m1")?.color).toBe("#ff00aa");
     expect(model.rows.find((r) => r.id === "m2")?.color).toBe("#445566");
   });
+
+  it("supports vertical layoutDirection column resolution and customEntries add/exclude", () => {
+    expect(
+      resolvePersonalGoalColumnCount(6, { columns: 6, layoutRows: 1, layoutDirection: "vertical" })
+    ).toBe(1);
+    expect(
+      resolvePersonalGoalColumnCount(6, { columns: 6, layoutRows: 2, layoutDirection: "vertical" })
+    ).toBe(2);
+    expect(
+      resolvePersonalGoalColumnCount(6, { columns: 3, layoutRows: 0, layoutDirection: "vertical" })
+    ).toBe(3);
+
+    const state = {
+      members: [
+        makeMember({ id: "m1", name: "진아", account: 500_000, goal: 1_000_000 }),
+      ],
+      overlaySettings: {
+        [PERSONAL_GOAL_BOARD_STATE_KEY]: {
+          layoutDirection: "vertical",
+          layoutRows: 1,
+          widthPx: 360,
+          customEntries: [
+            { id: "custom-1", name: "단체 목표", current: 750_000, goal: 1_500_000, color: "#10b981" },
+            { id: "custom-2", name: "숨김 목표", current: 100_000, goal: 500_000, excluded: true },
+          ],
+        },
+      },
+    } as unknown as AppState;
+
+    const model = buildPersonalGoalBoardModel(state);
+    expect(model.config.layoutDirection).toBe("vertical");
+    expect(model.rows.map((r) => r.name)).toEqual(["단체 목표", "진아"]);
+    expect(model.totalCurrent).toBe(1_250_000);
+    expect(model.totalGoal).toBe(2_500_000);
+    expect(model.totalPct).toBe(50);
+  });
 });

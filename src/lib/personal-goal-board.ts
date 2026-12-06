@@ -19,6 +19,24 @@ export type PersonalGoalThemeId =
   | "emerald";
 export type PersonalGoalAnimationMode = "both" | "sweep" | "pulse" | "off";
 export type PersonalGoalLayoutRows = 0 | 1 | 2 | 3;
+export type PersonalGoalLayoutDirection = "horizontal" | "vertical";
+
+export type PersonalGoalCustomEntry = {
+  id: string;
+  name: string;
+  current: number;
+  goal: number;
+  color?: string;
+  excluded?: boolean;
+};
+
+export const PERSONAL_GOAL_LAYOUT_DIRECTION_OPTIONS: ReadonlyArray<{
+  value: PersonalGoalLayoutDirection;
+  label: string;
+}> = [
+  { value: "horizontal", label: "↔ 가로형" },
+  { value: "vertical", label: "↕ 세로형" },
+];
 
 export const PERSONAL_GOAL_LAYOUT_ROW_OPTIONS: ReadonlyArray<{
   value: PersonalGoalLayoutRows;
@@ -68,8 +86,10 @@ export type PersonalGoalBoardConfig = {
   defaultGoalAmount: number;
   /** 그리드 열 수 (기본 6, 예시 6x2) */
   columns: number;
-  /** 줄 수 우선 배치 (0: 칸 수 직접 지정, 1: 1줄, 2: 2줄, 3: 3줄) */
+  /** 줄 수 우선 배치 (0: 칸 수 직접 지정, 1: 1줄/열, 2: 2줄/열, 3: 3줄/열) */
   layoutRows: PersonalGoalLayoutRows;
+  /** 레이아웃 방향 (horizontal: 가로 배치, vertical: 세로 배치) */
+  layoutDirection: PersonalGoalLayoutDirection;
   /** 현재 금액 기준 */
   metric: PersonalGoalMetric;
   /** 카드 정렬 기준 */
@@ -86,6 +106,8 @@ export type PersonalGoalBoardConfig = {
   limit: number;
   /** 개인 목표 전용 제외 멤버 ID 목록 */
   excludedMemberIds: string[];
+  /** 멤버 목록 외 자유 추가/제외 커스텀 목표 항목 */
+  customEntries: PersonalGoalCustomEntry[];
   /** 개인 목표 전용 멤버별 게이지 컬러(#RRGGBB) */
   memberColors: Record<string, string>;
   /** 오버레이 프리셋 제외 멤버 목록 연동 여부 */
@@ -101,6 +123,7 @@ export const DEFAULT_PERSONAL_GOAL_BOARD_CONFIG: PersonalGoalBoardConfig = {
   defaultGoalAmount: 1_000_000,
   columns: 6,
   layoutRows: 0,
+  layoutDirection: "horizontal",
   metric: "total",
   sortMode: "metric_desc",
   amountFormat: "full",
@@ -109,6 +132,7 @@ export const DEFAULT_PERSONAL_GOAL_BOARD_CONFIG: PersonalGoalBoardConfig = {
   widthPx: 1120,
   limit: 0,
   excludedMemberIds: [],
+  customEntries: [],
   memberColors: {},
   respectExcludedMembers: false,
 };
@@ -147,10 +171,18 @@ function normalizeHexColor(raw: unknown): string | null {
 
 export function resolvePersonalGoalColumnCount(
   memberCount: number,
-  config: Pick<PersonalGoalBoardConfig, "columns" | "layoutRows">
+  config: Pick<PersonalGoalBoardConfig, "columns" | "layoutRows"> & {
+    layoutDirection?: PersonalGoalLayoutDirection;
+  }
 ): number {
   const count = Math.max(0, Math.floor(Number(memberCount) || 0));
   if (count <= 0) return 1;
+  if (config.layoutDirection === "vertical") {
+    if (config.layoutRows === 1 || config.layoutRows === 2 || config.layoutRows === 3) {
+      return Math.max(1, Math.min(config.layoutRows, count));
+    }
+    return Math.max(1, Math.min(12, Math.min(Math.max(1, config.columns || 1), count)));
+  }
   if (config.layoutRows === 1 || config.layoutRows === 2 || config.layoutRows === 3) {
     return Math.max(1, Math.min(16, Math.ceil(count / config.layoutRows)));
   }
@@ -230,6 +262,34 @@ export function normalizePersonalGoalBoardConfig(
   const layoutRows: PersonalGoalLayoutRows =
     layoutRowsRaw === 1 || layoutRowsRaw === 2 || layoutRowsRaw === 3 ? layoutRowsRaw : 0;
 
+  const dirRaw = String(src.layoutDirection || "").trim();
+  const layoutDirection: PersonalGoalLayoutDirection =
+    dirRaw === "vertical" ? "vertical" : "horizontal";
+
+  const customEntries: PersonalGoalCustomEntry[] = [];
+  if (Array.isArray(src.customEntries)) {
+    const seenIds = new Set<string>();
+    for (const rawEntry of src.customEntries) {
+      if (!rawEntry || typeof rawEntry !== "object") continue;
+      const e = rawEntry as Record<string, unknown>;
+      const id = String(e.id || "").trim();
+      const name = String(e.name || "").trim();
+      if (!id || !name || seenIds.has(id)) continue;
+      seenIds.add(id);
+      const curRaw = Number(e.current);
+      const goalRaw = Number(e.goal);
+      const hex = normalizeHexColor(e.color);
+      customEntries.push({
+        id,
+        name,
+        current: Number.isFinite(curRaw) && curRaw >= 0 ? Math.floor(curRaw) : 0,
+        goal: Number.isFinite(goalRaw) && goalRaw >= 0 ? Math.floor(goalRaw) : 0,
+        ...(hex ? { color: hex } : {}),
+        ...(e.excluded === true ? { excluded: true } : {}),
+      });
+    }
+  }
+
   return {
     theme,
     animationMode,
@@ -242,6 +302,7 @@ export function normalizePersonalGoalBoardConfig(
     defaultGoalAmount,
     columns: clampInt(src.columns, DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.columns, 1, 12),
     layoutRows,
+    layoutDirection,
     metric,
     sortMode,
     amountFormat,
@@ -253,6 +314,7 @@ export function normalizePersonalGoalBoardConfig(
     widthPx: clampInt(src.widthPx, DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.widthPx, 320, 1920),
     limit: clampInt(src.limit, DEFAULT_PERSONAL_GOAL_BOARD_CONFIG.limit, 0, 60),
     excludedMemberIds,
+    customEntries,
     memberColors,
     respectExcludedMembers:
       typeof src.respectExcludedMembers === "boolean"
@@ -360,7 +422,20 @@ export function buildPersonalGoalBoardModel(
     ...(opts?.configOverride || {}),
   });
 
-  if (!state || !Array.isArray(state.members) || state.members.length === 0) {
+  const activeCustomEntries = config.customEntries.filter((e) => !e.excluded);
+
+  if (!state || (!Array.isArray(state.members) && activeCustomEntries.length === 0)) {
+    return {
+      config,
+      rows: [],
+      totalCurrent: 0,
+      totalGoal: 0,
+      totalPct: 0,
+    };
+  }
+
+  const hasMembers = Array.isArray(state.members) && state.members.length > 0;
+  if (!hasMembers && activeCustomEntries.length === 0) {
     return {
       config,
       rows: [],
@@ -394,10 +469,11 @@ export function buildPersonalGoalBoardModel(
   }
 
   const positions = effectiveState.memberPositions;
-  const memberIds = effectiveState.members.map((m) => m.id);
+  const membersList = Array.isArray(effectiveState.members) ? effectiveState.members : [];
+  const memberIds = membersList.map((m) => m.id);
   const customColors = effectiveState.mealBattle?.memberGaugeColors;
 
-  const eligible = effectiveState.members.filter((m) => {
+  const eligible = membersList.filter((m) => {
     const id = String(m?.id || "").trim();
     if (!id) return false;
     if (excludedSet.has(id)) return false;
@@ -432,6 +508,29 @@ export function buildPersonalGoalBoardModel(
       color,
       rosterIndex: idx,
     };
+  });
+
+  activeCustomEntries.forEach((entry, cIdx) => {
+    if (excludedSet.has(entry.id)) return;
+    const goal = entry.goal > 0 ? entry.goal : config.defaultGoalAmount;
+    const current = Math.max(0, Math.floor(Number(entry.current) || 0));
+    const rawPct = goal > 0 ? (current / goal) * 100 : 0;
+    const fillPct = goal > 0 ? Math.max(0, Math.min(100, rawPct)) : 0;
+    const color =
+      config.memberColors[entry.id] ||
+      entry.color ||
+      PERSONAL_GOAL_GAUGE_PALETTE[(eligible.length + cIdx) % PERSONAL_GOAL_GAUGE_PALETTE.length];
+    mapped.push({
+      id: entry.id,
+      name: entry.name,
+      current,
+      goal,
+      rawPct,
+      fillPct,
+      achieved: goal > 0 && current >= goal,
+      color,
+      rosterIndex: eligible.length + cIdx,
+    });
   });
 
   mapped.sort((a, b) => {

@@ -13,6 +13,7 @@ import {
   type PersonalGoalAmountFormat,
   type PersonalGoalAnimationMode,
   type PersonalGoalBoardConfig,
+  type PersonalGoalLayoutDirection,
   type PersonalGoalLayoutRows,
   type PersonalGoalMetric,
   type PersonalGoalSortMode,
@@ -82,6 +83,11 @@ function PersonalGoalOverlayInner() {
       if (n === 0 || n === 1 || n === 2 || n === 3) {
         out.layoutRows = n as PersonalGoalLayoutRows;
       }
+    }
+
+    const dirRaw = (sp.get("direction") ?? sp.get("layoutDirection") ?? "").trim().toLowerCase();
+    if (dirRaw === "vertical" || dirRaw === "horizontal") {
+      out.layoutDirection = dirRaw as PersonalGoalLayoutDirection;
     }
 
     const metric = (sp.get("metric") || "").trim();
