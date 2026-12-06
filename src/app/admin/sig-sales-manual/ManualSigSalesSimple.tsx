@@ -10,7 +10,6 @@ import {
   loadStateFromApi,
   saveSigSalesManualStateAsync,
   saveState,
-  isRicherSigInventory,
   shouldPreferLocalSigInventoryOverIncoming,
   normalizeSigRolling,
 } from "@/lib/state";
@@ -146,7 +145,7 @@ export default function ManualSigSalesSimple() {
 
   const loadRemote = useCallback(async () => {
     if (!userId) return;
-    const remote = await loadStateFromApi(userId, { forceFull: true });
+    const remote = await loadStateFromApi(userId, { forceFull: true, fast: true });
     if (remote) {
       const local = loadState(userId);
       if (
@@ -362,44 +361,11 @@ export default function ManualSigSalesSimple() {
       saveOpts?: { omitSigInventory?: boolean }
     ) => {
       setState(next);
+      setToast(okMsg);
       const saved = await saveSigSalesManualStateAsync(next, userId, saveOpts);
-      if (saved.ok) {
-        const remote = await loadStateFromApi(userId, { forceFull: true });
-        if (remote) {
-          /** 방금 추가한 시그를 구 GET(1~2개 차이)이 지워 버리지 않게, 더 풍부한 인벤만 수용 */
-          const inventory = isRicherSigInventory(remote.sigInventory, next.sigInventory)
-            ? remote.sigInventory
-            : next.sigInventory;
-          const nextOs =
-            next.overlaySettings && typeof next.overlaySettings === "object"
-              ? (next.overlaySettings as Record<string, unknown>)
-              : {};
-          const remoteOs =
-            remote.overlaySettings && typeof remote.overlaySettings === "object"
-              ? (remote.overlaySettings as Record<string, unknown>)
-              : {};
-          /** 개수·그리드 키가 GET에 아직 없으면 방금 저장값을 유지(기본 5 회귀 방지) */
-          const overlaySettings = {
-            ...remoteOs,
-            ...Object.fromEntries(
-              [
-                MANUAL_SIG_PICK_COUNT_KEY,
-                MANUAL_SIG_GRID_ROWS_KEY,
-                MANUAL_SIG_GRID_COLS_KEY,
-                MANUAL_SIG_PANEL_ORIENTATION_KEY,
-                MANUAL_SIG_OVERLAY_THEME_KEY,
-                MANUAL_SIG_THEME_PRESET_KEY,
-                MANUAL_SIG_DRAFT_STATE_KEY,
-                MANUAL_SIG_SLOT_PRICE_BANDS_KEY,
-              ]
-                .filter((k) => nextOs[k] != null && nextOs[k] !== "")
-                .map((k) => [k, nextOs[k]])
-            ),
-          } as AppState["overlaySettings"];
-          setState({ ...remote, sigInventory: inventory, overlaySettings });
-        }
+      if (!saved.ok) {
+        setToast(failMsg);
       }
-      setToast(saved.ok ? okMsg : failMsg);
       return saved.ok;
     },
     [userId]
@@ -596,7 +562,8 @@ export default function ManualSigSalesSimple() {
       await persistState(
         next,
         `${grid.rows}×${grid.cols} (${n}칸) · ${orientation === "portrait" ? "세로형" : "가로형"} · 리롤하면 OBS 반영`,
-        "판넬 설정 저장이 지연됩니다."
+        "판넬 설정 저장이 지연됩니다.",
+        { omitSigInventory: true }
       );
     },
     [state, persistState]
