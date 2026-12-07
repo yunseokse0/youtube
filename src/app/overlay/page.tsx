@@ -4385,8 +4385,16 @@ function OverlayInner() {
     donationAggregateFromAt,
   ]);
   const getDisplayedContributionValueForMember = useCallback(
-    (m: Member) => getContributionValueForMember(m),
-    [getContributionValueForMember]
+    (m: Member) =>
+      showCumulativeContributionColumn && !isPongdangTable
+        ? getSessionContributionValueForMember(m)
+        : getContributionValueForMember(m),
+    [
+      showCumulativeContributionColumn,
+      isPongdangTable,
+      getSessionContributionValueForMember,
+      getContributionValueForMember,
+    ]
   );
   const getCumulativeContributionValueForMember = useCallback(
     (m: Member) => {
@@ -4439,12 +4447,17 @@ function OverlayInner() {
       if (isContributionExcluded(m)) return 0;
       return memberRankingMetric === "sessionContribution"
         ? getSessionContributionValueForMember(m)
-        : getDisplayedContributionValueForMember(m);
+        : showCumulativeContributionColumn && !isPongdangTable
+          ? getCumulativeContributionValueForMember(m)
+          : getDisplayedContributionValueForMember(m);
     },
     [
       isContributionExcluded,
       memberRankingMetric,
+      showCumulativeContributionColumn,
+      isPongdangTable,
       getSessionContributionValueForMember,
+      getCumulativeContributionValueForMember,
       getDisplayedContributionValueForMember,
     ]
   );
