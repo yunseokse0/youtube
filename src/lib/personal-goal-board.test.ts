@@ -303,4 +303,43 @@ describe("personal-goal-board", () => {
     expect(model.totalGoal).toBe(2_500_000);
     expect(model.totalPct).toBe(50);
   });
+
+  it("ignores excel preset excludedMemberIds even if saved respectExcludedMembers was true", () => {
+    const state = {
+      members: [
+        makeMember({ id: "m_rep", name: "자키", account: 0, goal: 1_000_000 }),
+        makeMember({ id: "m_2", name: "진아", account: 0, goal: 4_000_000 }),
+      ],
+      overlayPresets: [
+        { id: "p1", name: "기본", excludedMemberIds: ["m_rep"] },
+      ],
+      overlaySettings: {
+        [PERSONAL_GOAL_BOARD_STATE_KEY]: {
+          excludedMemberIds: [],
+          respectExcludedMembers: true,
+        },
+      },
+    } as unknown as AppState;
+
+    const model = buildPersonalGoalBoardModel(state);
+    expect(model.rows.map((r) => r.name)).toEqual(["자키", "진아"]);
+  });
+
+  it("sorts by goal_desc (highest target goal first)", () => {
+    const state = {
+      members: [
+        makeMember({ id: "m1", name: "제킹", account: 0, goal: 2_000_000 }),
+        makeMember({ id: "m2", name: "수린", account: 0, goal: 6_000_000 }),
+        makeMember({ id: "m3", name: "진아", account: 0, goal: 4_000_000 }),
+      ],
+      overlaySettings: {
+        [PERSONAL_GOAL_BOARD_STATE_KEY]: {
+          sortMode: "goal_desc",
+        },
+      },
+    } as unknown as AppState;
+
+    const model = buildPersonalGoalBoardModel(state);
+    expect(model.rows.map((r) => r.name)).toEqual(["수린", "진아", "제킹"]);
+  });
 });

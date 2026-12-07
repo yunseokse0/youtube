@@ -113,7 +113,12 @@ function PersonalGoalOverlayInner() {
     }
 
     const sortMode = (sp.get("sortMode") || "").trim();
-    if (sortMode === "metric_desc" || sortMode === "pct_desc" || sortMode === "roster") {
+    if (
+      sortMode === "metric_desc" ||
+      sortMode === "pct_desc" ||
+      sortMode === "goal_desc" ||
+      sortMode === "roster"
+    ) {
       out.sortMode = sortMode as PersonalGoalSortMode;
     }
 

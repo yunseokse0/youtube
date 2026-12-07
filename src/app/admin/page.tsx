@@ -22643,6 +22643,7 @@ function AdminPageInner() {
                     >
                       <option value="metric_desc">금액 높은 순</option>
                       <option value="pct_desc">달성률(%) 순</option>
+                      <option value="goal_desc">목표금액 높은 순</option>
                       <option value="roster">멤버 목록 순서</option>
                     </select>
                   </label>

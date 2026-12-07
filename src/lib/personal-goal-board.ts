@@ -7,7 +7,7 @@ import { applyOverlayDonationDisplayTotals } from "@/lib/overlay-donation-aggreg
 export const PERSONAL_GOAL_BOARD_STATE_KEY = "personalGoalBoardV1";
 
 export type PersonalGoalMetric = "total" | "account" | "toon" | "contribution";
-export type PersonalGoalSortMode = "metric_desc" | "pct_desc" | "roster";
+export type PersonalGoalSortMode = "metric_desc" | "pct_desc" | "goal_desc" | "roster";
 export type PersonalGoalAmountFormat = "full" | "short";
 export type PersonalGoalTitlePosition = "bottom" | "top" | "hidden";
 export type PersonalGoalTitleSize = "sm" | "md" | "lg" | "xl" | "2xl";
@@ -228,7 +228,9 @@ export function normalizePersonalGoalBoardConfig(
       : "total";
   const sortRaw = String(src.sortMode || "").trim();
   const sortMode: PersonalGoalSortMode =
-    sortRaw === "pct_desc" || sortRaw === "roster" ? sortRaw : "metric_desc";
+    sortRaw === "pct_desc" || sortRaw === "goal_desc" || sortRaw === "roster"
+      ? sortRaw
+      : "metric_desc";
   const amountFormat: PersonalGoalAmountFormat =
     String(src.amountFormat || "").trim() === "short" ? "short" : "full";
   const titlePosRaw = String(src.titlePosition || "").trim();
@@ -476,17 +478,6 @@ export function buildPersonalGoalBoardModel(
     ...config.excludedMemberIds,
     ...(opts?.excludedMemberIds || []).map((id) => String(id || "").trim()).filter(Boolean),
   ]);
-  if (config.respectExcludedMembers && Array.isArray(effectiveState.overlayPresets)) {
-    for (const preset of effectiveState.overlayPresets) {
-      const list = Array.isArray((preset as { excludedMemberIds?: unknown })?.excludedMemberIds)
-        ? ((preset as { excludedMemberIds?: string[] }).excludedMemberIds || [])
-        : [];
-      for (const id of list) {
-        const s = String(id || "").trim();
-        if (s) excludedSet.add(s);
-      }
-    }
-  }
 
   const positions = effectiveState.memberPositions;
   const membersList = Array.isArray(effectiveState.members) ? effectiveState.members : [];
@@ -555,6 +546,11 @@ export function buildPersonalGoalBoardModel(
 
   mapped.sort((a, b) => {
     if (config.sortMode === "roster") return a.rosterIndex - b.rosterIndex;
+    if (config.sortMode === "goal_desc") {
+      if (b.goal !== a.goal) return b.goal - a.goal;
+      if (b.current !== a.current) return b.current - a.current;
+      return a.rosterIndex - b.rosterIndex;
+    }
     if (config.sortMode === "pct_desc") {
       if (b.rawPct !== a.rawPct) return b.rawPct - a.rawPct;
       if (b.current !== a.current) return b.current - a.current;
