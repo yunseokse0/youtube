@@ -199,6 +199,7 @@ export type OverlayPresetLike = {
   combinedColor?: string;
   /** 기여도 열 글자색. 비우면 테마 기본 */
   contributionColor?: string;
+  cumulativeContributionColor?: string;
   restroomColor?: string;
   /** 열별 본문 배경색(비우면 줄무늬/테마). 헤더 배경과 별개 */
   rankBg?: string;
@@ -209,10 +210,14 @@ export type OverlayPresetLike = {
   toonBg?: string;
   combinedBg?: string;
   contributionBg?: string;
+  cumulativeContributionBg?: string;
   restroomBg?: string;
   /** 멤버 행 줄무늬(짝/홀). 비우면 테마 기본 */
   tableRowEvenBg?: string;
   tableRowOddBg?: string;
+  /** 멤버 행 글자색(짝/홀). 비우면 본문/테마 기본 */
+  tableRowEvenTextColor?: string;
+  tableRowOddTextColor?: string;
   /** 표 패널 외곽 테두리. 비우면 테마 panelBorder */
   tablePanelBorderColor?: string;
   /** 표 테두리 발광(Glow): none | soft | neon | vivid */
@@ -497,6 +502,12 @@ export function presetToParams(preset: OverlayPresetLike | null): URLSearchParam
   }
   const contributionColor = normalizeGoalHexColor((preset.contributionColor || "").trim());
   if (contributionColor) q.set("contributionColor", contributionColor);
+  const cumulativeContributionColor = normalizeGoalHexColor(
+    (preset.cumulativeContributionColor || "").trim()
+  );
+  if (cumulativeContributionColor) {
+    q.set("cumulativeContributionColor", cumulativeContributionColor);
+  }
   for (const key of [
     "rankBg",
     "customBg",
@@ -506,6 +517,7 @@ export function presetToParams(preset: OverlayPresetLike | null): URLSearchParam
     "toonBg",
     "combinedBg",
     "contributionBg",
+    "cumulativeContributionBg",
     "restroomBg",
   ] as const) {
     const raw = String((preset as Record<string, unknown>)[key] ?? "").trim();
@@ -518,6 +530,10 @@ export function presetToParams(preset: OverlayPresetLike | null): URLSearchParam
   if (tableRowEvenBg) q.set("tableRowEvenBg", tableRowEvenBg);
   const tableRowOddBg = (preset.tableRowOddBg || "").trim();
   if (tableRowOddBg) q.set("tableRowOddBg", tableRowOddBg);
+  const tableRowEvenTextColor = normalizeGoalHexColor((preset.tableRowEvenTextColor || "").trim());
+  if (tableRowEvenTextColor) q.set("tableRowEvenTextColor", tableRowEvenTextColor);
+  const tableRowOddTextColor = normalizeGoalHexColor((preset.tableRowOddTextColor || "").trim());
+  if (tableRowOddTextColor) q.set("tableRowOddTextColor", tableRowOddTextColor);
   const tablePanelBorderColor = normalizeGoalHexColor((preset.tablePanelBorderColor || "").trim());
   if (tablePanelBorderColor) q.set("tablePanelBorderColor", tablePanelBorderColor);
   if (preset.tableBorderGlow && preset.tableBorderGlow.trim()) q.set("tableBorderGlow", preset.tableBorderGlow.trim());
@@ -670,6 +686,7 @@ const PRESET_BROADCAST_SKIP_KEYS = new Set([
   "toonColor",
   "combinedColor",
   "contributionColor",
+  "cumulativeContributionColor",
   "restroomColor",
   "rankBg",
   "customBg",
@@ -679,9 +696,12 @@ const PRESET_BROADCAST_SKIP_KEYS = new Set([
   "toonBg",
   "combinedBg",
   "contributionBg",
+  "cumulativeContributionBg",
   "restroomBg",
   "tableRowEvenBg",
   "tableRowOddBg",
+  "tableRowEvenTextColor",
+  "tableRowOddTextColor",
   "tableSplit",
   "tablePanelBorderColor",
   "tableBorderGlow",
@@ -882,6 +902,7 @@ export const ADMIN_PREVIEW_HOT_RELOAD_PARAM_KEYS = [
   "toonColor",
   "combinedColor",
   "contributionColor",
+  "cumulativeContributionColor",
   "restroomColor",
   "rankBg",
   "customBg",
@@ -891,9 +912,12 @@ export const ADMIN_PREVIEW_HOT_RELOAD_PARAM_KEYS = [
   "toonBg",
   "combinedBg",
   "contributionBg",
+  "cumulativeContributionBg",
   "restroomBg",
   "tableRowEvenBg",
   "tableRowOddBg",
+  "tableRowEvenTextColor",
+  "tableRowOddTextColor",
   "tableSplit",
   "tablePanelBorderColor",
   "tableBorderGlow",
@@ -1183,6 +1207,7 @@ export function isDefaultLikeOverlayThemeFields(preset: unknown): boolean {
   "toonColor",
   "combinedColor",
   "contributionColor",
+  "cumulativeContributionColor",
   "restroomColor",
   "rankBg",
   "customBg",
@@ -1192,9 +1217,12 @@ export function isDefaultLikeOverlayThemeFields(preset: unknown): boolean {
   "toonBg",
   "combinedBg",
   "contributionBg",
+  "cumulativeContributionBg",
   "restroomBg",
   "tableRowEvenBg",
   "tableRowOddBg",
+  "tableRowEvenTextColor",
+  "tableRowOddTextColor",
   "tableSplit",
   "tablePanelBorderColor",
   "tableBorderGlow",
@@ -1228,6 +1256,7 @@ const OVERLAY_THEME_FALLBACK_KEYS = [
   "toonColor",
   "combinedColor",
   "contributionColor",
+  "cumulativeContributionColor",
   "restroomColor",
   "rankBg",
   "customBg",
@@ -1237,9 +1266,12 @@ const OVERLAY_THEME_FALLBACK_KEYS = [
   "toonBg",
   "combinedBg",
   "contributionBg",
+  "cumulativeContributionBg",
   "restroomBg",
   "tableRowEvenBg",
   "tableRowOddBg",
+  "tableRowEvenTextColor",
+  "tableRowOddTextColor",
   "tableSplit",
   "tablePanelBorderColor",
   "tableBorderGlow",
@@ -2402,6 +2434,7 @@ export function resolveTableColumnTextColor(
     | "toonColor"
     | "combinedColor"
     | "contributionColor"
+    | "cumulativeContributionColor"
     | "restroomColor",
   rawSp: SearchParamsLike,
   preset: OverlayPresetLike | null,
@@ -2421,6 +2454,7 @@ export function resolveTableColumnBgColor(
     | "toonBg"
     | "combinedBg"
     | "contributionBg"
+    | "cumulativeContributionBg"
     | "restroomBg",
   rawSp: SearchParamsLike,
   preset: OverlayPresetLike | null,
@@ -2630,6 +2664,24 @@ export function resolveTableRowOddBg(
   opts: { ready: boolean }
 ): string {
   return resolveTableCssColorParam("tableRowOddBg", rawSp, preset, opts);
+}
+
+/** 멤버 행 글자색(짝) */
+export function resolveTableRowEvenTextColor(
+  rawSp: SearchParamsLike,
+  preset: OverlayPresetLike | null,
+  opts: { ready: boolean }
+): string {
+  return resolveTableCssColorParam("tableRowEvenTextColor", rawSp, preset, opts);
+}
+
+/** 멤버 행 글자색(홀) */
+export function resolveTableRowOddTextColor(
+  rawSp: SearchParamsLike,
+  preset: OverlayPresetLike | null,
+  opts: { ready: boolean }
+): string {
+  return resolveTableCssColorParam("tableRowOddTextColor", rawSp, preset, opts);
 }
 
 /** 표 패널 외곽 테두리 */

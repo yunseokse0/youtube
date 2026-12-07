@@ -62,6 +62,8 @@ import {
   resolveMemberRankingMetric,
   resolveTableRowEvenBg,
   resolveTableRowOddBg,
+  resolveTableRowEvenTextColor,
+  resolveTableRowOddTextColor,
   resolveTablePanelBorderColor,
   resolveTableBorderGlow,
   resolveTableBorderRadius,
@@ -3428,6 +3430,12 @@ function OverlayInner() {
     resolveTableColumnTextColor("toonColor", rawSp, effectivePreset, { ready }) || undefined;
   const combinedColumnColor = resolveTableColumnTextColor("combinedColor", rawSp, effectivePreset, { ready });
   const contributionColorRaw = resolveContributionColor(rawSp, effectivePreset, { ready });
+  const cumulativeContributionColumnColor = resolveTableColumnTextColor(
+    "cumulativeContributionColor",
+    rawSp,
+    effectivePreset,
+    { ready }
+  );
   const restroomColumnColor = resolveTableColumnTextColor("restroomColor", rawSp, effectivePreset, { ready });
   const rankColumnBg = resolveTableColumnBgColor("rankBg", rawSp, effectivePreset, { ready });
   const customColumnBg = resolveTableColumnBgColor("customBg", rawSp, effectivePreset, { ready });
@@ -3437,9 +3445,17 @@ function OverlayInner() {
   const toonColumnBg = resolveTableColumnBgColor("toonBg", rawSp, effectivePreset, { ready });
   const combinedColumnBg = resolveTableColumnBgColor("combinedBg", rawSp, effectivePreset, { ready });
   const contributionColumnBg = resolveTableColumnBgColor("contributionBg", rawSp, effectivePreset, { ready });
+  const cumulativeContributionColumnBg = resolveTableColumnBgColor(
+    "cumulativeContributionBg",
+    rawSp,
+    effectivePreset,
+    { ready }
+  );
   const restroomColumnBg = resolveTableColumnBgColor("restroomBg", rawSp, effectivePreset, { ready });
   const tableRowEvenBgRaw = resolveTableRowEvenBg(rawSp, effectivePreset, { ready });
   const tableRowOddBgRaw = resolveTableRowOddBg(rawSp, effectivePreset, { ready });
+  const tableRowEvenTextColorRaw = resolveTableRowEvenTextColor(rawSp, effectivePreset, { ready });
+  const tableRowOddTextColorRaw = resolveTableRowOddTextColor(rawSp, effectivePreset, { ready });
   const tablePanelBorderColorRaw = resolveTablePanelBorderColor(rawSp, effectivePreset, { ready });
   const tableBorderGlow = resolveTableBorderGlow(rawSp, effectivePreset, { ready });
   const tableBorderRadiusCustom = resolveTableBorderRadius(rawSp, effectivePreset, { ready });
@@ -5736,8 +5752,26 @@ function OverlayInner() {
           background-image: none !important;
         }`;
     };
+    const rowStripeTextRule = (parity: "even" | "odd", color: string) => {
+      const c = String(color || "").trim();
+      if (!c) return "";
+      const top3Skip =
+        ":not(.overlay-rank-top3-text):not(.overlay-excel-rank-1):not(.overlay-excel-rank-2):not(.overlay-excel-rank-3)";
+      const rowSel = `.overlay-root .overlay-elegant-table tbody tr:not(.overlay-total-row):not(.overlay-excel-placeholder)${top3Skip}:nth-child(${parity})`;
+      return `
+        ${rowSel} td,
+        ${rowSel} td span,
+        ${rowSel} td strong,
+        ${rowSel} td .overlay-cell-text-inner,
+        ${rowSel} td .overlay-num-cell-inner {
+          color: ${c} !important;
+          -webkit-text-fill-color: ${c} !important;
+        }`;
+    };
     const colorOverrideStyle = (() => {
       const css = [
+        rowStripeTextRule("even", tableRowEvenTextColorRaw),
+        rowStripeTextRule("odd", tableRowOddTextColorRaw),
         columnTextColorRule("overlay-col-rank", rankColumnColor, { skipTop3: true }),
         columnTextColorRule("overlay-col-custom", customColumnColor),
         columnTextColorRule("overlay-col-role", roleColumnColor),
@@ -5747,6 +5781,7 @@ function OverlayInner() {
         toonColor && columnTextColorRule("overlay-col-toon", toonColor),
         toonColor && columnTextColorRule("overlay-toon-cell", toonColor),
         columnTextColorRule("overlay-col-total", combinedColumnColor),
+        columnTextColorRule("overlay-col-cumulative-contribution", cumulativeContributionColumnColor),
         columnTextColorRule("overlay-col-restroom", restroomColumnColor),
         columnBgColorRule("overlay-col-rank", rankColumnBg),
         columnBgColorRule("overlay-col-custom", customColumnBg),
@@ -5758,6 +5793,7 @@ function OverlayInner() {
         columnBgColorRule("overlay-toon-cell", toonColumnBg),
         columnBgColorRule("overlay-col-total", combinedColumnBg),
         columnBgColorRule("overlay-col-contribution", contributionColumnBg),
+        columnBgColorRule("overlay-col-cumulative-contribution", cumulativeContributionColumnBg),
         columnBgColorRule("overlay-col-restroom", restroomColumnBg),
       ]
         .filter(Boolean)

@@ -542,7 +542,7 @@ type OverlayPreset = {
   showTicker: boolean; tickerAnchor?: string; tickerWidth?: string; tickerFree?: boolean; tickerX?: string; tickerY?: string; showTimer: boolean; timerStart: number | null; timerAnchor: string; timerShowHours?: boolean; timerDesign?: string; timerFontFamily?: string; timerFontColor?: string; timerBgColor?: string; timerBorderColor?: string; timerOutlineColor?: string; timerOutlineWidth?: string; timerBgOpacity?: string; timerScale?: string;
   showMission: boolean; missionAnchor: string;
   showBottomDonors?: boolean; donorsSize?: string; donorsGap?: string; donorsSpeed?: string; donorsLimit?: string; donorsFormat?: string; donorsUnit?: string; donorsColor?: string; donorsBgColor?: string; donorsBgOpacity?: string; tickerTheme?: string; tickerGlow?: string; tickerShadow?: string; currencyLocale?: string; tableOnly?: boolean;
-  confettiMilestone?: string; tableBgOpacity?: string; tableBgGifUrl?: string; tableBgGifOpacity?: string; tableBgGifBrightness?: string; tableFrameUrl?: string; tableFrameOpacity?: string; tableFrameInset?: string; tableFrameEnabled?: boolean; tableBgColor?: string; tableHeaderBgColor?: string; tableHeaderTextColor?: string; tableLineColor?: string; totalLineVisible?: boolean; tableGridLines?: boolean; tableVerticalLines?: boolean; vertical?: boolean; rankColor?: string; customColor?: string; roleColor?: string; nameColor?: string; accountColor?: string; toonColor?: string; combinedColor?: string; contributionColor?: string; restroomColor?: string; rankBg?: string; customBg?: string; roleBg?: string; nameBg?: string; accountBg?: string; toonBg?: string; combinedBg?: string; contributionBg?: string; restroomBg?: string; tableRowEvenBg?: string; tableRowOddBg?: string; tablePanelBorderColor?: string; tableBorderGlow?: string; tableBorderRadius?: string; tablePanelBorderWidth?: string; tableBorderGlowColor?: string; tableTextColor?: string; totalTextColor?: string; tableTextOutlineColor?: string; tableTextOutlineWidth?: string; tableHeaderTextOutlineColor?: string; tableHeaderTextOutlineWidth?: string; tableFontWeight?: string; tableFontFamily?: string; host?: string;
+  confettiMilestone?: string; tableBgOpacity?: string; tableBgGifUrl?: string; tableBgGifOpacity?: string; tableBgGifBrightness?: string; tableFrameUrl?: string; tableFrameOpacity?: string; tableFrameInset?: string; tableFrameEnabled?: boolean; tableBgColor?: string; tableHeaderBgColor?: string; tableHeaderTextColor?: string; tableLineColor?: string; totalLineVisible?: boolean; tableGridLines?: boolean; tableVerticalLines?: boolean; vertical?: boolean; rankColor?: string; customColor?: string; roleColor?: string; nameColor?: string; accountColor?: string; toonColor?: string; combinedColor?: string; contributionColor?: string; cumulativeContributionColor?: string; restroomColor?: string; rankBg?: string; customBg?: string; roleBg?: string; nameBg?: string; accountBg?: string; toonBg?: string; combinedBg?: string; contributionBg?: string; cumulativeContributionBg?: string; restroomBg?: string; tableRowEvenBg?: string; tableRowOddBg?: string; tableRowEvenTextColor?: string; tableRowOddTextColor?: string; tablePanelBorderColor?: string; tableBorderGlow?: string; tableBorderRadius?: string; tablePanelBorderWidth?: string; tableBorderGlowColor?: string; tableTextColor?: string; totalTextColor?: string; tableTextOutlineColor?: string; tableTextOutlineWidth?: string; tableHeaderTextOutlineColor?: string; tableHeaderTextOutlineWidth?: string; tableFontWeight?: string; tableFontFamily?: string; host?: string;
   rankTop3Mode?: string; rankTop3Effect?: string; rankLabelFormat?: string; rank1Bg?: string; rank2Bg?: string; rank3Bg?: string; rank1Mark?: string; rank2Mark?: string; rank3Mark?: string; rank1Effect?: string; rank2Effect?: string; rank3Effect?: string; rank1TextColor?: string; rank2TextColor?: string; rank3TextColor?: string; rank1TextColorAlt?: string; rank2TextColorAlt?: string; rank3TextColorAlt?: string;
   memberRankChangeFx?: string; memberRankChangeNameSize?: string; memberRankChangeRankSize?: string; memberRankChangeIconSize?: string; memberRankChangeNameColor?: string; memberRankChangeRankColor?: string; memberRankChangeAccentColor?: string; memberRankChangeCardBg?: string; memberRankChangeCardBorder?: string; memberRankChangeConfettiColors?: string;
 };
@@ -6376,7 +6376,10 @@ function AdminPageInner() {
       "toonColor",
       "combinedColor",
       "contributionColor",
+      "cumulativeContributionColor",
       "restroomColor",
+      "tableRowEvenTextColor",
+      "tableRowOddTextColor",
     ] as const) {
       if (patch[key] !== undefined) {
         const normalized = normalizeGoalHexColor(String(patch[key] || ""));
@@ -6392,6 +6395,7 @@ function AdminPageInner() {
       "toonBg",
       "combinedBg",
       "contributionBg",
+      "cumulativeContributionBg",
       "restroomBg",
     ] as const) {
       if (patch[key] !== undefined) {
@@ -26318,6 +26322,7 @@ function AdminPageInner() {
                                           ["toonColor", "투네"],
                                           ["combinedColor", "합계"],
                                           ["contributionColor", "기여도"],
+                                          ["cumulativeContributionColor", "누적기여도"],
                                           ["restroomColor", "화장실"],
                                         ] as const
                                       ).map(([key, label]) => {
@@ -26374,6 +26379,7 @@ function AdminPageInner() {
                                           ["toonBg", "투네"],
                                           ["combinedBg", "합계"],
                                           ["contributionBg", "기여도"],
+                                          ["cumulativeContributionBg", "누적기여도"],
                                           ["restroomBg", "화장실"],
                                         ] as const
                                       ).map(([key, label]) => {
@@ -27512,6 +27518,8 @@ function AdminPageInner() {
                                           updatePreset(p.id, {
                                             tableRowEvenBg: "",
                                             tableRowOddBg: "",
+                                            tableRowEvenTextColor: "",
+                                            tableRowOddTextColor: "",
                                             rankTop3Mode: "off",
                                             rank1Bg: "",
                                             rank2Bg: "",
@@ -27528,6 +27536,62 @@ function AdminPageInner() {
                                   </div>
 
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                    {/* 짝수 행 글자색 */}
+                                    <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/30 px-2.5 py-1.5">
+                                      <span className="text-neutral-300 font-semibold shrink-0">짝수 행 글자색:</span>
+                                      <div className="flex items-center gap-1.5 min-w-0 flex-1 justify-end">
+                                        <input
+                                          type="color"
+                                          className="h-7 w-9 rounded border border-white/20 bg-neutral-900 cursor-pointer p-0.5 shrink-0"
+                                          value={toColorPickerValue(p.tableRowEvenTextColor, "#ffffff")}
+                                          onChange={(e) => {
+                                            updatePreset(p.id, { tableRowEvenTextColor: e.target.value });
+                                            setGlobalPreviewBump((n) => n + 1);
+                                          }}
+                                        />
+                                        <span className="text-[11px] text-neutral-400 font-mono truncate">
+                                          {p.tableRowEvenTextColor || "자동"}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          className="px-2 py-1 rounded bg-neutral-800 text-[11px] text-neutral-400 hover:text-white"
+                                          onClick={() => {
+                                            updatePreset(p.id, { tableRowEvenTextColor: "" });
+                                            setGlobalPreviewBump((n) => n + 1);
+                                          }}
+                                        >
+                                          자동
+                                        </button>
+                                      </div>
+                                    </div>
+                                    {/* 홀수 행 글자색 */}
+                                    <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/30 px-2.5 py-1.5">
+                                      <span className="text-neutral-300 font-semibold shrink-0">홀수 행 글자색:</span>
+                                      <div className="flex items-center gap-1.5 min-w-0 flex-1 justify-end">
+                                        <input
+                                          type="color"
+                                          className="h-7 w-9 rounded border border-white/20 bg-neutral-900 cursor-pointer p-0.5 shrink-0"
+                                          value={toColorPickerValue(p.tableRowOddTextColor, "#ffffff")}
+                                          onChange={(e) => {
+                                            updatePreset(p.id, { tableRowOddTextColor: e.target.value });
+                                            setGlobalPreviewBump((n) => n + 1);
+                                          }}
+                                        />
+                                        <span className="text-[11px] text-neutral-400 font-mono truncate">
+                                          {p.tableRowOddTextColor || "자동"}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          className="px-2 py-1 rounded bg-neutral-800 text-[11px] text-neutral-400 hover:text-white"
+                                          onClick={() => {
+                                            updatePreset(p.id, { tableRowOddTextColor: "" });
+                                            setGlobalPreviewBump((n) => n + 1);
+                                          }}
+                                        >
+                                          자동
+                                        </button>
+                                      </div>
+                                    </div>
                                     {/* 짝수 행 배경색 */}
                                     <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/30 px-2.5 py-1.5">
                                       <span className="text-neutral-300 font-semibold shrink-0">짝수 행:</span>
