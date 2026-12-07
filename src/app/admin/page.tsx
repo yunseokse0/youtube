@@ -524,6 +524,7 @@ type OverlayPreset = {
   showRestroomColumn?: boolean;
   showContributionSum?: boolean;
   showTableSumRow?: boolean;
+  rankNonRepFixedMembers?: boolean;
   tableSplit?: boolean;
   accountHeaderLabel?: string;
   toonHeaderLabel?: string;
@@ -845,7 +846,7 @@ function adminSyncFingerprint(s: AppState): string {
   const presetSig = overlayPresetsForFp
     .map(
       (p) =>
-        `${String(p.id || "")}:${String(p.theme || "")}:${String(p.membersTheme || "")}:${String(p.showAccountColumn ?? "")}:${String(p.showToonColumn ?? "")}:${String(p.showCombinedColumn ?? "")}:${String(p.showContributionColumn ?? "")}:${String(p.showCumulativeContributionColumn ?? "")}:${String(p.showRestroomColumn ?? "")}:${String(p.showRoleColumn ?? "")}:${String(p.showRankColumn ?? "")}:${String(p.showCustomColumn ?? "")}:${String(p.tableSplit ?? "")}:${String(p.pillStyle ?? p.tablePill ?? "")}:${String(p.memberSize ?? "")}:${String(p.tableScale ?? p.scale ?? "")}`
+        `${String(p.id || "")}:${String(p.theme || "")}:${String(p.membersTheme || "")}:${String(p.showAccountColumn ?? "")}:${String(p.showToonColumn ?? "")}:${String(p.showCombinedColumn ?? "")}:${String(p.showContributionColumn ?? "")}:${String(p.showCumulativeContributionColumn ?? "")}:${String(p.showRestroomColumn ?? "")}:${String(p.showRoleColumn ?? "")}:${String(p.showRankColumn ?? "")}:${String(p.showCustomColumn ?? "")}:${String(p.rankNonRepFixedMembers ?? "")}:${String(p.tableSplit ?? "")}:${String(p.pillStyle ?? p.tablePill ?? "")}:${String(p.memberSize ?? "")}:${String(p.tableScale ?? p.scale ?? "")}`
     )
     .join(";");
   const tableOptsSig = JSON.stringify({
@@ -28519,6 +28520,42 @@ function AdminPageInner() {
                                     </div>
                                     <span className="text-[10px] text-neutral-500">
                                       이 프리셋 오버레이의 순위(1위~N위) 및 직급 정렬 기준
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/5">
+                                    <label className="text-xs text-neutral-400">대표·실장 순위</label>
+                                    <div className="flex flex-wrap gap-1">
+                                      <button
+                                        type="button"
+                                        className={`px-2 py-0.5 rounded border text-xs transition ${
+                                          p.rankNonRepFixedMembers !== true
+                                            ? "border-amber-500 text-amber-300 bg-amber-950/40 font-bold"
+                                            : "border-white/10 text-neutral-400 hover:text-white"
+                                        }`}
+                                        onClick={() => {
+                                          updatePreset(p.id, { rankNonRepFixedMembers: false });
+                                          setGlobalPreviewBump((n) => n + 1);
+                                        }}
+                                      >
+                                        대표·실장 모두 고정 (기본)
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className={`px-2 py-0.5 rounded border text-xs transition ${
+                                          p.rankNonRepFixedMembers === true
+                                            ? "border-emerald-500 text-emerald-300 bg-emerald-950/40 font-bold"
+                                            : "border-white/10 text-neutral-400 hover:text-white"
+                                        }`}
+                                        onClick={() => {
+                                          updatePreset(p.id, { rankNonRepFixedMembers: true });
+                                          setGlobalPreviewBump((n) => n + 1);
+                                        }}
+                                      >
+                                        대표만 고정 (실장 등 순위 매김)
+                                      </button>
+                                    </div>
+                                    <span className="text-[10px] text-neutral-500">
+                                      &quot;대표만 고정&quot; 선택 시 대표(자키)만 상단 고정되고 실장(제킹) 등도 순위 기준대로 순위가 매겨집니다.
                                     </span>
                                   </div>
                                 </div>

@@ -427,6 +427,8 @@ export type DonationTableColumnsOptions = {
   pongdangShowContributionExcluded?: boolean;
   /** 일반(비-퐁당) 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시·책정 여부 (기본 false: '-' 대체) */
   normalShowContributionExcluded?: boolean;
+  /** 대표만 상단 고정하고 실장 등 기타 고정 직급은 순위 산정에 포함할지 여부 (기본 false: 대표·실장 모두 고정) */
+  rankNonRepFixedMembers?: boolean;
   /** 화장실 열 표시 */
   showRestroomColumn?: boolean;
   /** 하단 총합 행 표시 */
@@ -884,6 +886,8 @@ export type AppState = {
   pongdangShowContributionExcluded?: boolean;
   /** 일반(비-퐁당) 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시·책정 여부 (기본 false: '-' 대체) */
   normalShowContributionExcluded?: boolean;
+  /** 대표만 상단 고정하고 실장 등 기타 고정 직급은 순위 산정에 포함할지 여부 (기본 false: 대표·실장 모두 고정) */
+  rankNonRepFixedMembers?: boolean;
   overlaySettings?: LegacyOverlaySettings;
   /** 멤버별 시그 매치 점수 */
   sigMatch: SigMatchState;

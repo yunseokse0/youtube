@@ -303,9 +303,12 @@ export function buildOverlayRankedMembers(
     contributionExcludedMemberIds?: string[];
     /** 퐁당퐁당 엑셀표 등 기여도 책정 대상 전원(실장/대표 포함) 순위 경쟁 모드 */
     rankAllParticipants?: boolean;
+    /** 대표만 상단 고정하고 실장 등 기타 고정 직급은 순위 산정에 포함 (기본 false) */
+    rankNonRepFixedMembers?: boolean;
   }
 ): OverlayRankedMember[] {
   const rankAllParticipants = Boolean(options?.rankAllParticipants);
+  const rankNonRepFixedMembers = Boolean(options?.rankNonRepFixedMembers);
   const metric = normalizeMemberRankingMetric(rankingMetric);
   const orderIndex = buildMemberCreationOrderIndex(allMembersForOrder ?? unpinnedMembers);
   const roleOf = getMemberRole ?? ((m: Member) => normalizePosition(m, memberPositions));
@@ -351,6 +354,7 @@ export function buildOverlayRankedMembers(
   const isFixedMember = (m: Member): boolean => {
     if (rankAllParticipants) return false;
     if (representative && m.id === representative.id) return false;
+    if (rankNonRepFixedMembers) return false;
     if (fixedIds.has(m.id)) return true;
     const role = roleOf(m).trim();
     if (role) {

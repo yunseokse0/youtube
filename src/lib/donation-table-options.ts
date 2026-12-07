@@ -14,6 +14,7 @@ export type ResolvedDonationTableColumnsOptions = {
   showCustomColumn: boolean;
   tableSplit: boolean;
   tablePill: boolean;
+  rankNonRepFixedMembers: boolean;
   contributionExcludedMemberIds?: string[];
 };
 
@@ -31,6 +32,7 @@ export const DEFAULT_DONATION_TABLE_COLUMNS: ResolvedDonationTableColumnsOptions
   showCustomColumn: true,
   tableSplit: true,
   tablePill: false,
+  rankNonRepFixedMembers: false,
 };
 
 export function resolveDonationTableColumnsOptions(
@@ -59,6 +61,7 @@ export function resolveDonationTableColumnsOptions(
     showCustomColumn: opts?.showCustomColumn ?? fb.showCustomColumn,
     tableSplit: opts?.tableSplit ?? fb.tableSplit,
     tablePill: (opts?.tablePill ?? opts?.pillStyle) ?? fb.tablePill,
+    rankNonRepFixedMembers: opts?.rankNonRepFixedMembers ?? fb.rankNonRepFixedMembers,
     contributionExcludedMemberIds: Array.isArray(opts?.contributionExcludedMemberIds)
       ? opts.contributionExcludedMemberIds
       : typeof opts?.contributionExcludedMemberIds === "string"
@@ -85,6 +88,7 @@ export function normalizeDonationTableColumnsOptions(
     showCustomColumn: src.showCustomColumn !== false,
     tableSplit: src.tableSplit !== false,
     tablePill: src.tablePill === true || src.pillStyle === true,
+    rankNonRepFixedMembers: src.rankNonRepFixedMembers === true,
     contributionExcludedMemberIds: Array.isArray(src.contributionExcludedMemberIds)
       ? src.contributionExcludedMemberIds.map((x) => String(x || "").trim()).filter(Boolean)
       : typeof src.contributionExcludedMemberIds === "string"
@@ -115,6 +119,7 @@ export function mergeDonationTablePresetFields<
     showCustomColumn: p.showCustomColumn ?? f.showCustomColumn,
     tableSplit: p.tableSplit ?? f.tableSplit,
     tablePill: (p.tablePill ?? p.pillStyle) ?? (f.tablePill ?? f.pillStyle),
+    rankNonRepFixedMembers: p.rankNonRepFixedMembers ?? f.rankNonRepFixedMembers,
     customCellMode: p.customCellMode ?? f.customCellMode,
     customCellLinkMode: p.customCellLinkMode ?? f.customCellLinkMode,
     customHeaderLabel: p.customHeaderLabel ?? f.customHeaderLabel,
@@ -138,6 +143,7 @@ const DONATION_TABLE_BOOL_KEYS = new Set([
   "tableSplit",
   "tablePill",
   "pillStyle",
+  "rankNonRepFixedMembers",
 ]);
 
 export function isDonationTableBoolKey(key: string): boolean {

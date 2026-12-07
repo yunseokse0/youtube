@@ -21,6 +21,7 @@ describe("donation-table-options", () => {
       showCustomColumn: true,
       tableSplit: true,
       tablePill: false,
+      rankNonRepFixedMembers: false,
     });
   });
 
@@ -56,6 +57,7 @@ describe("donation-table-options", () => {
       showCustomColumn: true,
       tableSplit: true,
       tablePill: false,
+      rankNonRepFixedMembers: false,
     });
   });
 
@@ -90,6 +92,15 @@ describe("donation-table-options", () => {
       resolveDonationTableColumnsOptions({ showCumulativeContributionColumn: true })
     ).toMatchObject({
       showCumulativeContributionColumn: true,
+    });
+  });
+
+  it("rankNonRepFixedMembers defaults false and can be turned on", () => {
+    expect(resolveDonationTableColumnsOptions(null).rankNonRepFixedMembers).toBe(false);
+    expect(
+      normalizeDonationTableColumnsOptions({ rankNonRepFixedMembers: true })
+    ).toMatchObject({
+      rankNonRepFixedMembers: true,
     });
   });
 

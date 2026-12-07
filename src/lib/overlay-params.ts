@@ -246,6 +246,7 @@ export type OverlayPresetLike = {
   showCustomColumn?: boolean;
   /** 직급 열 표시 — 기본 ON, false 시 직급 숨김 */
   showRoleColumn?: boolean;
+  rankNonRepFixedMembers?: boolean;
   /** 커스텀 열 헤더 오버라이드(비우면 AppState.memberCustomHeaderLabel) */
   customHeaderLabel?: string;
   /** 프리셋별 순위 커스텀 셀(상벌금 메모 등) 오버라이드 (1위부터 순서대로) */
@@ -563,6 +564,7 @@ export function presetToParams(preset: OverlayPresetLike | null): URLSearchParam
   if (preset.showTableSumRow === false) q.set("showTableSumRow", "false");
   if (preset.showCustomColumn === false) q.set("showCustomColumn", "false");
   if (preset.showRoleColumn === false) q.set("showRoleColumn", "false");
+  if (preset.rankNonRepFixedMembers === true) q.set("rankNonRepFixedMembers", "true");
   if (preset.customHeaderLabel && preset.customHeaderLabel.trim()) {
     q.set("customHeaderLabel", preset.customHeaderLabel.trim());
   }
@@ -704,6 +706,7 @@ const PRESET_BROADCAST_SKIP_KEYS = new Set([
   "showTableSumRow",
   "showCustomColumn",
   "showRoleColumn",
+  "rankNonRepFixedMembers",
   "tableSplit",
   "customHeaderLabel",
   "rankCustomCells",
@@ -915,6 +918,7 @@ export const ADMIN_PREVIEW_HOT_RELOAD_PARAM_KEYS = [
   "showTableSumRow",
   "showCustomColumn",
   "showRoleColumn",
+  "rankNonRepFixedMembers",
   "tableSplit",
   "customHeaderLabel",
   "rankCustomCells",

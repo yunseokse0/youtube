@@ -1013,6 +1013,7 @@ export function isDefaultLikeOverlayPresets(presets: unknown): boolean {
     p.showRestroomColumn === false ||
     p.showRankColumn === false ||
     p.showRoleColumn === false ||
+    p.rankNonRepFixedMembers === true ||
     p.showTableSumRow === false ||
     p.showContributionSum === false ||
     p.showCustomColumn === true ||

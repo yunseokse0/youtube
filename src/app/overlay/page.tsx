@@ -2884,6 +2884,7 @@ function OverlayInner() {
   const showCombinedColumn = resolvePresetBool("showCombinedColumn", true);
   const showContributionColumn = resolvePresetBool("showContributionColumn", true);
   const showCumulativeContributionColumn = resolvePresetBool("showCumulativeContributionColumn", false);
+  const rankNonRepFixedMembers = resolvePresetBool("rankNonRepFixedMembers", false);
   const showCustomColumn = (() => {
     // 1. URL 파라미터 강제 지정 (?showCustomColumn=false, ?hideCustom=1, ?custom=0 등)
     if (
@@ -4690,6 +4691,7 @@ function OverlayInner() {
             { isPongdangTable, pongdangShowContributionExcluded, normalShowContributionExcluded }
           ),
           rankAllParticipants: isPongdangTable || normalShowContributionExcluded,
+          rankNonRepFixedMembers,
         }
       ),
     [
@@ -4703,6 +4705,7 @@ function OverlayInner() {
       memberPositionMode,
       contributionExcludedMemberIdsSet,
       isPongdangTable,
+      rankNonRepFixedMembers,
       pongdangShowContributionExcluded,
       normalShowContributionExcluded,
     ]
