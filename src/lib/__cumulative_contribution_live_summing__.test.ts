@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { appendSettlementRecord } from "@/lib/settlement";
 import {
   applyLastResetContributionToState,
+  applyMultipleRoundsContributionToState,
   applyRoundContributionToState,
   loadLastResetContributionSnapshot,
   saveLastResetContributionSnapshot,
@@ -264,5 +265,51 @@ describe("누적 기여도 복원 및 생방송 합산 검증", () => {
     } finally {
       (globalThis as unknown as { window: unknown }).window = origWindow;
     }
+  });
+
+  it("여러 과거 정산 회차(1화+2화+3화)를 동시에 선택해 불러오면 멤버별 기여도가 합산 복원된다", () => {
+    const baseState: AppState = {
+      ...defaultState(),
+      members: [
+        { id: "m1", name: "진아", account: 0, toon: 0, contribution: 0, operating: false },
+        { id: "m2", name: "수린", account: 0, toon: 0, contribution: 0, operating: false },
+      ],
+    };
+
+    const rounds = [
+      {
+        id: "r1",
+        title: "1화",
+        createdAt: 1000,
+        members: [],
+        roundContributionSnapshot: { m1: 100_000, m2: 200_000 },
+      },
+      {
+        id: "r2",
+        title: "2화",
+        createdAt: 2000,
+        members: [],
+        roundContributionSnapshot: { m1: 50_000 },
+      },
+      {
+        id: "r3",
+        title: "3화",
+        createdAt: 3000,
+        members: [],
+        roundContributionSnapshot: { m1: 25_000, m2: 300_000 },
+      },
+    ] as unknown as Parameters<typeof applyMultipleRoundsContributionToState>[1];
+
+    const restored = applyMultipleRoundsContributionToState(baseState, rounds, {
+      applyToStandardExcel: true,
+      applyToPongdangExcel: false,
+    });
+
+    expect(restored.restoredCount).toBe(2);
+    expect(restored.restoredTotal).toBe(675_000);
+    expect(restored.nextState.members.find((m) => m.id === "m1")?.contribution).toBe(175_000);
+    expect(restored.nextState.members.find((m) => m.id === "m2")?.contribution).toBe(500_000);
+    expect(resolveMemberContributionTotal("m1", restored.nextState)).toBe(175_000);
+    expect(resolveMemberContributionTotal("m2", restored.nextState)).toBe(500_000);
   });
 });

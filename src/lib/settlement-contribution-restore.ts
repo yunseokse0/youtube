@@ -253,22 +253,17 @@ export function applyLastResetContributionToState(
 }
 
 /**
- * 과거 정산 회차의 기여도 스냅샷을 현재 방송 상태(AppState)의 엑셀표에 불러와 복원 적용합니다.
- * - 기본: 기존 엑셀표(members[i].contribution)에 회차 기여도 누적 복원
+ * 여러 과거 정산 회차의 기여도 스냅샷을 합산하여 현재 방송 상태(AppState)의 엑셀표에 불러와 복원 적용합니다.
+ * - 기본: 기존 엑셀표(members[i].contribution)에 선택한 회차들의 기여도를 합산하여 누적 복원
  * - applyToPongdangExcel: true 지정 시 퐁당퐁당 수동 기여도(pongdangManualContributions)에도 함께 반영
- * - 기여도 기록부(contributionLogs)에 복원 추적 로그 기록
+ * - 기여도 기록부(contributionLogs)에 회차별 복원 추적 로그 기록
  */
-export function applyRoundContributionToState(
+export function applyMultipleRoundsContributionToState(
   state: AppState,
-  record: SettlementRecord,
+  records: SettlementRecord[],
   opts?: RoundContributionRestoreOptions
 ): RoundContributionRestoreResult {
-  const snapshot = getRoundContributionSnapshot(record);
   const now = Date.now();
-  let restoredCount = 0;
-  let restoredTotal = 0;
-  const memberDetails: Array<{ id: string; name: string; amount: number }> = [];
-
   const newLogs: ContributionLog[] = [];
   const restoredByMemberId = new Map<string, number>();
   const applyStandard = opts?.applyToStandardExcel !== false;
@@ -278,31 +273,46 @@ export function applyRoundContributionToState(
     ...(state.pongdangManualContributions || {}),
   };
 
+  for (let recIdx = 0; recIdx < records.length; recIdx += 1) {
+    const record = records[recIdx];
+    const snapshot = getRoundContributionSnapshot(record);
+
+    for (const m of state.members || []) {
+      const valFromId = snapshot[m.id];
+      const valFromName = snapshot[m.name];
+      const targetVal = valFromId ?? valFromName;
+
+      if (typeof targetVal === "number" && targetVal >= 0) {
+        const prevSum = restoredByMemberId.get(m.id) || 0;
+        restoredByMemberId.set(m.id, prevSum + targetVal);
+
+        if (targetVal > 0 && applyStandard) {
+          newLogs.push({
+            id: `cl_rst_${now}_${recIdx}_${Math.random().toString(36).slice(2, 7)}`,
+            memberId: m.id,
+            delta: 1,
+            amount: targetVal,
+            note: `[회차 기여도 불러오기: ${record.title}] (${m.name})`,
+            at: now,
+          });
+        }
+      }
+    }
+  }
+
+  let restoredCount = 0;
+  let restoredTotal = 0;
+  const memberDetails: Array<{ id: string; name: string; amount: number }> = [];
+
   for (const m of state.members || []) {
-    const valFromId = snapshot[m.id];
-    const valFromName = snapshot[m.name];
-    const targetVal = valFromId ?? valFromName;
+    if (!restoredByMemberId.has(m.id)) continue;
+    const sumVal = restoredByMemberId.get(m.id) || 0;
+    restoredCount += 1;
+    restoredTotal += sumVal;
+    memberDetails.push({ id: m.id, name: m.name, amount: sumVal });
 
-    if (typeof targetVal === "number" && targetVal >= 0) {
-      restoredCount += 1;
-      restoredTotal += targetVal;
-      memberDetails.push({ id: m.id, name: m.name, amount: targetVal });
-
-      if (targetVal > 0 && applyStandard) {
-        restoredByMemberId.set(m.id, targetVal);
-        newLogs.push({
-          id: `cl_rst_${now}_${Math.random().toString(36).slice(2, 7)}`,
-          memberId: m.id,
-          delta: 1,
-          amount: targetVal,
-          note: `[회차 기여도 불러오기: ${record.title}] (${m.name})`,
-          at: now,
-        });
-      }
-
-      if (applyPongdang) {
-        nextPongdangManual[m.id] = targetVal;
-      }
+    if (applyPongdang) {
+      nextPongdangManual[m.id] = sumVal;
     }
   }
 
@@ -333,4 +343,15 @@ export function applyRoundContributionToState(
     restoredTotal,
     memberDetails,
   };
+}
+
+/**
+ * 과거 정산 회차의 기여도 스냅샷을 현재 방송 상태(AppState)의 엑셀표에 불러와 복원 적용합니다.
+ */
+export function applyRoundContributionToState(
+  state: AppState,
+  record: SettlementRecord,
+  opts?: RoundContributionRestoreOptions
+): RoundContributionRestoreResult {
+  return applyMultipleRoundsContributionToState(state, [record], opts);
 }

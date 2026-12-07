@@ -246,6 +246,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import * as XLSX from "xlsx";
 import { appendSettlementRecordAndSync, appendSigMatchIncentiveSettlementAndSync, loadSettlementRecordsPreferApi, loadSettlementRecords, SettlementMemberRatioOverrides } from "@/lib/settlement";
 import {
+  applyMultipleRoundsContributionToState,
   applyRoundContributionToState,
   applyLastResetContributionToState,
   saveLastResetContributionSnapshot,
@@ -2053,7 +2054,7 @@ function AdminPageInner() {
   const [restoreToStandardExcel] = useState(true);
   const [restoreToPongdangExcel] = useState(false);
   const [restoreSettlementRecords, setRestoreSettlementRecords] = useState<import("@/types").SettlementRecord[]>([]);
-  const [selectedRestoreRecordId, setSelectedRestoreRecordId] = useState<string>("");
+  const [selectedRestoreRecordIds, setSelectedRestoreRecordIds] = useState<string[]>([]);
   const [useMemberRatioOverrides, setUseMemberRatioOverrides] = useState(false);
   const [memberRatioInputs, setMemberRatioInputs] = useState<
     Record<string, { account: string; toon: string; taxInvoice?: boolean }>
@@ -12576,7 +12577,9 @@ function AdminPageInner() {
       const withContrib = (records || []).filter((r) => hasSavedRoundContribution(r));
       setRestoreSettlementRecords(withContrib);
       if (withContrib.length > 0) {
-        setSelectedRestoreRecordId(withContrib[0].id);
+        setSelectedRestoreRecordIds([withContrib[0].id]);
+      } else {
+        setSelectedRestoreRecordIds([]);
       }
       setContributionRestoreModalOpen(true);
     } catch {
@@ -12584,7 +12587,9 @@ function AdminPageInner() {
       const withContrib = (fallback || []).filter((r) => hasSavedRoundContribution(r));
       setRestoreSettlementRecords(withContrib);
       if (withContrib.length > 0) {
-        setSelectedRestoreRecordId(withContrib[0].id);
+        setSelectedRestoreRecordIds([withContrib[0].id]);
+      } else {
+        setSelectedRestoreRecordIds([]);
       }
       setContributionRestoreModalOpen(true);
     }
@@ -12639,9 +12644,10 @@ function AdminPageInner() {
   }, [lastResetSnapshot, restoreToStandardExcel, restoreToPongdangExcel, persistState, overlayUserId, user?.id]);
 
   const executeRoundContributionRestore = useCallback(() => {
-    const targetRec = restoreSettlementRecords.find((r) => r.id === selectedRestoreRecordId);
-    if (!targetRec) {
-      window.alert("불러올 정산 회차를 선택해주세요.");
+    const selectedSet = new Set(selectedRestoreRecordIds);
+    const targetRecords = restoreSettlementRecords.filter((r) => selectedSet.has(r.id));
+    if (targetRecords.length === 0) {
+      window.alert("불러올 정산 회차를 최소 1개 이상 선택해주세요.");
       return;
     }
 
@@ -12650,7 +12656,7 @@ function AdminPageInner() {
       return;
     }
 
-    const { restoredCount, restoredTotal } = applyRoundContributionToState(stateRef.current, targetRec, {
+    const { restoredCount, restoredTotal } = applyMultipleRoundsContributionToState(stateRef.current, targetRecords, {
       applyToStandardExcel: restoreToStandardExcel,
       applyToPongdangExcel: restoreToPongdangExcel,
     });
@@ -12659,26 +12665,31 @@ function AdminPageInner() {
       restoreToStandardExcel ? "일반 엑셀표" : "",
       restoreToPongdangExcel ? "퐁당퐁당 엑셀표" : "",
     ].filter(Boolean).join(" + ");
+    const roundsSummary =
+      targetRecords.length === 1
+        ? `[${targetRecords[0].title}]`
+        : `[${targetRecords[0].title}] 외 ${targetRecords.length - 1}건 (총 ${targetRecords.length}개 회차 합산)`;
 
     if (restoredCount === 0 || restoredTotal <= 0) {
-      if (!window.confirm(`선택한 회차 [${targetRec.title}]에 복원할 기여도 데이터가 없습니다. 계속 적용할까요?`)) {
+      if (!window.confirm(`선택한 회차 ${roundsSummary}에 복원할 기여도 데이터가 없습니다. 계속 적용할까요?`)) {
         return;
       }
     } else {
       if (
         !window.confirm(
-          `[${targetRec.title}] 회차의 기여도를 현재 방송에 불러오시겠습니까?\n\n` +
+          `${roundsSummary}의 기여도를 현재 방송에 불러오시겠습니까?\n\n` +
+            `· 선택 회차: ${targetRecords.length}개\n` +
             `· 대상 멤버: ${restoredCount}명\n` +
             `· 복원 기여도 합계: ${restoredTotal.toLocaleString("ko-KR")}점\n` +
             `· 적용 대상: ${targetNames}\n\n` +
-            `적용 시 선택한 표의 기여도에 즉시 반영됩니다.`
+            `적용 시 선택한 표의 기여도에 합산 반영됩니다.`
         )
       ) {
         return;
       }
     }
 
-    const result = applyRoundContributionToState(stateRef.current, targetRec, {
+    const result = applyMultipleRoundsContributionToState(stateRef.current, targetRecords, {
       applyToStandardExcel: restoreToStandardExcel,
       applyToPongdangExcel: restoreToPongdangExcel,
     });
@@ -12690,8 +12701,8 @@ function AdminPageInner() {
     } catch {}
     persistState(result.nextState, { includeDonationFields: true });
     setContributionRestoreModalOpen(false);
-    showAppToast(`[${targetRec.title}] 회차 기여도(${result.restoredTotal.toLocaleString("ko-KR")}점)를 성공적으로 불러왔습니다.`);
-  }, [restoreSettlementRecords, selectedRestoreRecordId, restoreToStandardExcel, restoreToPongdangExcel, persistState, overlayUserId, user?.id]);
+    showAppToast(`${roundsSummary} 기여도(${result.restoredTotal.toLocaleString("ko-KR")}점)를 성공적으로 불러왔습니다.`);
+  }, [restoreSettlementRecords, selectedRestoreRecordIds, restoreToStandardExcel, restoreToPongdangExcel, persistState, overlayUserId, user?.id]);
 
   const togglePongdangExcludedMember = useCallback((memberId: string) => {
     setState((prev: AppState) => {
@@ -30425,56 +30436,114 @@ function AdminPageInner() {
                 ) : (
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-xs font-semibold text-neutral-300 mb-1.5">
-                        불러올 정산 회차 선택
-                      </label>
-                      <select
-                        className="w-full px-3 py-2 rounded-xl bg-neutral-900 border border-white/15 text-sm text-white focus:outline-none focus:border-indigo-400"
-                        value={selectedRestoreRecordId}
-                        onChange={(e) => setSelectedRestoreRecordId(e.target.value)}
-                      >
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs font-semibold text-neutral-300">
+                          불러올 정산 회차 선택 (복수 선택 가능 · 합산 적용)
+                        </label>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            className="px-2 py-0.5 rounded bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 text-[11px] font-semibold text-indigo-200 transition"
+                            onClick={() => setSelectedRestoreRecordIds(restoreSettlementRecords.map((r) => r.id))}
+                          >
+                            전체 선택
+                          </button>
+                          <button
+                            type="button"
+                            className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-[11px] font-semibold text-neutral-300 transition"
+                            onClick={() => setSelectedRestoreRecordIds([])}
+                          >
+                            전체 해제
+                          </button>
+                        </div>
+                      </div>
+                      <div className="max-h-40 overflow-y-auto rounded-xl border border-white/15 bg-neutral-900/90 divide-y divide-white/5">
                         {restoreSettlementRecords.map((r) => {
                           const snapshot = getRoundContributionSnapshot(r);
                           const total = Object.values(snapshot).reduce((a, b) => a + b, 0);
                           const memberCount = Object.keys(snapshot).length;
                           const dateStr = r.createdAt ? new Date(r.createdAt).toLocaleDateString("ko-KR") : "";
+                          const checked = selectedRestoreRecordIds.includes(r.id);
                           return (
-                            <option key={r.id} value={r.id}>
-                              {r.title} ({dateStr}) — {memberCount}명, {total.toLocaleString("ko-KR")}점
-                            </option>
+                            <label
+                              key={r.id}
+                              className={`flex items-center justify-between gap-2 px-3 py-2 text-xs cursor-pointer transition ${
+                                checked ? "bg-indigo-500/15 text-white" : "text-neutral-300 hover:bg-white/5"
+                              }`}
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <input
+                                  type="checkbox"
+                                  className="rounded border-white/25 bg-neutral-950 text-indigo-500"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    setSelectedRestoreRecordIds((prev) =>
+                                      e.target.checked
+                                        ? Array.from(new Set([...prev, r.id]))
+                                        : prev.filter((id) => id !== r.id)
+                                    );
+                                  }}
+                                />
+                                <span className="truncate font-medium">
+                                  {r.title} <span className="text-neutral-400">({dateStr})</span>
+                                </span>
+                              </span>
+                              <span className="shrink-0 font-mono text-[11px] text-cyan-300">
+                                {memberCount}명 · {total.toLocaleString("ko-KR")}점
+                              </span>
+                            </label>
                           );
                         })}
-                      </select>
+                      </div>
                     </div>
 
                     {(() => {
-                      const selRec = restoreSettlementRecords.find((r) => r.id === selectedRestoreRecordId);
-                      if (!selRec) return null;
-                      const snapshot = getRoundContributionSnapshot(selRec);
-                      const entries = Object.entries(snapshot).filter(([, v]) => v > 0);
-                      const total = entries.reduce((s, [, v]) => s + v, 0);
+                      const selectedSet = new Set(selectedRestoreRecordIds);
+                      const selRecords = restoreSettlementRecords.filter((r) => selectedSet.has(r.id));
+                      if (selRecords.length === 0) {
+                        return (
+                          <div className="py-4 text-center text-xs text-neutral-400 rounded-xl border border-white/10 bg-black/20">
+                            위 목록에서 불러올 정산 회차를 체크해 주세요.
+                          </div>
+                        );
+                      }
+                      const combinedMap = new Map<string, { name: string; amount: number }>();
+                      for (const rec of selRecords) {
+                        const snapshot = getRoundContributionSnapshot(rec);
+                        for (const [key, val] of Object.entries(snapshot)) {
+                          if (val <= 0) continue;
+                          const mMatch = (state.members || []).find((m) => m.id === key || m.name === key);
+                          const canonicalKey = mMatch ? mMatch.id : key;
+                          const displayName = mMatch ? mMatch.name : key;
+                          const prev = combinedMap.get(canonicalKey);
+                          combinedMap.set(canonicalKey, {
+                            name: displayName,
+                            amount: (prev?.amount || 0) + val,
+                          });
+                        }
+                      }
+                      const entries = Array.from(combinedMap.entries()).sort((a, b) => b[1].amount - a[1].amount);
+                      const total = entries.reduce((s, [, info]) => s + info.amount, 0);
 
                       return (
                         <div className="space-y-2">
                           <div className="flex items-center justify-between text-xs text-neutral-300 px-1">
-                            <span>회차 기여도 미리보기 ({entries.length}명)</span>
+                            <span>
+                              선택 {selRecords.length}개 회차 합산 미리보기 ({entries.length}명)
+                            </span>
                             <span className="font-bold text-amber-300">
                               합계: {total.toLocaleString("ko-KR")}점
                             </span>
                           </div>
                           <div className="max-h-48 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-2 text-xs divide-y divide-white/5">
-                            {entries.map(([key, val]) => {
-                              const mMatch = (state.members || []).find((m) => m.id === key || m.name === key);
-                              const name = mMatch ? mMatch.name : key;
-                              return (
-                                <div key={key} className="flex items-center justify-between py-1.5 px-2">
-                                  <span className="font-medium text-neutral-200">{name}</span>
-                                  <span className="font-bold text-cyan-300 font-mono">
-                                    {val.toLocaleString("ko-KR")}점
-                                  </span>
-                                </div>
-                              );
-                            })}
+                            {entries.map(([key, info]) => (
+                              <div key={key} className="flex items-center justify-between py-1.5 px-2">
+                                <span className="font-medium text-neutral-200">{info.name}</span>
+                                <span className="font-bold text-cyan-300 font-mono">
+                                  {info.amount.toLocaleString("ko-KR")}점
+                                </span>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       );
