@@ -443,6 +443,40 @@ export function PersonalGoalGridBoard({
 
   const titleLabel = config.titleText.trim();
   const showTitleBanner = config.titlePosition !== "hidden" && titleLabel.length > 0;
+  const titleSizeSpec = (() => {
+    switch (config.titleSize) {
+      case "md":
+        return {
+          fontSize: Math.max(15, Math.round(18 * fontScale)),
+          pillPadClass: "px-5 py-1.5 gap-2.5",
+          dotClass: "h-2.5 w-2.5",
+        };
+      case "lg":
+        return {
+          fontSize: Math.max(18, Math.round(24 * fontScale)),
+          pillPadClass: "px-6 py-2 gap-3",
+          dotClass: "h-3 w-3",
+        };
+      case "xl":
+        return {
+          fontSize: Math.max(22, Math.round(30 * fontScale)),
+          pillPadClass: "px-7 py-2.5 gap-3.5",
+          dotClass: "h-3.5 w-3.5",
+        };
+      case "2xl":
+        return {
+          fontSize: Math.max(26, Math.round(36 * fontScale)),
+          pillPadClass: "px-8 py-3 gap-4",
+          dotClass: "h-4 w-4",
+        };
+      default:
+        return {
+          fontSize: Math.max(12, Math.round(nameFontPx * 0.94)),
+          pillPadClass: "px-4 py-1 gap-2",
+          dotClass: "h-2 w-2",
+        };
+    }
+  })();
 
   const renderTitleBanner = (position: "top" | "bottom") => {
     if (!showTitleBanner || config.titlePosition !== position) return null;
@@ -451,7 +485,7 @@ export function PersonalGoalGridBoard({
         className={`flex justify-center ${position === "top" ? "mb-2" : "mt-2"}`}
       >
         <div
-          className="inline-flex max-w-full items-center gap-2 rounded-full border px-4 py-1 backdrop-blur-md"
+          className={`inline-flex max-w-full items-center rounded-full border backdrop-blur-md ${titleSizeSpec.pillPadClass}`}
           style={{
             ...themeSpec.bannerStyle,
             textRendering: sharpRender ? "geometricPrecision" : "optimizeLegibility",
@@ -459,7 +493,7 @@ export function PersonalGoalGridBoard({
         >
           <span
             aria-hidden
-            className="h-2 w-2 shrink-0 rounded-full"
+            className={`${titleSizeSpec.dotClass} shrink-0 rounded-full`}
             style={{
               background: themeSpec.bannerDotColor,
               boxShadow: `0 0 8px ${themeSpec.bannerDotColor}`,
@@ -468,7 +502,7 @@ export function PersonalGoalGridBoard({
           <span
             className="truncate font-bold tracking-tight text-white/95"
             style={{
-              fontSize: Math.max(12, Math.round(nameFontPx * 0.94)),
+              fontSize: titleSizeSpec.fontSize,
               lineHeight: 1.25,
               textShadow: "0 1px 3px rgba(0, 0, 0, 0.85)",
             }}

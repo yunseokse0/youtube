@@ -10,6 +10,17 @@ export type PersonalGoalMetric = "total" | "account" | "toon" | "contribution";
 export type PersonalGoalSortMode = "metric_desc" | "pct_desc" | "roster";
 export type PersonalGoalAmountFormat = "full" | "short";
 export type PersonalGoalTitlePosition = "bottom" | "top" | "hidden";
+export type PersonalGoalTitleSize = "sm" | "md" | "lg" | "xl" | "2xl";
+export const PERSONAL_GOAL_TITLE_SIZE_OPTIONS: ReadonlyArray<{
+  value: PersonalGoalTitleSize;
+  label: string;
+}> = [
+  { value: "sm", label: "기본 (작게)" },
+  { value: "md", label: "보통 (18px)" },
+  { value: "lg", label: "크게 (24px)" },
+  { value: "xl", label: "매우 크게 (30px)" },
+  { value: "2xl", label: "특대 (36px)" },
+];
 export type PersonalGoalThemeId =
   | "classic"
   | "darkSlate"
@@ -80,6 +91,8 @@ export type PersonalGoalBoardConfig = {
   titleText: string;
   /** 타이틀 배너 위치 (예시 스크린샷 기준 하단 기본) */
   titlePosition: PersonalGoalTitlePosition;
+  /** 타이틀 배너 글자 크기 */
+  titleSize: PersonalGoalTitleSize;
   /** 타이틀 옆 합계 현재/목표(퍼센트%) 표기 여부 */
   showTitleSummary: boolean;
   /** 멤버 개별 goal이 0일 때 적용할 기본 목표(원) */
@@ -119,6 +132,7 @@ export const DEFAULT_PERSONAL_GOAL_BOARD_CONFIG: PersonalGoalBoardConfig = {
   animationMode: "both",
   titleText: "개인 목표",
   titlePosition: "bottom",
+  titleSize: "sm",
   showTitleSummary: false,
   defaultGoalAmount: 1_000_000,
   columns: 6,
@@ -220,6 +234,11 @@ export function normalizePersonalGoalBoardConfig(
   const titlePosRaw = String(src.titlePosition || "").trim();
   const titlePosition: PersonalGoalTitlePosition =
     titlePosRaw === "top" || titlePosRaw === "hidden" ? titlePosRaw : "bottom";
+  const titleSizeRaw = String(src.titleSize || "").trim();
+  const titleSize: PersonalGoalTitleSize =
+    titleSizeRaw === "md" || titleSizeRaw === "lg" || titleSizeRaw === "xl" || titleSizeRaw === "2xl"
+      ? titleSizeRaw
+      : "sm";
 
   const titleText =
     typeof src.titleText === "string"
@@ -295,6 +314,7 @@ export function normalizePersonalGoalBoardConfig(
     animationMode,
     titleText,
     titlePosition,
+    titleSize,
     showTitleSummary:
       typeof src.showTitleSummary === "boolean"
         ? src.showTitleSummary

@@ -2883,6 +2883,7 @@ function OverlayInner() {
   const showToonColumn = resolvePresetBool("showToonColumn", true);
   const showCombinedColumn = resolvePresetBool("showCombinedColumn", true);
   const showContributionColumn = resolvePresetBool("showContributionColumn", true);
+  const showCumulativeContributionColumn = resolvePresetBool("showCumulativeContributionColumn", false);
   const showCustomColumn = (() => {
     // 1. URL 파라미터 강제 지정 (?showCustomColumn=false, ?hideCustom=1, ?custom=0 등)
     if (
@@ -2958,7 +2959,9 @@ function OverlayInner() {
     restroomColumnLatchRef.current = resolved;
     return resolved;
   })();
-  const showContributionSum = showContributionColumn && resolvePresetBool("showContributionSum", true);
+  const showContributionSum =
+    (showContributionColumn || showCumulativeContributionColumn) &&
+    resolvePresetBool("showContributionSum", true);
   const showTableSumRow = (() => {
     if (ready && effectivePreset && typeof effectivePreset.showTableSumRow === "boolean") {
       return effectivePreset.showTableSumRow;
@@ -4252,6 +4255,37 @@ function OverlayInner() {
       }
     );
   }, [s, donationAggregateFromAt, day777Calc, pongdangManualMode, pongdangIncludeZubzub, isPongdangTable, isAdminPreview, adminPreviewDonors]);
+  const cumulativeContributionSource = useMemo(() => {
+    if (!s) return { donors: [] as Donor[], contributionLogs: [] as AppState["contributionLogs"] };
+    if (donationAggregateFromAt == null) return overlayContributionSource;
+    const donorsForSource =
+      isAdminPreview && adminPreviewDonors !== undefined
+        ? (adminPreviewDonors as Donor[])
+        : ((s.donors || []) as Donor[]);
+    return resolveOverlayContributionSource(
+      {
+        ...s,
+        donors: donorsForSource,
+      } as AppState,
+      {
+        fromAt: null,
+        day777Calc,
+        pongdangManualMode,
+        pongdangIncludeZubzub,
+        isPongdangPopup: isPongdangTable,
+      }
+    );
+  }, [
+    s,
+    donationAggregateFromAt,
+    overlayContributionSource,
+    day777Calc,
+    pongdangManualMode,
+    pongdangIncludeZubzub,
+    isPongdangTable,
+    isAdminPreview,
+    adminPreviewDonors,
+  ]);
   const currentSessionContributionLogs = useMemo(
     () => (overlayContributionSource.contributionLogs || []).filter((log) => !isRestoredContributionLog(log)),
     [overlayContributionSource.contributionLogs]
@@ -4353,6 +4387,51 @@ function OverlayInner() {
   const getDisplayedContributionValueForMember = useCallback(
     (m: Member) => getContributionValueForMember(m),
     [getContributionValueForMember]
+  );
+  const getCumulativeContributionValueForMember = useCallback(
+    (m: Member) => {
+      const storedContribution = parseOverlayContributionNumber(m.contribution);
+      if (isPongdangTable) return Math.floor(storedContribution);
+      const memberId = String(m.id || "").trim();
+      const donors = cumulativeContributionSource.donors || [];
+      const logs = cumulativeContributionSource.contributionLogs || [];
+      const hasSource =
+        memberId &&
+        (donors.some((d) => String(d.memberId || "").trim() === memberId) ||
+          logs.some((log) => String(log.memberId || "").trim() === memberId));
+      if (memberId && s && (hasSource || hasRestoredStandardContribution)) {
+        const cumulativeTotal = resolveMemberContributionTotal(memberId, {
+          donors,
+          contributionLogs: logs,
+          contributionFormula: s.contributionFormula,
+        });
+        if (restoredContributionMemberIds.has(memberId)) {
+          return cumulativeTotal > 0
+            ? cumulativeTotal
+            : Math.max(0, Math.floor(storedContribution));
+        }
+        if (hasSource) return cumulativeTotal;
+      }
+      const total = Math.max(0, Number(m.account || 0) + Number(m.toon || 0));
+      if (
+        isDefaultContributionFormula(s?.contributionFormula) &&
+        !hasSource &&
+        storedContribution === 0 &&
+        total > 0 &&
+        !s?.contributionFormula
+      ) {
+        return total;
+      }
+      return Math.max(0, Math.floor(storedContribution));
+    },
+    [
+      isPongdangTable,
+      cumulativeContributionSource.donors,
+      cumulativeContributionSource.contributionLogs,
+      hasRestoredStandardContribution,
+      restoredContributionMemberIds,
+      s,
+    ]
   );
   /** 순위 산정용 기여도 getter — '기여도(세션)'은 세션 기준, 그 외(누적)는 전체 기준 (기여도 제외 대상은 0) */
   const rankingContributionGetter = useCallback(
@@ -4484,6 +4563,13 @@ function OverlayInner() {
         .reduce((sum, m) => sum + getDisplayedContributionValueForMember(m), 0),
     [members, pinnedFilter, getDisplayedContributionValueForMember, isContributionExcluded]
   );
+  const sumCumulativeContribution = useMemo(
+    () =>
+      members
+        .filter((m) => !pinnedFilter(m) && !isContributionExcluded(m))
+        .reduce((sum, m) => sum + getCumulativeContributionValueForMember(m), 0),
+    [members, pinnedFilter, getCumulativeContributionValueForMember, isContributionExcluded]
+  );
   const sumRestroom = useMemo(
     () =>
       members
@@ -4505,6 +4591,9 @@ function OverlayInner() {
         Number(m.account || 0) + Number(m.toon || 0),
         getDisplayedContributionValueForMember(m)
       );
+      if (showCumulativeContributionColumn) {
+        amounts.push(getCumulativeContributionValueForMember(m));
+      }
       if (showRestroomColumn) {
         const rv = getRestroomValueForMember(m);
         amounts.push(isRestroomUnlimited(rv) ? 1 : rv);
@@ -4512,6 +4601,9 @@ function OverlayInner() {
     }
     if (ready) {
       amounts.push(sumAccount, sumToon, rounded, sumContribution);
+      if (showCumulativeContributionColumn) {
+        amounts.push(sumCumulativeContribution);
+      }
     }
     const maxLen = maxOverlayAmountDisplayLength(amounts, donorsFormat, currencyLocale);
     /** 아웃라인·백만원대에서 이름 열과 붙지 않게 ch 여유 */
@@ -4528,7 +4620,10 @@ function OverlayInner() {
     sumToon,
     rounded,
     sumContribution,
+    sumCumulativeContribution,
+    showCumulativeContributionColumn,
     getDisplayedContributionValueForMember,
+    getCumulativeContributionValueForMember,
     getRestroomValueForMember,
     showRestroomColumn,
     tableTextOutlineWidthPx,
@@ -4537,6 +4632,7 @@ function OverlayInner() {
   const toonCh = Math.max(8, Math.min(24, Math.max(toonChBase, amountDisplayMinCh)));
   const totalCh = Math.max(6, Math.min(22, Math.max(totalChBase, amountDisplayMinCh)));
   const contributionCh = Math.max(11, Math.min(24, Math.max(contributionChBase, amountDisplayMinCh)));
+  const cumulativeContributionCh = Math.max(11, Math.min(24, Math.max(contributionChBase, amountDisplayMinCh)));
   const restroomCh = Math.max(5, Math.min(12, Math.max(restroomChBase, showRestroomColumn ? 3 : 0)));
   useEffect(() => {
     const el = tableBoxRef.current;
@@ -4744,6 +4840,7 @@ function OverlayInner() {
       ...(showToonColumn ? [toonCh] : []),
       ...(showCombinedColumn ? [totalCh] : []),
       ...(showContributionColumn ? [contributionCh] : []),
+      ...(showCumulativeContributionColumn ? [cumulativeContributionCh] : []),
       ...(showRestroomColumn ? [restroomCh] : []),
     ].join("|");
     const rows = ranked
@@ -5189,6 +5286,7 @@ function OverlayInner() {
       ...(showToonColumn ? [`${toonCh}ch`] : []),
       ...(showCombinedColumn ? [`${totalCh}ch`] : []),
       ...(showContributionColumn ? [`${contributionCh}ch`] : []),
+      ...(showCumulativeContributionColumn ? [`${cumulativeContributionCh}ch`] : []),
       ...(showRestroomColumn ? [`${restroomCh}ch`] : []),
     ];
     /** 숫자 자리 증가로 표 전체가 밀려 나가지 않도록 너비 상한 고정 */
@@ -6695,6 +6793,15 @@ function OverlayInner() {
                           {contributionHeaderLabel}
                         </td>
                       )}
+                      {showCumulativeContributionColumn && (
+                        <td
+                          className={`${effectiveHeaderCls} overlay-col-cumulative-contribution text-center`}
+                          style={{ whiteSpace: "nowrap" }}
+                          title="전체 누적 기여도. 운영비 행은 —, 총합은 운영비 제외."
+                        >
+                          누적기여도
+                        </td>
+                      )}
                       {showRestroomColumn && (
                         <td className={`${effectiveHeaderCls} overlay-col-restroom text-center`} title="관리자「화장실 기록부」수동 기록. 후원 자동 반영 없음.">
                           {restroomHeaderLabel}
@@ -6760,6 +6867,13 @@ function OverlayInner() {
                             )}
                             {showContributionColumn && (
                               <td className={`${effectiveRowCls} overlay-col-contribution text-center font-semibold`}>
+                                <span className="overlay-num-cell-inner overlay-cell-text-inner" style={overlayCellOutlineStyle}>
+                                  {"\u00A0"}
+                                </span>
+                              </td>
+                            )}
+                            {showCumulativeContributionColumn && (
+                              <td className={`${effectiveRowCls} overlay-col-cumulative-contribution text-center font-semibold`}>
                                 <span className="overlay-num-cell-inner overlay-cell-text-inner" style={overlayCellOutlineStyle}>
                                   {"\u00A0"}
                                 </span>
@@ -6960,6 +7074,24 @@ function OverlayInner() {
                               )}
                             </td>
                           )}
+                          {showCumulativeContributionColumn && (
+                            <td className={`${effectiveRowCls} overlay-col-cumulative-contribution text-center font-semibold`}>
+                              {isContributionExcluded(m) ? (
+                                <span className="overlay-num-cell-inner overlay-cell-text-inner" style={overlayCellOutlineStyle}>
+                                  -
+                                </span>
+                              ) : (
+                                <OverlayTableNumCell
+                                  value={getCumulativeContributionValueForMember(m)}
+                                  format={fmt}
+                                  animate={rowMotionEnabled}
+                                  allowNegative={isPongdangTable}
+                                  className="overlay-num-cell-inner overlay-cell-text-inner"
+                                  style={overlayCellOutlineStyle}
+                                />
+                              )}
+                            </td>
+                          )}
                           {showRestroomColumn && (
                             <td className={`${effectiveRowCls} overlay-col-restroom text-center font-semibold`}>
                               {isRestroomUnlimited(getRestroomValueForMember(m)) ? (
@@ -7076,6 +7208,13 @@ function OverlayInner() {
                             </span>
                           </td>
                         )}
+                        {showCumulativeContributionColumn && (
+                          <td className={`${effectiveRowCls} overlay-col-cumulative-contribution text-center font-semibold`}>
+                            <span className="overlay-num-cell-inner overlay-cell-text-inner overlay-rank-mark" style={overlayCellOutlineStyle}>
+                              {" "}
+                            </span>
+                          </td>
+                        )}
                         {showRestroomColumn && (
                           <td className={`${effectiveRowCls} overlay-col-restroom text-center font-semibold`}>
                             {isRestroomUnlimited(getRestroomValueForMember(m)) ? (
@@ -7147,6 +7286,21 @@ function OverlayInner() {
                         )}
                         {showContributionColumn && !showContributionSum && (
                           <td className={`${overlayTotalRowCls} overlay-col-contribution text-center`} />
+                        )}
+                        {showCumulativeContributionColumn && showContributionSum && (
+                          <td className={`${overlayTotalRowCls} overlay-col-cumulative-contribution text-center`}>
+                            <OverlayTableNumCell
+                              value={sumCumulativeContribution}
+                              format={fmt}
+                              animate={rowMotionEnabled}
+                              allowNegative={isPongdangTable}
+                              className="overlay-num-cell-inner overlay-cell-text-inner"
+                              style={overlayCellOutlineStyle}
+                            />
+                          </td>
+                        )}
+                        {showCumulativeContributionColumn && !showContributionSum && (
+                          <td className={`${overlayTotalRowCls} overlay-col-cumulative-contribution text-center`} />
                         )}
                         {showRestroomColumn && (
                           <td className={`${overlayTotalRowCls} overlay-col-restroom text-center font-semibold`}>

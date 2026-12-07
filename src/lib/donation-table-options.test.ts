@@ -14,6 +14,7 @@ describe("donation-table-options", () => {
       showToonColumn: true,
       showCombinedColumn: true,
       showContributionColumn: true,
+      showCumulativeContributionColumn: false,
       showRestroomColumn: true,
       showTableSumRow: true,
       showContributionSum: true,
@@ -48,6 +49,7 @@ describe("donation-table-options", () => {
       showToonColumn: true,
       showCombinedColumn: true,
       showContributionColumn: true,
+      showCumulativeContributionColumn: false,
       showRestroomColumn: true,
       showTableSumRow: true,
       showContributionSum: false,
@@ -74,6 +76,20 @@ describe("donation-table-options", () => {
     });
     expect(resolveDonationTableColumnsOptions({ showRestroomColumn: false })).toMatchObject({
       showRestroomColumn: false,
+    });
+  });
+
+  it("showCumulativeContributionColumn defaults false and can be turned on", () => {
+    expect(resolveDonationTableColumnsOptions(null).showCumulativeContributionColumn).toBe(false);
+    expect(
+      normalizeDonationTableColumnsOptions({ showCumulativeContributionColumn: true })
+    ).toMatchObject({
+      showCumulativeContributionColumn: true,
+    });
+    expect(
+      resolveDonationTableColumnsOptions({ showCumulativeContributionColumn: true })
+    ).toMatchObject({
+      showCumulativeContributionColumn: true,
     });
   });
 

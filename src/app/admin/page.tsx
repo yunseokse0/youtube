@@ -168,6 +168,7 @@ import {
   PERSONAL_GOAL_LAYOUT_DIRECTION_OPTIONS,
   PERSONAL_GOAL_LAYOUT_ROW_OPTIONS,
   PERSONAL_GOAL_THEME_OPTIONS,
+  PERSONAL_GOAL_TITLE_SIZE_OPTIONS,
   buildPersonalGoalBoardPatch,
   readPersonalGoalBoardConfigFromState,
   resolvePersonalGoalColumnCount,
@@ -181,6 +182,7 @@ import {
   type PersonalGoalSortMode,
   type PersonalGoalThemeId,
   type PersonalGoalTitlePosition,
+  type PersonalGoalTitleSize,
 } from "@/lib/personal-goal-board";
 import type { ContributionLog } from "@/types";
 import {
@@ -517,6 +519,7 @@ type OverlayPreset = {
   rankingMetric?: MemberRankingMetric;
   memberRankingMetric?: MemberRankingMetric;
   showContributionColumn?: boolean;
+  showCumulativeContributionColumn?: boolean;
   showRestroomColumn?: boolean;
   showContributionSum?: boolean;
   showTableSumRow?: boolean;
@@ -841,7 +844,7 @@ function adminSyncFingerprint(s: AppState): string {
   const presetSig = overlayPresetsForFp
     .map(
       (p) =>
-        `${String(p.id || "")}:${String(p.theme || "")}:${String(p.membersTheme || "")}:${String(p.showAccountColumn ?? "")}:${String(p.showToonColumn ?? "")}:${String(p.showCombinedColumn ?? "")}:${String(p.showContributionColumn ?? "")}:${String(p.showRestroomColumn ?? "")}:${String(p.showRoleColumn ?? "")}:${String(p.showRankColumn ?? "")}:${String(p.showCustomColumn ?? "")}:${String(p.tableSplit ?? "")}:${String(p.pillStyle ?? p.tablePill ?? "")}:${String(p.memberSize ?? "")}:${String(p.tableScale ?? p.scale ?? "")}`
+        `${String(p.id || "")}:${String(p.theme || "")}:${String(p.membersTheme || "")}:${String(p.showAccountColumn ?? "")}:${String(p.showToonColumn ?? "")}:${String(p.showCombinedColumn ?? "")}:${String(p.showContributionColumn ?? "")}:${String(p.showCumulativeContributionColumn ?? "")}:${String(p.showRestroomColumn ?? "")}:${String(p.showRoleColumn ?? "")}:${String(p.showRankColumn ?? "")}:${String(p.showCustomColumn ?? "")}:${String(p.tableSplit ?? "")}:${String(p.pillStyle ?? p.tablePill ?? "")}:${String(p.memberSize ?? "")}:${String(p.tableScale ?? p.scale ?? "")}`
     )
     .join(";");
   const tableOptsSig = JSON.stringify({
@@ -2132,6 +2135,7 @@ function AdminPageInner() {
     showToonColumn: true,
     showCombinedColumn: true,
     showContributionColumn: true,
+    showCumulativeContributionColumn: false,
     showRestroomColumn: true,
     showContributionSum: true,
     showCustomColumn: name === "전체 통합" || name === "메인" || name.includes("메인") ? false : true,
@@ -22535,6 +22539,24 @@ function AdminPageInner() {
                     </select>
                   </label>
                   <label className="flex flex-col gap-1 text-neutral-400">
+                    <span>타이틀 크기</span>
+                    <select
+                      className="px-2 py-1.5 rounded bg-neutral-900/90 border border-white/15 text-neutral-100"
+                      value={personalGoalBoardConfig.titleSize}
+                      onChange={(e) =>
+                        updatePersonalGoalBoardConfig({
+                          titleSize: e.target.value as PersonalGoalTitleSize,
+                        })
+                      }
+                    >
+                      {PERSONAL_GOAL_TITLE_SIZE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-neutral-400">
                     <span>공통 기본 목표 (원, 개별 미입력 시)</span>
                     <DraftNumberInput
                       min={0}
@@ -27350,6 +27372,7 @@ function AdminPageInner() {
                                       showToonColumn: p.showToonColumn,
                                       showCombinedColumn: p.showCombinedColumn,
                                       showContributionColumn: p.showContributionColumn,
+                                      showCumulativeContributionColumn: p.showCumulativeContributionColumn,
                                       showRestroomColumn: p.showRestroomColumn,
                                       showTableSumRow: p.showTableSumRow,
                                       showContributionSum: p.showContributionSum,
@@ -27363,7 +27386,7 @@ function AdminPageInner() {
                                     }}
                                   />
                                   <p className="text-[10px] text-neutral-500">
-                                    열 순서: 순위 → 커스텀 → 직급 → 이름 → 후원 → 투네 → (후원합계) → (기여도) → (화장실). 「후원합계」는 계좌+투네 합 열입니다.
+                                    열 순서: 순위 → 커스텀 → 직급 → 이름 → 후원 → 투네 → (후원합계) → (기여도) → (누적기여도) → (화장실). 「후원합계」는 계좌+투네 합 열입니다.
                                   </p>
                                 </div>
                                 {/* 🌈 행마다 컬러 / 배경 스타일 조절 (줄무늬 · 알약 · 1위~3위 하이라이트) */}

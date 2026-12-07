@@ -238,6 +238,7 @@ export type OverlayPresetLike = {
   showToonColumn?: boolean;
   showCombinedColumn?: boolean;
   showContributionColumn?: boolean;
+  showCumulativeContributionColumn?: boolean;
   showRestroomColumn?: boolean;
   showContributionSum?: boolean;
   showTableSumRow?: boolean;
@@ -553,6 +554,9 @@ export function presetToParams(preset: OverlayPresetLike | null): URLSearchParam
   else if (preset.showToonColumn === true) q.set("showToonColumn", "true");
   if (preset.showCombinedColumn === false) q.set("showCombinedColumn", "false");
   if (preset.showContributionColumn === false) q.set("showContributionColumn", "false");
+  if (preset.showCumulativeContributionColumn === true) {
+    q.set("showCumulativeContributionColumn", "true");
+  }
   if (preset.showRestroomColumn === false) q.set("showRestroomColumn", "false");
   else q.set("showRestroomColumn", "true");
   if (preset.showContributionSum === false) q.set("showContributionSum", "false");
@@ -694,6 +698,7 @@ const PRESET_BROADCAST_SKIP_KEYS = new Set([
   "showToonColumn",
   "showCombinedColumn",
   "showContributionColumn",
+  "showCumulativeContributionColumn",
   "showRestroomColumn",
   "showContributionSum",
   "showTableSumRow",
@@ -904,6 +909,7 @@ export const ADMIN_PREVIEW_HOT_RELOAD_PARAM_KEYS = [
   "showToonColumn",
   "showCombinedColumn",
   "showContributionColumn",
+  "showCumulativeContributionColumn",
   "showRestroomColumn",
   "showContributionSum",
   "showTableSumRow",

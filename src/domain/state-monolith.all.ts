@@ -1009,6 +1009,7 @@ export function isDefaultLikeOverlayPresets(presets: unknown): boolean {
     p.showToonColumn === false ||
     p.showCombinedColumn === false ||
     p.showContributionColumn === false ||
+    p.showCumulativeContributionColumn === true ||
     p.showRestroomColumn === false ||
     p.showRankColumn === false ||
     p.showRoleColumn === false ||

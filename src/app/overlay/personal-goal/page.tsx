@@ -19,6 +19,7 @@ import {
   type PersonalGoalSortMode,
   type PersonalGoalThemeId,
   type PersonalGoalTitlePosition,
+  type PersonalGoalTitleSize,
 } from "@/lib/personal-goal-board";
 import { PersonalGoalGridBoard } from "@/components/overlay/PersonalGoalGridBoard";
 
@@ -59,6 +60,17 @@ function PersonalGoalOverlayInner() {
     const titlePos = (sp.get("titlePosition") || "").trim();
     if (titlePos === "top" || titlePos === "bottom" || titlePos === "hidden") {
       out.titlePosition = titlePos as PersonalGoalTitlePosition;
+    }
+
+    const titleSizeRaw = (sp.get("titleSize") || "").trim();
+    if (
+      titleSizeRaw === "sm" ||
+      titleSizeRaw === "md" ||
+      titleSizeRaw === "lg" ||
+      titleSizeRaw === "xl" ||
+      titleSizeRaw === "2xl"
+    ) {
+      out.titleSize = titleSizeRaw as PersonalGoalTitleSize;
     }
 
     const showSummaryRaw = (sp.get("showTitleSummary") || "").trim().toLowerCase();

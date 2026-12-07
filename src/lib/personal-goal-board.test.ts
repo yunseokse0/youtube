@@ -50,6 +50,7 @@ describe("personal-goal-board", () => {
       columns: 6,
       metric: "total",
       titlePosition: "bottom",
+      titleSize: "lg",
     });
 
     const loaded = readPersonalGoalBoardConfigFromState(patched);
@@ -59,6 +60,7 @@ describe("personal-goal-board", () => {
     expect(loaded.defaultGoalAmount).toBe(1_500_000);
     expect(loaded.columns).toBe(6);
     expect(loaded.titlePosition).toBe("bottom");
+    expect(loaded.titleSize).toBe("lg");
     expect(
       (patched.overlaySettings as Record<string, unknown>)[PERSONAL_GOAL_BOARD_STATE_KEY]
     ).toBeDefined();

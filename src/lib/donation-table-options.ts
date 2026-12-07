@@ -7,6 +7,7 @@ export type ResolvedDonationTableColumnsOptions = {
   showToonColumn: boolean;
   showCombinedColumn: boolean;
   showContributionColumn: boolean;
+  showCumulativeContributionColumn: boolean;
   showRestroomColumn: boolean;
   showTableSumRow: boolean;
   showContributionSum: boolean;
@@ -23,6 +24,7 @@ export const DEFAULT_DONATION_TABLE_COLUMNS: ResolvedDonationTableColumnsOptions
   showToonColumn: true,
   showCombinedColumn: true,
   showContributionColumn: true,
+  showCumulativeContributionColumn: false,
   showRestroomColumn: true,
   showTableSumRow: true,
   showContributionSum: true,
@@ -49,6 +51,8 @@ export function resolveDonationTableColumnsOptions(
     showToonColumn: opts?.showToonColumn ?? fb.showToonColumn,
     showCombinedColumn: opts?.showCombinedColumn ?? fb.showCombinedColumn,
     showContributionColumn: opts?.showContributionColumn ?? fb.showContributionColumn,
+    showCumulativeContributionColumn:
+      opts?.showCumulativeContributionColumn ?? fb.showCumulativeContributionColumn,
     showRestroomColumn: opts?.showRestroomColumn ?? fb.showRestroomColumn,
     showTableSumRow: opts?.showTableSumRow ?? fb.showTableSumRow,
     showContributionSum: opts?.showContributionSum ?? fb.showContributionSum,
@@ -74,6 +78,7 @@ export function normalizeDonationTableColumnsOptions(
     showToonColumn: src.showToonColumn !== false,
     showCombinedColumn: src.showCombinedColumn !== false,
     showContributionColumn: src.showContributionColumn !== false,
+    showCumulativeContributionColumn: src.showCumulativeContributionColumn === true,
     showRestroomColumn: src.showRestroomColumn !== false,
     showTableSumRow: src.showTableSumRow !== false,
     showContributionSum: src.showContributionSum !== false,
@@ -102,6 +107,8 @@ export function mergeDonationTablePresetFields<
     showToonColumn: p.showToonColumn ?? f.showToonColumn,
     showCombinedColumn: p.showCombinedColumn ?? f.showCombinedColumn,
     showContributionColumn: p.showContributionColumn ?? f.showContributionColumn,
+    showCumulativeContributionColumn:
+      p.showCumulativeContributionColumn ?? f.showCumulativeContributionColumn,
     showRestroomColumn: p.showRestroomColumn ?? f.showRestroomColumn,
     showTableSumRow: p.showTableSumRow ?? f.showTableSumRow,
     showContributionSum: p.showContributionSum ?? f.showContributionSum,
@@ -123,6 +130,7 @@ const DONATION_TABLE_BOOL_KEYS = new Set([
   "showToonColumn",
   "showCombinedColumn",
   "showContributionColumn",
+  "showCumulativeContributionColumn",
   "showRestroomColumn",
   "showTableSumRow",
   "showContributionSum",

@@ -419,6 +419,8 @@ export type DonationTableColumnsOptions = {
   showCombinedColumn?: boolean;
   /** 기여도 열 표시 */
   showContributionColumn?: boolean;
+  /** 누적기여도 열 표시 (기본 false) */
+  showCumulativeContributionColumn?: boolean;
   /** 기여도 표시 제외 멤버 ID 목록 (해당 인원은 기여도 열 표시 제외 및 '-' 대체) */
   contributionExcludedMemberIds?: string[] | string;
   /** 퐁당퐁당 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시 여부 (기본 true: 퐁당에서는 기여도 표시) */
