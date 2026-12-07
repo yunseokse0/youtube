@@ -42,7 +42,6 @@ import {
   splitSigRollingByPriceBand,
   type SigRollingItemWithPrice,
 } from "@/lib/sig-rolling-price-bands";
-import { formatWon } from "@/lib/sig-roulette";
 import {
   resolveSigRollingTheme,
   sigRollingThemeTextOutlineStyle,
@@ -171,7 +170,7 @@ function RollingCardColumn({
 
   const captionLabel = String(current?.label || "").trim() || "\u00a0";
   const captionPrice = normalizeSigRollingItemPrice(current?.price);
-  const captionPriceText = captionPrice > 0 ? formatWon(captionPrice) : "";
+  const captionPriceText = captionPrice > 0 ? captionPrice.toLocaleString("ko-KR") : "";
 
   return (
     <div
