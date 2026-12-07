@@ -283,7 +283,14 @@ function SigRollingOverlayInner() {
 
   const rolling = useMemo(() => normalizeSigRolling(state?.sigRolling), [state?.sigRolling]);
   const themeParam = (sp.get("theme") || "").trim();
-  const themeId = themeParam || rolling.theme || "default";
+  const themeFromOs = String(
+    ((state?.overlaySettings as Record<string, unknown> | undefined)?.sigRollingTheme) || ""
+  ).trim();
+  const themeId =
+    themeParam ||
+    (rolling.theme && rolling.theme !== "default"
+      ? rolling.theme
+      : themeFromOs || rolling.theme || "default");
   const activeTheme = useMemo(() => resolveSigRollingTheme(themeId), [themeId]);
   const holdMs = resolveSigRollingHoldMs(rolling.staticHoldMs);
   const captionNamePx = rolling.captionNamePx;

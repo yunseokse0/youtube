@@ -250,4 +250,52 @@ describe("applyToonaSigItemsToInventory", () => {
     expect(limit2).toBe(108);
     expect(allSignatures.slice(0, limit2)).toHaveLength(108);
   });
+
+  it("replace/merge 시 업로드한 커스텀 이미지·판매완료(soldCount)·롤링 설정·수동 시그가 초기화되지 않는다", () => {
+    const current = [
+      item({ id: ONE_SHOT_SIG_ID, name: "한방 시그", price: 10000 }),
+      item({
+        id: "toona_1",
+        name: "금연",
+        price: 12000,
+        imageUrl: "/api/uploads-sigs/custom_smoke.png",
+        soldCount: 1,
+        maxCount: 1,
+        isRolling: false,
+      }),
+      item({
+        id: "manual_custom_1",
+        name: "수동업로드시그",
+        price: 50000,
+        imageUrl: "/api/uploads-sigs/manual.gif",
+        soldCount: 1,
+        maxCount: 1,
+      }),
+    ];
+    const imported = [
+      item({
+        id: "toona_1_new",
+        name: "금연",
+        price: 12000,
+        imageUrl: "https://cdn.toona.test/default.png",
+        soldCount: 0,
+        maxCount: 1,
+        isRolling: true,
+        isActive: true,
+      }),
+    ];
+
+    const replacedRes = applyToonaSigItemsToInventory(current, imported, "replace");
+    const smokeReplaced = replacedRes.nextInventory.find((x) => x.name === "금연")!;
+    expect(smokeReplaced.imageUrl).toBe("/api/uploads-sigs/custom_smoke.png");
+    expect(smokeReplaced.soldCount).toBe(1);
+    expect(smokeReplaced.isRolling).toBe(false);
+    expect(replacedRes.nextInventory.some((x) => x.id === "manual_custom_1")).toBe(true);
+
+    const mergedRes = applyToonaSigItemsToInventory(current, imported, "merge");
+    const smokeMerged = mergedRes.nextInventory.find((x) => x.name === "금연")!;
+    expect(smokeMerged.imageUrl).toBe("/api/uploads-sigs/custom_smoke.png");
+    expect(smokeMerged.soldCount).toBe(1);
+    expect(smokeMerged.isRolling).toBe(false);
+  });
 });

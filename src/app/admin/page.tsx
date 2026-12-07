@@ -10231,13 +10231,30 @@ function AdminPageInner() {
   };
 
   const setSigRollingTheme = (themeId: string) => {
-    setState((prev) => {
-      const sr = normalizeSigRolling(prev.sigRolling);
-      if (sr.theme === themeId) return prev;
-      const nextSr = normalizeSigRolling({ ...sr, theme: themeId });
-      const next = { ...prev, sigRolling: nextSr };
-      persistVisualSettings(next, { sigRolling: next.sigRolling });
-      return next;
+    const prev = stateRef.current;
+    const sr = normalizeSigRolling(prev.sigRolling);
+    const prevOs =
+      prev.overlaySettings && typeof prev.overlaySettings === "object"
+        ? (prev.overlaySettings as Record<string, unknown>)
+        : {};
+    if (sr.theme === themeId && prevOs.sigRollingTheme === themeId) return;
+    const nextSr = normalizeSigRolling({ ...sr, theme: themeId });
+    const nextOs = {
+      ...prevOs,
+      sigRollingTheme: themeId,
+    } as AppState["overlaySettings"];
+    const now = Date.now();
+    const next: AppState = {
+      ...prev,
+      updatedAt: now,
+      sigRolling: nextSr,
+      overlaySettings: nextOs,
+    };
+    stateRef.current = next;
+    setState(next);
+    persistVisualSettings(next, {
+      sigRolling: nextSr,
+      overlaySettings: nextOs,
     });
   };
 
@@ -19149,13 +19166,23 @@ function AdminPageInner() {
                         </span>
                       </div>
                       <span className="text-[11px] text-neutral-400">
-                        현재: <strong className="text-amber-300">{resolveSigRollingTheme(state.sigRolling?.theme).label}</strong>
+                        현재: <strong className="text-amber-300">{resolveSigRollingTheme(
+                          state.sigRolling?.theme && state.sigRolling.theme !== "default"
+                            ? state.sigRolling.theme
+                            : ((state.overlaySettings as Record<string, unknown> | undefined)?.sigRollingTheme as string | undefined) ||
+                                state.sigRolling?.theme
+                        ).label}</strong>
                       </span>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
                       {SIG_ROLLING_THEME_IDS.map((tid) => {
                         const themeDef = SIG_ROLLING_THEMES[tid];
-                        const currentThemeId = (state.sigRolling?.theme || "default").trim().toLowerCase() || "default";
+                        const rawTheme =
+                          state.sigRolling?.theme && state.sigRolling.theme !== "default"
+                            ? state.sigRolling.theme
+                            : ((state.overlaySettings as Record<string, unknown> | undefined)?.sigRollingTheme as string | undefined) ||
+                                state.sigRolling?.theme;
+                        const currentThemeId = (rawTheme || "default").trim().toLowerCase() || "default";
                         const active = currentThemeId === tid;
 
                         return (

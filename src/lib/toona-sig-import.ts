@@ -147,10 +147,21 @@ export function extractRandomTierSignatureRows(sigJson: {
     }));
 }
 
+function isCustomUploadedSigImageUrl(rawUrl: string | null | undefined): boolean {
+  const u = String(rawUrl || "").trim();
+  if (!u || u.includes("dummy-sig")) return false;
+  return (
+    u.startsWith("data:") ||
+    u.includes("/api/uploads-sigs/") ||
+    u.includes("/api/ftp/image/") ||
+    u.includes("/uploads/")
+  );
+}
+
 /**
  * toona 시그를 로컬 인벤에 반영.
- * - replace: 한방 시그만 유지하고 toona 목록으로 교체
- * - merge: 이름(공백무시) 같으면 가격·이미지·활성 갱신, 없으면 추가. 판매수·최대수량·멤버는 유지
+ * - replace: 한방 시그·직접 추가한 비-toona 시그는 유지하고 toona 목록으로 교체 (업로드 이미지·판매수·롤링 상태 보존)
+ * - merge: 이름(공백무시) 같으면 가격·이미지·활성 갱신, 없으면 추가. 업로드 이미지·판매수·최대수량·멤버는 유지
  */
 export function applyToonaSigItemsToInventory(
   current: SigItem[],
@@ -162,23 +173,40 @@ export function applyToonaSigItemsToInventory(
   const rest = (current || []).filter((x) => x.id !== ONE_SHOT_SIG_ID);
 
   if (mode === "replace") {
-    // 기존에 매핑되어 있던 memberId, maxCount, soldCount 보존
+    // 기존에 매핑되어 있던 memberId, maxCount, soldCount, 업로드 이미지, 롤링/추가 필드 보존
     const prevByName = new Map<string, SigItem>();
     for (const item of rest) {
       prevByName.set(normalizeSigDedupKeyName(item.name), item);
     }
+    const importedKeys = new Set<string>();
     const replaced = importedClean.map((incoming) => {
-      const prev = prevByName.get(normalizeSigDedupKeyName(incoming.name));
+      const key = normalizeSigDedupKeyName(incoming.name);
+      importedKeys.add(key);
+      const prev = prevByName.get(key);
       if (!prev) return incoming;
       return {
+        ...prev,
         ...incoming,
+        imageUrl: isCustomUploadedSigImageUrl(prev.imageUrl)
+          ? prev.imageUrl
+          : incoming.imageUrl || prev.imageUrl,
         memberId: prev.memberId || incoming.memberId,
         maxCount: prev.maxCount ?? incoming.maxCount,
         soldCount: prev.soldCount ?? incoming.soldCount,
+        isRolling: incoming.isActive ? prev.isRolling !== false : false,
       };
     });
+    const manualUploaded = rest.filter((item) => {
+      const isToonaItem =
+        item.id.startsWith("toona_") ||
+        item.id.startsWith("random_tier_") ||
+        Boolean((item as { isToona?: boolean }).isToona);
+      if (isToonaItem) return false;
+      if (!isCustomUploadedSigImageUrl(item.imageUrl)) return false;
+      return !importedKeys.has(normalizeSigDedupKeyName(item.name));
+    });
     return {
-      nextInventory: [...oneShot, ...replaced],
+      nextInventory: [...oneShot, ...replaced, ...manualUploaded],
       added: replaced.length,
       updated: 0,
     };
@@ -209,7 +237,9 @@ export function applyToonaSigItemsToInventory(
       ...prev,
       name: incoming.name,
       price: incoming.price,
-      imageUrl: incoming.imageUrl || prev.imageUrl,
+      imageUrl: isCustomUploadedSigImageUrl(prev.imageUrl)
+        ? prev.imageUrl
+        : incoming.imageUrl || prev.imageUrl,
       isActive: incoming.isActive,
       isRolling: incoming.isActive ? (prev.isRolling !== false) : false,
       ...(incoming.isRandomSig ? { isRandomSig: true } : {}),
