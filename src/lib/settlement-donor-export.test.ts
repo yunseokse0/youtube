@@ -333,6 +333,14 @@ describe("aggregateDonorsByName & recordToMemberDonorsXlsxBlob", () => {
     const wb = XLSX.read(buf, { type: "array" });
 
     expect(wb.SheetNames.slice(0, 3)).toEqual(["건별내역", "멤버별후원자합계", "후원자별합계"]);
+    const detailAoA = XLSX.utils.sheet_to_json<(string | number)[]>(wb.Sheets["건별내역"]!, {
+      header: 1,
+      defval: "",
+    });
+    expect(detailAoA[0]).toEqual(["후원시각", "멤버", "멤버실명", "후원자", "금액", "채널", "메시지"]);
+    expect(detailAoA[1]?.[1]).toBe("B");
+    expect(detailAoA[1]?.[3]).toBe("알마~");
+
     const aoa = XLSX.utils.sheet_to_json<(string | number)[]>(wb.Sheets["후원자별합계"]!, {
       header: 1,
       defval: "",

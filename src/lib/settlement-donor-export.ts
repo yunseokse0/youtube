@@ -459,19 +459,16 @@ export function recordToMemberDonorsCsv(record: SettlementRecord, donors: Donor[
   const fallbackMembers = buildMemberFallbackFromDonors(record, donors);
   const baseMembers = getMembersForExport(record);
   const hasBase = Array.isArray(baseMembers) && baseMembers.length > 0;
-  const createdAt = formatExportDateTime(record.createdAt);
-  const detailHeader = ["정산제목", "정산시각", "멤버", "멤버실명", "후원자", "금액", "채널", "후원시각", "메시지"].map(csvEscapeSafe).join(",");
+  const detailHeader = ["후원시각", "멤버", "멤버실명", "후원자", "금액", "채널", "메시지"].map(csvEscapeSafe).join(",");
   const detailRows = sortDonorsNewestFirst(donors)
     .map((d) =>
       [
-        record.title,
-        createdAt,
+        formatExportDateTime(d.at),
         nameById.get(normMemberId(d.memberId)) || normMemberId(d.memberId),
         realById.get(normMemberId(d.memberId)) || "",
         (d.name || "무명").trim() || "무명",
         moneyText(Math.max(0, Number(d.amount) || 0)),
         donorTargetLabel(d.target),
-        formatExportDateTime(d.at),
         String(d.message || "").trim(),
       ]
         .map(csvEscapeSafe)
@@ -607,20 +604,16 @@ export function recordToMemberDonorsXlsxBlob(record: SettlementRecord, donors: D
     ? (baseMembers as unknown as Array<{ memberId: string; name: string; realName?: string }>)
     : fallbackMembers;
   const wb = XLSX.utils.book_new();
-  const createdAt = formatExportDateTime(record.createdAt);
-
   const detailAoA: (string | number)[][] = [
-    ["정산제목", "정산시각", "멤버", "멤버실명", "후원자", "금액", "채널", "후원시각", "메시지"],
+    ["후원시각", "멤버", "멤버실명", "후원자", "금액", "채널", "메시지"],
     ...sortDonorsNewestFirst(donors)
       .map((d) => [
-        sanitizeExportCell(record.title),
-        sanitizeExportCell(createdAt),
+        sanitizeExportCell(formatExportDateTime(d.at)),
         sanitizeExportCell(nameById.get(normMemberId(d.memberId)) || normMemberId(d.memberId)),
         sanitizeExportCell(realById.get(normMemberId(d.memberId)) || ""),
         sanitizeExportCell((d.name || "무명").trim() || "무명"),
         Math.max(0, Number(d.amount) || 0),
         sanitizeExportCell(donorTargetLabel(d.target)),
-        sanitizeExportCell(formatExportDateTime(d.at)),
         sanitizeExportCell(String(d.message || "").trim()),
       ]),
   ];

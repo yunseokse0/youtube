@@ -50,23 +50,41 @@ type DetailRow = {
 
 function parseDetailRows(aoa: unknown[][]): DetailRow[] {
   if (!Array.isArray(aoa) || aoa.length < 2) return [];
+  const header = Array.isArray(aoa[0]) ? aoa[0].map((h) => String(h || "").trim()) : [];
+  const idx = (name: string) => header.indexOf(name);
+  const hasNamedHeaders = idx("멤버") >= 0 && idx("금액") >= 0;
+
+  const titleCol = hasNamedHeaders ? idx("정산제목") : 0;
+  const settlementAtCol = hasNamedHeaders ? idx("정산시각") : 1;
+  const memberCol = hasNamedHeaders ? idx("멤버") : 2;
+  const realNameCol = hasNamedHeaders ? idx("멤버실명") : 3;
+  const donorCol = hasNamedHeaders ? idx("후원자") : 4;
+  const amountCol = hasNamedHeaders ? idx("금액") : 5;
+  const channelCol = hasNamedHeaders ? idx("채널") : 6;
+  const atCol = hasNamedHeaders ? idx("후원시각") : 7;
+  const messageCol = hasNamedHeaders ? idx("메시지") : 8;
+
+  const cell = (r: unknown[], col: number) => (col >= 0 && col < r.length ? String(r[col] ?? "").trim() : "");
+
   const out: DetailRow[] = [];
   for (let i = 1; i < aoa.length; i += 1) {
     const r = aoa[i];
-    if (!Array.isArray(r) || r.length < 8) continue;
-    const memberName = String(r[2] || "").trim();
-    const amount = Math.max(0, Math.round(Number(String(r[5] ?? "").replace(/[,\s원]/g, "")) || 0));
+    if (!Array.isArray(r) || r.length === 0) continue;
+    const memberName = cell(r, memberCol);
+    const amount = Math.max(0, Math.round(Number(cell(r, amountCol).replace(/[,\s원]/g, "")) || 0));
     if (!memberName || amount <= 0) continue;
+    const settlementAt = parseExportDateTime(cell(r, settlementAtCol));
+    const at = parseExportDateTime(cell(r, atCol)) || settlementAt;
     out.push({
-      title: String(r[0] || "").trim() || "복구 정산",
-      settlementAt: parseExportDateTime(String(r[1] || "")),
+      title: cell(r, titleCol) || "복구 정산",
+      settlementAt,
       memberName,
-      memberRealName: String(r[3] || "").trim(),
-      donorName: String(r[4] || "").trim() || "무명",
+      memberRealName: cell(r, realNameCol),
+      donorName: cell(r, donorCol) || "무명",
       amount,
-      target: channelToTarget(String(r[6] || "")),
-      at: parseExportDateTime(String(r[7] || "")) || parseExportDateTime(String(r[1] || "")),
-      message: String(r[8] || "").trim(),
+      target: channelToTarget(cell(r, channelCol)),
+      at,
+      message: cell(r, messageCol),
     });
   }
   return out;

@@ -11,6 +11,7 @@ import { repairDonorTimestamps } from "@/lib/donation/repair-donor-timestamps";
 import {
   memberToPaymentStatementPdfBlob,
   recordToFullSettlementPdfBlob,
+  recordToFullSettlementXlsxBlob,
   settlementGrossAmount,
 } from "@/lib/settlement-payment-statement";
 import { downloadTextFile, downloadBlobFile } from "@/lib/download";
@@ -680,6 +681,17 @@ export default function SettlementDetailPage() {
     }
   };
 
+  const onDownloadFullSettlementXlsx = async () => {
+    if (!record) return;
+    try {
+      const blob = recordToFullSettlementXlsxBlob(record);
+      await downloadBlobFile(`${record.title}-전체정산서.xlsx`, blob);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "전체 정산서 엑셀 생성에 실패했습니다.";
+      window.alert(msg);
+    }
+  };
+
   const onDownloadMemberPaymentPdf = async (m: SettlementMemberResult) => {
     if (!record || memberPdfId) return;
     setMemberPdfId(m.memberId);
@@ -907,6 +919,13 @@ export default function SettlementDetailPage() {
               title="엑셀「전체 정산서」양식"
             >
               {fullPdfGenerating ? "전체정산서 생성 중..." : "전체 정산서 PDF"}
+            </button>
+            <button
+              className="px-3 py-2 rounded bg-emerald-800 hover:bg-emerald-700 whitespace-nowrap"
+              onClick={onDownloadFullSettlementXlsx}
+              title="엑셀「전체 정산서」양식 (.xlsx)"
+            >
+              전체 정산서 엑셀
             </button>
             {hasSavedRoundContribution(record) && (
               <button

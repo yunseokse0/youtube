@@ -1,3 +1,4 @@
+import * as XLSX from "xlsx";
 import type { SettlementMemberResult, SettlementRecord } from "@/types";
 import { isOperatingSettlementMember, isTreasurySettlementMember } from "@/lib/settlement-utils";
 import {
@@ -640,6 +641,123 @@ async function htmlToPdfBlob(html: string, orientation: "p" | "l" = "p"): Promis
 /** 전체 정산서 PDF (가로 A4) */
 export async function recordToFullSettlementPdfBlob(record: SettlementRecord): Promise<Blob> {
   return htmlToPdfBlob(buildFullSettlementHtml(record), "l");
+}
+
+/** 전체 정산서 엑셀(.xlsx) */
+export function recordToFullSettlementXlsxBlob(record: SettlementRecord): Blob {
+  const s = computeFullSettlementSummary(record);
+  const header = [
+    "#",
+    "이름",
+    "계좌후원",
+    "투네이션",
+    "계좌 부가세",
+    "계좌정산금",
+    "투네수수료",
+    "투네부가세",
+    "투네정산금",
+    "정산금 총액",
+    "지급액",
+    "세금",
+    "입금액",
+    "수익",
+  ];
+  const aoa: (string | number)[][] = [
+    [s.title],
+    [s.dateLabel.trim()],
+    [],
+    header,
+    ...(s.rows.length > 0
+      ? s.rows.map((r, i) => [
+          i + 1,
+          r.name,
+          r.accountGross,
+          r.toonGross,
+          r.accountVat,
+          r.accountNet,
+          r.toonPlatformFee,
+          r.toonVat,
+          r.toonNet,
+          r.settlementTotal,
+          r.streamerShare70,
+          r.tax,
+          r.payout,
+          r.studioShare30,
+        ])
+      : [["", "지급 대상 없음"]]),
+    [],
+    [
+      "",
+      "",
+      "",
+      "",
+      "계좌 부가세 합계",
+      "",
+      "투네수수료 합계",
+      "투네 부가세 합계",
+      "",
+      "",
+      "부가세 총 합계",
+      "원천세 총 합계",
+      "총 입금액",
+      "수익",
+    ],
+    [
+      "",
+      "",
+      "",
+      "",
+      s.sumAccountVat,
+      "",
+      s.sumToonFee,
+      s.sumToonVat,
+      "",
+      "",
+      s.sumVatTotal,
+      s.sumWithholding,
+      s.sumPayout,
+      s.sumStudioShare,
+    ],
+    [],
+    ["총매출", s.totalGrossDonation, "", "세금합계", s.taxGrandTotal],
+    [],
+    ["제작진", s.productionShare],
+    ["국고 50%", s.treasuryShare || 0],
+    ["합계", s.remittanceSubtotal],
+    ["부가세 10%", s.productionVat],
+    ["총 송금금액", s.productionTransfer],
+  ];
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws["!cols"] = [
+    { wch: 5 },
+    { wch: 14 },
+    { wch: 13 },
+    { wch: 13 },
+    { wch: 13 },
+    { wch: 13 },
+    { wch: 13 },
+    { wch: 13 },
+    { wch: 13 },
+    { wch: 13 },
+    { wch: 13 },
+    { wch: 12 },
+    { wch: 13 },
+    { wch: 13 },
+  ];
+  for (const cellKey of Object.keys(ws)) {
+    if (cellKey.startsWith("!")) continue;
+    const cell = ws[cellKey] as XLSX.CellObject | undefined;
+    if (cell && cell.t === "n") {
+      cell.z = "#,##0";
+    }
+  }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "전체정산서");
+  const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  return new Blob([out], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
 }
 
 export type PaymentStatementPdfOptions = {
