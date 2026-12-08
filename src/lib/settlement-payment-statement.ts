@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import * as XLSX from "xlsx-js-style";
 import type { SettlementMemberResult, SettlementRecord } from "@/types";
 import { isOperatingSettlementMember, isTreasurySettlementMember } from "@/lib/settlement-utils";
 import {
@@ -643,7 +643,7 @@ export async function recordToFullSettlementPdfBlob(record: SettlementRecord): P
   return htmlToPdfBlob(buildFullSettlementHtml(record), "l");
 }
 
-/** 전체 정산서 엑셀(.xlsx) */
+/** 전체 정산서 엑셀(.xlsx) — PDF 양식과 동일한 표/스타일/하단 3단 요약 배치 */
 export function recordToFullSettlementXlsxBlob(record: SettlementRecord): Blob {
   const s = computeFullSettlementSummary(record);
   const header = [
@@ -662,12 +662,9 @@ export function recordToFullSettlementXlsxBlob(record: SettlementRecord): Blob {
     "입금액",
     "수익",
   ];
-  const aoa: (string | number)[][] = [
-    [s.title],
-    [s.dateLabel.trim()],
-    [],
-    header,
-    ...(s.rows.length > 0
+
+  const bodyRows: (string | number)[][] =
+    s.rows.length > 0
       ? s.rows.map((r, i) => [
           i + 1,
           r.name,
@@ -684,74 +681,246 @@ export function recordToFullSettlementXlsxBlob(record: SettlementRecord): Blob {
           r.payout,
           r.studioShare30,
         ])
-      : [["", "지급 대상 없음"]]),
-    [],
+      : [["지급 대상 없음", "", "", "", "", "", "", "", "", "", "", "", "", ""]];
+
+  const tfootLabelRow: (string | number)[] = [
+    "",
+    "",
+    "",
+    "",
+    "계좌 부가세 합계",
+    "",
+    "투네수수료 합계",
+    "투네 부가세 합계",
+    "",
+    "",
+    "부가세 총 합계",
+    "원천세 총 합계",
+    "총 입금액",
+    "수익",
+  ];
+  const tfootValueRow: (string | number)[] = [
+    "",
+    "",
+    "",
+    "",
+    s.sumAccountVat,
+    "",
+    s.sumToonFee,
+    s.sumToonVat,
+    "",
+    "",
+    s.sumVatTotal,
+    s.sumWithholding,
+    s.sumPayout,
+    s.sumStudioShare,
+  ];
+
+  const footRows: (string | number)[][] = [
     [
+      "총매출",
+      "",
+      s.totalGrossDonation,
       "",
       "",
+      "세금합계",
+      "",
+      s.taxGrandTotal,
       "",
       "",
-      "계좌 부가세 합계",
+      "제작진",
       "",
-      "투네수수료 합계",
-      "투네 부가세 합계",
+      s.productionShare,
       "",
-      "",
-      "부가세 총 합계",
-      "원천세 총 합계",
-      "총 입금액",
-      "수익",
     ],
-    [
-      "",
-      "",
-      "",
-      "",
-      s.sumAccountVat,
-      "",
-      s.sumToonFee,
-      s.sumToonVat,
-      "",
-      "",
-      s.sumVatTotal,
-      s.sumWithholding,
-      s.sumPayout,
-      s.sumStudioShare,
-    ],
+    ["", "", "", "", "", "", "", "", "", "", "국고 50%", "", s.treasuryShare ? s.treasuryShare : "", ""],
+    ["", "", "", "", "", "", "", "", "", "", "합계", "", s.remittanceSubtotal, ""],
+    ["", "", "", "", "", "", "", "", "", "", "부가세 10%", "", s.productionVat, ""],
+    ["", "", "", "", "", "", "", "", "", "", "총 송금금액", "", s.productionTransfer, ""],
+  ];
+
+  const titleRowIdx = 0;
+  const dateRowIdx = 1;
+  const headerRowIdx = 2;
+  const bodyStartIdx = 3;
+  const bodyEndIdx = bodyStartIdx + bodyRows.length - 1;
+  const tfootLabelIdx = bodyEndIdx + 1;
+  const tfootValueIdx = tfootLabelIdx + 1;
+  const spacerIdx = tfootValueIdx + 1;
+  const footStartIdx = spacerIdx + 1;
+
+  const aoa: (string | number)[][] = [
+    [s.title, "", "", "", "", "", "", "", "", "", "", "", "", ""],
+    [s.dateLabel.trim(), "", "", "", "", "", "", "", "", "", "", "", "", ""],
+    header,
+    ...bodyRows,
+    tfootLabelRow,
+    tfootValueRow,
     [],
-    ["총매출", s.totalGrossDonation, "", "세금합계", s.taxGrandTotal],
-    [],
-    ["제작진", s.productionShare],
-    ["국고 50%", s.treasuryShare || 0],
-    ["합계", s.remittanceSubtotal],
-    ["부가세 10%", s.productionVat],
-    ["총 송금금액", s.productionTransfer],
+    ...footRows,
   ];
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws["!cols"] = [
-    { wch: 5 },
-    { wch: 14 },
-    { wch: 13 },
-    { wch: 13 },
-    { wch: 13 },
-    { wch: 13 },
-    { wch: 13 },
-    { wch: 13 },
-    { wch: 13 },
-    { wch: 13 },
-    { wch: 13 },
-    { wch: 12 },
-    { wch: 13 },
-    { wch: 13 },
+
+  const thinBorder = (rgb = "444444") => ({
+    top: { style: "thin", color: { rgb } },
+    bottom: { style: "thin", color: { rgb } },
+    left: { style: "thin", color: { rgb } },
+    right: { style: "thin", color: { rgb } },
+  });
+  const centerAlign = (wrapText = false) => ({
+    horizontal: "center",
+    vertical: "center",
+    wrapText,
+  });
+
+  const merges: XLSX.Range[] = [
+    { s: { r: titleRowIdx, c: 0 }, e: { r: titleRowIdx, c: 13 } },
+    { s: { r: dateRowIdx, c: 0 }, e: { r: dateRowIdx, c: 13 } },
+    // 하단 3단 요약 박스 병합
+    { s: { r: footStartIdx, c: 0 }, e: { r: footStartIdx, c: 1 } },
+    { s: { r: footStartIdx, c: 2 }, e: { r: footStartIdx, c: 3 } },
+    { s: { r: footStartIdx, c: 5 }, e: { r: footStartIdx, c: 6 } },
+    { s: { r: footStartIdx, c: 7 }, e: { r: footStartIdx, c: 8 } },
   ];
-  for (const cellKey of Object.keys(ws)) {
-    if (cellKey.startsWith("!")) continue;
-    const cell = ws[cellKey] as XLSX.CellObject | undefined;
-    if (cell && cell.t === "n") {
-      cell.z = "#,##0";
+  if (s.rows.length === 0) {
+    merges.push({ s: { r: bodyStartIdx, c: 0 }, e: { r: bodyStartIdx, c: 13 } });
+  }
+  for (let i = 0; i < 5; i += 1) {
+    const r = footStartIdx + i;
+    merges.push({ s: { r, c: 10 }, e: { r, c: 11 } });
+    merges.push({ s: { r, c: 12 }, e: { r, c: 13 } });
+  }
+  ws["!merges"] = merges;
+
+  ws["!cols"] = [
+    { wch: 6 },
+    { wch: 16 },
+    { wch: 15 },
+    { wch: 15 },
+    { wch: 16 },
+    { wch: 15 },
+    { wch: 16 },
+    { wch: 16 },
+    { wch: 15 },
+    { wch: 15 },
+    { wch: 16 },
+    { wch: 16 },
+    { wch: 15 },
+    { wch: 15 },
+  ];
+
+  const rowsMeta: XLSX.RowInfo[] = [];
+  rowsMeta[titleRowIdx] = { hpt: 30 };
+  rowsMeta[dateRowIdx] = { hpt: 20 };
+  rowsMeta[headerRowIdx] = { hpt: 28 };
+  for (let r = bodyStartIdx; r <= bodyEndIdx; r += 1) rowsMeta[r] = { hpt: 22 };
+  rowsMeta[tfootLabelIdx] = { hpt: 24 };
+  rowsMeta[tfootValueIdx] = { hpt: 22 };
+  rowsMeta[spacerIdx] = { hpt: 12 };
+  for (let i = 0; i < 5; i += 1) rowsMeta[footStartIdx + i] = { hpt: 24 };
+  ws["!rows"] = rowsMeta;
+
+  const setStyle = (r: number, c: number, style: Record<string, unknown>, numFmt?: string) => {
+    const addr = XLSX.utils.encode_cell({ r, c });
+    const existing = ws[addr] as XLSX.CellObject | undefined;
+    const cell: XLSX.CellObject = existing ?? { t: "s", v: "" };
+    if (numFmt && cell.t === "n") {
+      cell.z = numFmt;
+    }
+    (cell as XLSX.CellObject & { s?: Record<string, unknown> }).s = style;
+    ws[addr] = cell;
+  };
+
+  // 제목 & 날짜
+  for (let c = 0; c <= 13; c += 1) {
+    setStyle(titleRowIdx, c, {
+      font: { name: "Malgun Gothic", sz: 18, bold: true, color: { rgb: "111111" } },
+      alignment: centerAlign(),
+    });
+    setStyle(dateRowIdx, c, {
+      font: { name: "Malgun Gothic", sz: 11, color: { rgb: "222222" } },
+      alignment: centerAlign(),
+    });
+  }
+
+  // 헤더
+  for (let c = 0; c <= 13; c += 1) {
+    setStyle(headerRowIdx, c, {
+      font: { name: "Malgun Gothic", sz: 10, bold: true, color: { rgb: "111111" } },
+      fill: { fgColor: { rgb: "F3F3F3" } },
+      border: thinBorder("444444"),
+      alignment: centerAlign(true),
+    });
+  }
+
+  // 본문
+  for (let r = bodyStartIdx; r <= bodyEndIdx; r += 1) {
+    for (let c = 0; c <= 13; c += 1) {
+      setStyle(
+        r,
+        c,
+        {
+          font: { name: "Malgun Gothic", sz: 10, color: { rgb: "111111" } },
+          border: thinBorder("444444"),
+          alignment: centerAlign(),
+        },
+        c >= 2 ? "#,##0" : undefined
+      );
     }
   }
+
+  // 표 하단 합계 라벨/값 행
+  const tfootActiveCols = new Set([4, 6, 7, 10, 11, 12, 13]);
+  for (let c = 0; c <= 13; c += 1) {
+    const isActive = tfootActiveCols.has(c);
+    setStyle(tfootLabelIdx, c, {
+      font: { name: "Malgun Gothic", sz: 9, bold: true, color: { rgb: "111111" } },
+      ...(isActive ? { fill: { fgColor: { rgb: "F7F7F7" } } } : {}),
+      border: thinBorder("444444"),
+      alignment: centerAlign(true),
+    });
+    setStyle(
+      tfootValueIdx,
+      c,
+      {
+        font: { name: "Malgun Gothic", sz: 9, bold: true, color: { rgb: "111111" } },
+        border: thinBorder("444444"),
+        alignment: centerAlign(),
+      },
+      isActive ? "#,##0" : undefined
+    );
+  }
+
+  // 하단 3단 요약 박스 (총매출 / 세금합계 / 제작진 송금 요약)
+  const applyMiniBox = (r: number, labelCols: number[], valueCols: number[]) => {
+    for (const c of labelCols) {
+      setStyle(r, c, {
+        font: { name: "Malgun Gothic", sz: 10, bold: true, color: { rgb: "111111" } },
+        fill: { fgColor: { rgb: "F7F7F7" } },
+        border: thinBorder("555555"),
+        alignment: centerAlign(),
+      });
+    }
+    for (const c of valueCols) {
+      setStyle(
+        r,
+        c,
+        {
+          font: { name: "Malgun Gothic", sz: 10, bold: true, color: { rgb: "111111" } },
+          border: thinBorder("555555"),
+          alignment: centerAlign(),
+        },
+        "#,##0"
+      );
+    }
+  };
+  applyMiniBox(footStartIdx, [0, 1], [2, 3]);
+  applyMiniBox(footStartIdx, [5, 6], [7, 8]);
+  for (let i = 0; i < 5; i += 1) {
+    applyMiniBox(footStartIdx + i, [10, 11], [12, 13]);
+  }
+
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "전체정산서");
   const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as XLSX from "xlsx-js-style";
 import type { SettlementMemberResult, SettlementRecord } from "@/types";
 import {
   buildFullSettlementHtml,
@@ -8,6 +9,7 @@ import {
   computeMemberPaymentStatement,
   formatBroadcastDateLabel,
   listPayableMembers,
+  recordToFullSettlementXlsxBlob,
 } from "@/lib/settlement-payment-statement";
 
 const member = (overrides: Partial<SettlementMemberResult> = {}): SettlementMemberResult => ({
@@ -285,5 +287,43 @@ describe("buildFullSettlementHtml", () => {
     expect(html).not.toContain('colspan="4"');
     expect(html).toContain("line-height: 1.25");
     expect(html).toContain("vertical-align: middle");
+  });
+
+  it("recordToFullSettlementXlsxBlob matches PDF table structure, merges, and 3-column bottom summary", async () => {
+    const blob = recordToFullSettlementXlsxBlob(record());
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    const wb = XLSX.read(buf, { type: "array" });
+    const ws = wb.Sheets["전체정산서"]!;
+    const aoa = XLSX.utils.sheet_to_json<(string | number)[]>(ws, { header: 1, defval: "" });
+
+    // Row 0: title, Row 1: date, Row 2: header, Row 3: member 1, Row 4: tfoot labels (no blank gap)
+    expect(aoa[0]?.[0]).toBe("2026.08.02. 매출 정산서");
+    expect(aoa[2]).toEqual([
+      "#",
+      "이름",
+      "계좌후원",
+      "투네이션",
+      "계좌 부가세",
+      "계좌정산금",
+      "투네수수료",
+      "투네부가세",
+      "투네정산금",
+      "정산금 총액",
+      "지급액",
+      "세금",
+      "입금액",
+      "수익",
+    ]);
+    expect(aoa[3]?.[1]).toBe("테스트");
+    expect(aoa[4]?.[4]).toBe("계좌 부가세 합계");
+    expect(aoa[5]?.[12]).toBeTypeOf("number");
+    // Row 7: 3-column bottom summary on same row
+    expect(aoa[7]?.[0]).toBe("총매출");
+    expect(aoa[7]?.[5]).toBe("세금합계");
+    expect(aoa[7]?.[10]).toBe("제작진");
+    expect(aoa[8]?.[10]).toBe("국고 50%");
+    expect(aoa[8]?.[12]).toBe("");
+    expect(aoa[11]?.[10]).toBe("총 송금금액");
+    expect((ws["!merges"] ?? []).length).toBeGreaterThanOrEqual(16);
   });
 });
