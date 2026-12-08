@@ -14467,7 +14467,7 @@ function AdminPageInner() {
                     </span>
                   </div>
                   <span className="text-xs text-neutral-400 mt-0.5">
-                    {(state.memberRankingMetric || "contribution") === "contribution" && "현재 [기여도] 기준: 이번 방송 기여도로 정렬하며, 이전 회차 기여도를 불러온 경우에만 복원분이 합산됩니다."}
+                    {(state.memberRankingMetric || "contribution") === "contribution" && "현재 [누적기여도] 기준: 이전 회차 복원값과 이번 방송 기여도를 합산해 정렬합니다."}
                     {state.memberRankingMetric === "sessionContribution" && "현재 [기여도 (이번 방송만)] 기준: 이전 회차 복원값을 제외하고 이번 방송에서 새로 쌓인 기여도로 정렬합니다."}
                     {state.memberRankingMetric === "donation" && "현재 [총 후원금] 기준: 계좌 후원금 + 투네이션 후원금 합산 순으로 정렬합니다."}
                     {state.memberRankingMetric === "account" && "현재 [계좌 금액만] 기준: 계좌(캐시) 후원금만으로 순위를 정렬합니다."}
@@ -14476,7 +14476,7 @@ function AdminPageInner() {
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
-                    { id: "contribution", label: "기여도 (복원 시 누적)" },
+                    { id: "contribution", label: "누적기여도" },
                     { id: "sessionContribution", label: "기여도 (이번 방송만)" },
                     { id: "donation", label: "총 후원금 (계좌+투네)" },
                     { id: "account", label: "계좌 금액만" },
@@ -14618,7 +14618,7 @@ function AdminPageInner() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {[
-                      { id: "contribution", label: "기여도 (복원 시 누적)" },
+                      { id: "contribution", label: "누적기여도" },
                       { id: "sessionContribution", label: "기여도 (이번 방송만)" },
                       { id: "donation", label: "총 후원금 (계좌+투네)" },
                       { id: "account", label: "계좌 금액만" },
@@ -28581,7 +28581,7 @@ function AdminPageInner() {
                                     <label className="text-xs text-neutral-400">순위 산정 기준</label>
                                     <div className="flex flex-wrap gap-1">
                                       {[
-                                        { id: "contribution", label: "기여도 (기본)" },
+                                        { id: "contribution", label: "누적기여도" },
                                         { id: "sessionContribution", label: "기여도 (이번 방송만)" },
                                         { id: "donation", label: "총 후원금(계좌+투네)" },
                                         { id: "account", label: "계좌만" },

@@ -4442,14 +4442,13 @@ function OverlayInner() {
       if (isContributionExcluded(m)) return 0;
       return memberRankingMetric === "sessionContribution"
         ? getSessionContributionValueForMember(m)
-        : showCumulativeContributionColumn && !isPongdangTable
+        : !isPongdangTable
           ? getCumulativeContributionValueForMember(m)
           : getDisplayedContributionValueForMember(m);
     },
     [
       isContributionExcluded,
       memberRankingMetric,
-      showCumulativeContributionColumn,
       isPongdangTable,
       getSessionContributionValueForMember,
       getCumulativeContributionValueForMember,
