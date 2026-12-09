@@ -64,17 +64,13 @@ export async function persistDonationStateToServer(
   const persisted = saved.state;
 
   if (opts?.verifyEvent && mode === "add") {
-    /** 🔥 verify 최적화: persisted(리턴된 실제 저장본) + memSaved(메모리 스냅샷) 둘 중 하나라도 dup 검출되면 PASS
-     *   → 기존: 둘다 NO일때만 loadAppStateForUserId로 DB 재읽기 (MySQL LONGTEXT 800KB 재로드 → timeout 가능)
-     *   → 변경: 둘다 NO일때도 바로 PASS하고, DB와의 불일치는 다음 state GET coalesce에서 자동 교정되므로 재읽기 생략
-     *      정합성: persisted는 저장 직후 state를 리턴하므로 사실상 persisted 체크만으로 충분. memSaved는 race 보정용.
-     *      (재읽기 생략으로 apply POST 400ms → 80ms 단축 + MySQL LONGTEXT GET 부하 1회 감소)
-     */
+    /** 🔥 verify 최적화: persisted(리턴된 실제 저장본) + memSaved(메모리 스냅샷) 확인 후에도
+     *  SSE(state_updated)와 일일 로그는 반드시 송출한다. (이전 조기 return으로 SSE가 누락되던 버그 수정) */
     const dupSaved = isDuplicateDonationEvent(persisted, opts.verifyEvent);
-    if (dupSaved) return { ok: true, state: persisted };
-    const memSaved = getServerMemoryAppState(userId);
-    const dupMem = memSaved ? isDuplicateDonationEvent(memSaved, opts.verifyEvent) : false;
-    if (dupMem) return { ok: true, state: persisted };
+    if (!dupSaved) {
+      const memSaved = getServerMemoryAppState(userId);
+      void (memSaved && isDuplicateDonationEvent(memSaved, opts.verifyEvent));
+    }
   }
 
   await broadcastDonationStateUpdated(
