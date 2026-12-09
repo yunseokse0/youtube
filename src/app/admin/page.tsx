@@ -1873,25 +1873,75 @@ function AdminPageInner() {
       return sum + (row ? Math.max(0, Math.floor(Number(row.price || 0))) : 0);
     }, 0);
   }, [rouletteForcedSlotIds, forcedSigPickOptions]);
+  const formatOverlayTimerMinutesFromSec = (secRaw: unknown): string => {
+    const sec = Number(secRaw);
+    if (!Number.isFinite(sec) || sec <= 0) return "0";
+    const mins = Math.round((sec / 60) * 100) / 100;
+    return String(mins);
+  };
+  const parseOverlayTimerMinutesToSec = (minRaw: string): number => {
+    const normalized = String(minRaw || "").trim();
+    if (!normalized) return 0;
+    const mins = Number.parseFloat(normalized);
+    if (!Number.isFinite(mins) || mins <= 0) return 0;
+    return Math.max(0, Math.min(86400, Math.round(mins * 60)));
+  };
   const [sigMatchNumericDraft, setSigMatchNumericDraft] = useState<{
     targetCount: string;
     incentivePerPoint: string;
-    overlayTimerDurationSec: string;
+    overlayTimerDurationMin: string;
     manualAddStep: string;
     manualDeductStep: string;
   }>({
     targetCount: "100",
     incentivePerPoint: "1000",
-    overlayTimerDurationSec: "180",
+    overlayTimerDurationMin: "3",
     manualAddStep: "10000",
     manualDeductStep: "10000",
   });
   const sigMatchNumericEditingRef = useRef<Record<keyof typeof sigMatchNumericDraft, boolean>>({
     targetCount: false,
     incentivePerPoint: false,
-    overlayTimerDurationSec: false,
+    overlayTimerDurationMin: false,
     manualAddStep: false,
     manualDeductStep: false,
+  });
+  const [sigMatchTextDraft, setSigMatchTextDraft] = useState<{
+    title: string;
+    rulesText: string;
+    keyword: string;
+    signatureAmounts: string;
+  }>({
+    title: "시그 대전",
+    rulesText: "",
+    keyword: "시그",
+    signatureAmounts: "",
+  });
+  const sigMatchTextEditingRef = useRef<Record<keyof typeof sigMatchTextDraft, boolean>>({
+    title: false,
+    rulesText: false,
+    keyword: false,
+    signatureAmounts: false,
+  });
+  const [mealBattleTextDraft, setMealBattleTextDraft] = useState<{
+    overlayTitle: string;
+    currentMission: string;
+    overlayRulesText: string;
+    teamAName: string;
+    teamBName: string;
+  }>({
+    overlayTitle: "",
+    currentMission: "",
+    overlayRulesText: "",
+    teamAName: "A팀",
+    teamBName: "B팀",
+  });
+  const mealBattleTextEditingRef = useRef<Record<keyof typeof mealBattleTextDraft, boolean>>({
+    overlayTitle: false,
+    currentMission: false,
+    overlayRulesText: false,
+    teamAName: false,
+    teamBName: false,
   });
   const ROULETTE_ROUND_UI_CAP = 40;
   const [rouletteResetBusy, setRouletteResetBusy] = useState(false);
@@ -1969,9 +2019,9 @@ function AdminPageInner() {
     setSigMatchNumericDraft((prev) => ({
       targetCount: sigMatchNumericEditingRef.current.targetCount ? prev.targetCount : String(s.targetCount ?? 100),
       incentivePerPoint: sigMatchNumericEditingRef.current.incentivePerPoint ? prev.incentivePerPoint : String(s.incentivePerPoint ?? 1000),
-      overlayTimerDurationSec: sigMatchNumericEditingRef.current.overlayTimerDurationSec
-        ? prev.overlayTimerDurationSec
-        : String(s.overlayTimerDurationSec ?? 180),
+      overlayTimerDurationMin: sigMatchNumericEditingRef.current.overlayTimerDurationMin
+        ? prev.overlayTimerDurationMin
+        : formatOverlayTimerMinutesFromSec(s.overlayTimerDurationSec ?? 180),
       manualAddStep: sigMatchNumericEditingRef.current.manualAddStep
         ? prev.manualAddStep
         : String(s.manualAddStep ?? steps.addStep),
@@ -1979,7 +2029,26 @@ function AdminPageInner() {
         ? prev.manualDeductStep
         : String(s.manualDeductStep ?? steps.deductStep),
     }));
+    setSigMatchTextDraft((prev) => ({
+      title: sigMatchTextEditingRef.current.title ? prev.title : (s.title || "시그 대전"),
+      rulesText: sigMatchTextEditingRef.current.rulesText ? prev.rulesText : (s.rulesText || ""),
+      keyword: sigMatchTextEditingRef.current.keyword ? prev.keyword : (s.keyword || "시그"),
+      signatureAmounts: sigMatchTextEditingRef.current.signatureAmounts
+        ? prev.signatureAmounts
+        : (s.signatureAmounts || []).join(", "),
+    }));
   }, [state.sigMatchSettings]);
+
+  useEffect(() => {
+    const mb = state.mealBattle || {};
+    setMealBattleTextDraft((prev) => ({
+      overlayTitle: mealBattleTextEditingRef.current.overlayTitle ? prev.overlayTitle : (mb.overlayTitle || ""),
+      currentMission: mealBattleTextEditingRef.current.currentMission ? prev.currentMission : (mb.currentMission || ""),
+      overlayRulesText: mealBattleTextEditingRef.current.overlayRulesText ? prev.overlayRulesText : (mb.overlayRulesText || ""),
+      teamAName: mealBattleTextEditingRef.current.teamAName ? prev.teamAName : (mb.teamAName || "A팀"),
+      teamBName: mealBattleTextEditingRef.current.teamBName ? prev.teamBName : (mb.teamBName || "B팀"),
+    }));
+  }, [state.mealBattle]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -8033,11 +8102,62 @@ function AdminPageInner() {
     updateSigMatchSettings({ incentivePerPoint: next });
   };
 
+  const setSigMatchTextDraftEditing = (key: keyof typeof sigMatchTextDraft, editing: boolean) => {
+    sigMatchTextEditingRef.current[key] = editing;
+  };
+
+  const commitSigMatchTitleDraft = () => {
+    setSigMatchTextDraftEditing("title", false);
+    const next = sigMatchTextDraft.title.trim() || "시그 대전";
+    setSigMatchTextDraft((prev) => ({ ...prev, title: next }));
+    updateSigMatchSettings({ title: next });
+  };
+
+  const commitSigMatchRulesTextDraft = () => {
+    setSigMatchTextDraftEditing("rulesText", false);
+    const next = sigMatchTextDraft.rulesText.trim();
+    setSigMatchTextDraft((prev) => ({ ...prev, rulesText: next }));
+    updateSigMatchSettings({ rulesText: next });
+  };
+
+  const commitSigMatchKeywordDraft = () => {
+    setSigMatchTextDraftEditing("keyword", false);
+    const next = sigMatchTextDraft.keyword.trim() || "시그";
+    setSigMatchTextDraft((prev) => ({ ...prev, keyword: next }));
+    updateSigMatchSettings({ keyword: next });
+  };
+
+  const commitSigMatchSignatureAmountsDraft = () => {
+    setSigMatchTextDraftEditing("signatureAmounts", false);
+    const arr = sigMatchTextDraft.signatureAmounts
+      .split(",")
+      .map((x) => Number.parseInt(x.trim(), 10))
+      .filter((x) => Number.isFinite(x) && x > 0);
+    setSigMatchTextDraft((prev) => ({ ...prev, signatureAmounts: arr.join(", ") }));
+    updateSigMatchSettings({ signatureAmounts: arr });
+  };
+
+  const setMealBattleTextDraftEditing = (key: keyof typeof mealBattleTextDraft, editing: boolean) => {
+    mealBattleTextEditingRef.current[key] = editing;
+  };
+
+  const commitMealBattleTextField = (
+    key: keyof typeof mealBattleTextDraft,
+    fallback = ""
+  ) => {
+    setMealBattleTextDraftEditing(key, false);
+    const next = mealBattleTextDraft[key].trim() || fallback;
+    setMealBattleTextDraft((prev) => ({ ...prev, [key]: next }));
+    updateMealBattle({ [key]: next });
+  };
+
   const commitSigMatchTimerDurationDraft = () => {
-    setSigMatchDraftEditing("overlayTimerDurationSec", false);
-    const n = Number.parseInt(sigMatchNumericDraft.overlayTimerDurationSec || "0", 10);
-    const next = Number.isFinite(n) ? Math.max(0, Math.min(86400, n)) : 0;
-    setSigMatchNumericDraft((prev) => ({ ...prev, overlayTimerDurationSec: String(next) }));
+    setSigMatchDraftEditing("overlayTimerDurationMin", false);
+    const next = parseOverlayTimerMinutesToSec(sigMatchNumericDraft.overlayTimerDurationMin);
+    setSigMatchNumericDraft((prev) => ({
+      ...prev,
+      overlayTimerDurationMin: formatOverlayTimerMinutesFromSec(next),
+    }));
     setState((prev: AppState) => {
       const valid = new Set(prev.members.map((mm) => mm.id));
       const merged: AppState["sigMatchSettings"] = {
@@ -8076,12 +8196,12 @@ function AdminPageInner() {
   };
 
   const resolveOverlayTimerDurationSec = useCallback((): number => {
-    const raw = sigMatchNumericEditingRef.current.overlayTimerDurationSec
-      ? sigMatchNumericDraft.overlayTimerDurationSec
-      : String(state.sigMatchSettings?.overlayTimerDurationSec ?? 180);
-    const n = Number.parseInt(raw || "0", 10);
-    return Number.isFinite(n) ? Math.max(0, Math.min(86400, n)) : 0;
-  }, [sigMatchNumericDraft.overlayTimerDurationSec, state.sigMatchSettings?.overlayTimerDurationSec]);
+    if (sigMatchNumericEditingRef.current.overlayTimerDurationMin) {
+      return parseOverlayTimerMinutesToSec(sigMatchNumericDraft.overlayTimerDurationMin);
+    }
+    const rawSec = Number(state.sigMatchSettings?.overlayTimerDurationSec ?? 180);
+    return Number.isFinite(rawSec) ? Math.max(0, Math.min(86400, Math.floor(rawSec))) : 0;
+  }, [sigMatchNumericDraft.overlayTimerDurationMin, state.sigMatchSettings?.overlayTimerDurationSec]);
 
   const commitSigMatchManualAddStepDraft = () => {
     setSigMatchDraftEditing("manualAddStep", false);
@@ -10697,9 +10817,12 @@ function AdminPageInner() {
       alert("먼저 타이머 시간을 1초 이상 입력해 주세요.");
       return;
     }
-    if (sigMatchNumericEditingRef.current.overlayTimerDurationSec) {
-      setSigMatchDraftEditing("overlayTimerDurationSec", false);
-      setSigMatchNumericDraft((prev) => ({ ...prev, overlayTimerDurationSec: String(durationSec) }));
+    if (sigMatchNumericEditingRef.current.overlayTimerDurationMin) {
+      setSigMatchDraftEditing("overlayTimerDurationMin", false);
+      setSigMatchNumericDraft((prev) => ({
+        ...prev,
+        overlayTimerDurationMin: formatOverlayTimerMinutesFromSec(durationSec),
+      }));
     }
     setState((prev: AppState) => {
       const rem = getEffectiveRemainingTime(prev.matchTimer ?? prev.generalTimer);
@@ -10739,9 +10862,12 @@ function AdminPageInner() {
   /** 설정 초로 되돌리고 정지(일시정지 후 시작과 구분) */
   const resetSigMatchOverlayTimerSynced = () => {
     const sec = resolveOverlayTimerDurationSec();
-    if (sigMatchNumericEditingRef.current.overlayTimerDurationSec) {
-      setSigMatchDraftEditing("overlayTimerDurationSec", false);
-      setSigMatchNumericDraft((prev) => ({ ...prev, overlayTimerDurationSec: String(sec) }));
+    if (sigMatchNumericEditingRef.current.overlayTimerDurationMin) {
+      setSigMatchDraftEditing("overlayTimerDurationMin", false);
+      setSigMatchNumericDraft((prev) => ({
+        ...prev,
+        overlayTimerDurationMin: formatOverlayTimerMinutesFromSec(sec),
+      }));
     }
     setState((prev: AppState) => {
       const valid = new Set(prev.members.map((mm) => mm.id));
@@ -10796,22 +10922,26 @@ function AdminPageInner() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-[160px_1fr] gap-2 items-center">
           <label className="block space-y-1">
-            <span className="text-[11px] text-neutral-400">시간 설정 (초)</span>
+            <span className="text-[11px] text-neutral-400">시간 설정 (분)</span>
             <input
               className="w-full px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
               type="number"
               min={0}
-              max={86400}
+              max={1440}
+              step="any"
               data-skip-amount-edit-guard="1"
-              placeholder="초(0=숨김)"
-              value={sigMatchNumericDraft.overlayTimerDurationSec}
-              onFocus={() => setSigMatchDraftEditing("overlayTimerDurationSec", true)}
-              onChange={(e) =>
+              placeholder="분(0=숨김)"
+              value={sigMatchNumericDraft.overlayTimerDurationMin}
+              onFocus={() => setSigMatchDraftEditing("overlayTimerDurationMin", true)}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/[^\d.]/g, "");
+                const parts = raw.split(".");
+                const sanitized = parts.length > 1 ? `${parts[0]}.${parts.slice(1).join("")}` : raw;
                 setSigMatchNumericDraft((prev) => ({
                   ...prev,
-                  overlayTimerDurationSec: e.target.value.replace(/[^\d]/g, ""),
-                }))
-              }
+                  overlayTimerDurationMin: sanitized,
+                }));
+              }}
               onBlur={commitSigMatchTimerDurationDraft}
               onKeyDown={(e) => {
                 if (e.key === "Enter") e.currentTarget.blur();
@@ -12906,10 +13036,6 @@ function AdminPageInner() {
       : state.sigMatchSettings?.scoringMode === "amount"
         ? "amount"
         : "count";
-  const sigSignatureAmountsInput = useMemo(
-    () => (state.sigMatchSettings?.signatureAmounts || []).join(", "),
-    [state.sigMatchSettings?.signatureAmounts]
-  );
   const mealParticipants = useMemo(() => state.mealBattle?.participants || [], [state.mealBattle?.participants]);
   const mealBattleSelectableMembers = useMemo(
     () => (state.members || []).filter((m) => !isOperatingSettlementMember(m, state.memberPositions)),
@@ -15391,8 +15517,15 @@ function AdminPageInner() {
                   <input
                     className="px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
                     placeholder="대전 제목"
-                    value={state.sigMatchSettings?.title || "시그 대전"}
-                    onChange={(e) => updateSigMatchSettings({ title: e.target.value })}
+                    value={sigMatchTextDraft.title}
+                    onFocus={() => setSigMatchTextDraftEditing("title", true)}
+                    onChange={(e) =>
+                      setSigMatchTextDraft((prev) => ({ ...prev, title: e.target.value }))
+                    }
+                    onBlur={commitSigMatchTitleDraft}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                    }}
                   />
                   <input
                     className="px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
@@ -15469,13 +15602,32 @@ function AdminPageInner() {
                   />
                   모든 후원 금액 집계 (시그 키워드 없이 · 벌칙/금액 대전)
                 </label>
-                <label className="block space-y-1">
-                  <span className="text-xs text-neutral-400">벌칙/규칙 설명 (오버레이 우상단, 비우면 숨김)</span>
+                <div className="block space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-neutral-400">벌칙/규칙 설명 (오버레이 우상단, 비우면 숨김)</span>
+                    <button
+                      type="button"
+                      className="rounded bg-neutral-700 px-2 py-0.5 text-[11px] text-neutral-200 hover:bg-neutral-600"
+                      onClick={commitSigMatchRulesTextDraft}
+                    >
+                      적용
+                    </button>
+                  </div>
                   <textarea
                     className="w-full min-h-[4rem] px-3 py-2 rounded bg-neutral-900/80 border border-white/10 text-sm"
                     placeholder="예: 벌칙대전 — 핵불닭 소스 한 숟가락. 10만원 이상 차이로 승리해야 면제."
-                    value={state.sigMatchSettings?.rulesText || ""}
-                    onChange={(e) => updateSigMatchSettings({ rulesText: e.target.value })}
+                    value={sigMatchTextDraft.rulesText}
+                    onFocus={() => setSigMatchTextDraftEditing("rulesText", true)}
+                    onChange={(e) =>
+                      setSigMatchTextDraft((prev) => ({ ...prev, rulesText: e.target.value }))
+                    }
+                    onBlur={commitSigMatchRulesTextDraft}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        e.currentTarget.blur();
+                      }
+                    }}
                   />
                   <div className="flex items-center gap-2 pt-1">
                     <span className="text-[11px] text-neutral-500 shrink-0">글자 크기</span>
@@ -15491,25 +15643,33 @@ function AdminPageInner() {
                       {state.sigMatchSettings?.rulesFontSize ?? 16}px
                     </span>
                   </div>
-                </label>
+                </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-[1fr_220px] gap-2">
                   <input
                     className="px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
                     placeholder="시그 키워드 (예: 시그)"
-                    value={state.sigMatchSettings?.keyword || "시그"}
-                    onChange={(e) => updateSigMatchSettings({ keyword: e.target.value })}
+                    value={sigMatchTextDraft.keyword}
+                    onFocus={() => setSigMatchTextDraftEditing("keyword", true)}
+                    onChange={(e) =>
+                      setSigMatchTextDraft((prev) => ({ ...prev, keyword: e.target.value }))
+                    }
+                    onBlur={commitSigMatchKeywordDraft}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                    }}
                   />
                   <input
                     className="px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
                     placeholder="시그 금액 목록 (예: 77,100,333)"
-                    value={sigSignatureAmountsInput}
-                    onChange={(e) => {
-                      const arr = e.target.value
-                        .split(",")
-                        .map((x) => Number.parseInt(x.trim(), 10))
-                        .filter((x) => Number.isFinite(x) && x > 0);
-                      updateSigMatchSettings({ signatureAmounts: arr });
+                    value={sigMatchTextDraft.signatureAmounts}
+                    onFocus={() => setSigMatchTextDraftEditing("signatureAmounts", true)}
+                    onChange={(e) =>
+                      setSigMatchTextDraft((prev) => ({ ...prev, signatureAmounts: e.target.value }))
+                    }
+                    onBlur={commitSigMatchSignatureAmountsDraft}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
                     }}
                   />
                 </div>
@@ -16539,51 +16699,61 @@ function AdminPageInner() {
                     <input
 
                       className="w-full px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
-
                       placeholder="예: 식사 대전"
-
-                      value={state.mealBattle?.overlayTitle || ""}
-
-                      onChange={(e) => updateMealBattle({ overlayTitle: e.target.value })}
-
+                      value={mealBattleTextDraft.overlayTitle}
+                      onFocus={() => setMealBattleTextDraftEditing("overlayTitle", true)}
+                      onChange={(e) =>
+                        setMealBattleTextDraft((prev) => ({ ...prev, overlayTitle: e.target.value }))
+                      }
+                      onBlur={() => commitMealBattleTextField("overlayTitle")}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                      }}
                     />
-
                   </label>
-
                   <label className="block space-y-1">
-
                     <span className="text-xs text-neutral-400">미션 말풍선 (비우면 숨김)</span>
-
                     <input
-
                       className="w-full px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
-
                       placeholder="예: 개똥이 사료값"
-
-                      value={state.mealBattle?.currentMission || ""}
-
-                      onChange={(e) => updateMealBattle({ currentMission: e.target.value })}
-
+                      value={mealBattleTextDraft.currentMission}
+                      onFocus={() => setMealBattleTextDraftEditing("currentMission", true)}
+                      onChange={(e) =>
+                        setMealBattleTextDraft((prev) => ({ ...prev, currentMission: e.target.value }))
+                      }
+                      onBlur={() => commitMealBattleTextField("currentMission")}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                      }}
                     />
-
                   </label>
-
                 </div>
-
-                <label className="block space-y-1">
-
-                  <span className="text-xs text-neutral-400">벌칙/규칙 설명 (오버레이 우상단, 비우면 숨김)</span>
-
+                <div className="block space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs text-neutral-400">벌칙/규칙 설명 (오버레이 우상단, 비우면 숨김)</span>
+                    <button
+                      type="button"
+                      className="rounded bg-neutral-700 px-2 py-0.5 text-[11px] text-neutral-200 hover:bg-neutral-600"
+                      onClick={() => commitMealBattleTextField("overlayRulesText")}
+                    >
+                      적용
+                    </button>
+                  </div>
                   <textarea
-
                     className="w-full min-h-[4rem] px-3 py-2 rounded bg-neutral-900/80 border border-white/10 text-sm"
-
                     placeholder="예: 벌칙대전 규칙 — 10만원 이상 차이로 승리해야 면제"
-
-                    value={state.mealBattle?.overlayRulesText || ""}
-
-                    onChange={(e) => updateMealBattle({ overlayRulesText: e.target.value })}
-
+                    value={mealBattleTextDraft.overlayRulesText}
+                    onFocus={() => setMealBattleTextDraftEditing("overlayRulesText", true)}
+                    onChange={(e) =>
+                      setMealBattleTextDraft((prev) => ({ ...prev, overlayRulesText: e.target.value }))
+                    }
+                    onBlur={() => commitMealBattleTextField("overlayRulesText")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        e.currentTarget.blur();
+                      }
+                    }}
                   />
 
                   <div className="flex items-center gap-2 pt-1">
@@ -16613,8 +16783,7 @@ function AdminPageInner() {
                     </span>
 
                   </div>
-
-                </label>
+                </div>
 
 
 
@@ -16671,27 +16840,30 @@ function AdminPageInner() {
                           <input
 
                             className="w-full px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
-
-                            value={state.mealBattle?.teamAName || "A팀"}
-
-                            onChange={(e) => updateMealBattle({ teamAName: e.target.value })}
-
+                            value={mealBattleTextDraft.teamAName}
+                            onFocus={() => setMealBattleTextDraftEditing("teamAName", true)}
+                            onChange={(e) =>
+                              setMealBattleTextDraft((prev) => ({ ...prev, teamAName: e.target.value }))
+                            }
+                            onBlur={() => commitMealBattleTextField("teamAName", "A팀")}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                            }}
                           />
-
                         </label>
-
                         <label className="block space-y-1">
-
                           <span className="text-xs text-neutral-400">B팀 이름</span>
-
                           <input
-
                             className="w-full px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
-
-                            value={state.mealBattle?.teamBName || "B팀"}
-
-                            onChange={(e) => updateMealBattle({ teamBName: e.target.value })}
-
+                            value={mealBattleTextDraft.teamBName}
+                            onFocus={() => setMealBattleTextDraftEditing("teamBName", true)}
+                            onChange={(e) =>
+                              setMealBattleTextDraft((prev) => ({ ...prev, teamBName: e.target.value }))
+                            }
+                            onBlur={() => commitMealBattleTextField("teamBName", "B팀")}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                            }}
                           />
 
                         </label>

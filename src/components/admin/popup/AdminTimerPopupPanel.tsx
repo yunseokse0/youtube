@@ -52,9 +52,20 @@ function toColorPickerValue(raw?: string, fallback = "#ffffff"): string {
 export default function AdminTimerPopupPanel() {
   const { user, scopedUserId, urlUserId, authReady, state, setState, accountMismatch, persistAppState } =
     useAdminPopupBroadcastState();
+  const formatMatchMinutesFromSec = (secRaw: unknown): string => {
+    const sec = Number(secRaw);
+    if (!Number.isFinite(sec) || sec <= 0) return "0";
+    return String(Math.round((sec / 60) * 100) / 100);
+  };
+  const parseMatchMinutesToSec = (minRaw: string): number => {
+    const mins = Number.parseFloat(String(minRaw || "").trim());
+    if (!Number.isFinite(mins) || mins <= 0) return 0;
+    return Math.max(0, Math.min(86400, Math.round(mins * 60)));
+  };
+
   const [timerUiNow, setTimerUiNow] = useState(0);
   const [minuteInput, setMinuteInput] = useState({ generalTimer: "0", matchTimer: "0" });
-  const [matchDurationSec, setMatchDurationSec] = useState("180");
+  const [matchDurationMin, setMatchDurationMin] = useState("3");
   const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
@@ -65,7 +76,7 @@ export default function AdminTimerPopupPanel() {
 
   useEffect(() => {
     if (!state) return;
-    setMatchDurationSec(String(state.sigMatchSettings?.overlayTimerDurationSec ?? 180));
+    setMatchDurationMin(formatMatchMinutesFromSec(state.sigMatchSettings?.overlayTimerDurationSec ?? 180));
   }, [state?.sigMatchSettings?.overlayTimerDurationSec, state]);
 
   const updateTimer = (key: AppTimerKey, updater: (timer: TimerState) => TimerState) => {
@@ -156,7 +167,7 @@ export default function AdminTimerPopupPanel() {
   const startMatchTimer = () => {
     if (!state) return;
     const rem = getEffectiveRemainingTime(state.matchTimer ?? state.generalTimer);
-    const sec = Math.max(0, Number.parseInt(matchDurationSec || "0", 10) || 0);
+    const sec = parseMatchMinutesToSec(matchDurationMin);
     if (rem <= 0 && sec <= 0) {
       window.alert("먼저 타이머 시간을 1초 이상 입력해 주세요.");
       return;
@@ -190,7 +201,7 @@ export default function AdminTimerPopupPanel() {
 
   const resetMatchTimer = () => {
     if (!state) return;
-    const sec = Math.max(0, Number.parseInt(matchDurationSec || "0", 10) || 0);
+    const sec = parseMatchMinutesToSec(matchDurationMin);
     const reset = { remainingTime: sec, isActive: false, lastUpdated: Date.now() };
     const next: AppState = { ...state, matchTimer: reset, updatedAt: Date.now() };
     setState(next);
@@ -199,8 +210,8 @@ export default function AdminTimerPopupPanel() {
 
   const saveMatchDuration = async () => {
     if (!state) return;
-    const sec = Math.max(0, Math.min(86400, Number.parseInt(matchDurationSec || "0", 10) || 0));
-    setMatchDurationSec(String(sec));
+    const sec = parseMatchMinutesToSec(matchDurationMin);
+    setMatchDurationMin(formatMatchMinutesFromSec(sec));
     const next: AppState = {
       ...state,
       sigMatchSettings: { ...state.sigMatchSettings, overlayTimerDurationSec: sec },
@@ -519,13 +530,20 @@ export default function AdminTimerPopupPanel() {
             </div>
             <div className="flex flex-wrap items-end gap-2">
               <label className="block text-xs text-neutral-400">
-                기준 시간(초)
+                기준 시간(분)
                 <input
                   className="mt-1 block w-28 rounded border border-white/10 bg-neutral-950 px-2 py-1.5 text-sm"
-                  inputMode="numeric"
-                  value={matchDurationSec}
-                  onChange={(e) => setMatchDurationSec(e.target.value.replace(/[^\d]/g, ""))}
+                  inputMode="decimal"
+                  value={matchDurationMin}
+                  onChange={(e) => {
+                    const raw = e.target.value.replace(/[^\d.]/g, "");
+                    const parts = raw.split(".");
+                    setMatchDurationMin(parts.length > 1 ? `${parts[0]}.${parts.slice(1).join("")}` : raw);
+                  }}
                   onBlur={() => void saveMatchDuration()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") e.currentTarget.blur();
+                  }}
                 />
               </label>
               <button
