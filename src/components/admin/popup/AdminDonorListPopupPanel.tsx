@@ -14,6 +14,7 @@ import {
   syncMemberTotalsFromDonors,
   updateDonorMessageInAppState,
   updateDonorNameInAppState,
+  updateDonorTargetInAppState,
 } from "@/lib/donation/apply-donation-state";
 import {
   persistDonationStateViaApi,
@@ -237,6 +238,14 @@ export default function AdminDonorListPopupPanel() {
     const live = stateRef.current;
     if (!live) return;
     const next = reassignDonorMemberInAppState(live, d.id, memberId);
+    if (!next) return;
+    await persistReplace(next, live);
+  };
+
+  const saveTarget = async (d: Donor, nextTarget: "toon" | "account") => {
+    const live = stateRef.current;
+    if (!live) return;
+    const next = updateDonorTargetInAppState(live, d.id, nextTarget);
     if (!next) return;
     await persistReplace(next, live);
   };
@@ -487,11 +496,26 @@ export default function AdminDonorListPopupPanel() {
                         </div>
                       </td>
                       <td className="p-1 whitespace-nowrap">
-                        {resolveEffectiveDonorTarget(d) === "toon" ? (
-                          <span className="text-amber-300">투네</span>
-                        ) : (
-                          <span className="text-emerald-300">계좌</span>
-                        )}
+                        <select
+                          className={`rounded border border-white/10 bg-neutral-900/80 px-1.5 py-0.5 text-xs font-medium cursor-pointer ${
+                            resolveEffectiveDonorTarget(d) === "toon" ? "text-amber-300" : "text-emerald-300"
+                          }`}
+                          value={resolveEffectiveDonorTarget(d)}
+                          title="후원 타입(투네/계좌) 변경"
+                          onChange={(e) => {
+                            const nextTarget = e.target.value === "account" ? "account" : "toon";
+                            if (nextTarget !== resolveEffectiveDonorTarget(d)) {
+                              void saveTarget(d, nextTarget);
+                            }
+                          }}
+                        >
+                          <option value="toon" className="text-amber-300 bg-neutral-900">
+                            투네
+                          </option>
+                          <option value="account" className="text-emerald-300 bg-neutral-900">
+                            계좌
+                          </option>
+                        </select>
                       </td>
                       <td className="p-1">
                         <input

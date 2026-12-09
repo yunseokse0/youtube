@@ -766,6 +766,47 @@ export function updateDonorNameInAppState(
   };
 }
 
+export function updateDonorTargetInAppState(
+  currentState: AppState,
+  donorId: string,
+  nextTarget: "toon" | "account"
+): AppState | null {
+  const id = String(donorId || "").trim();
+  if (!id) return null;
+  const donor = (currentState.donors || []).find((d) => d.id === id);
+  if (!donor) return null;
+  const prevTarget = resolveEffectiveDonorTarget(donor);
+  if (prevTarget === nextTarget) return null;
+  const now = Date.now();
+  const nextDonors = (currentState.donors || []).map((d): Donor => {
+    if (d.id !== id) return d;
+    const dAny = d as Donor & { isSigCredit?: boolean; sigPrice?: number };
+    const shouldRecomputeContrib =
+      !dAny.isSigCredit &&
+      dAny.sigPrice === undefined &&
+      typeof d.contributionPoints === "number";
+    return {
+      ...d,
+      target: nextTarget,
+      ...(shouldRecomputeContrib
+        ? {
+            contributionPoints: computeContributionPoints(
+              d.amount,
+              nextTarget,
+              currentState.contributionFormula
+            ),
+          }
+        : {}),
+    };
+  });
+  return syncMemberTotalsFromDonors({
+    ...currentState,
+    donors: nextDonors,
+    donorRankingsUpdatedAt: now,
+    updatedAt: now,
+  });
+}
+
 export function updateDonorHsPushDirInAppState(
   currentState: AppState,
   donorId: string,
