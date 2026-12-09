@@ -819,4 +819,75 @@ describe("extractSeparatedDonorAndMember & mapToMember automatic donor/member se
     expect(compactTypo.memberFuzzyMatched).toBe(true);
     expect(compactTypo.memberAutoAssigned).toBeUndefined();
   });
+
+  it("3글자 멤버명('서유하')의 성을 뺀 2글자('유하')가 로스터에서 유일하면 '스킹유하'와 메시지 '유하야'를 서유하로 매칭한다", () => {
+    const roster: Member[] = [
+      { id: "m_jaki", name: "자키", account: 0, toon: 0, contribution: 0 },
+      { id: "m_jina", name: "진아", account: 0, toon: 0, contribution: 0 },
+      { id: "m_surin", name: "수린", account: 0, toon: 0, contribution: 0 },
+      { id: "m_yuha", name: "서유하", account: 0, toon: 0, contribution: 0 },
+    ];
+
+    const mappedDonor = mapToMember(
+      {
+        id: "bank:din:yuha-1",
+        provider: "bank",
+        externalId: "yuha-1",
+        donorName: "스킹유하",
+        amount: 74_000,
+        message: "",
+        at: new Date().toISOString(),
+        target: "account",
+        status: "queued",
+      },
+      roster,
+      [],
+      { autoAssignToonPlayer: true, preferredAutoAssignMemberId: "m_jaki" }
+    );
+    expect(mappedDonor.memberId).toBe("m_yuha");
+    expect(mappedDonor.memberAutoAssigned).toBeUndefined();
+
+    const mappedMsg = mapToMember(
+      {
+        id: "toon:yuha-2",
+        provider: "toonation",
+        externalId: "yuha-2",
+        donorName: "시청자",
+        amount: 10_000,
+        message: "유하야 화이팅",
+        at: new Date().toISOString(),
+        target: "toon",
+        status: "queued",
+      },
+      roster,
+      [],
+      { autoAssignToonPlayer: true, preferredAutoAssignMemberId: "m_jaki" }
+    );
+    expect(mappedMsg.memberId).toBe("m_yuha");
+    expect(mappedMsg.memberAutoAssigned).toBeUndefined();
+
+    // 동명 2글자 접미사('서유하', '김유하')가 겹치면 임의 매칭하지 않는다
+    const ambiguousRoster: Member[] = [
+      ...roster,
+      { id: "m_yuha2", name: "김유하", account: 0, toon: 0, contribution: 0 },
+    ];
+    const ambiguous = mapToMember(
+      {
+        id: "bank:din:yuha-3",
+        provider: "bank",
+        externalId: "yuha-3",
+        donorName: "스킹유하",
+        amount: 54_000,
+        message: "",
+        at: new Date().toISOString(),
+        target: "account",
+        status: "queued",
+      },
+      ambiguousRoster,
+      [],
+      { autoAssignToonPlayer: true, preferredAutoAssignMemberId: "m_jaki" }
+    );
+    expect(ambiguous.memberId).toBe("m_jaki");
+    expect(ambiguous.memberAutoAssigned).toBe(true);
+  });
 });

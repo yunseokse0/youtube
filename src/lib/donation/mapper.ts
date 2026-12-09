@@ -355,6 +355,42 @@ function memberNameCandidates(member: Member): string[] {
   return Array.from(out);
 }
 
+/** 3글자 한글 이름(예: "서유하")의 성을 뺀 뒤 2글자("유하")가 로스터에서 유일할 때만 반환 */
+function collectUniqueHangulGivenName2(members: Member[]): Array<{ member: Member; given2: string }> {
+  const buckets = new Map<string, Set<string>>();
+  const memberById = new Map<string, Member>();
+  const allShortNames = new Set<string>();
+
+  for (const member of members) {
+    if (!member?.id) continue;
+    memberById.set(member.id, member);
+    for (const label of memberNameCandidates(member)) {
+      const norm = normalizeName(label);
+      if (/^[가-힣]{2}$/.test(norm)) {
+        allShortNames.add(norm);
+      }
+      if (/^[가-힣]{3}$/.test(norm)) {
+        const given2 = norm.slice(-2);
+        let set = buckets.get(given2);
+        if (!set) {
+          set = new Set<string>();
+          buckets.set(given2, set);
+        }
+        set.add(member.id);
+      }
+    }
+  }
+
+  const out: Array<{ member: Member; given2: string }> = [];
+  for (const [given2, ids] of buckets.entries()) {
+    if (ids.size !== 1 || allShortNames.has(given2)) continue;
+    const [onlyId] = Array.from(ids);
+    const member = onlyId ? memberById.get(onlyId) : undefined;
+    if (member) out.push({ member, given2 });
+  }
+  return out;
+}
+
 function matchMemberByMessageContains(message: string, members: Member[]): Member | undefined {
   const raw = String(message || "").trim();
   if (!raw) return undefined;
@@ -377,7 +413,16 @@ function matchMemberByMessageContains(message: string, members: Member[]): Membe
       }
     }
   }
-  return best?.member;
+  if (best) return best.member;
+
+  if (normalizedMessage.length >= 2) {
+    for (const { member, given2 } of collectUniqueHangulGivenName2(members)) {
+      if (raw.includes(given2) || normalizedMessage.includes(given2)) {
+        return member;
+      }
+    }
+  }
+  return undefined;
 }
 
 /** 공백 없는 메시지·부분 문자열까지 후보 토큰 추출 */
@@ -537,6 +582,17 @@ function matchMemberByName(
       }
     }
     if (partialBest) return partialBest.member;
+
+    let givenBest: { member: Member; score: number } | null = null;
+    for (const { member, given2 } of collectUniqueHangulGivenName2(members)) {
+      let score = 0;
+      if (normalized.endsWith(given2)) score = 0.85;
+      else if (normalized.includes(given2)) score = 0.7;
+      if (score > 0 && (!givenBest || score > givenBest.score)) {
+        givenBest = { member, score };
+      }
+    }
+    if (givenBest) return givenBest.member;
   }
 
   const fuzzyCandidates = members.flatMap((m) =>
