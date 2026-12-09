@@ -627,6 +627,9 @@ export function mergePartialState(
   if (!("donationListsOverlayConfig" in patch)) next.donationListsOverlayConfig = base.donationListsOverlayConfig;
   if (!("sigRolling" in patch)) next.sigRolling = base.sigRolling ?? normalizeSigRolling(null);
   if (!("sigRollingMeta" in patch)) next.sigRollingMeta = base.sigRollingMeta ?? {};
+  if (!("tickerSettings" in patch) || patch.tickerSettings === undefined) {
+    if (base.tickerSettings !== undefined) next.tickerSettings = base.tickerSettings;
+  }
 
   // ==================== ContributionLogs Merge Guard ====================
   // Client autosave/patch must never wipe server-side Zubzub bonus or special contribution logs

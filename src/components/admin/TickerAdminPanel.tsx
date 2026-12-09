@@ -37,6 +37,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
   const [fontSizePx, setFontSizePx] = useState(savedFontSizePx);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isDirtyRef = useRef(false);
 
   const hasUnsavedChanges =
     badgeText !== savedBadgeText ||
@@ -54,11 +55,11 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
     savedFontSizePx,
   ]);
 
-  // 원격/외부 상태가 실제로 바뀌었고 현재 미저장 편집 중이 아닐 때만 로컬 입력폼 동기화
+  // 원격/외부 상태가 실제로 바뀌었고 사용자가 현재 편집 중(dirty)이 아닐 때만 로컬 입력폼 동기화
   useEffect(() => {
     if (remoteSig === lastRemoteSigRef.current) return;
     lastRemoteSigRef.current = remoteSig;
-    if (hasUnsavedChanges) return;
+    if (isDirtyRef.current) return;
     setBadgeText(savedBadgeText);
     setBadgeBgColor(savedBadgeBgColor);
     setText(savedText);
@@ -66,7 +67,6 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
     setFontSizePx(savedFontSizePx);
   }, [
     remoteSig,
-    hasUnsavedChanges,
     savedBadgeText,
     savedBadgeBgColor,
     savedText,
@@ -80,11 +80,14 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
     };
   }, []);
 
-  const updateSettings = async (patch: Partial<TickerSettings>) => {
+  const updateSettings = async (patch: Partial<TickerSettings>, opts?: { clearDirty?: boolean }) => {
     const nextSettings: TickerSettings = {
       ...settings,
       ...patch,
     };
+    if (opts?.clearDirty) {
+      isDirtyRef.current = false;
+    }
     const nextState: AppState = {
       ...state,
       tickerSettings: nextSettings,
@@ -130,6 +133,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
     const formatted = inv
       .map((s) => `✦ ${s.name} ${Number(s.price || 0).toLocaleString()}원`)
       .join(" ");
+    isDirtyRef.current = true;
     setText(formatted);
     setSaveStatus("idle");
   };
@@ -217,6 +221,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
               className="w-full rounded bg-neutral-900 border border-white/10 px-2.5 py-1.5 text-xs text-white"
               value={badgeText}
               onChange={(e) => {
+                isDirtyRef.current = true;
                 setBadgeText(e.target.value);
                 setSaveStatus("idle");
               }}
@@ -227,6 +232,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
               className="h-8 w-10 rounded border border-white/10 bg-neutral-900 p-0.5 cursor-pointer"
               value={badgeBgColor}
               onChange={(e) => {
+                isDirtyRef.current = true;
                 setBadgeBgColor(e.target.value);
                 setSaveStatus("idle");
               }}
@@ -239,6 +245,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
                 key={preset}
                 type="button"
                 onClick={() => {
+                  isDirtyRef.current = true;
                   setBadgeText(preset);
                   setSaveStatus("idle");
                 }}
@@ -264,6 +271,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
             className="w-full cursor-pointer accent-red-500"
             value={speedSec}
             onChange={(e) => {
+              isDirtyRef.current = true;
               setSpeedSec(Number(e.target.value));
               setSaveStatus("idle");
             }}
@@ -281,6 +289,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
             className="w-full cursor-pointer accent-red-500"
             value={fontSizePx}
             onChange={(e) => {
+              isDirtyRef.current = true;
               setFontSizePx(Number(e.target.value));
               setSaveStatus("idle");
             }}
@@ -302,7 +311,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
             )}
             <button
               type="button"
-              onClick={() => updateSettings({ badgeText, badgeBgColor, text, speedSec, fontSizePx })}
+              onClick={() => updateSettings({ badgeText, badgeBgColor, text, speedSec, fontSizePx }, { clearDirty: true })}
               disabled={saveStatus === "saving"}
               className={`rounded px-3 py-1 text-[11px] font-bold flex items-center gap-1 shadow-sm transition-all cursor-pointer ${
                 saveStatus === "saved"
@@ -335,6 +344,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
           className="w-full rounded bg-neutral-900 border border-white/10 p-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-red-500"
           value={text}
           onChange={(e) => {
+            isDirtyRef.current = true;
             setText(e.target.value);
             setSaveStatus("idle");
           }}
