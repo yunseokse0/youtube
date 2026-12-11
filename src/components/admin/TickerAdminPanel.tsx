@@ -11,11 +11,11 @@ type Props = {
 };
 
 const DEFAULT_TICKER_SETTINGS: TickerSettings = {
-  enabled: true,
+  enabled: false,
   badgeText: "NOTICE",
   badgeBgColor: "#dc2626",
   badgeTextColor: "#ffffff",
-  text: "✦ 첫만남은 어려워 30500원 ✦ 매드레이디 40200 ✦ 매드쉐이크 40300 ✦ 팬서비스 40700 ✦ 나의N이되어줘 50700 ✦ 다시여기바닷가 70700 ✦ 캐치캐치 95900 ✦ 하나뿐인매드 150400 ✦ 슈퍼매드신호탄 1001300",
+  text: "",
   speedSec: 35,
   fontSizePx: 14,
   textColor: "#ffffff",
