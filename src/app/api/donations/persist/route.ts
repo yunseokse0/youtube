@@ -4,7 +4,7 @@ export const revalidate = 0;
 import { resolveWriteUserId, writeUserIdErrorResponse } from "@/app/api/_shared/user-id";
 import type { DonorsPersistMode } from "@/app/api/roulette/edge-state-store";
 import { persistDonationStateToServer } from "@/lib/donation/persist-donation-like-toon";
-import { syncAndRepairMemberTotals } from "@/lib/donation/apply-donation-state";
+import { normalizeDonationEventId, syncAndRepairMemberTotals } from "@/lib/donation/apply-donation-state";
 import { assembleStateAfterDonationEvent } from "@/shell/state-assembler";
 import { isOk } from "@/domain/types/result";
 import { markIntentionalDonationEmptySession } from "@/lib/intentional-donation-clear";
@@ -79,13 +79,37 @@ export async function POST(req: Request) {
        *  클라이언트 요청 state 에 포함된 donor 중 서버에 이미 없는(다른 PC 에서 삭제된) 후원을
        *  강제 제거. replace 모드에 한정해 신규 추가 후원( add 모드 )은 보호. */
       if (mode === "replace" && server) {
+        const serverDonors = normalizeDonorsArray(server.donors);
         const serverDonorIds = new Set(
-          normalizeDonorsArray(server.donors).map((d) => String(d.id || "")).filter(Boolean),
+          serverDonors.map((d) => String(d.id || "")).filter(Boolean),
+        );
+        const serverSplitSourceBaseIds = new Set(
+          serverDonors
+            .map((d) => normalizeDonationEventId(String(d.id || "").trim()))
+            .filter(Boolean),
+        );
+        const serverSplitPartBaseIds = new Set(
+          serverDonors
+            .map((d) => String(d.id || "").trim())
+            .filter((id) => id.includes(":split:"))
+            .map((id) => id.slice(0, id.indexOf(":split:")))
+            .filter(Boolean),
         );
         const incomingDonors = normalizeDonorsArray(incomingState.donors);
         const keptDonors = incomingDonors.filter((d) => {
           const id = String(d.id || "").trim();
-          return Boolean(id) && serverDonorIds.has(id);
+          if (!id) return false;
+          if (serverDonorIds.has(id)) return true;
+          /** 나누기(splitExistingDonorInAppState)로 새로 생성된 `:split:` 행은 원본 후원이 서버에 있고
+           *  아직 서버에 분할 행이 없던 상태라면 부활 방지 필터에서 지우면 안 된다. */
+          const splitIdx = id.indexOf(":split:");
+          if (splitIdx > 0 && (d.groupSplit || id.includes(":split:"))) {
+            const baseId = id.slice(0, splitIdx);
+            if (serverSplitSourceBaseIds.has(baseId) && !serverSplitPartBaseIds.has(baseId)) {
+              return true;
+            }
+          }
+          return false;
         });
         if (keptDonors.length !== incomingDonors.length) {
           incomingState = {
