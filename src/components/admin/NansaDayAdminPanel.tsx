@@ -414,6 +414,24 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
               />
               <span>커스텀 메시지 표시</span>
             </label>
+            <label
+              className="flex items-center gap-1.5 cursor-pointer select-none"
+              title="체크 시 오버레이 연출 재생을 기다리지 않고 발사 즉시 상금·벌금을 적립합니다"
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(settings.instantRewardOnFire)}
+                onChange={(e) =>
+                  updateSettings(
+                    { instantRewardOnFire: e.target.checked },
+                    e.target.checked
+                      ? "발사 즉시 상벌금 적립 모드 ON"
+                      : "오버레이 연출 재생 시 상벌금 적립 모드 ON"
+                  )
+                }
+              />
+              <span>발사 즉시 상벌금 적립</span>
+            </label>
             {settings.overlayPaused && (
               <span className="rounded bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-[10px] font-bold text-amber-200">
                 ⏸️ 현재 Pause 상태 — 오버레이 발현 차단 중
@@ -795,7 +813,7 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
             <div className="font-semibold text-neutral-200">
               💥 최근 발사 & 멘트 입력 내역 ({nansa.logs.length}건 · 관리자용 발사자 표시)
             </div>
-            {nansa.logs.some((l) => !l.effectPlayed) && (
+            {nansa.logs.some((l) => !l.effectPlayed && !l.rewardApplied) && (
               <button
                 type="button"
                 disabled={busy}
@@ -807,7 +825,7 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                 }
                 className="rounded border border-amber-400/40 bg-amber-950/60 hover:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-200"
               >
-                미반영 상벌금 일괄 반영 ({nansa.logs.filter((l) => !l.effectPlayed).length}건)
+                미반영 상벌금 일괄 반영 ({nansa.logs.filter((l) => !l.effectPlayed && !l.rewardApplied).length}건)
               </button>
             )}
           </div>
@@ -827,12 +845,18 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                         className={`rounded px-1.5 py-0.5 font-semibold ${
                           log.effectPlayed
                             ? "bg-emerald-500/20 text-emerald-300"
+                            : log.rewardApplied
+                            ? "bg-sky-500/20 text-sky-200"
                             : "bg-amber-500/20 text-amber-200"
                         }`}
                       >
-                        {log.effectPlayed ? "연출완료" : "연출대기"}
+                        {log.effectPlayed
+                          ? "연출완료"
+                          : log.rewardApplied
+                          ? "즉시적립·연출대기"
+                          : "연출대기"}
                       </span>
-                      {!log.effectPlayed && (
+                      {!log.effectPlayed && !log.rewardApplied && (
                         <button
                           type="button"
                           disabled={busy}

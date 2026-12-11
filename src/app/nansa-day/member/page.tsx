@@ -147,7 +147,9 @@ function MemberFireInner() {
       setFireCount(1);
       setFeedback({
         kind: "ok",
-        text: `익명 발사 완료! 상금 +${Number(data.shot?.prizeWon || 0).toLocaleString("ko-KR")}원`,
+        text: nansaDay?.settings?.instantRewardOnFire
+          ? `익명 발사 완료! 상금 +${Number(data.shot?.prizeWon || 0).toLocaleString("ko-KR")}원 즉시 적립됨`
+          : `익명 발사 완료! 오버레이 연출 재생 시 상금 +${Number(data.shot?.prizeWon || 0).toLocaleString("ko-KR")}원 반영`,
       });
     } catch {
       setFeedback({ kind: "err", text: "네트워크 오류가 발생했습니다." });

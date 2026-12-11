@@ -16,6 +16,7 @@ export const DEFAULT_NANSA_DAY_SETTINGS: NansaDaySettings = {
   prizePerBulletWon: 20_000,
   penaltyPerBulletWon: 20_000,
   memberInputEnabled: true,
+  instantRewardOnFire: false,
   ttsEnabled: true,
   overlayPaused: false,
   ttsVoiceId: "",
@@ -68,6 +69,7 @@ export function normalizeNansaDaySettings(raw?: Partial<NansaDaySettings> | null
     prizePerBulletWon: Number.isFinite(prize) && prize >= 0 ? Math.floor(prize) : 20_000,
     penaltyPerBulletWon: Number.isFinite(penalty) && penalty >= 0 ? Math.floor(penalty) : 20_000,
     memberInputEnabled: s.memberInputEnabled !== false,
+    instantRewardOnFire: Boolean(s.instantRewardOnFire),
     ttsEnabled: s.ttsEnabled !== false,
     overlayPaused: Boolean(s.overlayPaused),
     ttsVoiceId: typeof s.ttsVoiceId === "string" ? s.ttsVoiceId.trim() : "",
@@ -422,6 +424,7 @@ export function fireNansaDayBullets(
 
   const now = Date.now();
   const currentRound = Math.max(1, Number(nansa.currentRound) || 1);
+  const applyNow = Boolean(nansa.settings.instantRewardOnFire);
   const shot: NansaDayShotEvent = {
     id: `nd_shot_${now}_${Math.random().toString(36).slice(2, 7)}`,
     at: now,
@@ -435,11 +438,12 @@ export function fireNansaDayBullets(
     ttsText,
     ttsEnabledForTarget,
     effectPlayed: false,
+    rewardApplied: applyNow,
     roundNumber: currentRound,
     ...(resolvedVoiceId ? { ttsVoiceId: resolvedVoiceId } : {}),
   };
 
-  /** 발사 시점에는 총알만 차감하고, 상금·벌금은 오버레이 연출이 실제로 플레이될 때(ackNansaDayShotPlayed) 가산 */
+  /** 기본은 발사 시 총알만 차감하고 ack_play에서 상벌금 가산, instantRewardOnFire=true면 발사 즉시 상벌금 반영 */
   const nextStats: Record<string, NansaDayMemberLedger> = {
     ...nansa.memberStats,
     [shooterId]: {
@@ -448,7 +452,17 @@ export function fireNansaDayBullets(
       firedBullets: shooterLedger.firedBullets + count,
       roundFiredCount: (shooterLedger.roundFiredCount || 0) + 1,
       lastFiredAt: now,
+      ...(applyNow ? { prizeWon: shooterLedger.prizeWon + prizeWon } : {}),
     },
+    ...(applyNow
+      ? {
+          [targetId]: {
+            ...targetLedger,
+            hitBullets: targetLedger.hitBullets + count,
+            penaltyWon: targetLedger.penaltyWon + penaltyWon,
+          },
+        }
+      : {}),
   };
 
   const nextLogs = [shot, ...(nansa.logs || [])].slice(0, MAX_SHOT_LOGS);
@@ -507,25 +521,28 @@ export function ackNansaDayShotPlayed(
   if (shot.effectPlayed) return { ok: true, state, applied: false };
 
   const now = Date.now();
+  const alreadyRewarded = Boolean(shot.rewardApplied);
   const nextLogs = nansa.logs.map((l, i) =>
-    i === idx ? { ...l, effectPlayed: true, effectPlayedAt: now } : l
+    i === idx ? { ...l, effectPlayed: true, effectPlayedAt: now, rewardApplied: true } : l
   );
 
   const shooterLedger = normalizeNansaDayLedger(nansa.memberStats[shot.shooterMemberId]);
   const targetLedger = normalizeNansaDayLedger(nansa.memberStats[shot.targetMemberId]);
 
-  const nextStats: Record<string, NansaDayMemberLedger> = {
-    ...nansa.memberStats,
-    [shot.shooterMemberId]: {
-      ...shooterLedger,
-      prizeWon: shooterLedger.prizeWon + Math.max(0, Number(shot.prizeWon) || 0),
-    },
-    [shot.targetMemberId]: {
-      ...targetLedger,
-      hitBullets: targetLedger.hitBullets + Math.max(0, Number(shot.bulletCount) || 0),
-      penaltyWon: targetLedger.penaltyWon + Math.max(0, Number(shot.penaltyWon) || 0),
-    },
-  };
+  const nextStats: Record<string, NansaDayMemberLedger> = alreadyRewarded
+    ? { ...nansa.memberStats }
+    : {
+        ...nansa.memberStats,
+        [shot.shooterMemberId]: {
+          ...shooterLedger,
+          prizeWon: shooterLedger.prizeWon + Math.max(0, Number(shot.prizeWon) || 0),
+        },
+        [shot.targetMemberId]: {
+          ...targetLedger,
+          hitBullets: targetLedger.hitBullets + Math.max(0, Number(shot.bulletCount) || 0),
+          penaltyWon: targetLedger.penaltyWon + Math.max(0, Number(shot.penaltyWon) || 0),
+        },
+      };
 
   return {
     ok: true,

@@ -990,6 +990,8 @@ export type NansaDaySettings = {
   penaltyPerBulletWon: number;
   /** 멤버 개인 발사 페이지 입력 허용 여부 (기본 true) */
   memberInputEnabled?: boolean;
+  /** true면 오버레이 연출 재생을 기다리지 않고 발사 즉시 상금·벌금 적립 */
+  instantRewardOnFire?: boolean;
   /** 전체 전자녀(TTS) 마스터 스위치 */
   ttsEnabled: boolean;
   /** 오버레이 일시정지 (true면 오버레이 발현 및 TTS 출력 안됨) */
@@ -1051,6 +1053,8 @@ export type NansaDayShotEvent = {
   /** 오버레이 연출이 실제로 재생되어 상벌금이 반영되었는지 여부 */
   effectPlayed?: boolean;
   effectPlayedAt?: number;
+  /** 상벌금이 이미 멤버 통계에 적립되었는지 여부 (즉시 적립 또는 ack_play 중복 방지) */
+  rewardApplied?: boolean;
   /** 소속 라운드 번호 */
   roundNumber?: number;
 };

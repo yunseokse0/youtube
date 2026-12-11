@@ -233,4 +233,43 @@ describe("nansa-day engine", () => {
     expect(acked.state.nansaDay?.memberStats.m_yuha?.prizeWon).toBe(20_000);
     expect(acked.state.nansaDay?.memberStats.m_yuha?.penaltyWon).toBe(20_000);
   });
+
+  it("supports instantRewardOnFire option without double-crediting on ack_play", () => {
+    let state = makeNansaState();
+    state = {
+      ...state,
+      nansaDay: {
+        ...state.nansaDay!,
+        settings: {
+          ...state.nansaDay!.settings,
+          instantRewardOnFire: true,
+        },
+      },
+    };
+    const g = grantNansaDayBullets(state, { memberId: "m_jina", count: 1, source: "manual" });
+    if (!g.ok) throw new Error(g.error);
+    state = g.state;
+
+    // Fire immediately credits +20,000 prize to shooter and 20,000 penalty + 1 hit to target
+    const fired = fireNansaDayBullets(state, {
+      shooterMemberId: "m_jina",
+      targetMemberId: "m_yuha",
+      count: 1,
+    });
+    expect(fired.ok).toBe(true);
+    if (!fired.ok) return;
+    expect(fired.shot.rewardApplied).toBe(true);
+    expect(fired.shot.effectPlayed).toBe(false);
+    expect(fired.state.nansaDay?.memberStats.m_jina?.prizeWon).toBe(20_000);
+    expect(fired.state.nansaDay?.memberStats.m_yuha?.penaltyWon).toBe(20_000);
+    expect(fired.state.nansaDay?.memberStats.m_yuha?.hitBullets).toBe(1);
+
+    // Subsequent ack_play marks effectPlayed=true without double-crediting
+    const acked = ackNansaDayShotPlayed(fired.state, fired.shot.id);
+    expect(acked.applied).toBe(true);
+    expect(acked.state.nansaDay?.logs[0]?.effectPlayed).toBe(true);
+    expect(acked.state.nansaDay?.memberStats.m_jina?.prizeWon).toBe(20_000);
+    expect(acked.state.nansaDay?.memberStats.m_yuha?.penaltyWon).toBe(20_000);
+    expect(acked.state.nansaDay?.memberStats.m_yuha?.hitBullets).toBe(1);
+  });
 });
