@@ -6,6 +6,7 @@ import {
   canFireNansaBurst,
   getNansaDayEligibleMembers,
   isMemberNansaTtsEnabled,
+  NANSA_RANDOM_TTS_VOICE_ID,
   normalizeNansaDayLedger,
   normalizeNansaDayState,
 } from "@/lib/nansa-day";
@@ -75,8 +76,12 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
   }, [voices, voiceSearch]);
 
   const previewTypecastVoice = async () => {
-    const vid = String(settings.ttsVoiceId || "").trim();
-    if (!vid) {
+    const rawVid = String(settings.ttsVoiceId || "").trim();
+    const vid =
+      rawVid === NANSA_RANDOM_TTS_VOICE_ID && voices.length > 0
+        ? voices[Math.floor(Math.random() * voices.length)]!.voiceId
+        : rawVid;
+    if (!vid || vid === NANSA_RANDOM_TTS_VOICE_ID) {
       showAppToast("먼저 Typecast 목소리를 선택해 주세요.", { variant: "info" });
       return;
     }
@@ -443,14 +448,37 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
               <span className="text-[11px] font-semibold text-neutral-300">
                 🎙️ Typecast TTS 보이스 선택 {!typecastConfigured && "(TYPECAST_API_KEY 미설정 시 브라우저 TTS 폴백)"}
               </span>
-              <button
-                type="button"
-                disabled={ttsPreviewBusy || !settings.ttsVoiceId}
-                onClick={() => void previewTypecastVoice()}
-                className="rounded bg-sky-700 hover:bg-sky-600 disabled:opacity-50 px-2 py-0.5 text-[10px] font-semibold text-white"
-              >
-                {ttsPreviewBusy ? "재생 중..." : "🔊 테스트 듣기"}
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    if (voices.length > 0) {
+                      const picked = voices[Math.floor(Math.random() * voices.length)]!;
+                      updateSettings(
+                        { ttsVoiceId: picked.voiceId, ttsVoiceName: picked.name },
+                        `🎲 랜덤 보이스 선택됨: ${picked.name}`
+                      );
+                    } else {
+                      updateSettings(
+                        { ttsVoiceId: NANSA_RANDOM_TTS_VOICE_ID, ttsVoiceName: "랜덤 TTS" },
+                        "🎲 랜덤 TTS 모드로 설정됨"
+                      );
+                    }
+                  }}
+                  className="rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-50 px-2 py-0.5 text-[10px] font-semibold text-white"
+                >
+                  🎲 랜덤 뽑기
+                </button>
+                <button
+                  type="button"
+                  disabled={ttsPreviewBusy || !settings.ttsVoiceId}
+                  onClick={() => void previewTypecastVoice()}
+                  className="rounded bg-sky-700 hover:bg-sky-600 disabled:opacity-50 px-2 py-0.5 text-[10px] font-semibold text-white"
+                >
+                  {ttsPreviewBusy ? "재생 중..." : "🔊 테스트 듣기"}
+                </button>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -467,12 +495,21 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                   const vid = e.target.value;
                   const found = voices.find((v) => v.voiceId === vid);
                   updateSettings(
-                    { ttsVoiceId: vid, ttsVoiceName: found?.name || "" },
-                    found ? `TTS 보이스: ${found.name}` : "기본 TTS로 변경"
+                    {
+                      ttsVoiceId: vid,
+                      ttsVoiceName:
+                        vid === NANSA_RANDOM_TTS_VOICE_ID ? "랜덤 TTS" : found?.name || "",
+                    },
+                    vid === NANSA_RANDOM_TTS_VOICE_ID
+                      ? "TTS 보이스: 🎲 랜덤 (발사마다 무작위)"
+                      : found
+                      ? `TTS 보이스: ${found.name}`
+                      : "기본 TTS로 변경"
                   );
                 }}
               >
                 <option value="">브라우저 기본 TTS (Typecast 미지정)</option>
+                <option value={NANSA_RANDOM_TTS_VOICE_ID}>🎲 랜덤 TTS (발사마다 무작위)</option>
                 {filteredVoices.map((v) => (
                   <option key={v.voiceId} value={v.voiceId}>
                     {v.name}{v.gender ? ` (${v.gender})` : ""}
@@ -751,25 +788,24 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                         >
                           {ttsOn ? "ON" : "OFF"}
                         </button>
-                        {voices.length > 0 && (
-                          <select
-                            className="w-24 rounded border border-white/10 bg-neutral-900 px-1 py-0.5 text-[10px] text-neutral-200"
-                            value={settings.memberTtsVoices?.[m.id] || ""}
-                            title="이 멤버 피격 시 사용할 Typecast TTS"
-                            onChange={(e) =>
-                              updateSettings({
-                                memberTtsVoices: { [m.id]: e.target.value },
-                              })
-                            }
-                          >
-                            <option value="">기본 보이스</option>
-                            {voices.map((v) => (
-                              <option key={v.voiceId} value={v.voiceId}>
-                                {v.name}
-                              </option>
-                            ))}
-                          </select>
-                        )}
+                        <select
+                          className="w-28 rounded border border-white/10 bg-neutral-900 px-1 py-0.5 text-[10px] text-neutral-200"
+                          value={settings.memberTtsVoices?.[m.id] || ""}
+                          title="이 멤버 피격 시 사용할 Typecast TTS"
+                          onChange={(e) =>
+                            updateSettings({
+                              memberTtsVoices: { [m.id]: e.target.value },
+                            })
+                          }
+                        >
+                          <option value="">기본 보이스</option>
+                          <option value={NANSA_RANDOM_TTS_VOICE_ID}>🎲 랜덤 TTS</option>
+                          {voices.map((v) => (
+                            <option key={v.voiceId} value={v.voiceId}>
+                              {v.name}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </td>
                     <td className="py-2 px-2 text-right whitespace-nowrap">

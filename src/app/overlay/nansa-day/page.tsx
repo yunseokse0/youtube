@@ -2,13 +2,13 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { formatManLabel } from "@/lib/nansa-day";
+import { formatManLabel, NANSA_RANDOM_TTS_VOICE_ID } from "@/lib/nansa-day";
 import { useSSEConnection } from "@/lib/sse-client";
 import type { NansaDayShotEvent, NansaDayState } from "@/types";
 
 type PublicShot = Omit<NansaDayShotEvent, "shooterMemberId">;
 
-function speakBrowserKoreanFallback(text: string): Promise<void> {
+function speakBrowserKoreanFallback(text: string, randomize = false): Promise<void> {
   return new Promise((resolve) => {
     if (typeof window === "undefined" || !("speechSynthesis" in window) || !text.trim()) {
       window.setTimeout(resolve, 3500);
@@ -24,11 +24,16 @@ function speakBrowserKoreanFallback(text: string): Promise<void> {
     try {
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = "ko-KR";
-      utter.rate = 1.05;
-      utter.pitch = 1.0;
+      utter.rate = randomize ? 0.96 + Math.random() * 0.18 : 1.05;
+      utter.pitch = randomize ? 0.85 + Math.random() * 0.35 : 1.0;
       const voices = window.speechSynthesis.getVoices();
-      const koVoice = voices.find((v) => v.lang.toLowerCase().startsWith("ko"));
-      if (koVoice) utter.voice = koVoice;
+      const koVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("ko"));
+      if (koVoices.length > 0) {
+        const picked = randomize
+          ? koVoices[Math.floor(Math.random() * koVoices.length)]!
+          : koVoices[0]!;
+        utter.voice = picked;
+      }
       utter.onend = () => {
         window.clearTimeout(fallbackTimer);
         window.setTimeout(finish, 600);
@@ -54,7 +59,8 @@ async function speakTypecastOrFallback(
     await new Promise((r) => window.setTimeout(r, 3500));
     return;
   }
-  if (voiceId) {
+  const isRandomFallback = voiceId === NANSA_RANDOM_TTS_VOICE_ID;
+  if (voiceId && !isRandomFallback) {
     try {
       const res = await fetch("/api/nansa-day/tts", {
         method: "POST",
@@ -93,7 +99,7 @@ async function speakTypecastOrFallback(
       /* fallback below */
     }
   }
-  await speakBrowserKoreanFallback(text);
+  await speakBrowserKoreanFallback(text, isRandomFallback);
 }
 
 function NansaDayOverlayInner() {

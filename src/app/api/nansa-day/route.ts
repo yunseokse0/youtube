@@ -13,10 +13,12 @@ import {
   fireNansaDayBullets,
   getNansaDayEligibleMembers,
   grantNansaDayBullets,
+  NANSA_RANDOM_TTS_VOICE_ID,
   normalizeNansaDaySettings,
   normalizeNansaDayState,
   resetNansaDayState,
 } from "@/lib/nansa-day";
+import { fetchAvailableTypecastVoices } from "@/lib/nansa-day-tts";
 import { runExclusivePerUser } from "@/lib/per-user-mutex";
 import { publishSseEvent } from "@/lib/sse-clients-hub";
 import type { NansaDayShotEvent } from "@/types";
@@ -76,12 +78,26 @@ export async function POST(req: NextRequest) {
       if (!state) {
         return NextResponse.json({ error: "state_not_found" }, { status: 404 });
       }
+      const nansaPre = normalizeNansaDayState(state.nansaDay);
+      const requestedVoice =
+        String(body.ttsVoiceId || "").trim() ||
+        String(nansaPre.settings.memberTtsVoices?.[String(body.targetMemberId || "").trim()] || "").trim() ||
+        String(nansaPre.settings.ttsVoiceId || "").trim();
+      let availableTtsVoiceIds: string[] = [];
+      if (requestedVoice === NANSA_RANDOM_TTS_VOICE_ID) {
+        const voiceResult = await fetchAvailableTypecastVoices("kor").catch(() => ({
+          configured: false,
+          voices: [],
+        }));
+        availableTtsVoiceIds = voiceResult.voices.map((v) => v.voiceId);
+      }
       const fired = fireNansaDayBullets(state, {
         shooterMemberId: String(body.shooterMemberId || ""),
         targetMemberId: String(body.targetMemberId || ""),
         count: Number(body.count ?? 1),
         message: typeof body.message === "string" ? body.message : "",
         ttsVoiceId: typeof body.ttsVoiceId === "string" ? body.ttsVoiceId : "",
+        availableTtsVoiceIds,
       });
       if (!fired.ok) {
         return NextResponse.json({ error: fired.error }, { status: 400 });

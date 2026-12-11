@@ -6,7 +6,9 @@ import {
   applyNansaDayDonationAccumulation,
   fireNansaDayBullets,
   grantNansaDayBullets,
+  NANSA_RANDOM_TTS_VOICE_ID,
   resetNansaDayState,
+  resolveRandomNansaTtsVoiceId,
 } from "@/lib/nansa-day";
 import { defaultState } from "@/lib/state";
 import type { AppState } from "@/types";
@@ -271,5 +273,27 @@ describe("nansa-day engine", () => {
     expect(acked.state.nansaDay?.memberStats.m_jina?.prizeWon).toBe(20_000);
     expect(acked.state.nansaDay?.memberStats.m_yuha?.penaltyWon).toBe(20_000);
     expect(acked.state.nansaDay?.memberStats.m_yuha?.hitBullets).toBe(1);
+  });
+
+  it("resolves random TTS voice from available Typecast voices or keeps random fallback token", () => {
+    expect(resolveRandomNansaTtsVoiceId("v_fixed", ["v1", "v2"])).toBe("v_fixed");
+    expect(resolveRandomNansaTtsVoiceId(NANSA_RANDOM_TTS_VOICE_ID, ["v1", "v2"], () => 0.75)).toBe("v2");
+    expect(resolveRandomNansaTtsVoiceId(NANSA_RANDOM_TTS_VOICE_ID, [])).toBe(NANSA_RANDOM_TTS_VOICE_ID);
+
+    let state = makeNansaState();
+    const g = grantNansaDayBullets(state, { memberId: "m_jina", count: 1, source: "manual" });
+    if (!g.ok) throw new Error(g.error);
+    state = g.state;
+
+    const fired = fireNansaDayBullets(state, {
+      shooterMemberId: "m_jina",
+      targetMemberId: "m_yuha",
+      count: 1,
+      ttsVoiceId: NANSA_RANDOM_TTS_VOICE_ID,
+      availableTtsVoiceIds: ["voice_a", "voice_b"],
+    });
+    expect(fired.ok).toBe(true);
+    if (!fired.ok) return;
+    expect(["voice_a", "voice_b"]).toContain(fired.shot.ttsVoiceId);
   });
 });

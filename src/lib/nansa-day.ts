@@ -366,6 +366,21 @@ export function grantNansaDayBullets(
   };
 }
 
+export const NANSA_RANDOM_TTS_VOICE_ID = "random";
+
+export function resolveRandomNansaTtsVoiceId(
+  requestedVoiceId: string,
+  candidateVoiceIds: string[],
+  randomFn: () => number = Math.random
+): string {
+  const req = String(requestedVoiceId || "").trim();
+  if (req !== NANSA_RANDOM_TTS_VOICE_ID) return req;
+  const pool = candidateVoiceIds.map((id) => String(id || "").trim()).filter(Boolean);
+  if (pool.length === 0) return NANSA_RANDOM_TTS_VOICE_ID;
+  const idx = Math.min(pool.length - 1, Math.max(0, Math.floor(randomFn() * pool.length)));
+  return pool[idx]!;
+}
+
 /** 익명 총알 발사 (쏜 사람 상금 +2만/발, 맞은 사람 벌금 -2만/발) */
 export function fireNansaDayBullets(
   state: AppState,
@@ -375,6 +390,7 @@ export function fireNansaDayBullets(
     count: number;
     message?: string;
     ttsVoiceId?: string;
+    availableTtsVoiceIds?: string[];
   }
 ): { ok: true; state: AppState; shot: NansaDayShotEvent } | { ok: false; error: string } {
   const nansa = normalizeNansaDayState(state.nansaDay);
@@ -417,10 +433,14 @@ export function fireNansaDayBullets(
   const message = String(input.message || "").trim().slice(0, 120);
   const ttsText = buildNansaShotTtsText(target.name, count, penaltyWon, message);
   const ttsEnabledForTarget = isMemberNansaTtsEnabled(nansa.settings, targetId);
-  const resolvedVoiceId =
+  const rawRequestedVoiceId =
     String(input.ttsVoiceId || "").trim() ||
     String(nansa.settings.memberTtsVoices?.[targetId] || "").trim() ||
     String(nansa.settings.ttsVoiceId || "").trim();
+  const resolvedVoiceId = resolveRandomNansaTtsVoiceId(
+    rawRequestedVoiceId,
+    input.availableTtsVoiceIds || []
+  );
 
   const now = Date.now();
   const currentRound = Math.max(1, Number(nansa.currentRound) || 1);
