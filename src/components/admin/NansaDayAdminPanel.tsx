@@ -227,6 +227,14 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={`/admin/nansa-day?u=${encodeURIComponent(userId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded border border-indigo-400/40 bg-indigo-950/60 hover:bg-indigo-900/60 px-3 py-1.5 text-xs font-bold text-indigo-200"
+          >
+            📊 별도 창으로 열기 ↗
+          </a>
           <button
             type="button"
             disabled={busy}
