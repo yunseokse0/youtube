@@ -228,6 +228,12 @@ function NansaDayOverlayInner() {
       if (msg.type === "nansa_day_shot" && msg.shot) {
         baselineReadyRef.current = true;
         enqueueShots([msg.shot]);
+      } else if (msg.type === "nansa_day_replay" && msg.shot) {
+        baselineReadyRef.current = true;
+        if (!settingsRef.current?.overlayPaused) {
+          queueRef.current.push(msg.shot);
+          void pumpQueue();
+        }
       } else if (msg.type === "nansa_day_updated" && msg.nansaDay) {
         setNansaDay(msg.nansaDay);
         settingsRef.current = msg.nansaDay.settings;

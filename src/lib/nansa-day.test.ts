@@ -9,6 +9,7 @@ import {
   NANSA_RANDOM_TTS_VOICE_ID,
   resetNansaDayState,
   resolveRandomNansaTtsVoiceId,
+  updateNansaDayShotTts,
 } from "@/lib/nansa-day";
 import { defaultState } from "@/lib/state";
 import type { AppState } from "@/types";
@@ -295,5 +296,25 @@ describe("nansa-day engine", () => {
     expect(fired.ok).toBe(true);
     if (!fired.ok) return;
     expect(["voice_a", "voice_b"]).toContain(fired.shot.ttsVoiceId);
+
+    // Admin updates TTS per individual shot/message
+    const updated = updateNansaDayShotTts(fired.state, {
+      shotId: fired.shot.id,
+      ttsVoiceId: "voice_custom",
+    });
+    expect(updated.ok).toBe(true);
+    if (!updated.ok) return;
+    expect(updated.shot.ttsVoiceId).toBe("voice_custom");
+    expect(updated.state.nansaDay?.logs[0]?.ttsVoiceId).toBe("voice_custom");
+
+    // Admin clears shot TTS back to default
+    const cleared = updateNansaDayShotTts(updated.state, {
+      shotId: fired.shot.id,
+      ttsVoiceId: "",
+    });
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) {
+      expect(cleared.shot.ttsVoiceId).toBeUndefined();
+    }
   });
 });

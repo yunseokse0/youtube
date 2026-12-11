@@ -917,6 +917,73 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                   ) : (
                     <div className="text-neutral-500 mt-0.5">(멘트 없음)</div>
                   )}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/5">
+                    <span className="text-[10px] text-neutral-400">🎙️ 이 메시지 TTS:</span>
+                    <select
+                      disabled={busy}
+                      className="flex-1 min-w-[140px] max-w-[220px] rounded border border-white/10 bg-neutral-950 px-1.5 py-0.5 text-[10px] text-neutral-200"
+                      value={log.ttsVoiceId || ""}
+                      onChange={(e) => {
+                        const vid = e.target.value;
+                        const found = voices.find((v) => v.voiceId === vid);
+                        void callNansaApi(
+                          { action: "update_shot_tts", shotId: log.id, ttsVoiceId: vid },
+                          vid === NANSA_RANDOM_TTS_VOICE_ID
+                            ? "이 메시지 TTS: 🎲 랜덤 설정됨"
+                            : found
+                            ? `이 메시지 TTS: ${found.name}`
+                            : "이 메시지 TTS: 기본 보이스"
+                        );
+                      }}
+                    >
+                      <option value="">기본 보이스</option>
+                      <option value={NANSA_RANDOM_TTS_VOICE_ID}>🎲 랜덤 TTS</option>
+                      {voices.map((v) => (
+                        <option key={v.voiceId} value={v.voiceId}>
+                          {v.name}{v.gender ? ` (${v.gender})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        if (voices.length > 0) {
+                          const picked = voices[Math.floor(Math.random() * voices.length)]!;
+                          void callNansaApi(
+                            { action: "update_shot_tts", shotId: log.id, ttsVoiceId: picked.voiceId },
+                            `🎲 랜덤 TTS 적용: ${picked.name}`
+                          );
+                        } else {
+                          void callNansaApi(
+                            { action: "update_shot_tts", shotId: log.id, ttsVoiceId: NANSA_RANDOM_TTS_VOICE_ID },
+                            "🎲 랜덤 TTS 적용됨"
+                          );
+                        }
+                      }}
+                      className="rounded bg-amber-700/80 hover:bg-amber-600 disabled:opacity-40 px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                    >
+                      🎲 랜덤
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || Boolean(settings.overlayPaused)}
+                      title={
+                        settings.overlayPaused
+                          ? "오버레이 Pause 해제 후 송출할 수 있습니다"
+                          : "설정한 TTS로 오버레이에 송출/재송출합니다"
+                      }
+                      onClick={() =>
+                        void callNansaApi(
+                          { action: "replay_shot", shotId: log.id },
+                          "오버레이로 송출했습니다."
+                        )
+                      }
+                      className="rounded bg-sky-700/80 hover:bg-sky-600 disabled:opacity-40 px-2 py-0.5 text-[10px] font-semibold text-white"
+                    >
+                      🔊 송출
+                    </button>
+                  </div>
                 </div>
               );
             })}

@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import {
   canFireNansaBurst,
   EMPTY_NANSA_LEDGER,
-  NANSA_RANDOM_TTS_VOICE_ID,
   normalizeNansaDayLedger,
 } from "@/lib/nansa-day";
 import { useSSEConnection } from "@/lib/sse-client";
@@ -14,7 +13,6 @@ import type { NansaDayShotEvent, NansaDayState } from "@/types";
 type PublicShot = Omit<NansaDayShotEvent, "shooterMemberId">;
 
 type EligibleMember = { id: string; name: string };
-type TypecastVoiceItem = { voiceId: string; name: string; language: string | null; gender: string | null };
 
 function MemberFireInner() {
   const sp = useSearchParams();
@@ -29,23 +27,8 @@ function MemberFireInner() {
   const [targetMemberId, setTargetMemberId] = useState("");
   const [fireCount, setFireCount] = useState(1);
   const [message, setMessage] = useState("");
-  const [selectedVoiceId, setSelectedVoiceId] = useState("");
-  const [voices, setVoices] = useState<TypecastVoiceItem[]>([]);
   const [firing, setFiring] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/nansa-day/tts?language=kor")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!cancelled && Array.isArray(data?.voices)) setVoices(data.voices);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const loadData = useCallback(async () => {
     if (!userId) return;
@@ -135,7 +118,6 @@ function MemberFireInner() {
           targetMemberId,
           count: burstAllowed ? fireCount : 1,
           message,
-          ...(selectedVoiceId ? { ttsVoiceId: selectedVoiceId } : {}),
         }),
       });
       const data = await res.json().catch(() => null);
@@ -331,7 +313,7 @@ function MemberFireInner() {
           </div>
 
           <label className="block space-y-1">
-            <span className="text-xs text-neutral-400">커스텀 메시지 (Typecast TTS로 읽힘 · 익명)</span>
+            <span className="text-xs text-neutral-400">커스텀 메시지 (어드민 설정 TTS로 읽힘 · 익명)</span>
             <input
               type="text"
               maxLength={120}
@@ -342,41 +324,6 @@ function MemberFireInner() {
               className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-white placeholder-neutral-500"
             />
           </label>
-
-          <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-neutral-400">TTS 종류 / 목소리 선택</span>
-              <button
-                type="button"
-                disabled={!memberInputAllowed || ledger.bullets <= 0}
-                onClick={() => {
-                  if (voices.length > 0) {
-                    const picked = voices[Math.floor(Math.random() * voices.length)]!;
-                    setSelectedVoiceId(picked.voiceId);
-                  } else {
-                    setSelectedVoiceId(NANSA_RANDOM_TTS_VOICE_ID);
-                  }
-                }}
-                className="rounded border border-amber-400/40 bg-amber-950/60 hover:bg-amber-900/60 disabled:opacity-40 px-2 py-0.5 text-[11px] font-bold text-amber-200"
-              >
-                🎲 랜덤 돌리기
-              </button>
-            </div>
-            <select
-              className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-white"
-              value={selectedVoiceId}
-              onChange={(e) => setSelectedVoiceId(e.target.value)}
-              disabled={!memberInputAllowed || ledger.bullets <= 0}
-            >
-              <option value="">방송 기본 설정 TTS (전자녀)</option>
-              <option value={NANSA_RANDOM_TTS_VOICE_ID}>🎲 랜덤 TTS (발사 시 무작위)</option>
-              {voices.map((v) => (
-                <option key={v.voiceId} value={v.voiceId}>
-                  Typecast · {v.name}{v.gender ? ` (${v.gender})` : ""}
-                </option>
-              ))}
-            </select>
-          </div>
 
           {feedback && (
             <div

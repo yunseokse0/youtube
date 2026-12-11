@@ -600,6 +600,52 @@ export function ackAllPendingNansaDayShots(
   return { ok: true, state: nextState, appliedCount };
 }
 
+export function updateNansaDayShotTts(
+  state: AppState,
+  input: {
+    shotId: string;
+    ttsVoiceId: string;
+    availableTtsVoiceIds?: string[];
+  }
+): { ok: true; state: AppState; shot: NansaDayShotEvent } | { ok: false; error: string } {
+  const shotId = String(input.shotId || "").trim();
+  if (!shotId) return { ok: false, error: "대상 발사 내역을 찾을 수 없습니다." };
+  const nansa = normalizeNansaDayState(state.nansaDay);
+  const idx = nansa.logs.findIndex((l) => l.id === shotId);
+  if (idx < 0) return { ok: false, error: "대상 발사 내역을 찾을 수 없습니다." };
+
+  const targetShot = nansa.logs[idx]!;
+  const resolved = resolveRandomNansaTtsVoiceId(
+    input.ttsVoiceId,
+    input.availableTtsVoiceIds || []
+  );
+
+  const updatedShot: NansaDayShotEvent = {
+    ...targetShot,
+  };
+  if (resolved) {
+    updatedShot.ttsVoiceId = resolved;
+  } else {
+    delete updatedShot.ttsVoiceId;
+  }
+
+  const now = Date.now();
+  const nextLogs = nansa.logs.map((l, i) => (i === idx ? updatedShot : l));
+  return {
+    ok: true,
+    shot: updatedShot,
+    state: {
+      ...state,
+      nansaDay: {
+        ...nansa,
+        logs: nextLogs,
+        updatedAt: now,
+      },
+      updatedAt: now,
+    },
+  };
+}
+
 export function advanceNansaDayRound(state: AppState): AppState {
   const prev = normalizeNansaDayState(state.nansaDay);
   const now = Date.now();

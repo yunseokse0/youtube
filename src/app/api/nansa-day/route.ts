@@ -17,6 +17,7 @@ import {
   normalizeNansaDaySettings,
   normalizeNansaDayState,
   resetNansaDayState,
+  updateNansaDayShotTts,
 } from "@/lib/nansa-day";
 import { fetchAvailableTypecastVoices } from "@/lib/nansa-day-tts";
 import { runExclusivePerUser } from "@/lib/per-user-mutex";
@@ -232,6 +233,43 @@ export async function POST(req: NextRequest) {
       nextState = granted.state;
     } else if (action === "ack_all_pending") {
       nextState = ackAllPendingNansaDayShots(state).state;
+    } else if (action === "update_shot_tts") {
+      const requested = String(body.ttsVoiceId || "").trim();
+      let availableTtsVoiceIds: string[] = [];
+      if (requested === NANSA_RANDOM_TTS_VOICE_ID) {
+        const voiceResult = await fetchAvailableTypecastVoices("kor").catch(() => ({
+          configured: false,
+          voices: [],
+        }));
+        availableTtsVoiceIds = voiceResult.voices.map((v) => v.voiceId);
+      }
+      const updated = updateNansaDayShotTts(state, {
+        shotId: String(body.shotId || ""),
+        ttsVoiceId: requested,
+        availableTtsVoiceIds,
+      });
+      if (!updated.ok) {
+        return NextResponse.json({ error: updated.error }, { status: 400 });
+      }
+      nextState = updated.state;
+    } else if (action === "replay_shot") {
+      const nansa = normalizeNansaDayState(state.nansaDay);
+      const shotId = String(body.shotId || "").trim();
+      const targetShot = nansa.logs.find((l) => l.id === shotId);
+      if (!targetShot) {
+        return NextResponse.json({ error: "대상 발사 내역을 찾을 수 없습니다." }, { status: 404 });
+      }
+      await publishSseEvent({
+        type: "nansa_day_replay",
+        userId,
+        shot: sanitizeShotForPublic(targetShot),
+        timestamp: Date.now(),
+      });
+      return NextResponse.json({
+        ok: true,
+        shot: sanitizeShotForPublic(targetShot),
+        nansaDay: state.nansaDay,
+      });
     } else if (action === "next_round") {
       nextState = advanceNansaDayRound(state);
     } else if (action === "reset") {
