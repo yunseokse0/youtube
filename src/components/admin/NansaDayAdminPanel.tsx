@@ -187,7 +187,23 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
     [eligibleMembers, nansa.memberStats]
   );
 
+  const copyExcelCsv = async () => {
+    const header = "이름\t총알갯수\t상금\t벌금";
+    const lines = eligibleMembers.map((m) => {
+      const l = normalizeNansaDayLedger(nansa.memberStats[m.id]);
+      const penaltyStr = l.penaltyWon > 0 ? `-${l.penaltyWon}` : "0";
+      return `${m.name}\t${l.bullets}\t${l.prizeWon}\t${penaltyStr}`;
+    });
+    try {
+      await navigator.clipboard.writeText([header, ...lines].join("\n"));
+      showAppToast("엑셀 붙여넣기용 표(이름·총알갯수·상금·벌금)가 복사되었습니다.", { variant: "success" });
+    } catch {
+      showAppToast("클립보드 복사 실패", { variant: "error" });
+    }
+  };
+
   const overlayUrl = `/overlay/nansa-day?u=${encodeURIComponent(userId)}&host=obs`;
+  const boardOverlayUrl = `/overlay/nansa-day-board?u=${encodeURIComponent(userId)}&host=obs`;
 
   return (
     <div className="space-y-4 text-xs text-neutral-200">
@@ -281,6 +297,26 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                 className="rounded border border-white/10 bg-neutral-800 hover:bg-neutral-700 px-2.5 py-1 text-[11px] text-neutral-200"
               >
                 열기 ↗
+              </a>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/5">
+            <span className="text-[11px] text-neutral-300">📊 난사데이 별도 엑셀표 오버레이 (이름·총알·상금·벌금)</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void copyUrl(boardOverlayUrl, "난사데이 엑셀표 오버레이 URL")}
+                className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 px-2 py-0.5 text-[10px]"
+              >
+                표 URL 복사
+              </button>
+              <a
+                href={boardOverlayUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 px-2 py-0.5 text-[10px]"
+              >
+                표 열기 ↗
               </a>
             </div>
           </div>
@@ -423,6 +459,13 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
             <span>보유 총알 합계: <strong className="text-amber-300">{totalBullets}발</strong></span>
             <span>총 상금: <strong className="text-emerald-300">+{totalPrize.toLocaleString("ko-KR")}원</strong></span>
             <span>총 벌금: <strong className="text-rose-300">-{totalPenalty.toLocaleString("ko-KR")}원</strong></span>
+            <button
+              type="button"
+              onClick={() => void copyExcelCsv()}
+              className="rounded bg-emerald-800/70 hover:bg-emerald-700 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-semibold text-emerald-100"
+            >
+              📥 엑셀 표 복사
+            </button>
             <button
               type="button"
               onClick={() => void copyAllMemberLinks()}
