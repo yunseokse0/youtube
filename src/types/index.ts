@@ -972,10 +972,96 @@ export type AppState = {
   zubzubWaitingItems?: ZubZubQueueItem[];
   /** 화면 하단 횡스크롤 티커(전광판) 설정 */
   tickerSettings?: TickerSettings;
+  /** 난사데이 (총알 모으기·익명 발사·상벌금·TTS) */
+  nansaDay?: NansaDayState;
   /** 오버레이 테이블 분할 설정 */
   tableSplit?: any;
   /** 오버레이 커스텀 열 이름 */
   customColumnName?: string;
+};
+
+export type NansaDaySettings = {
+  enabled: boolean;
+  /** 누적 금액당 1발 장전 기준 (기본 300,000원) */
+  accumulateUnitWon: number;
+  /** 발사 시 쏜 사람 상금/발 (기본 20,000원) */
+  prizePerBulletWon: number;
+  /** 피격 시 맞은 사람 벌금/발 (기본 20,000원) */
+  penaltyPerBulletWon: number;
+  /** 전체 전자녀(TTS) 마스터 스위치 */
+  ttsEnabled: boolean;
+  /** 오버레이 일시정지 (true면 오버레이 발현 및 TTS 출력 안됨) */
+  overlayPaused?: boolean;
+  /** Typecast TTS 기본 보이스 ID */
+  ttsVoiceId?: string;
+  /** Typecast TTS 기본 보이스 이름 */
+  ttsVoiceName?: string;
+  /** Typecast TTS 볼륨 (0~200, 기본 80) */
+  ttsVolume?: number;
+  /** 멤버별 연출·TTS 개별 ON/OFF (미지정 시 true) */
+  memberTtsEnabled?: Record<string, boolean>;
+  /** 멤버별 Typecast 보이스 ID 개별 지정 */
+  memberTtsVoices?: Record<string, string>;
+  /** 오버레이에 커스텀 메시지 표시 여부 */
+  overlayShowMessage?: boolean;
+  resetAt?: number;
+};
+
+export type NansaDayMemberLedger = {
+  /** 현재 보유 총알 수 */
+  bullets: number;
+  /** 30만원 누적 계산용 잔여 금액 (0 ~ accumulateUnitWon - 1) */
+  accumulatedCarryWon: number;
+  /** 누적 획득 총알 수 (표시/참고용) */
+  totalEarnedBullets: number;
+  /** 룰렛으로 획득한 총알 수 */
+  rouletteBullets: number;
+  /** 수동으로 추가/차감한 총알 순합 */
+  manualBullets: number;
+  /** 발사한 총알 수 */
+  firedBullets: number;
+  /** 피격당한 총알 수 */
+  hitBullets: number;
+  /** 총 상금 (원, 양수) */
+  prizeWon: number;
+  /** 총 벌금 (원, 양수로 저장하고 표에서 마이너스(-)로 표시) */
+  penaltyWon: number;
+};
+
+export type NansaDayShotEvent = {
+  id: string;
+  at: number;
+  /** 내부 정산용 발사자 ID (오버레이·피격자 뷰에서는 익명 처리) */
+  shooterMemberId: string;
+  targetMemberId: string;
+  targetMemberName: string;
+  bulletCount: number;
+  prizeWon: number;
+  penaltyWon: number;
+  message: string;
+  ttsText: string;
+  ttsEnabledForTarget: boolean;
+  ttsVoiceId?: string;
+};
+
+export type NansaDayBulletGrantLog = {
+  id: string;
+  at: number;
+  memberId: string;
+  memberName: string;
+  count: number;
+  source: "accumulate" | "roulette" | "manual";
+  note?: string;
+};
+
+export type NansaDayState = {
+  settings: NansaDaySettings;
+  memberStats: Record<string, NansaDayMemberLedger>;
+  logs: NansaDayShotEvent[];
+  bulletGrants?: NansaDayBulletGrantLog[];
+  processedDonationIds?: string[];
+  processedRouletteIds?: string[];
+  updatedAt?: number;
 };
 
 export type SettlementMemberRatioOverrides = Record<

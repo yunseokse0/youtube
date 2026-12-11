@@ -17,6 +17,7 @@ import { unionAppStateDonorsFromBackupIfRicher } from "@/lib/donation-roster-bac
 import { shouldDiscardIngestEventForReset } from "@/lib/din-ingest-batch-fold";
 import { shouldSuppressAutoRosterRestore } from "@/lib/intentional-donation-clear";
 import { isEmptyBroadcastDonationSession, totalCombined } from "@/lib/state";
+import { applyNansaDayDonationAccumulation } from "@/lib/nansa-day";
 import { persistDonationApplyLikeToonation } from "@/lib/donation/persist-donation-like-toon";
 import { fetchToonaHubContributionFormula } from "@/lib/toona-hub-client";
 import { donationApplyInFlightKey } from "./donation-dedupe-keys";
@@ -177,7 +178,8 @@ export async function tryAutoApplyToonationDonationOnServer(
       await releaseClaim();
       return "not_applied";
     }
-    const persisted = await persistDonationApplyLikeToonation(uid, result.state, result.event);
+    const nansaApplied = applyNansaDayDonationAccumulation(result.state, [result.event]);
+    const persisted = await persistDonationApplyLikeToonation(uid, nansaApplied.state, result.event);
     if (!persisted.ok) {
       await releaseClaim();
       return "not_applied";

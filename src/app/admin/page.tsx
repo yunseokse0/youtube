@@ -47,6 +47,7 @@ import {
 import ToonaHubPanel, { TOONA_HUB_REFRESH_EVENT } from "@/components/admin/ToonaHubPanel";
 import { RestroomPopupModal } from "@/components/admin/RestroomPopupModal";
 import { ZubzubAdminPanel } from "@/components/admin/ZubzubAdminPanel";
+import { NansaDayAdminPanel } from "@/components/admin/NansaDayAdminPanel";
 import { TickerAdminPanel } from "@/components/admin/TickerAdminPanel";
 import { GoalBar } from "@/components/GoalBar";
 import ContributionFormulaPanel from "@/components/admin/ContributionFormulaPanel";
@@ -3325,7 +3326,7 @@ function AdminPageInner() {
             if (!hashResolved) return false;
             if (hashResolved === "dashboard") {
               // dashboard 가 실제로 dashboard 관련 섹션인지 확인 (targetId 정확 매칭)
-              const allDashSubs = new Set(["dashboard-summary","settlement-member-board","block-member-positions","block-donation-sync-sig-match","block-meal-match","timer-control-section"]);
+              const allDashSubs = new Set(["dashboard-summary","settlement-member-board","block-member-positions","block-nansa-day","block-donation-sync-sig-match","block-meal-match","timer-control-section"]);
               return allDashSubs.has(h);
             }
             return true;
@@ -3906,16 +3907,16 @@ function AdminPageInner() {
       setActiveSubTargetId("donor-list");
       return;
     }
-    if (sub.targetId === "block-zubzub-settings") {
-      moveToSection("dashboard", "block-zubzub-settings", { fromSubItem: true });
+    if (sub.targetId === "block-zubzub-settings" || sub.targetId === "block-nansa-day") {
+      moveToSection("dashboard", sub.targetId, { fromSubItem: true });
       try {
         expandAdminSection("settlement-member-board");
-        expandAdminSection("block-zubzub-settings");
+        expandAdminSection(sub.targetId);
       } catch {}
       setActiveNav("dashboard");
-      setActiveSubTargetId("block-zubzub-settings");
+      setActiveSubTargetId(sub.targetId);
       setTimeout(() => {
-        const el = document.getElementById("block-zubzub-settings");
+        const el = document.getElementById(sub.targetId);
         if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 80);
       return;
@@ -15311,6 +15312,21 @@ function AdminPageInner() {
                     persistState(next, { omitDonationFields: true });
                   }}
                   userId={user?.id || ""}
+                />
+              </AdminCollapsibleBlock>
+              <AdminCollapsibleBlock
+                id="block-nansa-day"
+                title="🔫 난사데이 관리 (총알 · 익명 발사 · 상벌금 · TTS)"
+                className="mt-4 rounded-lg border border-rose-500/30 bg-neutral-900/40 p-3 space-y-3"
+                defaultOpen={false}
+                headerAside={
+                  <InfoTooltip text="30만원 누적 시 1발 장전 + 룰렛/수동 총알로 멤버별 익명 발사 및 상벌금 엑셀표를 관리합니다." />
+                }
+              >
+                <NansaDayAdminPanel
+                  state={state}
+                  userId={overlayUserId || user?.id || ""}
+                  onSyncState={(next) => setState(next)}
                 />
               </AdminCollapsibleBlock>
               <AdminCollapsibleBlock

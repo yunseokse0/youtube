@@ -1,0 +1,658 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import { showAppToast } from "@/lib/app-toast";
+import {
+  canFireNansaBurst,
+  getNansaDayEligibleMembers,
+  isMemberNansaTtsEnabled,
+  normalizeNansaDayLedger,
+  normalizeNansaDayState,
+} from "@/lib/nansa-day";
+import type { AppState, NansaDaySettings } from "@/types";
+
+type TypecastVoiceItem = {
+  voiceId: string;
+  name: string;
+  language: string | null;
+  gender: string | null;
+};
+
+type Props = {
+  state: AppState;
+  userId: string;
+  onSyncState?: (next: AppState) => void;
+};
+
+export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
+  const nansa = useMemo(() => normalizeNansaDayState(state.nansaDay), [state.nansaDay]);
+  const settings = nansa.settings;
+  const eligibleMembers = useMemo(() => getNansaDayEligibleMembers(state), [state]);
+
+  const [busy, setBusy] = useState(false);
+  const [manualInputs, setManualInputs] = useState<Record<string, string>>({});
+  const [unitDraft, setUnitDraft] = useState(String(settings.accumulateUnitWon));
+  const [prizeDraft, setPrizeDraft] = useState(String(settings.prizePerBulletWon));
+  const [penaltyDraft, setPenaltyDraft] = useState(String(settings.penaltyPerBulletWon));
+  const [voices, setVoices] = useState<TypecastVoiceItem[]>([]);
+  const [typecastConfigured, setTypecastConfigured] = useState(false);
+  const [voiceSearch, setVoiceSearch] = useState("");
+  const [ttsPreviewBusy, setTtsPreviewBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/nansa-day/tts?language=kor")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setTypecastConfigured(Boolean(data.configured));
+        if (Array.isArray(data.voices)) setVoices(data.voices);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filteredVoices = useMemo(() => {
+    const q = voiceSearch.trim().toLowerCase();
+    if (!q) return voices;
+    return voices.filter(
+      (v) => v.name.toLowerCase().includes(q) || v.voiceId.toLowerCase().includes(q)
+    );
+  }, [voices, voiceSearch]);
+
+  const previewTypecastVoice = async () => {
+    const vid = String(settings.ttsVoiceId || "").trim();
+    if (!vid) {
+      showAppToast("먼저 Typecast 목소리를 선택해 주세요.", { variant: "info" });
+      return;
+    }
+    setTtsPreviewBusy(true);
+    try {
+      const res = await fetch("/api/nansa-day/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text: "익명이 멤버에게 발사! 벌금 2만원!",
+          voiceId: vid,
+          volume: settings.ttsVolume ?? 80,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        showAppToast(err?.error || "Typecast TTS 테스트 실패", { variant: "error" });
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.onended = () => URL.revokeObjectURL(url);
+      audio.onerror = () => URL.revokeObjectURL(url);
+      await audio.play();
+    } catch {
+      showAppToast("TTS 재생에 실패했습니다.", { variant: "error" });
+    } finally {
+      setTtsPreviewBusy(false);
+    }
+  };
+
+  const copyAllMemberLinks = async () => {
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const lines = eligibleMembers.map(
+      (m) => `${m.name}: ${origin}/nansa-day/member?u=${encodeURIComponent(userId)}&m=${encodeURIComponent(m.id)}`
+    );
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      showAppToast(`멤버 ${eligibleMembers.length}명의 발사 링크가 복사되었습니다.`, { variant: "success" });
+    } catch {
+      showAppToast("클립보드 복사 실패", { variant: "error" });
+    }
+  };
+
+  const callNansaApi = async (payload: Record<string, unknown>, successMsg?: string) => {
+    if (!userId) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/nansa-day", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, ...payload }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        showAppToast(data?.error || "난사데이 요청 실패", { variant: "error" });
+        return;
+      }
+      if (data.nansaDay && onSyncState) {
+        onSyncState({
+          ...state,
+          nansaDay: data.nansaDay,
+          updatedAt: Date.now(),
+        });
+      }
+      if (successMsg) showAppToast(successMsg, { variant: "success", durationMs: 2200 });
+    } catch {
+      showAppToast("난사데이 통신 오류", { variant: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const updateSettings = (patch: Partial<NansaDaySettings>, msg?: string) => {
+    void callNansaApi({ action: "update_settings", settings: patch }, msg);
+  };
+
+  const grantManual = (memberId: string, count: number, note?: string) => {
+    if (!count) return;
+    void callNansaApi(
+      { action: "manual_grant", memberId, count, note: note || "관리자 수동 조정" },
+      count > 0 ? `총알 +${count}발 추가됨` : `총알 ${count}발 차감됨`
+    );
+  };
+
+  const copyUrl = async (path: string, label: string) => {
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const abs = `${origin}${path}`;
+    try {
+      await navigator.clipboard.writeText(abs);
+      showAppToast(`${label} 복사됨`, { variant: "success", durationMs: 2000 });
+    } catch {
+      showAppToast(abs, { variant: "info", durationMs: 4000 });
+    }
+  };
+
+  const totalBullets = useMemo(
+    () =>
+      eligibleMembers.reduce(
+        (acc, m) => acc + normalizeNansaDayLedger(nansa.memberStats[m.id]).bullets,
+        0
+      ),
+    [eligibleMembers, nansa.memberStats]
+  );
+  const totalPrize = useMemo(
+    () =>
+      eligibleMembers.reduce(
+        (acc, m) => acc + normalizeNansaDayLedger(nansa.memberStats[m.id]).prizeWon,
+        0
+      ),
+    [eligibleMembers, nansa.memberStats]
+  );
+  const totalPenalty = useMemo(
+    () =>
+      eligibleMembers.reduce(
+        (acc, m) => acc + normalizeNansaDayLedger(nansa.memberStats[m.id]).penaltyWon,
+        0
+      ),
+    [eligibleMembers, nansa.memberStats]
+  );
+
+  const overlayUrl = `/overlay/nansa-day?u=${encodeURIComponent(userId)}&host=obs`;
+
+  return (
+    <div className="space-y-4 text-xs text-neutral-200">
+      {/* 상단 상태 & 마스터 스위치 */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-rose-500/30 bg-rose-950/20 p-3">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-bold text-rose-100">🔫 난사데이 (총알 · 익명 발사 · 상벌금)</span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                settings.enabled
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                  : "bg-neutral-800 text-neutral-400 border border-white/10"
+              }`}
+            >
+              {settings.enabled ? "● 활성화됨" : "○ 비활성화"}
+            </span>
+          </div>
+          <p className="text-[11px] text-neutral-400">
+            후원 {(settings.accumulateUnitWon / 10000).toLocaleString()}만원 누적마다 1발 장전 + toona 룰렛 총알 합산 · 보유 5의 배수일 때 연발 가능 · 대표는 총알/피격 제외
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              updateSettings(
+                { overlayPaused: !settings.overlayPaused },
+                !settings.overlayPaused
+                  ? "⏸️ 오버레이 일시정지됨 (Pause 중 발현 안됨)"
+                  : "▶️ 오버레이 송출 재개됨"
+              )
+            }
+            className={`rounded px-3.5 py-1.5 text-xs font-bold ${
+              settings.overlayPaused
+                ? "bg-amber-600 hover:bg-amber-500 text-white"
+                : "bg-neutral-800 hover:bg-neutral-700 text-amber-200 border border-amber-500/40"
+            }`}
+          >
+            {settings.overlayPaused ? "⏸️ 오버레이 Pause 중 (클릭해 재개)" : "⏸️ 오버레이 Pause"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              updateSettings(
+                { enabled: !settings.enabled },
+                !settings.enabled ? "난사데이 활성화됨" : "난사데이 비활성화됨"
+              )
+            }
+            className={`rounded px-3.5 py-1.5 text-xs font-bold ${
+              settings.enabled
+                ? "bg-rose-600 hover:bg-rose-500 text-white"
+                : "bg-emerald-600 hover:bg-emerald-500 text-white"
+            }`}
+          >
+            {settings.enabled ? "난사데이 끄기 (OFF)" : "난사데이 켜기 (ON)"}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (!window.confirm("난사데이 총알, 상금, 벌금 및 발사 기록을 모두 초기화할까요?")) return;
+              void callNansaApi({ action: "reset" }, "난사데이 기록이 초기화되었습니다.");
+            }}
+            className="rounded border border-white/15 bg-neutral-800 hover:bg-neutral-700 px-3 py-1.5 text-xs font-semibold text-neutral-200"
+          >
+            난사데이 초기화
+          </button>
+        </div>
+      </div>
+
+      {/* 공용 오버레이 + TTS 제어 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-neutral-200">📺 공용 방송 오버레이 (익명 발사 알림 · 전자녀 TTS)</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void copyUrl(overlayUrl, "난사데이 오버레이 URL")}
+                className="rounded bg-indigo-600 hover:bg-indigo-500 px-2.5 py-1 text-[11px] font-semibold text-white"
+              >
+                URL 복사
+              </button>
+              <a
+                href={overlayUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded border border-white/10 bg-neutral-800 hover:bg-neutral-700 px-2.5 py-1 text-[11px] text-neutral-200"
+              >
+                열기 ↗
+              </a>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <label className="flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={settings.ttsEnabled !== false}
+                onChange={(e) => updateSettings({ ttsEnabled: e.target.checked })}
+              />
+              <span>전자녀(TTS) 전체 출력</span>
+            </label>
+            <label className="flex items-center gap-1.5 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={settings.overlayShowMessage !== false}
+                onChange={(e) => updateSettings({ overlayShowMessage: e.target.checked })}
+              />
+              <span>커스텀 메시지 표시</span>
+            </label>
+            {settings.overlayPaused && (
+              <span className="rounded bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                ⏸️ 현재 Pause 상태 — 오버레이 발현 차단 중
+              </span>
+            )}
+          </div>
+          <div className="pt-2 border-t border-white/10 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-neutral-300">
+                🎙️ Typecast TTS 보이스 선택 {!typecastConfigured && "(TYPECAST_API_KEY 미설정 시 브라우저 TTS 폴백)"}
+              </span>
+              <button
+                type="button"
+                disabled={ttsPreviewBusy || !settings.ttsVoiceId}
+                onClick={() => void previewTypecastVoice()}
+                className="rounded bg-sky-700 hover:bg-sky-600 disabled:opacity-50 px-2 py-0.5 text-[10px] font-semibold text-white"
+              >
+                {ttsPreviewBusy ? "재생 중..." : "🔊 테스트 듣기"}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                placeholder="보이스 검색..."
+                value={voiceSearch}
+                onChange={(e) => setVoiceSearch(e.target.value)}
+                className="w-32 rounded border border-white/10 bg-neutral-900 px-2 py-1 text-[11px]"
+              />
+              <select
+                className="flex-1 min-w-[160px] rounded border border-white/10 bg-neutral-900 px-2 py-1 text-[11px] text-white"
+                value={settings.ttsVoiceId || ""}
+                onChange={(e) => {
+                  const vid = e.target.value;
+                  const found = voices.find((v) => v.voiceId === vid);
+                  updateSettings(
+                    { ttsVoiceId: vid, ttsVoiceName: found?.name || "" },
+                    found ? `TTS 보이스: ${found.name}` : "기본 TTS로 변경"
+                  );
+                }}
+              >
+                <option value="">브라우저 기본 TTS (Typecast 미지정)</option>
+                {filteredVoices.map((v) => (
+                  <option key={v.voiceId} value={v.voiceId}>
+                    {v.name}{v.gender ? ` (${v.gender})` : ""}
+                  </option>
+                ))}
+              </select>
+              <label className="flex items-center gap-1 text-[10px] text-neutral-400">
+                볼륨
+                <input
+                  type="range"
+                  min={0}
+                  max={200}
+                  step={5}
+                  value={settings.ttsVolume ?? 80}
+                  onChange={(e) => updateSettings({ ttsVolume: Number(e.target.value) })}
+                  className="w-16 accent-rose-500"
+                />
+                <span className="w-8 text-right text-neutral-200">{settings.ttsVolume ?? 80}</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {/* 기준 금액 설정 */}
+        <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-2">
+          <div className="font-semibold text-neutral-200">⚙️ 기준 금액 설정</div>
+          <div className="grid grid-cols-3 gap-2">
+            <label className="space-y-1">
+              <span className="text-[10px] text-neutral-400">누적 1발 기준 (원)</span>
+              <input
+                type="number"
+                className="w-full rounded border border-white/10 bg-neutral-900 px-2 py-1 text-xs"
+                value={unitDraft}
+                onChange={(e) => setUnitDraft(e.target.value)}
+                onBlur={() => {
+                  const n = Math.max(1000, Number.parseInt(unitDraft || "300000", 10) || 300000);
+                  setUnitDraft(String(n));
+                  if (n !== settings.accumulateUnitWon) updateSettings({ accumulateUnitWon: n }, "누적 기준 저장됨");
+                }}
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] text-neutral-400">발사 상금/발 (원)</span>
+              <input
+                type="number"
+                className="w-full rounded border border-white/10 bg-neutral-900 px-2 py-1 text-xs"
+                value={prizeDraft}
+                onChange={(e) => setPrizeDraft(e.target.value)}
+                onBlur={() => {
+                  const n = Math.max(0, Number.parseInt(prizeDraft || "20000", 10) || 0);
+                  setPrizeDraft(String(n));
+                  if (n !== settings.prizePerBulletWon) updateSettings({ prizePerBulletWon: n }, "상금 기준 저장됨");
+                }}
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] text-neutral-400">피격 벌금/발 (원)</span>
+              <input
+                type="number"
+                className="w-full rounded border border-white/10 bg-neutral-900 px-2 py-1 text-xs"
+                value={penaltyDraft}
+                onChange={(e) => setPenaltyDraft(e.target.value)}
+                onBlur={() => {
+                  const n = Math.max(0, Number.parseInt(penaltyDraft || "20000", 10) || 0);
+                  setPenaltyDraft(String(n));
+                  if (n !== settings.penaltyPerBulletWon) updateSettings({ penaltyPerBulletWon: n }, "벌금 기준 저장됨");
+                }}
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* 난사데이 엑셀표 */}
+      <div className="rounded-lg border border-white/10 bg-neutral-950/50 p-3 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="font-bold text-sm text-white">📊 난사데이 엑셀표 (총알 · 상벌금 · 멤버별 링크/TTS)</div>
+          <div className="flex flex-wrap items-center gap-3 text-[11px]">
+            <span>보유 총알 합계: <strong className="text-amber-300">{totalBullets}발</strong></span>
+            <span>총 상금: <strong className="text-emerald-300">+{totalPrize.toLocaleString("ko-KR")}원</strong></span>
+            <span>총 벌금: <strong className="text-rose-300">-{totalPenalty.toLocaleString("ko-KR")}원</strong></span>
+            <button
+              type="button"
+              onClick={() => void copyAllMemberLinks()}
+              className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/15 px-2 py-0.5 text-[10px] font-semibold text-neutral-200"
+            >
+              📋 전체 멤버 링크 복사
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="border-b border-white/10 text-[11px] text-neutral-400">
+                <th className="py-2 px-2">이름</th>
+                <th className="py-2 px-2">총알 갯수</th>
+                <th className="py-2 px-2">누적 진행</th>
+                <th className="py-2 px-2">수동 총알</th>
+                <th className="py-2 px-2 text-right">상금</th>
+                <th className="py-2 px-2 text-right">벌금</th>
+                <th className="py-2 px-2 text-right">순합계</th>
+                <th className="py-2 px-2 text-center">연출/TTS</th>
+                <th className="py-2 px-2 text-right">개인 발사 링크</th>
+              </tr>
+            </thead>
+            <tbody>
+              {eligibleMembers.map((m) => {
+                const l = normalizeNansaDayLedger(nansa.memberStats[m.id]);
+                const burstOk = canFireNansaBurst(l.bullets);
+                const net = l.prizeWon - l.penaltyWon;
+                const ttsOn = isMemberNansaTtsEnabled(settings, m.id);
+                const memberFirePath = `/nansa-day/member?u=${encodeURIComponent(userId)}&m=${encodeURIComponent(m.id)}`;
+                const customVal = manualInputs[m.id] ?? "";
+                return (
+                  <tr key={m.id} className="border-b border-white/5 hover:bg-white/[0.02]">
+                    <td className="py-2 px-2 font-semibold text-white whitespace-nowrap">{m.name}</td>
+                    <td className="py-2 px-2 whitespace-nowrap">
+                      <span className="font-bold text-amber-300">{l.bullets}발</span>
+                      {burstOk && (
+                        <span className="ml-1.5 rounded bg-rose-500/20 border border-rose-400/40 px-1.5 py-0.5 text-[10px] text-rose-200">
+                          5배수 연발
+                        </span>
+                      )}
+                      <span className="ml-1.5 text-[10px] text-neutral-500">
+                        (발사 {l.firedBullets} / 피격 {l.hitBullets})
+                      </span>
+                    </td>
+                    <td className="py-2 px-2 text-[11px] text-neutral-400 whitespace-nowrap">
+                      {l.accumulatedCarryWon.toLocaleString("ko-KR")} / {settings.accumulateUnitWon.toLocaleString("ko-KR")}원
+                    </td>
+                    <td className="py-2 px-2 whitespace-nowrap">
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => grantManual(m.id, -1)}
+                          className="rounded bg-neutral-800 hover:bg-neutral-700 px-1.5 py-0.5 text-[11px]"
+                        >
+                          -1
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => grantManual(m.id, 1)}
+                          className="rounded bg-amber-700 hover:bg-amber-600 px-1.5 py-0.5 text-[11px] text-white"
+                        >
+                          +1
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => grantManual(m.id, 5)}
+                          className="rounded bg-rose-700 hover:bg-rose-600 px-1.5 py-0.5 text-[11px] text-white"
+                        >
+                          +5
+                        </button>
+                        <input
+                          type="number"
+                          placeholder="수량"
+                          className="w-12 rounded border border-white/10 bg-neutral-900 px-1 py-0.5 text-[11px]"
+                          value={customVal}
+                          onChange={(e) => setManualInputs((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                        />
+                        <button
+                          type="button"
+                          disabled={busy || !customVal}
+                          onClick={() => {
+                            const n = Number.parseInt(customVal, 10);
+                            if (Number.isFinite(n) && n !== 0) {
+                              grantManual(m.id, n);
+                              setManualInputs((prev) => ({ ...prev, [m.id]: "" }));
+                            }
+                          }}
+                          className="rounded bg-neutral-700 hover:bg-neutral-600 px-1.5 py-0.5 text-[11px]"
+                        >
+                          추가
+                        </button>
+                      </div>
+                    </td>
+                    <td className="py-2 px-2 text-right font-semibold text-emerald-300 whitespace-nowrap">
+                      {l.prizeWon > 0 ? `+${l.prizeWon.toLocaleString("ko-KR")}원` : "0원"}
+                    </td>
+                    <td className="py-2 px-2 text-right font-semibold text-rose-300 whitespace-nowrap">
+                      {l.penaltyWon > 0 ? `-${l.penaltyWon.toLocaleString("ko-KR")}원` : "0원"}
+                    </td>
+                    <td
+                      className={`py-2 px-2 text-right font-bold whitespace-nowrap ${
+                        net > 0 ? "text-emerald-300" : net < 0 ? "text-rose-300" : "text-neutral-400"
+                      }`}
+                    >
+                      {net > 0 ? `+${net.toLocaleString("ko-KR")}원` : `${net.toLocaleString("ko-KR")}원`}
+                    </td>
+                    <td className="py-2 px-2 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            updateSettings({
+                              memberTtsEnabled: { [m.id]: !ttsOn },
+                            })
+                          }
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                            ttsOn
+                              ? "bg-emerald-700/60 text-emerald-200 border border-emerald-400/40"
+                              : "bg-neutral-800 text-neutral-400 border border-white/10"
+                          }`}
+                        >
+                          {ttsOn ? "ON" : "OFF"}
+                        </button>
+                        {voices.length > 0 && (
+                          <select
+                            className="w-24 rounded border border-white/10 bg-neutral-900 px-1 py-0.5 text-[10px] text-neutral-200"
+                            value={settings.memberTtsVoices?.[m.id] || ""}
+                            title="이 멤버 피격 시 사용할 Typecast TTS"
+                            onChange={(e) =>
+                              updateSettings({
+                                memberTtsVoices: { [m.id]: e.target.value },
+                              })
+                            }
+                          >
+                            <option value="">기본 보이스</option>
+                            {voices.map((v) => (
+                              <option key={v.voiceId} value={v.voiceId}>
+                                {v.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-2 px-2 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void copyUrl(memberFirePath, `${m.name} 발사 링크`)}
+                          className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 px-2 py-0.5 text-[10px]"
+                        >
+                          링크 복사
+                        </button>
+                        <a
+                          href={memberFirePath}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 px-1.5 py-0.5 text-[10px]"
+                        >
+                          ↗
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {eligibleMembers.length === 0 && (
+                <tr>
+                  <td colSpan={9} className="py-4 text-center text-neutral-500">
+                    대상 멤버가 없습니다. (대표/운영비는 제외됩니다)
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 최근 발사 & 획득 로그 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-2">
+          <div className="font-semibold text-neutral-200">💥 최근 발사 & 메시지 로그 ({nansa.logs.length}건)</div>
+          <div className="max-h-48 overflow-y-auto space-y-1 text-[11px]">
+            {nansa.logs.slice(0, 30).map((log) => (
+              <div key={log.id} className="rounded border border-white/5 bg-neutral-900/60 px-2 py-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-rose-200 font-semibold">
+                    익명 → {log.targetMemberName} ({log.bulletCount}발 · 벌금 -{log.penaltyWon.toLocaleString("ko-KR")}원)
+                  </span>
+                  <span className="text-[10px] text-neutral-500">
+                    {new Date(log.at).toLocaleTimeString("ko-KR")}
+                  </span>
+                </div>
+                {log.message && <div className="text-neutral-300 mt-0.5">💬 {log.message}</div>}
+              </div>
+            ))}
+            {nansa.logs.length === 0 && <div className="text-neutral-500">아직 발사 기록이 없습니다.</div>}
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-2">
+          <div className="font-semibold text-neutral-200">🎯 최근 총알 장전/룰렛/수동 내역 ({(nansa.bulletGrants || []).length}건)</div>
+          <div className="max-h-48 overflow-y-auto space-y-1 text-[11px]">
+            {(nansa.bulletGrants || []).slice(0, 30).map((g) => (
+              <div key={g.id} className="flex items-center justify-between gap-2 rounded border border-white/5 bg-neutral-900/60 px-2 py-1">
+                <span>
+                  <strong className="text-white">{g.memberName}</strong>{" "}
+                  <span className={g.count >= 0 ? "text-amber-300" : "text-neutral-400"}>
+                    {g.count >= 0 ? `+${g.count}발` : `${g.count}발`}
+                  </span>{" "}
+                  <span className="text-neutral-400">
+                    [{g.source === "accumulate" ? "30만누적" : g.source === "roulette" ? "룰렛" : "수동"}] {g.note || ""}
+                  </span>
+                </span>
+                <span className="text-[10px] text-neutral-500">
+                  {new Date(g.at).toLocaleTimeString("ko-KR")}
+                </span>
+              </div>
+            ))}
+            {(nansa.bulletGrants || []).length === 0 && <div className="text-neutral-500">장전 기록이 없습니다.</div>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

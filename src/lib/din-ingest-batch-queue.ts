@@ -4,6 +4,7 @@
  * 투네 WS 경로(tryAutoApplyToonationDonationOnServer)는 건드리지 않는다.
  */
 import { readDonationAliases } from "@/app/api/donations/_shared/alias-store";
+import { applyNansaDayDonationAccumulation } from "@/lib/nansa-day";
 import { loadAppStateForUserId } from "@/lib/app-state-server-load";
 import {
   persistDonationApplyLikeToonation,
@@ -237,7 +238,8 @@ async function flushBatch(stateUserId: string, rows: QueuedIngest[]): Promise<Fl
   let appliedPersisted = false;
   if (folded.applied.length > 0) {
     const last = folded.applied[folded.applied.length - 1]!;
-    const persisted = await persistDonationApplyLikeToonation(stateUserId, folded.state, last);
+    const nansaApplied = applyNansaDayDonationAccumulation(folded.state, folded.applied);
+    const persisted = await persistDonationApplyLikeToonation(stateUserId, nansaApplied.state, last);
     if (!persisted.ok) return { committed: false, retry: rows };
     appliedPersisted = true;
     const donors = persisted.state.donors || [];

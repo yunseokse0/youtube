@@ -630,6 +630,9 @@ export function mergePartialState(
   if (!("tickerSettings" in patch) || patch.tickerSettings === undefined) {
     if (base.tickerSettings !== undefined) next.tickerSettings = base.tickerSettings;
   }
+  if (!("nansaDay" in patch) || patch.nansaDay === undefined) {
+    if (base.nansaDay !== undefined) next.nansaDay = base.nansaDay;
+  }
 
   // ==================== ContributionLogs Merge Guard ====================
   // Client autosave/patch must never wipe server-side Zubzub bonus or special contribution logs

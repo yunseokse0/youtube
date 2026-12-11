@@ -1,0 +1,200 @@
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+import { NextRequest, NextResponse } from "next/server";
+import { isValidUserId, resolveWriteUserId, writeUserIdErrorResponse } from "@/app/api/_shared/user-id";
+import { saveAppStateForRoulette } from "@/app/api/roulette/edge-state-store";
+import { loadAppStateForUserId } from "@/lib/app-state-server-load";
+import {
+  fireNansaDayBullets,
+  getNansaDayEligibleMembers,
+  grantNansaDayBullets,
+  normalizeNansaDaySettings,
+  normalizeNansaDayState,
+  resetNansaDayState,
+} from "@/lib/nansa-day";
+import { runExclusivePerUser } from "@/lib/per-user-mutex";
+import { publishSseEvent } from "@/lib/sse-clients-hub";
+import type { NansaDayShotEvent } from "@/types";
+
+function sanitizeShotForPublic(shot: NansaDayShotEvent): Omit<NansaDayShotEvent, "shooterMemberId"> {
+  const { shooterMemberId: _drop, ...rest } = shot;
+  return rest;
+}
+
+export async function GET(req: NextRequest) {
+  const userId = req.nextUrl.searchParams.get("u")?.trim() || "";
+  if (!userId || !isValidUserId(userId)) {
+    return NextResponse.json({ error: "Invalid userId" }, { status: 400 });
+  }
+  const state = await loadAppStateForUserId(userId);
+  if (!state) {
+    return NextResponse.json({ error: "state_not_found" }, { status: 404 });
+  }
+  const nansa = normalizeNansaDayState(state.nansaDay);
+  const eligibleMembers = getNansaDayEligibleMembers(state).map((m) => ({
+    id: m.id,
+    name: m.name,
+  }));
+
+  return NextResponse.json(
+    {
+      ok: true,
+      userId,
+      nansaDay: {
+        ...nansa,
+        logs: nansa.logs.map(sanitizeShotForPublic),
+      },
+      eligibleMembers,
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
+export async function POST(req: NextRequest) {
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "invalid_body" }, { status: 400 });
+  }
+  const action = String(body.action || "").trim();
+  const rawUserId = String(body.userId || "").trim();
+  if (!rawUserId || !isValidUserId(rawUserId)) {
+    return NextResponse.json({ error: "invalid_user_id" }, { status: 400 });
+  }
+
+  // 멤버 개인 발사 링크에서는 관리자 세션 없이 익명 발사 가능
+  if (action === "fire") {
+    return runExclusivePerUser(rawUserId, async () => {
+      const state = await loadAppStateForUserId(rawUserId);
+      if (!state) {
+        return NextResponse.json({ error: "state_not_found" }, { status: 404 });
+      }
+      const fired = fireNansaDayBullets(state, {
+        shooterMemberId: String(body.shooterMemberId || ""),
+        targetMemberId: String(body.targetMemberId || ""),
+        count: Number(body.count ?? 1),
+        message: typeof body.message === "string" ? body.message : "",
+        ttsVoiceId: typeof body.ttsVoiceId === "string" ? body.ttsVoiceId : "",
+      });
+      if (!fired.ok) {
+        return NextResponse.json({ error: fired.error }, { status: 400 });
+      }
+      const saved = await saveAppStateForRoulette(rawUserId, fired.state, { donorsMode: "add" });
+      if (!saved.ok) {
+        return NextResponse.json({ error: "save_failed" }, { status: 500 });
+      }
+      const publicShot = sanitizeShotForPublic(fired.shot);
+      const nansa = normalizeNansaDayState(saved.state.nansaDay);
+      await publishSseEvent({
+        type: "nansa_day_shot",
+        userId: rawUserId,
+        shot: publicShot,
+        timestamp: Date.now(),
+      });
+      await publishSseEvent({
+        type: "nansa_day_updated",
+        userId: rawUserId,
+        nansaDay: {
+          ...nansa,
+          logs: nansa.logs.map(sanitizeShotForPublic),
+        },
+        timestamp: Date.now(),
+      });
+      await publishSseEvent({
+        type: "state_updated",
+        updatedAt: saved.state.updatedAt,
+      });
+      return NextResponse.json({
+        ok: true,
+        shot: publicShot,
+        nansaDay: {
+          ...nansa,
+          logs: nansa.logs.map(sanitizeShotForPublic),
+        },
+      });
+    });
+  }
+
+  // 나머지 관리 액션은 관리자 인증 필수
+  const resolved = await resolveWriteUserId(rawUserId, req);
+  if (!resolved.ok) {
+    return writeUserIdErrorResponse(resolved);
+  }
+  const userId = resolved.userId;
+
+  return runExclusivePerUser(userId, async () => {
+    const state = await loadAppStateForUserId(userId);
+    if (!state) {
+      return NextResponse.json({ error: "state_not_found" }, { status: 404 });
+    }
+
+    let nextState = state;
+    if (action === "update_settings") {
+      const prevNansa = normalizeNansaDayState(state.nansaDay);
+      const nextSettings = normalizeNansaDaySettings({
+        ...prevNansa.settings,
+        ...(body.settings && typeof body.settings === "object" ? body.settings : {}),
+        memberTtsEnabled: {
+          ...(prevNansa.settings.memberTtsEnabled || {}),
+          ...(body.settings?.memberTtsEnabled && typeof body.settings.memberTtsEnabled === "object"
+            ? body.settings.memberTtsEnabled
+            : {}),
+        },
+        memberTtsVoices: {
+          ...(prevNansa.settings.memberTtsVoices || {}),
+          ...(body.settings?.memberTtsVoices && typeof body.settings.memberTtsVoices === "object"
+            ? body.settings.memberTtsVoices
+            : {}),
+        },
+      });
+      nextState = {
+        ...state,
+        nansaDay: {
+          ...prevNansa,
+          settings: nextSettings,
+          updatedAt: Date.now(),
+        },
+        updatedAt: Date.now(),
+      };
+    } else if (action === "manual_grant") {
+      const granted = grantNansaDayBullets(state, {
+        memberId: String(body.memberId || ""),
+        count: Number(body.count ?? 0),
+        source: "manual",
+        note: typeof body.note === "string" ? body.note : "관리자 수동 조정",
+      });
+      if (!granted.ok) {
+        return NextResponse.json({ error: granted.error }, { status: 400 });
+      }
+      nextState = granted.state;
+    } else if (action === "reset") {
+      nextState = resetNansaDayState(state);
+    } else {
+      return NextResponse.json({ error: "unknown_action" }, { status: 400 });
+    }
+
+    const saved = await saveAppStateForRoulette(userId, nextState, { donorsMode: "add" });
+    if (!saved.ok) {
+      return NextResponse.json({ error: "save_failed" }, { status: 500 });
+    }
+    const nansa = normalizeNansaDayState(saved.state.nansaDay);
+    await publishSseEvent({
+      type: "nansa_day_updated",
+      userId,
+      nansaDay: {
+        ...nansa,
+        logs: nansa.logs.map(sanitizeShotForPublic),
+      },
+      timestamp: Date.now(),
+    });
+    await publishSseEvent({
+      type: "state_updated",
+      updatedAt: saved.state.updatedAt,
+    });
+    return NextResponse.json({
+      ok: true,
+      nansaDay: saved.state.nansaDay,
+    });
+  });
+}

@@ -1,0 +1,474 @@
+import { isOperatingSettlementMember } from "@/lib/settlement-utils";
+import type {
+  AppState,
+  Member,
+  NansaDayBulletGrantLog,
+  NansaDayMemberLedger,
+  NansaDaySettings,
+  NansaDayShotEvent,
+  NansaDayState,
+} from "@/types";
+
+export const DEFAULT_NANSA_DAY_SETTINGS: NansaDaySettings = {
+  enabled: false,
+  accumulateUnitWon: 300_000,
+  prizePerBulletWon: 20_000,
+  penaltyPerBulletWon: 20_000,
+  ttsEnabled: true,
+  overlayPaused: false,
+  ttsVoiceId: "",
+  ttsVoiceName: "",
+  ttsVolume: 80,
+  memberTtsEnabled: {},
+  memberTtsVoices: {},
+  overlayShowMessage: true,
+};
+
+export const EMPTY_NANSA_LEDGER: NansaDayMemberLedger = {
+  bullets: 0,
+  accumulatedCarryWon: 0,
+  totalEarnedBullets: 0,
+  rouletteBullets: 0,
+  manualBullets: 0,
+  firedBullets: 0,
+  hitBullets: 0,
+  prizeWon: 0,
+  penaltyWon: 0,
+};
+
+const MAX_SHOT_LOGS = 200;
+const MAX_GRANT_LOGS = 200;
+const MAX_PROCESSED_IDS = 600;
+
+export function normalizeNansaDaySettings(raw?: Partial<NansaDaySettings> | null): NansaDaySettings {
+  const s = raw || {};
+  const unit = Number(s.accumulateUnitWon);
+  const prize = Number(s.prizePerBulletWon);
+  const penalty = Number(s.penaltyPerBulletWon);
+  const memberTts: Record<string, boolean> = {};
+  if (s.memberTtsEnabled && typeof s.memberTtsEnabled === "object") {
+    for (const [k, v] of Object.entries(s.memberTtsEnabled)) {
+      if (k && typeof v === "boolean") memberTts[k] = v;
+    }
+  }
+  const memberVoices: Record<string, string> = {};
+  if (s.memberTtsVoices && typeof s.memberTtsVoices === "object") {
+    for (const [k, v] of Object.entries(s.memberTtsVoices)) {
+      if (k && typeof v === "string" && v.trim()) memberVoices[k] = v.trim();
+    }
+  }
+  const vol = Number(s.ttsVolume);
+  return {
+    enabled: Boolean(s.enabled),
+    accumulateUnitWon: Number.isFinite(unit) && unit >= 1000 ? Math.floor(unit) : 300_000,
+    prizePerBulletWon: Number.isFinite(prize) && prize >= 0 ? Math.floor(prize) : 20_000,
+    penaltyPerBulletWon: Number.isFinite(penalty) && penalty >= 0 ? Math.floor(penalty) : 20_000,
+    ttsEnabled: s.ttsEnabled !== false,
+    overlayPaused: Boolean(s.overlayPaused),
+    ttsVoiceId: typeof s.ttsVoiceId === "string" ? s.ttsVoiceId.trim() : "",
+    ttsVoiceName: typeof s.ttsVoiceName === "string" ? s.ttsVoiceName.trim() : "",
+    ttsVolume: Number.isFinite(vol) ? Math.max(0, Math.min(200, Math.round(vol))) : 80,
+    memberTtsEnabled: memberTts,
+    memberTtsVoices: memberVoices,
+    overlayShowMessage: s.overlayShowMessage !== false,
+    ...(typeof s.resetAt === "number" && Number.isFinite(s.resetAt) ? { resetAt: s.resetAt } : {}),
+  };
+}
+
+export function normalizeNansaDayLedger(raw?: Partial<NansaDayMemberLedger> | null): NansaDayMemberLedger {
+  const l = raw || {};
+  const nn = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  };
+  const sn = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.trunc(n) : 0;
+  };
+  return {
+    bullets: nn(l.bullets),
+    accumulatedCarryWon: nn(l.accumulatedCarryWon),
+    totalEarnedBullets: nn(l.totalEarnedBullets),
+    rouletteBullets: nn(l.rouletteBullets),
+    manualBullets: sn(l.manualBullets),
+    firedBullets: nn(l.firedBullets),
+    hitBullets: nn(l.hitBullets),
+    prizeWon: nn(l.prizeWon),
+    penaltyWon: nn(l.penaltyWon),
+  };
+}
+
+export function normalizeNansaDayState(raw?: Partial<NansaDayState> | null): NansaDayState {
+  const src = raw || {};
+  const memberStats: Record<string, NansaDayMemberLedger> = {};
+  if (src.memberStats && typeof src.memberStats === "object") {
+    for (const [k, v] of Object.entries(src.memberStats)) {
+      if (k && v && typeof v === "object") {
+        memberStats[k] = normalizeNansaDayLedger(v);
+      }
+    }
+  }
+  return {
+    settings: normalizeNansaDaySettings(src.settings),
+    memberStats,
+    logs: Array.isArray(src.logs) ? src.logs.slice(0, MAX_SHOT_LOGS) : [],
+    bulletGrants: Array.isArray(src.bulletGrants) ? src.bulletGrants.slice(0, MAX_GRANT_LOGS) : [],
+    processedDonationIds: Array.isArray(src.processedDonationIds)
+      ? src.processedDonationIds.slice(-MAX_PROCESSED_IDS)
+      : [],
+    processedRouletteIds: Array.isArray(src.processedRouletteIds)
+      ? src.processedRouletteIds.slice(-MAX_PROCESSED_IDS)
+      : [],
+    updatedAt: typeof src.updatedAt === "number" ? src.updatedAt : Date.now(),
+  };
+}
+
+/** 대표 또는 운영비/국고 멤버는 난사데이 총알 및 피격 대상에서 제외 */
+export function isNansaDayExcludedMember(
+  state: Pick<AppState, "memberPositions" | "zubzubSettings">,
+  member: Pick<Member, "id" | "name" | "operating" | "realName">
+): boolean {
+  if (!member?.id) return true;
+  if (isOperatingSettlementMember(member, state.memberPositions)) return true;
+  if (state.zubzubSettings?.representativeMemberId && state.zubzubSettings.representativeMemberId === member.id) {
+    return true;
+  }
+  const pos = String(
+    state.memberPositions?.[member.id] ||
+      (member.name ? state.memberPositions?.[member.name] : "") ||
+      ""
+  ).trim();
+  if (pos === "대표") return true;
+  if (pos.includes("대표") && !pos.includes("부대표")) return true;
+  return false;
+}
+
+export function getNansaDayEligibleMembers(state: AppState): Member[] {
+  return (state.members || []).filter((m) => !isNansaDayExcludedMember(state, m));
+}
+
+export function isMemberNansaTtsEnabled(settings: NansaDaySettings, memberId: string): boolean {
+  if (!settings.ttsEnabled) return false;
+  const perMember = settings.memberTtsEnabled?.[memberId];
+  return perMember !== false;
+}
+
+/** 보유 총알이 5의 배수(5, 10, 15...)일 때만 연발(원하는 개수) 발사 가능 */
+export function canFireNansaBurst(bullets: number): boolean {
+  const b = Math.floor(Number(bullets) || 0);
+  return b > 0 && b % 5 === 0;
+}
+
+export function validateNansaFireCount(
+  bullets: number,
+  requestedCount: number
+): { ok: true; count: number } | { ok: false; error: string } {
+  const b = Math.floor(Number(bullets) || 0);
+  const c = Math.floor(Number(requestedCount) || 0);
+  if (b <= 0) return { ok: false, error: "보유 중인 총알이 없습니다." };
+  if (c < 1) return { ok: false, error: "발사할 총알은 1발 이상이어야 합니다." };
+  if (c > b) return { ok: false, error: `보유 총알(${b}발)보다 많이 쏠 수 없습니다.` };
+  if (c > 1 && !canFireNansaBurst(b)) {
+    return { ok: false, error: "연발 발사는 보유 총알이 5의 배수(5, 10, 15...)일 때만 가능합니다." };
+  }
+  return { ok: true, count: c };
+}
+
+export function formatManLabel(won: number): string {
+  const n = Math.max(0, Math.round(Number(won) || 0));
+  if (n >= 10_000 && n % 10_000 === 0) {
+    return `${(n / 10_000).toLocaleString("ko-KR")}만원`;
+  }
+  return `${n.toLocaleString("ko-KR")}원`;
+}
+
+export function buildNansaShotTtsText(
+  targetMemberName: string,
+  bulletCount: number,
+  penaltyWon: number,
+  message: string
+): string {
+  const penaltyText = formatManLabel(penaltyWon);
+  const hitPhrase =
+    bulletCount > 1
+      ? `익명이 ${targetMemberName}에게 ${bulletCount}연발 발사! 벌금 ${penaltyText}!`
+      : `익명이 ${targetMemberName}에게 발사! 벌금 ${penaltyText}!`;
+  const msg = String(message || "").trim();
+  return msg ? `${hitPhrase} ${msg}` : hitPhrase;
+}
+
+/** 후원 금액 30만원 누적 시 1발 자동 장전 (대표·운영비 제외) */
+export function applyNansaDayDonationAccumulation(
+  state: AppState,
+  donations: Array<{ id: string; memberId?: string; amount: number }>
+): { state: AppState; grantedCount: number } {
+  const nansa = normalizeNansaDayState(state.nansaDay);
+  if (!nansa.settings.enabled || donations.length === 0) {
+    return { state, grantedCount: 0 };
+  }
+
+  const unit = Math.max(1000, nansa.settings.accumulateUnitWon);
+  const processedSet = new Set(nansa.processedDonationIds || []);
+  const nextStats: Record<string, NansaDayMemberLedger> = { ...nansa.memberStats };
+  const newGrants: NansaDayBulletGrantLog[] = [];
+  let totalGranted = 0;
+
+  for (const don of donations) {
+    const donId = String(don.id || "").trim();
+    const memberId = String(don.memberId || "").trim();
+    const amount = Math.max(0, Math.round(Number(don.amount) || 0));
+    if (!donId || !memberId || amount <= 0) continue;
+    if (processedSet.has(donId)) continue;
+
+    const member = (state.members || []).find((m) => m.id === memberId);
+    if (!member || isNansaDayExcludedMember(state, member)) continue;
+
+    processedSet.add(donId);
+    const prev = normalizeNansaDayLedger(nextStats[memberId]);
+    const combined = prev.accumulatedCarryWon + amount;
+    const earned = Math.floor(combined / unit);
+    const carry = combined % unit;
+
+    nextStats[memberId] = {
+      ...prev,
+      bullets: prev.bullets + earned,
+      accumulatedCarryWon: carry,
+      totalEarnedBullets: prev.totalEarnedBullets + earned,
+    };
+
+    if (earned > 0) {
+      totalGranted += earned;
+      newGrants.push({
+        id: `nd_acc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        at: Date.now(),
+        memberId,
+        memberName: member.name,
+        count: earned,
+        source: "accumulate",
+        note: `${formatManLabel(unit)} 누적 장전`,
+      });
+    }
+  }
+
+  if (newGrants.length === 0 && processedSet.size === (nansa.processedDonationIds || []).length) {
+    return { state, grantedCount: 0 };
+  }
+
+  const nextNansa: NansaDayState = {
+    ...nansa,
+    memberStats: nextStats,
+    bulletGrants: [...newGrants, ...(nansa.bulletGrants || [])].slice(0, MAX_GRANT_LOGS),
+    processedDonationIds: Array.from(processedSet).slice(-MAX_PROCESSED_IDS),
+    updatedAt: Date.now(),
+  };
+
+  return {
+    state: {
+      ...state,
+      nansaDay: nextNansa,
+      updatedAt: Date.now(),
+    },
+    grantedCount: totalGranted,
+  };
+}
+
+/** 수동 총알 추가/차감 또는 toona 룰렛 당첨 총알 지급 */
+export function grantNansaDayBullets(
+  state: AppState,
+  input: {
+    memberId: string;
+    count: number;
+    source: "roulette" | "manual";
+    note?: string;
+    externalId?: string;
+  }
+): { ok: true; state: AppState; granted: number } | { ok: false; error: string } {
+  const nansa = normalizeNansaDayState(state.nansaDay);
+  const memberId = String(input.memberId || "").trim();
+  const member = (state.members || []).find((m) => m.id === memberId);
+  if (!member) return { ok: false, error: "대상 멤버를 찾을 수 없습니다." };
+  if (isNansaDayExcludedMember(state, member)) {
+    return { ok: false, error: "대표/운영비 멤버는 총알을 보유할 수 없습니다." };
+  }
+
+  const delta = Math.trunc(Number(input.count) || 0);
+  if (delta === 0) return { ok: false, error: "총알 수량이 0입니다." };
+  if (input.source === "roulette" && delta < 0) {
+    return { ok: false, error: "룰렛 지급 수량은 1 이상이어야 합니다." };
+  }
+
+  const extId = String(input.externalId || "").trim();
+  const processedRoulette = new Set(nansa.processedRouletteIds || []);
+  if (extId && input.source === "roulette" && processedRoulette.has(extId)) {
+    return { ok: true, state, granted: 0 };
+  }
+  if (extId && input.source === "roulette") {
+    processedRoulette.add(extId);
+  }
+
+  const prev = normalizeNansaDayLedger(nansa.memberStats[memberId]);
+  const nextBullets = Math.max(0, prev.bullets + delta);
+  const actualDelta = nextBullets - prev.bullets;
+
+  const nextStats: Record<string, NansaDayMemberLedger> = {
+    ...nansa.memberStats,
+    [memberId]: {
+      ...prev,
+      bullets: nextBullets,
+      totalEarnedBullets:
+        actualDelta > 0 ? prev.totalEarnedBullets + actualDelta : prev.totalEarnedBullets,
+      rouletteBullets:
+        input.source === "roulette" && actualDelta > 0
+          ? prev.rouletteBullets + actualDelta
+          : prev.rouletteBullets,
+      manualBullets:
+        input.source === "manual" ? prev.manualBullets + actualDelta : prev.manualBullets,
+    },
+  };
+
+  const grantLog: NansaDayBulletGrantLog = {
+    id: `nd_${input.source}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    at: Date.now(),
+    memberId,
+    memberName: member.name,
+    count: actualDelta,
+    source: input.source,
+    ...(input.note ? { note: String(input.note).slice(0, 120) } : {}),
+  };
+
+  return {
+    ok: true,
+    granted: actualDelta,
+    state: {
+      ...state,
+      nansaDay: {
+        ...nansa,
+        memberStats: nextStats,
+        bulletGrants: [grantLog, ...(nansa.bulletGrants || [])].slice(0, MAX_GRANT_LOGS),
+        processedRouletteIds: Array.from(processedRoulette).slice(-MAX_PROCESSED_IDS),
+        updatedAt: Date.now(),
+      },
+      updatedAt: Date.now(),
+    },
+  };
+}
+
+/** 익명 총알 발사 (쏜 사람 상금 +2만/발, 맞은 사람 벌금 -2만/발) */
+export function fireNansaDayBullets(
+  state: AppState,
+  input: {
+    shooterMemberId: string;
+    targetMemberId: string;
+    count: number;
+    message?: string;
+    ttsVoiceId?: string;
+  }
+): { ok: true; state: AppState; shot: NansaDayShotEvent } | { ok: false; error: string } {
+  const nansa = normalizeNansaDayState(state.nansaDay);
+  if (!nansa.settings.enabled) {
+    return { ok: false, error: "난사데이가 현재 비활성화 상태입니다." };
+  }
+
+  const shooterId = String(input.shooterMemberId || "").trim();
+  const targetId = String(input.targetMemberId || "").trim();
+  if (!shooterId || !targetId) {
+    return { ok: false, error: "발사자와 대상 멤버를 확인해 주세요." };
+  }
+  if (shooterId === targetId) {
+    return { ok: false, error: "자기 자신에게는 총알을 쏠 수 없습니다." };
+  }
+
+  const shooter = (state.members || []).find((m) => m.id === shooterId);
+  const target = (state.members || []).find((m) => m.id === targetId);
+  if (!shooter || !target) {
+    return { ok: false, error: "멤버 정보를 찾을 수 없습니다." };
+  }
+  if (isNansaDayExcludedMember(state, shooter)) {
+    return { ok: false, error: "대표/운영비 멤버는 총알을 쏠 수 없습니다." };
+  }
+  if (isNansaDayExcludedMember(state, target)) {
+    return { ok: false, error: "대표/운영비 멤버에게는 총알을 쏠 수 없습니다." };
+  }
+
+  const shooterLedger = normalizeNansaDayLedger(nansa.memberStats[shooterId]);
+  const check = validateNansaFireCount(shooterLedger.bullets, input.count);
+  if (!check.ok) return check;
+
+  const count = check.count;
+  const prizeWon = count * nansa.settings.prizePerBulletWon;
+  const penaltyWon = count * nansa.settings.penaltyPerBulletWon;
+  const targetLedger = normalizeNansaDayLedger(nansa.memberStats[targetId]);
+  const message = String(input.message || "").trim().slice(0, 120);
+  const ttsText = buildNansaShotTtsText(target.name, count, penaltyWon, message);
+  const ttsEnabledForTarget = isMemberNansaTtsEnabled(nansa.settings, targetId);
+  const resolvedVoiceId =
+    String(input.ttsVoiceId || "").trim() ||
+    String(nansa.settings.memberTtsVoices?.[targetId] || "").trim() ||
+    String(nansa.settings.ttsVoiceId || "").trim();
+
+  const shot: NansaDayShotEvent = {
+    id: `nd_shot_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    at: Date.now(),
+    shooterMemberId: shooterId,
+    targetMemberId: targetId,
+    targetMemberName: target.name,
+    bulletCount: count,
+    prizeWon,
+    penaltyWon,
+    message,
+    ttsText,
+    ttsEnabledForTarget,
+    ...(resolvedVoiceId ? { ttsVoiceId: resolvedVoiceId } : {}),
+  };
+
+  const nextStats: Record<string, NansaDayMemberLedger> = {
+    ...nansa.memberStats,
+    [shooterId]: {
+      ...shooterLedger,
+      bullets: shooterLedger.bullets - count,
+      firedBullets: shooterLedger.firedBullets + count,
+      prizeWon: shooterLedger.prizeWon + prizeWon,
+    },
+    [targetId]: {
+      ...targetLedger,
+      hitBullets: targetLedger.hitBullets + count,
+      penaltyWon: targetLedger.penaltyWon + penaltyWon,
+    },
+  };
+
+  return {
+    ok: true,
+    shot,
+    state: {
+      ...state,
+      nansaDay: {
+        ...nansa,
+        memberStats: nextStats,
+        logs: [shot, ...(nansa.logs || [])].slice(0, MAX_SHOT_LOGS),
+        updatedAt: Date.now(),
+      },
+      updatedAt: Date.now(),
+    },
+  };
+}
+
+export function resetNansaDayState(state: AppState): AppState {
+  const prev = normalizeNansaDayState(state.nansaDay);
+  const now = Date.now();
+  return {
+    ...state,
+    nansaDay: {
+      settings: {
+        ...prev.settings,
+        resetAt: now,
+      },
+      memberStats: {},
+      logs: [],
+      bulletGrants: [],
+      processedDonationIds: [],
+      processedRouletteIds: [],
+      updatedAt: now,
+    },
+    updatedAt: now,
+  };
+}
