@@ -83,6 +83,7 @@ export function mergeContributionFormulaIntoState(
 type DonationEventLike = {
   contributionFormula?: unknown;
   contributionPoints?: unknown;
+  rouletteContributionMultiplier?: unknown;
 };
 
 export function isPongdangContributionLog(log: ContributionLog | null | undefined): boolean {
@@ -135,7 +136,7 @@ export function aggregateContribLogsByMember(
 
 export function resolveApplyContributionContext(
   state: Pick<AppState, "contributionFormula">,
-  event: Pick<DonationEventLike, "contributionFormula" | "contributionPoints">,
+  event: Pick<DonationEventLike, "contributionFormula" | "contributionPoints" | "rouletteContributionMultiplier">,
   amount: number,
   target: "account" | "toon"
 ): { formula: ContributionFormula; contributionPoints: number } {
@@ -143,10 +144,18 @@ export function resolveApplyContributionContext(
     (event.contributionFormula ?? state.contributionFormula) as unknown
   );
   const override = Math.round(Number(event.contributionPoints));
+  const rawMult = Number(event.rouletteContributionMultiplier);
+  const mult =
+    event.rouletteContributionMultiplier !== undefined &&
+    event.rouletteContributionMultiplier !== null &&
+    Number.isFinite(rawMult) &&
+    rawMult >= 0
+      ? rawMult
+      : 1;
   const contributionPoints =
     Number.isFinite(override) && override >= 0
       ? override
-      : computeContributionPoints(amount, target, formula);
+      : Math.max(0, Math.round(computeContributionPoints(amount, target, formula) * mult));
   return { formula, contributionPoints };
 }
 

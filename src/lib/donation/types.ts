@@ -61,6 +61,10 @@ export interface DonationEvent {
   isSignature?: boolean;
   /** toona ingest — 기여도 가중치(상태 formula 갱신·apply 계산용) */
   contributionFormula?: ContributionFormula;
+  /** toona 커스텀 슬롯 룰렛 연동 메타 */
+  rouletteLabel?: string;
+  rouletteTierName?: string;
+  rouletteContributionMultiplier?: number;
   /** Fix⑲: DIN 3초 Aggregator bucket 압축 해제용 메타데이터 — DB donors에는 Bucket Per Row로 1건만 적재하되 Alert 개별 발송은 N회 */
   aggregatedCount?: number;
   /** Aggregator bucket에 포함된 원본 개별 이벤트 ID 목록 (중복 차단·로그 추적용) */
@@ -87,6 +91,9 @@ export interface Donor {
   target?: "account" | "toon";
   message?: string;
   isSigCredit?: boolean;
+  rouletteLabel?: string;
+  rouletteTierName?: string;
+  rouletteContributionMultiplier?: number;
 }
 
 export interface DonorAlias {

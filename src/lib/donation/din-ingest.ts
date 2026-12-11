@@ -116,13 +116,27 @@ export function sanitizeDonationEventFromIngestBody(raw: unknown): DonationEvent
   const sigPrice = sigMeta.sigPrice;
   const isSigCredit = Boolean(sigMeta.isSigCredit);
 
+  const rouletteLabel = String(body.rouletteLabel || "").trim();
+  const rouletteTierName = String(body.rouletteTierName || "").trim();
+  const rouletteMultRaw = Number(body.rouletteContributionMultiplier);
+  const rouletteContributionMultiplier =
+    body.rouletteContributionMultiplier !== undefined &&
+    body.rouletteContributionMultiplier !== null &&
+    Number.isFinite(rouletteMultRaw) &&
+    rouletteMultRaw >= 0
+      ? Math.min(100, Math.round(rouletteMultRaw * 100) / 100)
+      : undefined;
+
   // 메인 엑셀표용 contributionPoints:
   // 시그 당첨 건(isSigCredit)인 경우 메인 엑셀표는 후원금(amount) 기준으로만 기여도를 계산해야 하므로,
   // 나온 시그 단가(sigPrice)가 메인 엑셀표의 contributionPoints로 오염되지 않도록 분리합니다.
+  // 단, 룰렛 기여도 배수(rouletteContributionMultiplier != 1)가 적용된 경우엔 배수 결과를 그대로 보존합니다.
+  const hasRouletteMult =
+    rouletteContributionMultiplier !== undefined && rouletteContributionMultiplier !== 1;
   const rawCp = body.contributionPoints ?? body.contribution_points;
   const contributionPointsRaw =
     rawCp !== undefined
-      ? isSigCredit && Math.round(Number(rawCp)) === sigPrice
+      ? !hasRouletteMult && isSigCredit && Math.round(Number(rawCp)) === sigPrice
         ? undefined
         : Math.round(Number(rawCp))
       : undefined;
@@ -170,6 +184,9 @@ export function sanitizeDonationEventFromIngestBody(raw: unknown): DonationEvent
     ...(sigMeta.actualSigName ? { actualSigName: sigMeta.actualSigName } : {}),
     ...(sigMeta.isSignature ? { isSignature: true } : {}),
     ...(contributionFormula ? { contributionFormula } : {}),
+    ...(rouletteLabel ? { rouletteLabel } : {}),
+    ...(rouletteTierName ? { rouletteTierName } : {}),
+    ...(rouletteContributionMultiplier !== undefined ? { rouletteContributionMultiplier } : {}),
     ...(aggregatedCount !== undefined ? { aggregatedCount } : {}),
     ...(aggregatedEventIdsRaw.length ? { aggregatedEventIds: aggregatedEventIdsRaw } : {}),
     ...(aggregatedDonorsRaw.length ? { aggregatedDonors: aggregatedDonorsRaw } : {}),

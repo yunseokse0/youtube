@@ -228,6 +228,16 @@ export function applyDonationToAppState(
     ...(matchedSigName ? { matchedSigName } : {}),
     ...(isRandom ? { isRandomSig: true as const } : {}),
     ...(actualSigName ? { actualSigName } : {}),
+    ...(String(processedEvent.rouletteLabel || "").trim()
+      ? { rouletteLabel: String(processedEvent.rouletteLabel).trim() }
+      : {}),
+    ...(String(processedEvent.rouletteTierName || "").trim()
+      ? { rouletteTierName: String(processedEvent.rouletteTierName).trim() }
+      : {}),
+    ...(processedEvent.rouletteContributionMultiplier !== undefined &&
+    Number.isFinite(Number(processedEvent.rouletteContributionMultiplier))
+      ? { rouletteContributionMultiplier: Number(processedEvent.rouletteContributionMultiplier) }
+      : {}),
   };
   const atMs = toEpochMs(String(processedEvent.at || ""));
   const formulaState = mergeContributionFormulaIntoState(currentState, processedEvent);
@@ -780,20 +790,30 @@ export function updateDonorTargetInAppState(
   const now = Date.now();
   const nextDonors = (currentState.donors || []).map((d): Donor => {
     if (d.id !== id) return d;
-    const dAny = d as Donor & { isSigCredit?: boolean; sigPrice?: number };
+    const dAny = d as Donor & { isSigCredit?: boolean; sigPrice?: number; rouletteContributionMultiplier?: number };
     const shouldRecomputeContrib =
       !dAny.isSigCredit &&
       dAny.sigPrice === undefined &&
       typeof d.contributionPoints === "number";
+    const multRaw = Number(dAny.rouletteContributionMultiplier);
+    const mult =
+      dAny.rouletteContributionMultiplier !== undefined && Number.isFinite(multRaw) && multRaw >= 0
+        ? multRaw
+        : 1;
     return {
       ...d,
       target: nextTarget,
       ...(shouldRecomputeContrib
         ? {
-            contributionPoints: computeContributionPoints(
-              d.amount,
-              nextTarget,
-              currentState.contributionFormula
+            contributionPoints: Math.max(
+              0,
+              Math.round(
+                computeContributionPoints(
+                  d.amount,
+                  nextTarget,
+                  currentState.contributionFormula
+                ) * mult
+              )
             ),
           }
         : {}),
