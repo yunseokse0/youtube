@@ -702,8 +702,19 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                     <span className="text-rose-200 font-semibold">
                       {shooterName} → {log.targetMemberName} ({log.bulletCount}발 · 상금 +{log.prizeWon.toLocaleString("ko-KR")} / 벌금 -{log.penaltyWon.toLocaleString("ko-KR")}원)
                     </span>
-                    <span className="text-[10px] text-neutral-500">
-                      {new Date(log.at).toLocaleTimeString("ko-KR")}
+                    <span className="flex items-center gap-1.5 text-[10px]">
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-semibold ${
+                          log.effectPlayed
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-amber-500/20 text-amber-200"
+                        }`}
+                      >
+                        {log.effectPlayed ? "연출완료" : "연출대기"}
+                      </span>
+                      <span className="text-neutral-500">
+                        {new Date(log.at).toLocaleTimeString("ko-KR")}
+                      </span>
                     </span>
                   </div>
                   {log.message ? (

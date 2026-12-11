@@ -7,6 +7,7 @@ import { isValidUserId, resolveWriteUserId, writeUserIdErrorResponse } from "@/a
 import { saveAppStateForRoulette } from "@/app/api/roulette/edge-state-store";
 import { loadAppStateForUserId } from "@/lib/app-state-server-load";
 import {
+  ackNansaDayShotPlayed,
   fireNansaDayBullets,
   getNansaDayEligibleMembers,
   grantNansaDayBullets,
@@ -115,6 +116,46 @@ export async function POST(req: NextRequest) {
           ...nansa,
           logs: nansa.logs.map(sanitizeShotForPublic),
         },
+      });
+    });
+  }
+
+  // 오버레이 연출 실제 재생 시 상벌금 반영 (idempotent)
+  if (action === "ack_play") {
+    return runExclusivePerUser(rawUserId, async () => {
+      const state = await loadAppStateForUserId(rawUserId);
+      if (!state) {
+        return NextResponse.json({ error: "state_not_found" }, { status: 404 });
+      }
+      const acked = ackNansaDayShotPlayed(state, String(body.shotId || ""));
+      if (!acked.applied) {
+        const nansa = normalizeNansaDayState(state.nansaDay);
+        return NextResponse.json({
+          ok: true,
+          applied: false,
+          nansaDay: { ...nansa, logs: nansa.logs.map(sanitizeShotForPublic) },
+        });
+      }
+      const saved = await saveAppStateForRoulette(rawUserId, acked.state, { donorsMode: "add" });
+      if (!saved.ok) {
+        return NextResponse.json({ error: "save_failed" }, { status: 500 });
+      }
+      const nansa = normalizeNansaDayState(saved.state.nansaDay);
+      const publicNansa = { ...nansa, logs: nansa.logs.map(sanitizeShotForPublic) };
+      await publishSseEvent({
+        type: "nansa_day_updated",
+        userId: rawUserId,
+        nansaDay: publicNansa,
+        timestamp: Date.now(),
+      });
+      await publishSseEvent({
+        type: "state_updated",
+        updatedAt: saved.state.updatedAt,
+      });
+      return NextResponse.json({
+        ok: true,
+        applied: true,
+        nansaDay: publicNansa,
       });
     });
   }

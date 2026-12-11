@@ -123,6 +123,17 @@ function NansaDayOverlayInner() {
         }
         const next = queueRef.current.shift()!;
         setActiveShot(next);
+        if (!next.effectPlayed && userId) {
+          void fetch("/api/nansa-day", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "ack_play",
+              userId,
+              shotId: next.id,
+            }),
+          }).catch(() => {});
+        }
         const masterTts = settingsRef.current ? settingsRef.current.ttsEnabled !== false : true;
         if (masterTts && next.ttsEnabledForTarget) {
           const voiceId = String(next.ttsVoiceId || settingsRef.current?.ttsVoiceId || "").trim();
@@ -137,7 +148,7 @@ function NansaDayOverlayInner() {
     } finally {
       playingRef.current = false;
     }
-  }, []);
+  }, [userId]);
 
   const enqueueShots = useCallback(
     (shots: PublicShot[]) => {

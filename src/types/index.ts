@@ -1042,6 +1042,9 @@ export type NansaDayShotEvent = {
   ttsText: string;
   ttsEnabledForTarget: boolean;
   ttsVoiceId?: string;
+  /** 오버레이 연출이 실제로 재생되어 상벌금이 반영되었는지 여부 */
+  effectPlayed?: boolean;
+  effectPlayedAt?: number;
 };
 
 export type NansaDayBulletGrantLog = {

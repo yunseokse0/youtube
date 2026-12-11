@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ackNansaDayShotPlayed,
   applyNansaDayDonationAccumulation,
   fireNansaDayBullets,
   grantNansaDayBullets,
@@ -134,11 +135,24 @@ describe("nansa-day engine", () => {
     expect(burst5.shot.prizeWon).toBe(100_000);
     expect(burst5.shot.penaltyWon).toBe(100_000);
     expect(burst5.shot.ttsText).toBe("익명이 서유하에게 5연발 발사! 벌금 10만원! 정신 차려");
+    expect(burst5.shot.effectPlayed).toBe(false);
     expect(burst5.state.nansaDay?.memberStats.m_jina?.bullets).toBe(0);
-    expect(burst5.state.nansaDay?.memberStats.m_jina?.prizeWon).toBe(100_000);
-    expect(burst5.state.nansaDay?.memberStats.m_yuha?.penaltyWon).toBe(100_000);
+    // 연출 플레이 전까지는 상벌금 0원
+    expect(burst5.state.nansaDay?.memberStats.m_jina?.prizeWon ?? 0).toBe(0);
+    expect(burst5.state.nansaDay?.memberStats.m_yuha?.penaltyWon ?? 0).toBe(0);
 
-    const reset = resetNansaDayState(burst5.state);
+    // 오버레이 연출 플레이 확인 시 1회만 상벌금 반영
+    const ack1 = ackNansaDayShotPlayed(burst5.state, burst5.shot.id);
+    expect(ack1.applied).toBe(true);
+    expect(ack1.state.nansaDay?.memberStats.m_jina?.prizeWon).toBe(100_000);
+    expect(ack1.state.nansaDay?.memberStats.m_yuha?.penaltyWon).toBe(100_000);
+
+    // 중복 ack 무시
+    const ack2 = ackNansaDayShotPlayed(ack1.state, burst5.shot.id);
+    expect(ack2.applied).toBe(false);
+    expect(ack2.state.nansaDay?.memberStats.m_jina?.prizeWon).toBe(100_000);
+
+    const reset = resetNansaDayState(ack2.state);
     expect(reset.nansaDay?.logs).toHaveLength(0);
     expect(reset.nansaDay?.memberStats).toEqual({});
     expect(reset.nansaDay?.settings.enabled).toBe(true);

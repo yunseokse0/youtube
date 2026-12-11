@@ -418,21 +418,17 @@ export function fireNansaDayBullets(
     message,
     ttsText,
     ttsEnabledForTarget,
+    effectPlayed: false,
     ...(resolvedVoiceId ? { ttsVoiceId: resolvedVoiceId } : {}),
   };
 
+  /** 발사 시점에는 총알만 차감하고, 상금·벌금은 오버레이 연출이 실제로 플레이될 때(ackNansaDayShotPlayed) 가산 */
   const nextStats: Record<string, NansaDayMemberLedger> = {
     ...nansa.memberStats,
     [shooterId]: {
       ...shooterLedger,
       bullets: shooterLedger.bullets - count,
       firedBullets: shooterLedger.firedBullets + count,
-      prizeWon: shooterLedger.prizeWon + prizeWon,
-    },
-    [targetId]: {
-      ...targetLedger,
-      hitBullets: targetLedger.hitBullets + count,
-      penaltyWon: targetLedger.penaltyWon + penaltyWon,
     },
   };
 
@@ -448,6 +444,56 @@ export function fireNansaDayBullets(
         updatedAt: Date.now(),
       },
       updatedAt: Date.now(),
+    },
+  };
+}
+
+/** 오버레이 연출 플레이 시 상금(+2만/발)과 벌금(-2만/발)을 1회만 반영 (idempotent) */
+export function ackNansaDayShotPlayed(
+  state: AppState,
+  shotId: string
+): { ok: true; state: AppState; applied: boolean } {
+  const id = String(shotId || "").trim();
+  if (!id) return { ok: true, state, applied: false };
+  const nansa = normalizeNansaDayState(state.nansaDay);
+  const idx = nansa.logs.findIndex((l) => l.id === id);
+  if (idx < 0) return { ok: true, state, applied: false };
+  const shot = nansa.logs[idx]!;
+  if (shot.effectPlayed) return { ok: true, state, applied: false };
+
+  const now = Date.now();
+  const nextLogs = nansa.logs.map((l, i) =>
+    i === idx ? { ...l, effectPlayed: true, effectPlayedAt: now } : l
+  );
+
+  const shooterLedger = normalizeNansaDayLedger(nansa.memberStats[shot.shooterMemberId]);
+  const targetLedger = normalizeNansaDayLedger(nansa.memberStats[shot.targetMemberId]);
+
+  const nextStats: Record<string, NansaDayMemberLedger> = {
+    ...nansa.memberStats,
+    [shot.shooterMemberId]: {
+      ...shooterLedger,
+      prizeWon: shooterLedger.prizeWon + Math.max(0, Number(shot.prizeWon) || 0),
+    },
+    [shot.targetMemberId]: {
+      ...targetLedger,
+      hitBullets: targetLedger.hitBullets + Math.max(0, Number(shot.bulletCount) || 0),
+      penaltyWon: targetLedger.penaltyWon + Math.max(0, Number(shot.penaltyWon) || 0),
+    },
+  };
+
+  return {
+    ok: true,
+    applied: true,
+    state: {
+      ...state,
+      nansaDay: {
+        ...nansa,
+        memberStats: nextStats,
+        logs: nextLogs,
+        updatedAt: now,
+      },
+      updatedAt: now,
     },
   };
 }
