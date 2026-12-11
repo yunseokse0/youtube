@@ -56,13 +56,9 @@ function NansaDayBoardInner() {
         bullets: l.bullets,
         prizeWon: l.prizeWon,
         penaltyWon: l.penaltyWon,
-        played: (l.roundFiredCount || 0) >= 1,
       };
     });
   }, [members, nansaDay?.memberStats]);
-
-  const currentRound = Math.max(1, Number(nansaDay?.currentRound) || 1);
-  const playedCount = rows.filter((r) => r.played).length;
 
   if (!userId) return null;
 
@@ -73,9 +69,6 @@ function NansaDayBoardInner() {
           <div className="flex items-center gap-2">
             <span className="text-lg">🔫</span>
             <h1 className="text-base font-black text-white tracking-tight">난사데이 현황표</h1>
-            <span className="rounded bg-white/10 px-2 py-0.5 text-[11px] font-bold text-amber-200">
-              {currentRound}라운드 {playedCount}/{rows.length}명
-            </span>
           </div>
           <span
             className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -92,7 +85,6 @@ function NansaDayBoardInner() {
           <thead>
             <tr className="border-b border-white/15 text-xs text-neutral-400">
               <th className="py-2 px-3 text-left">이름</th>
-              <th className="py-2 px-3 text-center">플레이</th>
               <th className="py-2 px-3 text-center">총알갯수</th>
               <th className="py-2 px-3 text-right">상금</th>
               <th className="py-2 px-3 text-right">벌금</th>
@@ -102,13 +94,6 @@ function NansaDayBoardInner() {
             {rows.map((r) => (
               <tr key={r.id} className="border-b border-white/5">
                 <td className="py-2 px-3 font-bold text-white">{r.name}</td>
-                <td className="py-2 px-3 text-center text-xs">
-                  {r.played ? (
-                    <span className="text-emerald-300 font-bold">✅</span>
-                  ) : (
-                    <span className="text-neutral-500">⬜</span>
-                  )}
-                </td>
                 <td className="py-2 px-3 text-center font-black text-amber-300 tabular-nums">
                   {r.bullets}발
                 </td>
