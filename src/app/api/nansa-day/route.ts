@@ -32,6 +32,9 @@ export async function GET(req: NextRequest) {
   if (!state) {
     return NextResponse.json({ error: "state_not_found" }, { status: 404 });
   }
+  const includeShooter =
+    req.nextUrl.searchParams.get("admin") === "1" &&
+    (await resolveWriteUserId(userId, req)).ok;
   const nansa = normalizeNansaDayState(state.nansaDay);
   const eligibleMembers = getNansaDayEligibleMembers(state).map((m) => ({
     id: m.id,
@@ -44,7 +47,7 @@ export async function GET(req: NextRequest) {
       userId,
       nansaDay: {
         ...nansa,
-        logs: nansa.logs.map(sanitizeShotForPublic),
+        logs: includeShooter ? nansa.logs : nansa.logs.map(sanitizeShotForPublic),
       },
       eligibleMembers,
     },

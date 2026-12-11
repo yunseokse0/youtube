@@ -466,7 +466,7 @@ import {
 import type { DonationEvent, DonorAlias } from "@/lib/donation/types";
 import { buildPlayerAlertPopupUrl, openPlayerAlertPopup } from "@/lib/donation/player-alert-url";
 import { buildDonationAlertUrl } from "@/lib/donation/donation-alert-overlay";
-import { openAdminDonorListPopup, openAdminHighSocietyPopup, openAdminTimerPopup, openAdminPongdangPopup } from "@/lib/admin-popup-url";
+import { openAdminDonorListPopup, openAdminHighSocietyPopup, openAdminTimerPopup, openAdminPongdangPopup, openAdminNansaDayPopup } from "@/lib/admin-popup-url";
 
 /** 후원 계열 오버레이 배경 GIF 프리셋 — 외부 URL은 방송망에서 차단될 수 있음 */
 const DONATION_LISTS_BG_GIF_PRESETS: { label: string; url: string }[] = [
@@ -14144,6 +14144,14 @@ function AdminPageInner() {
                 title="퐁당퐁당 엑셀표 및 기여도를 별도 전용 창에서 관리합니다"
               >
                 <span>🎪</span> 퐁당퐁당 엑셀
+              </button>
+              <button
+                type="button"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold text-rose-200 bg-[#230912] border border-rose-500/35 hover:bg-[#340d1b] transition flex items-center gap-1.5"
+                onClick={() => openAdminNansaDayPopup(overlayUserId || user?.id)}
+                title="난사데이 엑셀표, 총알, 멤버 링크, TTS를 별도 전용 창에서 관리합니다"
+              >
+                <span>🔫</span> 난사데이
               </button>
               <button
                 type="button"

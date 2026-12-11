@@ -162,6 +162,14 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
     }
   };
 
+  const memberNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of state.members || []) {
+      if (m?.id) map.set(m.id, m.name);
+    }
+    return map;
+  }, [state.members]);
+
   const totalBullets = useMemo(
     () =>
       eligibleMembers.reduce(
@@ -328,6 +336,26 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
               </a>
             </div>
           </div>
+          {eligibleMembers.length > 0 && (
+            <div className="pt-2 border-t border-white/5 space-y-1.5">
+              <div className="text-[11px] font-semibold text-neutral-300">
+                🔗 멤버별 발사 페이지 바로 열기 (클릭 시 해당 멤버 창 열림)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {eligibleMembers.map((m) => (
+                  <a
+                    key={m.id}
+                    href={`/nansa-day/member?u=${encodeURIComponent(userId)}&m=${encodeURIComponent(m.id)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded border border-rose-400/30 bg-rose-950/40 hover:bg-rose-900/50 px-2 py-1 text-[11px] font-semibold text-rose-100"
+                  >
+                    {m.name} ↗
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <label className="flex items-center gap-1.5 cursor-pointer select-none">
               <input
@@ -662,21 +690,30 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
       {/* 최근 발사 & 획득 로그 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-2">
-          <div className="font-semibold text-neutral-200">💥 최근 발사 & 메시지 로그 ({nansa.logs.length}건)</div>
+          <div className="font-semibold text-neutral-200">💥 최근 발사 & 멘트 입력 내역 ({nansa.logs.length}건 · 관리자용 발사자 표시)</div>
           <div className="max-h-48 overflow-y-auto space-y-1 text-[11px]">
-            {nansa.logs.slice(0, 30).map((log) => (
-              <div key={log.id} className="rounded border border-white/5 bg-neutral-900/60 px-2 py-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-rose-200 font-semibold">
-                    익명 → {log.targetMemberName} ({log.bulletCount}발 · 벌금 -{log.penaltyWon.toLocaleString("ko-KR")}원)
-                  </span>
-                  <span className="text-[10px] text-neutral-500">
-                    {new Date(log.at).toLocaleTimeString("ko-KR")}
-                  </span>
+            {nansa.logs.slice(0, 30).map((log) => {
+              const shooterName = log.shooterMemberId
+                ? memberNameById.get(log.shooterMemberId) || log.shooterMemberId
+                : "익명";
+              return (
+                <div key={log.id} className="rounded border border-white/5 bg-neutral-900/60 px-2 py-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-rose-200 font-semibold">
+                      {shooterName} → {log.targetMemberName} ({log.bulletCount}발 · 상금 +{log.prizeWon.toLocaleString("ko-KR")} / 벌금 -{log.penaltyWon.toLocaleString("ko-KR")}원)
+                    </span>
+                    <span className="text-[10px] text-neutral-500">
+                      {new Date(log.at).toLocaleTimeString("ko-KR")}
+                    </span>
+                  </div>
+                  {log.message ? (
+                    <div className="text-neutral-200 mt-0.5">💬 {log.message}</div>
+                  ) : (
+                    <div className="text-neutral-500 mt-0.5">(멘트 없음)</div>
+                  )}
                 </div>
-                {log.message && <div className="text-neutral-300 mt-0.5">💬 {log.message}</div>}
-              </div>
-            ))}
+              );
+            })}
             {nansa.logs.length === 0 && <div className="text-neutral-500">아직 발사 기록이 없습니다.</div>}
           </div>
         </div>
