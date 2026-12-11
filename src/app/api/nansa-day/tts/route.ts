@@ -103,7 +103,7 @@ export async function GET(req: NextRequest) {
         const data = await res.json();
         const normalized = (Array.isArray(data?.voices) ? data.voices : [])
           .map(normalizeVoice)
-          .filter((v): v is TypecastVoiceItem => Boolean(v));
+          .filter((v: TypecastVoiceItem | null): v is TypecastVoiceItem => Boolean(v));
         voicesCache = { at: Date.now(), voices: normalized };
         return NextResponse.json({
           ok: true,

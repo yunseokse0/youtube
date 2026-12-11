@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  ackAllPendingNansaDayShots,
   ackNansaDayShotPlayed,
+  advanceNansaDayRound,
   applyNansaDayDonationAccumulation,
   fireNansaDayBullets,
   grantNansaDayBullets,
@@ -134,7 +136,7 @@ describe("nansa-day engine", () => {
     if (!burst5.ok) return;
     expect(burst5.shot.prizeWon).toBe(100_000);
     expect(burst5.shot.penaltyWon).toBe(100_000);
-    expect(burst5.shot.ttsText).toBe("익명이 서유하에게 5연발 발사! 벌금 10만원! 정신 차려");
+    expect(burst5.shot.ttsText).toBe("익명 총알 5개 발사 완료! 서유하 벌금 10만원! 정신 차려");
     expect(burst5.shot.effectPlayed).toBe(false);
     expect(burst5.state.nansaDay?.memberStats.m_jina?.bullets).toBe(0);
     // 연출 플레이 전까지는 상벌금 0원
@@ -156,5 +158,79 @@ describe("nansa-day engine", () => {
     expect(reset.nansaDay?.logs).toHaveLength(0);
     expect(reset.nansaDay?.memberStats).toEqual({});
     expect(reset.nansaDay?.settings.enabled).toBe(true);
+    expect(reset.nansaDay?.currentRound).toBe(1);
+    expect(reset.nansaDay?.roundLogs).toHaveLength(0);
+  });
+
+  it("blocks member firing when memberInputEnabled is false, tracks per-member 1-play check, and records round completion", () => {
+    let state = makeNansaState();
+    const g1 = grantNansaDayBullets(state, { memberId: "m_jina", count: 2, source: "manual" });
+    if (!g1.ok) throw new Error(g1.error);
+    state = g1.state;
+    const g2 = grantNansaDayBullets(state, { memberId: "m_yuha", count: 2, source: "manual" });
+    if (!g2.ok) throw new Error(g2.error);
+    state = g2.state;
+
+    // Input locked by admin
+    const lockedState: AppState = {
+      ...state,
+      nansaDay: {
+        ...state.nansaDay!,
+        settings: {
+          ...state.nansaDay!.settings,
+          memberInputEnabled: false,
+        },
+      },
+    };
+    const blocked = fireNansaDayBullets(lockedState, {
+      shooterMemberId: "m_jina",
+      targetMemberId: "m_yuha",
+      count: 1,
+    });
+    expect(blocked.ok).toBe(false);
+
+    // Unlock and let all eligible members (m_jina, m_yuha; excluding m_rep and m_op) play once
+    const f1 = fireNansaDayBullets(state, {
+      shooterMemberId: "m_jina",
+      targetMemberId: "m_yuha",
+      count: 1,
+    });
+    expect(f1.ok).toBe(true);
+    if (!f1.ok) return;
+    state = f1.state;
+    expect(state.nansaDay?.memberStats.m_jina?.roundFiredCount).toBe(1);
+    expect(state.nansaDay?.roundLogs).toHaveLength(0);
+
+    const f2 = fireNansaDayBullets(state, {
+      shooterMemberId: "m_yuha",
+      targetMemberId: "m_jina",
+      count: 1,
+    });
+    expect(f2.ok).toBe(true);
+    if (!f2.ok) return;
+    state = f2.state;
+
+    // Round 1 automatically recorded once all eligible members played once
+    expect(state.nansaDay?.memberStats.m_yuha?.roundFiredCount).toBe(1);
+    expect(state.nansaDay?.roundLogs).toHaveLength(1);
+    expect(state.nansaDay?.roundLogs?.[0]?.roundNumber).toBe(1);
+    expect(state.nansaDay?.roundLogs?.[0]?.memberIds).toEqual(["m_jina", "m_yuha"]);
+    expect(state.nansaDay?.roundLogs?.[0]?.totalShots).toBe(2);
+    expect(state.nansaDay?.roundLogs?.[0]?.totalBullets).toBe(2);
+
+    // Advance to Round 2 preserves remaining bullets while resetting roundFiredCount
+    const nextRound = advanceNansaDayRound(state);
+    expect(nextRound.nansaDay?.currentRound).toBe(2);
+    expect(nextRound.nansaDay?.memberStats.m_jina?.roundFiredCount).toBe(0);
+    expect(nextRound.nansaDay?.memberStats.m_jina?.bullets).toBe(1);
+    expect(nextRound.nansaDay?.roundLogs).toHaveLength(1);
+
+    // Apply all pending shots' prize/penalty in bulk (zero-sum 20,000 per bullet)
+    const acked = ackAllPendingNansaDayShots(nextRound);
+    expect(acked.appliedCount).toBe(2);
+    expect(acked.state.nansaDay?.memberStats.m_jina?.prizeWon).toBe(20_000);
+    expect(acked.state.nansaDay?.memberStats.m_jina?.penaltyWon).toBe(20_000);
+    expect(acked.state.nansaDay?.memberStats.m_yuha?.prizeWon).toBe(20_000);
+    expect(acked.state.nansaDay?.memberStats.m_yuha?.penaltyWon).toBe(20_000);
   });
 });

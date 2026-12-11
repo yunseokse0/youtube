@@ -40,6 +40,18 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
   const [ttsPreviewBusy, setTtsPreviewBusy] = useState(false);
 
   useEffect(() => {
+    setUnitDraft(String(settings.accumulateUnitWon));
+  }, [settings.accumulateUnitWon]);
+
+  useEffect(() => {
+    setPrizeDraft(String(settings.prizePerBulletWon));
+  }, [settings.prizePerBulletWon]);
+
+  useEffect(() => {
+    setPenaltyDraft(String(settings.penaltyPerBulletWon));
+  }, [settings.penaltyPerBulletWon]);
+
+  useEffect(() => {
     let cancelled = false;
     fetch("/api/nansa-day/tts?language=kor")
       .then((res) => (res.ok ? res.json() : null))
@@ -212,6 +224,16 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
 
   const overlayUrl = `/overlay/nansa-day?u=${encodeURIComponent(userId)}&host=obs`;
   const boardOverlayUrl = `/overlay/nansa-day-board?u=${encodeURIComponent(userId)}&host=obs`;
+  const memberInputAllowed = settings.memberInputEnabled !== false;
+  const currentRound = Math.max(1, Number(nansa.currentRound) || 1);
+  const roundLogs = nansa.roundLogs || [];
+  const playedMembers = eligibleMembers.filter(
+    (m) => (normalizeNansaDayLedger(nansa.memberStats[m.id]).roundFiredCount || 0) >= 1
+  );
+  const pendingMembers = eligibleMembers.filter(
+    (m) => (normalizeNansaDayLedger(nansa.memberStats[m.id]).roundFiredCount || 0) < 1
+  );
+  const allPlayedThisRound = eligibleMembers.length > 0 && pendingMembers.length === 0;
 
   return (
     <div className="space-y-4 text-xs text-neutral-200">
@@ -243,6 +265,25 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
           >
             📊 별도 창으로 열기 ↗
           </a>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              updateSettings(
+                { memberInputEnabled: !memberInputAllowed },
+                memberInputAllowed
+                  ? "🔒 멤버 발사 입력 잠금됨"
+                  : "🔓 멤버 발사 입력 허용됨"
+              )
+            }
+            className={`rounded px-3.5 py-1.5 text-xs font-bold ${
+              memberInputAllowed
+                ? "bg-sky-600 hover:bg-sky-500 text-white"
+                : "bg-neutral-800 hover:bg-neutral-700 text-sky-200 border border-sky-500/40"
+            }`}
+          >
+            {memberInputAllowed ? "🔓 멤버 입력 가능 (ON)" : "🔒 멤버 입력 잠금 (OFF)"}
+          </button>
           <button
             type="button"
             disabled={busy}
@@ -512,11 +553,59 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
           </div>
         </div>
 
+        {/* 전체 인원 1회 플레이 체크 배너 */}
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[11px] ${
+            allPlayedThisRound
+              ? "border-emerald-500/40 bg-emerald-950/30 text-emerald-200"
+              : "border-white/10 bg-neutral-900/60 text-neutral-300"
+          }`}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-white">
+              🔄 제 {currentRound}라운드 전체 인원 1회 플레이 체크:
+            </span>
+            <span className="font-bold text-amber-300">
+              {playedMembers.length} / {eligibleMembers.length}명 완료
+            </span>
+            {allPlayedThisRound ? (
+              <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                🎉 전원 1회 이상 플레이 완료 (기록 저장됨)
+              </span>
+            ) : pendingMembers.length > 0 ? (
+              <span className="text-neutral-400">
+                미플레이: {pendingMembers.map((m) => m.name).join(", ")}
+              </span>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (
+                !window.confirm(
+                  `현재 제 ${currentRound}라운드 체크를 마무리하고 제 ${currentRound + 1}라운드를 시작할까요? (총알·상금·벌금은 유지됩니다)`
+                )
+              ) {
+                return;
+              }
+              void callNansaApi(
+                { action: "next_round" },
+                `제 ${currentRound + 1}라운드가 시작되었습니다.`
+              );
+            }}
+            className="rounded border border-indigo-400/40 bg-indigo-950/60 hover:bg-indigo-900/60 px-2.5 py-1 text-[10px] font-bold text-indigo-200"
+          >
+            다음 라운드 시작 (체크 초기화)
+          </button>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-white/10 text-[11px] text-neutral-400">
                 <th className="py-2 px-2">이름</th>
+                <th className="py-2 px-2 text-center">1회 플레이</th>
                 <th className="py-2 px-2">총알 갯수</th>
                 <th className="py-2 px-2">누적 진행</th>
                 <th className="py-2 px-2">수동 총알</th>
@@ -532,12 +621,24 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                 const l = normalizeNansaDayLedger(nansa.memberStats[m.id]);
                 const burstOk = canFireNansaBurst(l.bullets);
                 const net = l.prizeWon - l.penaltyWon;
+                const playedCount = l.roundFiredCount || 0;
                 const ttsOn = isMemberNansaTtsEnabled(settings, m.id);
                 const memberFirePath = `/nansa-day/member?u=${encodeURIComponent(userId)}&m=${encodeURIComponent(m.id)}`;
                 const customVal = manualInputs[m.id] ?? "";
                 return (
                   <tr key={m.id} className="border-b border-white/5 hover:bg-white/[0.02]">
                     <td className="py-2 px-2 font-semibold text-white whitespace-nowrap">{m.name}</td>
+                    <td className="py-2 px-2 text-center whitespace-nowrap">
+                      <span
+                        className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                          playedCount >= 1
+                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                            : "bg-neutral-800 text-neutral-400 border border-white/10"
+                        }`}
+                      >
+                        {playedCount >= 1 ? `✅ 완료 (${playedCount}회)` : "⬜ 미완료"}
+                      </span>
+                    </td>
                     <td className="py-2 px-2 whitespace-nowrap">
                       <span className="font-bold text-amber-300">{l.bullets}발</span>
                       {burstOk && (
@@ -677,7 +778,7 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
               })}
               {eligibleMembers.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="py-4 text-center text-neutral-500">
+                  <td colSpan={10} className="py-4 text-center text-neutral-500">
                     대상 멤버가 없습니다. (대표/운영비는 제외됩니다)
                   </td>
                 </tr>
@@ -690,7 +791,26 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
       {/* 최근 발사 & 획득 로그 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-2">
-          <div className="font-semibold text-neutral-200">💥 최근 발사 & 멘트 입력 내역 ({nansa.logs.length}건 · 관리자용 발사자 표시)</div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-semibold text-neutral-200">
+              💥 최근 발사 & 멘트 입력 내역 ({nansa.logs.length}건 · 관리자용 발사자 표시)
+            </div>
+            {nansa.logs.some((l) => !l.effectPlayed) && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  void callNansaApi(
+                    { action: "ack_all_pending" },
+                    "연출대기 건의 상벌금이 일괄 반영되었습니다."
+                  )
+                }
+                className="rounded border border-amber-400/40 bg-amber-950/60 hover:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-200"
+              >
+                미반영 상벌금 일괄 반영 ({nansa.logs.filter((l) => !l.effectPlayed).length}건)
+              </button>
+            )}
+          </div>
           <div className="max-h-48 overflow-y-auto space-y-1 text-[11px]">
             {nansa.logs.slice(0, 30).map((log) => {
               const shooterName = log.shooterMemberId
@@ -712,6 +832,21 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                       >
                         {log.effectPlayed ? "연출완료" : "연출대기"}
                       </span>
+                      {!log.effectPlayed && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void callNansaApi(
+                              { action: "ack_play", shotId: log.id },
+                              "상벌금이 반영되었습니다."
+                            )
+                          }
+                          className="rounded bg-amber-700/70 hover:bg-amber-600 px-1.5 py-0.5 font-semibold text-white"
+                        >
+                          반영
+                        </button>
+                      )}
                       <span className="text-neutral-500">
                         {new Date(log.at).toLocaleTimeString("ko-KR")}
                       </span>
@@ -750,6 +885,39 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
             ))}
             {(nansa.bulletGrants || []).length === 0 && <div className="text-neutral-500">장전 기록이 없습니다.</div>}
           </div>
+        </div>
+      </div>
+
+      {/* 전체 인원 순회 완료 기록 */}
+      <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-2">
+        <div className="font-semibold text-neutral-200">
+          🔄 전체 인원 순회(라운드) 완료 기록 ({roundLogs.length}건)
+        </div>
+        <div className="max-h-40 overflow-y-auto space-y-1 text-[11px]">
+          {roundLogs.map((r) => (
+            <div
+              key={r.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded border border-emerald-500/20 bg-emerald-950/20 px-2.5 py-1.5"
+            >
+              <div>
+                <span className="font-bold text-emerald-300">🎉 제 {r.roundNumber}라운드 완료</span>
+                <span className="ml-2 text-neutral-300">
+                  ({r.memberNames.length}명 · {r.totalShots}회 발사 / {r.totalBullets}발)
+                </span>
+                <div className="text-[10px] text-neutral-400 mt-0.5">
+                  참여 멤버: {r.memberNames.join(", ")}
+                </div>
+              </div>
+              <span className="text-[10px] text-neutral-400">
+                {new Date(r.completedAt).toLocaleString("ko-KR")}
+              </span>
+            </div>
+          ))}
+          {roundLogs.length === 0 && (
+            <div className="text-neutral-500">
+              아직 전체 인원이 1회씩 플레이를 완료한 라운드 기록이 없습니다.
+            </div>
+          )}
         </div>
       </div>
     </div>

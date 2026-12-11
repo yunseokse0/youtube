@@ -13,6 +13,7 @@ import { assembleStateAfterDonationEvent } from "@/shell/state-assembler";
 import { isOk } from "@/domain/types/result";
 import { persistDonationApplyLikeToonation } from "@/lib/donation/persist-donation-like-toon";
 import type { DonationEvent } from "@/lib/donation/types";
+import { applyNansaDayDonationAccumulation } from "@/lib/nansa-day";
 import { normalizeDonorsArray } from "@/lib/state";
 import { runExclusivePerUser } from "@/lib/per-user-mutex";
 
@@ -206,7 +207,8 @@ async function handleApplyPostInner(req: Request): Promise<Response> {
       }
 
       /** 투네와 동일: apply 후 Redis·SSE 한 번에 (일괄은 메모리 합산 후 1회 저장) */
-      const persisted = await persistDonationApplyLikeToonation(userId, state, lastEvent);
+      const nansaApplied = applyNansaDayDonationAccumulation(state, appliedEvents);
+      const persisted = await persistDonationApplyLikeToonation(userId, nansaApplied.state, lastEvent);
       if (!persisted.ok) {
         return new Response(JSON.stringify({ error: "persist_failed", applied: 0 }), {
           status: 500,

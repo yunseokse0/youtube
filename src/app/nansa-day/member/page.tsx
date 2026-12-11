@@ -183,26 +183,42 @@ function MemberFireInner() {
   }
 
   const enabled = Boolean(nansaDay?.settings?.enabled);
+  const memberInputAllowed = enabled && nansaDay?.settings?.memberInputEnabled !== false;
+  const currentRound = Math.max(1, Number(nansaDay?.currentRound) || 1);
+  const playedThisRound = (ledger.roundFiredCount || 0) >= 1;
   const net = ledger.prizeWon - ledger.penaltyWon;
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100 p-4 sm:p-6">
       <div className="mx-auto max-w-xl space-y-4">
         <div className="rounded-xl border border-rose-500/30 bg-gradient-to-br from-rose-950/40 to-neutral-900 p-4 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-xs text-rose-300 font-semibold">🔫 난사데이 익명 발사 페이지</div>
               <h1 className="text-xl font-black text-white mt-0.5">{me.name}</h1>
             </div>
-            <span
-              className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                enabled
-                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
-                  : "bg-neutral-800 text-neutral-400 border border-white/10"
-              }`}
-            >
-              {enabled ? "난사데이 ON" : "난사데이 OFF"}
-            </span>
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              <span
+                className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                  playedThisRound
+                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                    : "bg-amber-500/20 text-amber-200 border border-amber-400/40"
+                }`}
+              >
+                {currentRound}라운드 {playedThisRound ? "✅ 플레이 완료" : "⏳ 미플레이"}
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                  memberInputAllowed
+                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
+                    : enabled
+                    ? "bg-amber-500/20 text-amber-200 border border-amber-400/40"
+                    : "bg-neutral-800 text-neutral-400 border border-white/10"
+                }`}
+              >
+                {memberInputAllowed ? "입력 가능" : enabled ? "입력 잠금" : "난사데이 OFF"}
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2 text-center">
@@ -251,7 +267,7 @@ function MemberFireInner() {
               className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-white"
               value={targetMemberId}
               onChange={(e) => setTargetMemberId(e.target.value)}
-              disabled={!enabled || ledger.bullets <= 0}
+              disabled={!memberInputAllowed || ledger.bullets <= 0}
             >
               {targets.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -319,29 +335,27 @@ function MemberFireInner() {
               placeholder="예: 정신 차려라!"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              disabled={!enabled || ledger.bullets <= 0}
+              disabled={!memberInputAllowed || ledger.bullets <= 0}
               className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-white placeholder-neutral-500"
             />
           </label>
 
-          {voices.length > 0 && (
-            <label className="block space-y-1">
-              <span className="text-xs text-neutral-400">TTS 목소리 선택 (선택 사항)</span>
-              <select
-                className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-white"
-                value={selectedVoiceId}
-                onChange={(e) => setSelectedVoiceId(e.target.value)}
-                disabled={!enabled || ledger.bullets <= 0}
-              >
-                <option value="">방송 기본 설정 TTS 사용</option>
-                {voices.map((v) => (
-                  <option key={v.voiceId} value={v.voiceId}>
-                    {v.name}{v.gender ? ` (${v.gender})` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <label className="block space-y-1">
+            <span className="text-xs text-neutral-400">TTS 종류 / 목소리 선택</span>
+            <select
+              className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-white"
+              value={selectedVoiceId}
+              onChange={(e) => setSelectedVoiceId(e.target.value)}
+              disabled={!memberInputAllowed || ledger.bullets <= 0}
+            >
+              <option value="">방송 기본 설정 TTS (전자녀)</option>
+              {voices.map((v) => (
+                <option key={v.voiceId} value={v.voiceId}>
+                  Typecast · {v.name}{v.gender ? ` (${v.gender})` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
 
           {feedback && (
             <div
@@ -357,13 +371,15 @@ function MemberFireInner() {
 
           <button
             type="submit"
-            disabled={!enabled || ledger.bullets <= 0 || !targetMemberId || firing}
+            disabled={!memberInputAllowed || ledger.bullets <= 0 || !targetMemberId || firing}
             className="w-full rounded-lg bg-rose-600 hover:bg-rose-500 disabled:bg-neutral-800 disabled:text-neutral-500 py-2.5 text-sm font-black text-white transition-colors"
           >
             {firing
               ? "발사 중..."
               : !enabled
               ? "난사데이 비활성화됨"
+              : !memberInputAllowed
+              ? "어드민에서 입력 잠금 상태"
               : ledger.bullets <= 0
               ? "보유 총알 없음"
               : `🔫 익명 발사 (${burstAllowed ? fireCount : 1}발)`}

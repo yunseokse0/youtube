@@ -4,6 +4,7 @@ import type {
   Member,
   NansaDayBulletGrantLog,
   NansaDayMemberLedger,
+  NansaDayRoundLog,
   NansaDaySettings,
   NansaDayShotEvent,
   NansaDayState,
@@ -14,6 +15,7 @@ export const DEFAULT_NANSA_DAY_SETTINGS: NansaDaySettings = {
   accumulateUnitWon: 300_000,
   prizePerBulletWon: 20_000,
   penaltyPerBulletWon: 20_000,
+  memberInputEnabled: true,
   ttsEnabled: true,
   overlayPaused: false,
   ttsVoiceId: "",
@@ -34,10 +36,12 @@ export const EMPTY_NANSA_LEDGER: NansaDayMemberLedger = {
   hitBullets: 0,
   prizeWon: 0,
   penaltyWon: 0,
+  roundFiredCount: 0,
 };
 
 const MAX_SHOT_LOGS = 200;
 const MAX_GRANT_LOGS = 200;
+const MAX_ROUND_LOGS = 50;
 const MAX_PROCESSED_IDS = 600;
 
 export function normalizeNansaDaySettings(raw?: Partial<NansaDaySettings> | null): NansaDaySettings {
@@ -63,6 +67,7 @@ export function normalizeNansaDaySettings(raw?: Partial<NansaDaySettings> | null
     accumulateUnitWon: Number.isFinite(unit) && unit >= 1000 ? Math.floor(unit) : 300_000,
     prizePerBulletWon: Number.isFinite(prize) && prize >= 0 ? Math.floor(prize) : 20_000,
     penaltyPerBulletWon: Number.isFinite(penalty) && penalty >= 0 ? Math.floor(penalty) : 20_000,
+    memberInputEnabled: s.memberInputEnabled !== false,
     ttsEnabled: s.ttsEnabled !== false,
     overlayPaused: Boolean(s.overlayPaused),
     ttsVoiceId: typeof s.ttsVoiceId === "string" ? s.ttsVoiceId.trim() : "",
@@ -95,6 +100,10 @@ export function normalizeNansaDayLedger(raw?: Partial<NansaDayMemberLedger> | nu
     hitBullets: nn(l.hitBullets),
     prizeWon: nn(l.prizeWon),
     penaltyWon: nn(l.penaltyWon),
+    roundFiredCount: nn(l.roundFiredCount),
+    ...(typeof l.lastFiredAt === "number" && Number.isFinite(l.lastFiredAt)
+      ? { lastFiredAt: l.lastFiredAt }
+      : {}),
   };
 }
 
@@ -119,6 +128,11 @@ export function normalizeNansaDayState(raw?: Partial<NansaDayState> | null): Nan
     processedRouletteIds: Array.isArray(src.processedRouletteIds)
       ? src.processedRouletteIds.slice(-MAX_PROCESSED_IDS)
       : [],
+    currentRound:
+      typeof src.currentRound === "number" && Number.isFinite(src.currentRound) && src.currentRound >= 1
+        ? Math.floor(src.currentRound)
+        : 1,
+    roundLogs: Array.isArray(src.roundLogs) ? src.roundLogs.slice(0, MAX_ROUND_LOGS) : [],
     updatedAt: typeof src.updatedAt === "number" ? src.updatedAt : Date.now(),
   };
 }
@@ -189,10 +203,7 @@ export function buildNansaShotTtsText(
   message: string
 ): string {
   const penaltyText = formatManLabel(penaltyWon);
-  const hitPhrase =
-    bulletCount > 1
-      ? `익명이 ${targetMemberName}에게 ${bulletCount}연발 발사! 벌금 ${penaltyText}!`
-      : `익명이 ${targetMemberName}에게 발사! 벌금 ${penaltyText}!`;
+  const hitPhrase = `익명 총알 ${bulletCount}개 발사 완료! ${targetMemberName} 벌금 ${penaltyText}!`;
   const msg = String(message || "").trim();
   return msg ? `${hitPhrase} ${msg}` : hitPhrase;
 }
@@ -368,6 +379,9 @@ export function fireNansaDayBullets(
   if (!nansa.settings.enabled) {
     return { ok: false, error: "난사데이가 현재 비활성화 상태입니다." };
   }
+  if (nansa.settings.memberInputEnabled === false) {
+    return { ok: false, error: "어드민에서 멤버 입력이 잠금 상태입니다." };
+  }
 
   const shooterId = String(input.shooterMemberId || "").trim();
   const targetId = String(input.targetMemberId || "").trim();
@@ -406,9 +420,11 @@ export function fireNansaDayBullets(
     String(nansa.settings.memberTtsVoices?.[targetId] || "").trim() ||
     String(nansa.settings.ttsVoiceId || "").trim();
 
+  const now = Date.now();
+  const currentRound = Math.max(1, Number(nansa.currentRound) || 1);
   const shot: NansaDayShotEvent = {
-    id: `nd_shot_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    at: Date.now(),
+    id: `nd_shot_${now}_${Math.random().toString(36).slice(2, 7)}`,
+    at: now,
     shooterMemberId: shooterId,
     targetMemberId: targetId,
     targetMemberName: target.name,
@@ -419,6 +435,7 @@ export function fireNansaDayBullets(
     ttsText,
     ttsEnabledForTarget,
     effectPlayed: false,
+    roundNumber: currentRound,
     ...(resolvedVoiceId ? { ttsVoiceId: resolvedVoiceId } : {}),
   };
 
@@ -429,8 +446,34 @@ export function fireNansaDayBullets(
       ...shooterLedger,
       bullets: shooterLedger.bullets - count,
       firedBullets: shooterLedger.firedBullets + count,
+      roundFiredCount: (shooterLedger.roundFiredCount || 0) + 1,
+      lastFiredAt: now,
     },
   };
+
+  const nextLogs = [shot, ...(nansa.logs || [])].slice(0, MAX_SHOT_LOGS);
+  const existingRoundLogs = nansa.roundLogs || [];
+  const eligible = getNansaDayEligibleMembers(state);
+  const allPlayedThisRound =
+    eligible.length > 0 &&
+    eligible.every((m) => (nextStats[m.id]?.roundFiredCount ?? 0) >= 1);
+  const alreadyRecordedRound = existingRoundLogs.some((r) => r.roundNumber === currentRound);
+
+  let nextRoundLogs = existingRoundLogs;
+  if (allPlayedThisRound && !alreadyRecordedRound) {
+    const roundShots = nextLogs.filter((l) => (l.roundNumber || 1) === currentRound);
+    const roundLog: NansaDayRoundLog = {
+      id: `nd_round_${currentRound}_${now}`,
+      roundNumber: currentRound,
+      completedAt: now,
+      memberIds: eligible.map((m) => m.id),
+      memberNames: eligible.map((m) => m.name),
+      totalShots: roundShots.length,
+      totalBullets: roundShots.reduce((acc, s) => acc + Math.max(0, Number(s.bulletCount) || 0), 0),
+      shotIds: roundShots.map((s) => s.id),
+    };
+    nextRoundLogs = [roundLog, ...existingRoundLogs].slice(0, MAX_ROUND_LOGS);
+  }
 
   return {
     ok: true,
@@ -440,10 +483,12 @@ export function fireNansaDayBullets(
       nansaDay: {
         ...nansa,
         memberStats: nextStats,
-        logs: [shot, ...(nansa.logs || [])].slice(0, MAX_SHOT_LOGS),
-        updatedAt: Date.now(),
+        logs: nextLogs,
+        currentRound,
+        roundLogs: nextRoundLogs,
+        updatedAt: now,
       },
-      updatedAt: Date.now(),
+      updatedAt: now,
     },
   };
 }
@@ -498,6 +543,48 @@ export function ackNansaDayShotPlayed(
   };
 }
 
+export function ackAllPendingNansaDayShots(
+  state: AppState
+): { ok: true; state: AppState; appliedCount: number } {
+  const nansa = normalizeNansaDayState(state.nansaDay);
+  const pendingIds = nansa.logs.filter((l) => !l.effectPlayed).map((l) => l.id);
+  if (pendingIds.length === 0) {
+    return { ok: true, state, appliedCount: 0 };
+  }
+  let nextState = state;
+  let appliedCount = 0;
+  for (const id of pendingIds) {
+    const res = ackNansaDayShotPlayed(nextState, id);
+    if (res.applied) {
+      nextState = res.state;
+      appliedCount += 1;
+    }
+  }
+  return { ok: true, state: nextState, appliedCount };
+}
+
+export function advanceNansaDayRound(state: AppState): AppState {
+  const prev = normalizeNansaDayState(state.nansaDay);
+  const now = Date.now();
+  const nextStats: Record<string, NansaDayMemberLedger> = {};
+  for (const [memberId, ledger] of Object.entries(prev.memberStats)) {
+    nextStats[memberId] = {
+      ...normalizeNansaDayLedger(ledger),
+      roundFiredCount: 0,
+    };
+  }
+  return {
+    ...state,
+    nansaDay: {
+      ...prev,
+      memberStats: nextStats,
+      currentRound: Math.max(1, Number(prev.currentRound) || 1) + 1,
+      updatedAt: now,
+    },
+    updatedAt: now,
+  };
+}
+
 export function resetNansaDayState(state: AppState): AppState {
   const prev = normalizeNansaDayState(state.nansaDay);
   const now = Date.now();
@@ -513,6 +600,8 @@ export function resetNansaDayState(state: AppState): AppState {
       bulletGrants: [],
       processedDonationIds: [],
       processedRouletteIds: [],
+      currentRound: 1,
+      roundLogs: [],
       updatedAt: now,
     },
     updatedAt: now,

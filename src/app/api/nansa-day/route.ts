@@ -7,7 +7,9 @@ import { isValidUserId, resolveWriteUserId, writeUserIdErrorResponse } from "@/a
 import { saveAppStateForRoulette } from "@/app/api/roulette/edge-state-store";
 import { loadAppStateForUserId } from "@/lib/app-state-server-load";
 import {
+  ackAllPendingNansaDayShots,
   ackNansaDayShotPlayed,
+  advanceNansaDayRound,
   fireNansaDayBullets,
   getNansaDayEligibleMembers,
   grantNansaDayBullets,
@@ -35,7 +37,7 @@ export async function GET(req: NextRequest) {
   }
   const includeShooter =
     req.nextUrl.searchParams.get("admin") === "1" &&
-    (await resolveWriteUserId(userId, req)).ok;
+    resolveWriteUserId(req).ok;
   const nansa = normalizeNansaDayState(state.nansaDay);
   const eligibleMembers = getNansaDayEligibleMembers(state).map((m) => ({
     id: m.id,
@@ -161,7 +163,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 나머지 관리 액션은 관리자 인증 필수
-  const resolved = await resolveWriteUserId(rawUserId, req);
+  const resolved = resolveWriteUserId(req);
   if (!resolved.ok) {
     return writeUserIdErrorResponse(resolved);
   }
@@ -212,6 +214,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: granted.error }, { status: 400 });
       }
       nextState = granted.state;
+    } else if (action === "ack_all_pending") {
+      nextState = ackAllPendingNansaDayShots(state).state;
+    } else if (action === "next_round") {
+      nextState = advanceNansaDayRound(state);
     } else if (action === "reset") {
       nextState = resetNansaDayState(state);
     } else {
