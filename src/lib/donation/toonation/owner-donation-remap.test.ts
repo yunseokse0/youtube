@@ -35,55 +35,65 @@ describe("owner-donation-remap", () => {
     });
   });
 
-  it("parseOwnerAccountMessageBody: 익명 홍쓰", () => {
+  it("parseOwnerAccountMessageBody: 계좌 키워드 없으면 리맵 취소", () => {
     expect(parseOwnerAccountMessageBody("익명 홍쓰")).toEqual({
-      donorName: "익명",
-      playerName: "홍쓰",
-      restMessage: "",
+      donorName: "",
+      playerName: "",
+      restMessage: "익명 홍쓰",
     });
   });
 
-  it("parseOwnerAccountMessageBody: 익명 홍쓰 감사합니다", () => {
-    expect(parseOwnerAccountMessageBody("익명 홍쓰 감사합니다")).toEqual({
+  it("parseOwnerAccountMessageBody: 계좌 익명 홍쓰 감사합니다", () => {
+    expect(parseOwnerAccountMessageBody("계좌 익명 홍쓰 감사합니다")).toEqual({
       donorName: "익명",
       playerName: "홍쓰",
       restMessage: "감사합니다",
     });
   });
 
-  it("owner alert nick → account, message splits donor/member", () => {
+  it("owner alert nick → account when explicit 계좌 keyword present, splits donor/member", () => {
     const owners = new Set([normalizeOwnerNameForCompare("BT태호")]);
     const out = applyOwnerDonationRemapIfNeeded(
-      toonEvent({ donorName: "BT태호", message: "익명 홍쓰" }),
+      toonEvent({ donorName: "BT태호", message: "계좌 익명 홍쓰" }),
       owners
     );
     expect(out.target).toBe("account");
     expect(out.donorName).toBe("익명");
     expect(out.playerName).toBe("홍쓰");
-    expect(out.message).toBe("익명 홍쓰");
+    expect(out.message).toBe("계좌 익명 홍쓰");
   });
 
   it("owner account remap keeps full toonation comment including rest", () => {
     const owners = new Set([normalizeOwnerNameForCompare("BT태호")]);
     const out = applyOwnerDonationRemapIfNeeded(
-      toonEvent({ donorName: "BT태호", message: "익명 홍쓰 감사합니다" }),
+      toonEvent({ donorName: "BT태호", message: "계좌 익명 홍쓰 감사합니다" }),
       owners
     );
     expect(out.target).toBe("account");
     expect(out.donorName).toBe("익명");
     expect(out.playerName).toBe("홍쓰");
-    expect(out.message).toBe("익명 홍쓰 감사합니다");
+    expect(out.message).toBe("계좌 익명 홍쓰 감사합니다");
   });
 
-  it("remaps owner with honorific alert nick", () => {
+  it("remaps owner with honorific alert nick when explicit 계좌 keyword present", () => {
     const owners = new Set([normalizeOwnerNameForCompare("BT태호")]);
     const out = applyOwnerDonationRemapIfNeeded(
-      toonEvent({ donorName: "BT태호님", message: "익명 BT태호" }),
+      toonEvent({ donorName: "BT태호님", message: "계좌 익명 BT태호" }),
       owners
     );
     expect(out.target).toBe("account");
     expect(out.donorName).toBe("익명");
     expect(out.playerName).toBe("BT태호");
+  });
+
+  it("does not remap owner nick without 계좌 keyword (일반 투네 오탐 방지)", () => {
+    const owners = new Set([normalizeOwnerNameForCompare("BT태호")]);
+    const out = applyOwnerDonationRemapIfNeeded(
+      toonEvent({ donorName: "BT태호", message: "익명 홍쓰" }),
+      owners
+    );
+    expect(out.target).toBe("toon");
+    expect(out.donorName).toBe("BT태호");
   });
 
   it("does not remap unrelated donor (일반 투네)", () => {
@@ -107,16 +117,16 @@ describe("owner-donation-remap", () => {
     expect(out.message).toBe("연비서 응원");
   });
 
-  it("donor nick = channel owner → account auto apply", () => {
+  it("donor nick = channel owner with explicit 계좌 → account auto apply", () => {
     const owners = new Set([normalizeOwnerNameForCompare("BT태호")]);
     const out = applyOwnerDonationRemapIfNeeded(
-      toonEvent({ donorName: "BT태호", message: "익명 연비서 감사합니다", target: "toon" }),
+      toonEvent({ donorName: "BT태호", message: "계좌 익명 연비서 감사합니다", target: "toon" }),
       owners
     );
     expect(out.target).toBe("account");
     expect(out.donorName).toBe("익명");
     expect(out.playerName).toBe("연비서");
-    expect(out.message).toBe("익명 연비서 감사합니다");
+    expect(out.message).toBe("계좌 익명 연비서 감사합니다");
   });
 
   it("empty owner candidates → never remap to account", () => {

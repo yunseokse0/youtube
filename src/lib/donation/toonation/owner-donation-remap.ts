@@ -188,7 +188,6 @@ export function remapOwnerSelfDonationAsAccount(source: DonationEvent): Donation
   const BLACKLIST_ROLLBACK = new Set([
     "후원",
     "테스트",
-    "익명",
     "관리자",
     "방송",
     "스트리머",
@@ -240,7 +239,7 @@ export function applyOwnerDonationRemapIfNeeded(
    */
   const donorNorm = normalizeOwnerNameForCompare(remapped.donorName || "");
   const BLACKLIST_ROLLBACK = new Set([
-    "후원", "테스트", "익명", "관리자", "방송", "스트리머", "투네", "시청자",
+    "후원", "테스트", "관리자", "방송", "스트리머", "투네", "시청자",
     "일반", "개인", "유튜브", "계좌", "은행", "입금", "기부", "서포터",
   ]);
   if (
@@ -272,7 +271,6 @@ export async function resolveToonationDonationWithOwnerRemap(
   const BLACKLIST_ROLLBACK = new Set([
     "후원",
     "테스트",
-    "익명",
     "관리자",
     "방송",
     "스트리머",

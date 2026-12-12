@@ -210,13 +210,13 @@ describe("toonation auto-apply flow (parse → apply)", () => {
     expect(result.state.members[0]?.account).toBe(15000);
   });
 
-  it("채널 주인 닉=후원자 → 메시지 익명 태호 (계좌)", () => {
+  it("채널 주인 닉=후원자 → 메시지 계좌 익명 태호 (계좌)", () => {
     const raw = JSON.stringify({
       code: 101,
       content: {
         nickname: "BT태호",
         amount: 10000,
-        comment: "익명 태호",
+        comment: "계좌 익명 태호",
       },
     });
     const parsed = parseToonationWebSocketMessage(raw)!;
@@ -242,18 +242,18 @@ describe("toonation auto-apply flow (parse → apply)", () => {
     expect(result.state.members.find((m) => m.id === "m1")?.toon).toBe(0);
   });
 
-  it("채널 주인 닉=후원자 → 메시지 익명 홍쓰 (계좌)", () => {
+  it("채널 주인 닉=후원자 → 메시지 계좌 익명 홍쓰 (계좌)", () => {
     const raw = JSON.stringify({
       code: 101,
       content: {
         nickname: "BT태호",
         amount: 10000,
-        comment: "익명 홍쓰",
+        comment: "계좌 익명 홍쓰",
       },
     });
     const parsed = parseToonationWebSocketMessage(raw)!;
-    expect(parsed.target).toBe("toon");
-    expect(parsed.donorName).toBe("BT태호");
+    expect(parsed.target).toBe("account");
+    expect(parsed.donorName).toBe("익명");
 
     const remapped = applyOwnerDonationRemapIfNeeded(
       parsed,

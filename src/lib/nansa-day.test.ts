@@ -317,4 +317,193 @@ describe("nansa-day engine", () => {
       expect(cleared.shot.ttsVoiceId).toBeUndefined();
     }
   });
+
+  it("charges bullets accurately across exact, multi-bullet, split carry-over, custom unit, and disabled states", () => {
+    // 1. Disabled -> no accumulation
+    let disabledState = makeNansaState();
+    disabledState = {
+      ...disabledState,
+      nansaDay: {
+        ...disabledState.nansaDay!,
+        settings: { ...disabledState.nansaDay!.settings, enabled: false },
+      },
+    };
+    const offRes = applyNansaDayDonationAccumulation(disabledState, [
+      { id: "off_1", memberId: "m_jina", amount: 600_000 },
+    ]);
+    expect(offRes.grantedCount).toBe(0);
+    expect(offRes.state.nansaDay?.memberStats.m_jina).toBeUndefined();
+
+    // 2. Exact 300,000 -> +1, carry 0; 650,000 -> +2, carry 50,000
+    let state = makeNansaState();
+    const rExact = applyNansaDayDonationAccumulation(state, [
+      { id: "e1", memberId: "m_jina", amount: 300_000 },
+      { id: "e2", memberId: "m_yuha", amount: 650_000 },
+    ]);
+    expect(rExact.grantedCount).toBe(3);
+    state = rExact.state;
+    expect(state.nansaDay?.memberStats.m_jina?.bullets).toBe(1);
+    expect(state.nansaDay?.memberStats.m_jina?.accumulatedCarryWon).toBe(0);
+    expect(state.nansaDay?.memberStats.m_yuha?.bullets).toBe(2);
+    expect(state.nansaDay?.memberStats.m_yuha?.accumulatedCarryWon).toBe(50_000);
+
+    // 3. Split donations with carry-over: 100k + 150k + 100k => +1, carry 50k
+    const rSplit1 = applyNansaDayDonationAccumulation(state, [
+      { id: "s1", memberId: "m_jina", amount: 100_000 },
+    ]);
+    expect(rSplit1.grantedCount).toBe(0);
+    expect(rSplit1.state.nansaDay?.memberStats.m_jina?.accumulatedCarryWon).toBe(100_000);
+
+    const rSplit2 = applyNansaDayDonationAccumulation(rSplit1.state, [
+      { id: "s2", memberId: "m_jina", amount: 150_000 },
+    ]);
+    expect(rSplit2.grantedCount).toBe(0);
+    expect(rSplit2.state.nansaDay?.memberStats.m_jina?.accumulatedCarryWon).toBe(250_000);
+
+    const rSplit3 = applyNansaDayDonationAccumulation(rSplit2.state, [
+      { id: "s3", memberId: "m_jina", amount: 100_000 },
+      { id: "s1", memberId: "m_jina", amount: 100_000 }, // duplicate across batches ignored
+    ]);
+    expect(rSplit3.grantedCount).toBe(1);
+    expect(rSplit3.state.nansaDay?.memberStats.m_jina?.bullets).toBe(2);
+    expect(rSplit3.state.nansaDay?.memberStats.m_jina?.accumulatedCarryWon).toBe(50_000);
+    expect(rSplit3.state.nansaDay?.memberStats.m_jina?.totalEarnedBullets).toBe(2);
+
+    // 4. Custom unit (100,000 KRW per bullet): 350,000 => +3, carry 50,000
+    let customUnitState = makeNansaState();
+    customUnitState = {
+      ...customUnitState,
+      nansaDay: {
+        ...customUnitState.nansaDay!,
+        settings: { ...customUnitState.nansaDay!.settings, accumulateUnitWon: 100_000 },
+      },
+    };
+    const rCustom = applyNansaDayDonationAccumulation(customUnitState, [
+      { id: "c1", memberId: "m_jina", amount: 350_000 },
+    ]);
+    expect(rCustom.grantedCount).toBe(3);
+    expect(rCustom.state.nansaDay?.memberStats.m_jina?.bullets).toBe(3);
+    expect(rCustom.state.nansaDay?.memberStats.m_jina?.accumulatedCarryWon).toBe(50_000);
+
+    // 5. Boundary: 299,999 => 0 bullets, carry 299,999; +1 => +1 bullet, carry 0
+    const rBound1 = applyNansaDayDonationAccumulation(makeNansaState(), [
+      { id: "b1", memberId: "m_jina", amount: 299_999 },
+    ]);
+    expect(rBound1.grantedCount).toBe(0);
+    expect(rBound1.state.nansaDay?.memberStats.m_jina?.accumulatedCarryWon).toBe(299_999);
+    const rBound2 = applyNansaDayDonationAccumulation(rBound1.state, [
+      { id: "b2", memberId: "m_jina", amount: 1 },
+    ]);
+    expect(rBound2.grantedCount).toBe(1);
+    expect(rBound2.state.nansaDay?.memberStats.m_jina?.bullets).toBe(1);
+    expect(rBound2.state.nansaDay?.memberStats.m_jina?.accumulatedCarryWon).toBe(0);
+  });
+
+  it("handles manual and firing bullet deductions cleanly without going negative or skewing totals", () => {
+    let state = makeNansaState();
+
+    // 1. Grant 2 bullets manually, verify initial state
+    const g2 = grantNansaDayBullets(state, { memberId: "m_jina", count: 2, source: "manual" });
+    expect(g2.ok).toBe(true);
+    if (!g2.ok) return;
+    state = g2.state;
+    expect(state.nansaDay?.memberStats.m_jina?.bullets).toBe(2);
+    expect(state.nansaDay?.memberStats.m_jina?.totalEarnedBullets).toBe(2);
+    expect(state.nansaDay?.memberStats.m_jina?.manualBullets).toBe(2);
+
+    // 2. Manual deduct -1 -> 1 bullet left, totalEarnedBullets stays 2
+    const d1 = grantNansaDayBullets(state, { memberId: "m_jina", count: -1, source: "manual" });
+    expect(d1.ok).toBe(true);
+    if (!d1.ok) return;
+    expect(d1.granted).toBe(-1);
+    state = d1.state;
+    expect(state.nansaDay?.memberStats.m_jina?.bullets).toBe(1);
+    expect(state.nansaDay?.memberStats.m_jina?.totalEarnedBullets).toBe(2);
+    expect(state.nansaDay?.memberStats.m_jina?.manualBullets).toBe(1);
+
+    // 3. Manual over-deduct -5 when holding 1 -> clamps at 0, actualDelta is -1
+    const dOver = grantNansaDayBullets(state, { memberId: "m_jina", count: -5, source: "manual" });
+    expect(dOver.ok).toBe(true);
+    if (!dOver.ok) return;
+    expect(dOver.granted).toBe(-1);
+    state = dOver.state;
+    expect(state.nansaDay?.memberStats.m_jina?.bullets).toBe(0);
+    expect(state.nansaDay?.memberStats.m_jina?.totalEarnedBullets).toBe(2);
+    expect(state.nansaDay?.memberStats.m_jina?.manualBullets).toBe(0);
+
+    // 4. Rejects 0 delta and negative roulette grant
+    expect(grantNansaDayBullets(state, { memberId: "m_jina", count: 0, source: "manual" }).ok).toBe(false);
+    expect(grantNansaDayBullets(state, { memberId: "m_jina", count: -1, source: "roulette" }).ok).toBe(false);
+
+    // 5. Grant 5 bullets -> burst 3 leaves 2, then trying to fire 3 or 2 (non-multiple-of-5) is rejected
+    const g5 = grantNansaDayBullets(state, { memberId: "m_jina", count: 5, source: "manual" });
+    if (!g5.ok) throw new Error(g5.error);
+    state = g5.state;
+
+    const f3 = fireNansaDayBullets(state, {
+      shooterMemberId: "m_jina",
+      targetMemberId: "m_yuha",
+      count: 3,
+    });
+    expect(f3.ok).toBe(true);
+    if (!f3.ok) return;
+    state = f3.state;
+    expect(state.nansaDay?.memberStats.m_jina?.bullets).toBe(2);
+    expect(state.nansaDay?.memberStats.m_jina?.firedBullets).toBe(3);
+
+    // Cannot over-fire 3 when holding 2
+    expect(
+      fireNansaDayBullets(state, {
+        shooterMemberId: "m_jina",
+        targetMemberId: "m_yuha",
+        count: 3,
+      }).ok
+    ).toBe(false);
+
+    // Cannot burst 2 when holding 2 (not a multiple of 5)
+    expect(
+      fireNansaDayBullets(state, {
+        shooterMemberId: "m_jina",
+        targetMemberId: "m_yuha",
+        count: 2,
+      }).ok
+    ).toBe(false);
+
+    // Cannot self-shot
+    expect(
+      fireNansaDayBullets(state, {
+        shooterMemberId: "m_jina",
+        targetMemberId: "m_jina",
+        count: 1,
+      }).ok
+    ).toBe(false);
+
+    // Single shots consume remaining 2 -> 1 -> 0, then next shot rejected
+    const f1a = fireNansaDayBullets(state, {
+      shooterMemberId: "m_jina",
+      targetMemberId: "m_yuha",
+      count: 1,
+    });
+    expect(f1a.ok).toBe(true);
+    if (!f1a.ok) return;
+    expect(f1a.state.nansaDay?.memberStats.m_jina?.bullets).toBe(1);
+
+    const f1b = fireNansaDayBullets(f1a.state, {
+      shooterMemberId: "m_jina",
+      targetMemberId: "m_yuha",
+      count: 1,
+    });
+    expect(f1b.ok).toBe(true);
+    if (!f1b.ok) return;
+    expect(f1b.state.nansaDay?.memberStats.m_jina?.bullets).toBe(0);
+    expect(f1b.state.nansaDay?.memberStats.m_jina?.firedBullets).toBe(5);
+
+    expect(
+      fireNansaDayBullets(f1b.state, {
+        shooterMemberId: "m_jina",
+        targetMemberId: "m_yuha",
+        count: 1,
+      }).ok
+    ).toBe(false);
+  });
 });

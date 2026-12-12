@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defaultState, loadState, saveVisualSettingsPatchAsync, resolveTimerDisplayStylesForVisualSave, storageKey } from "@/lib/state";
+import {
+  cacheBroadcastStateSnapshot,
+  defaultState,
+  loadState,
+  saveVisualSettingsPatchAsync,
+  resolveTimerDisplayStylesForVisualSave,
+  storageKey,
+} from "@/lib/state";
 
 describe("saveVisualSettingsPatchAsync", () => {
   beforeEach(() => {
@@ -52,6 +59,7 @@ describe("saveVisualSettingsPatchAsync", () => {
       updatedAt: Date.now(),
     };
     window.localStorage.setItem(storageKey(userId), JSON.stringify(rich));
+    cacheBroadcastStateSnapshot(rich, userId);
 
     const emptyFoundation = {
       ...defaultState(),
@@ -89,6 +97,7 @@ describe("saveVisualSettingsPatchAsync", () => {
       updatedAt: Date.now(),
     };
     window.localStorage.setItem(storageKey(userId), JSON.stringify(rich));
+    cacheBroadcastStateSnapshot(rich, userId);
 
     const emptyFoundation = {
       ...defaultState(),
@@ -126,6 +135,7 @@ describe("saveVisualSettingsPatchAsync", () => {
       updatedAt: Date.now(),
     };
     window.localStorage.setItem(storageKey(userId), JSON.stringify(rich));
+    cacheBroadcastStateSnapshot(rich, userId);
 
     const foundationWithoutTimerColors = {
       ...defaultState(),
@@ -159,6 +169,7 @@ describe("saveVisualSettingsPatchAsync", () => {
       updatedAt: Date.now(),
     };
     window.localStorage.setItem(storageKey(userId), JSON.stringify(rich));
+    cacheBroadcastStateSnapshot(rich, userId);
 
     const foundation = {
       ...rich,
