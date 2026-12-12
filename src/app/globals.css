@@ -951,22 +951,53 @@ html body main.admin-page-root #donor-list-content select.donor-member-select {
 }
 
 /* ============================================================================
-   DESIGN.md — Dark Studio Design Tokens & Safe Admin UX Polish
+   DESIGN.md — Linear Dark Craft Tokens & Safe Admin UX Polish
+   (Source: VoltAgent/awesome-design-md · linear.app/DESIGN.md)
    (main.admin-page-root 범위로 한정하여 /overlay/* 투명 오버레이에는 무영향)
    ============================================================================ */
 :root {
-  --studio-bg-canvas: #09090b;
-  --studio-bg-surface: rgba(15, 20, 30, 0.72);
-  --studio-bg-elevated: rgba(24, 24, 27, 0.90);
-  --studio-bg-input: rgba(13, 17, 29, 0.78);
-  --studio-border-subtle: rgba(255, 255, 255, 0.10);
-  --studio-border-strong: rgba(255, 255, 255, 0.18);
-  --studio-border-focus: #8b5cf6;
+  --linear-bg-deep: #010102;
+  --linear-bg-canvas: #08090a;
+  --linear-bg-surface: #0f1011;
+  --linear-bg-elevated: #141516;
+  --linear-bg-hover: #191a1b;
+  --linear-border-subtle: #23252a;
+  --linear-border-default: #34343a;
+  --linear-border-strong: #3e3e44;
+  --linear-text-primary: #f7f8f8;
+  --linear-text-secondary: #d0d6e0;
+  --linear-text-muted: #8a8f98;
+  --linear-text-tertiary: #62666d;
+  --linear-accent: #5e6ad2;
+  --linear-accent-hover: #828fff;
+  --linear-accent-active: #5e69d1;
+
+  /* Backward-compatible aliases */
+  --studio-bg-canvas: var(--linear-bg-canvas);
+  --studio-bg-surface: var(--linear-bg-surface);
+  --studio-bg-elevated: var(--linear-bg-elevated);
+  --studio-bg-input: var(--linear-bg-hover);
+  --studio-border-subtle: var(--linear-border-subtle);
+  --studio-border-strong: var(--linear-border-strong);
+  --studio-border-focus: var(--linear-accent-hover);
+}
+
+main.admin-page-root {
+  background-color: var(--linear-bg-canvas);
+  color: var(--linear-text-primary);
 }
 
 main.admin-page-root :is(button, a, input, select, textarea, [tabindex="0"]):focus-visible {
-  outline: 2px solid var(--studio-border-focus);
+  outline: 2px solid var(--linear-accent-hover);
   outline-offset: 2px;
+}
+
+main.admin-page-root :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  border-color: var(--linear-border-default);
+}
+
+main.admin-page-root :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]):hover:not(:disabled) {
+  border-color: var(--linear-border-strong);
 }
 
 main.admin-page-root :is(button, [role="tab"]) {
@@ -977,7 +1008,7 @@ main.admin-page-root,
 main.admin-page-root .overflow-y-auto,
 main.admin-page-root .overflow-auto {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.35) rgba(15, 23, 42, 0.35);
+  scrollbar-color: var(--linear-border-strong) var(--linear-bg-surface);
 }
 
 main.admin-page-root::-webkit-scrollbar,
@@ -990,21 +1021,21 @@ main.admin-page-root .overflow-auto::-webkit-scrollbar {
 main.admin-page-root::-webkit-scrollbar-track,
 main.admin-page-root .overflow-y-auto::-webkit-scrollbar-track,
 main.admin-page-root .overflow-auto::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.35);
+  background: var(--linear-bg-surface);
   border-radius: 9999px;
 }
 
 main.admin-page-root::-webkit-scrollbar-thumb,
 main.admin-page-root .overflow-y-auto::-webkit-scrollbar-thumb,
 main.admin-page-root .overflow-auto::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
+  background: var(--linear-border-default);
   border-radius: 9999px;
 }
 
 main.admin-page-root::-webkit-scrollbar-thumb:hover,
 main.admin-page-root .overflow-y-auto::-webkit-scrollbar-thumb:hover,
 main.admin-page-root .overflow-auto::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.55);
+  background: var(--linear-border-strong);
 }
 
 @media (prefers-reduced-motion: reduce) {
