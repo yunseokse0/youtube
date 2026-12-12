@@ -22,7 +22,45 @@ import {
 import { fetchAvailableTypecastVoices } from "@/lib/nansa-day-tts";
 import { runExclusivePerUser } from "@/lib/per-user-mutex";
 import { publishSseEvent } from "@/lib/sse-clients-hub";
-import type { NansaDayShotEvent } from "@/types";
+import type { AppState, NansaDayShotEvent } from "@/types";
+
+function pickActiveExcelPresetTheme(state: AppState, requestedPresetId?: string) {
+  const presets = Array.isArray(state.overlayPresets)
+    ? (state.overlayPresets as Array<Record<string, unknown>>)
+    : [];
+  if (presets.length === 0) return null;
+  const preferredId =
+    (requestedPresetId || "").trim() ||
+    String((state.overlaySettings as { currentPresetId?: string } | undefined)?.currentPresetId || "").trim();
+  const matched =
+    (preferredId ? presets.find((p) => String(p?.id || "") === preferredId) : null) ||
+    presets.find((p) => p?.showMembers !== false) ||
+    presets[0];
+  if (!matched) return null;
+  return {
+    id: String(matched.id || ""),
+    name: String(matched.name || ""),
+    theme: typeof matched.theme === "string" ? matched.theme : "default",
+    membersTheme: typeof matched.membersTheme === "string" ? matched.membersTheme : "auto",
+    tablePill: typeof matched.tablePill === "boolean" ? matched.tablePill : undefined,
+    pillStyle: typeof matched.pillStyle === "boolean" ? matched.pillStyle : undefined,
+    tableDesign: typeof matched.tableDesign === "string" ? matched.tableDesign : undefined,
+    tableBgColor: typeof matched.tableBgColor === "string" ? matched.tableBgColor : "",
+    tableBgOpacity: typeof matched.tableBgOpacity === "string" ? matched.tableBgOpacity : "",
+    tableHeaderBgColor: typeof matched.tableHeaderBgColor === "string" ? matched.tableHeaderBgColor : "",
+    tableHeaderTextColor: typeof matched.tableHeaderTextColor === "string" ? matched.tableHeaderTextColor : "",
+    tableTextColor: typeof matched.tableTextColor === "string" ? matched.tableTextColor : "",
+    tableLineColor: typeof matched.tableLineColor === "string" ? matched.tableLineColor : "",
+    tablePanelBorderColor: typeof matched.tablePanelBorderColor === "string" ? matched.tablePanelBorderColor : "",
+    tableRowEvenBg: typeof matched.tableRowEvenBg === "string" ? matched.tableRowEvenBg : "",
+    tableRowOddBg: typeof matched.tableRowOddBg === "string" ? matched.tableRowOddBg : "",
+    tableBorderGlow: typeof matched.tableBorderGlow === "string" ? matched.tableBorderGlow : "none",
+    tableBorderGlowColor: typeof matched.tableBorderGlowColor === "string" ? matched.tableBorderGlowColor : "",
+    tableBorderRadius: typeof matched.tableBorderRadius === "string" ? matched.tableBorderRadius : "",
+    tableGridLines: typeof matched.tableGridLines === "boolean" ? matched.tableGridLines : true,
+    tableFontWeight: typeof matched.tableFontWeight === "string" ? matched.tableFontWeight : "",
+  };
+}
 
 function sanitizeShotForPublic(shot: NansaDayShotEvent): Omit<NansaDayShotEvent, "shooterMemberId"> {
   const { shooterMemberId: _drop, ...rest } = shot;
@@ -47,6 +85,9 @@ export async function GET(req: NextRequest) {
     name: m.name,
   }));
 
+  const presetId = req.nextUrl.searchParams.get("p")?.trim() || "";
+  const excelPreset = pickActiveExcelPresetTheme(state, presetId);
+
   return NextResponse.json(
     {
       ok: true,
@@ -56,6 +97,7 @@ export async function GET(req: NextRequest) {
         logs: includeShooter ? nansa.logs : nansa.logs.map(sanitizeShotForPublic),
       },
       eligibleMembers,
+      excelPreset,
     },
     { headers: { "Cache-Control": "no-store" } }
   );

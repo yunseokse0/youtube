@@ -2,31 +2,70 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import {
+  buildTableBorderGlowBoxShadow,
+  isExcelGoldTableTheme,
+  resolveExcelMemberTableAccent,
+  resolveTableThemeHeaderBgCss,
+  resolveTableThemePanelBorderCss,
+  resolveTableThemeRowStripeCss,
+} from "@/lib/excel-member-table-theme";
 import { normalizeNansaDayLedger } from "@/lib/nansa-day";
 import { useSSEConnection } from "@/lib/sse-client";
 import type { NansaDayState } from "@/types";
 
 type EligibleMember = { id: string; name: string };
 
+type ExcelPresetTheme = {
+  id: string;
+  name: string;
+  theme: string;
+  membersTheme: string;
+  tablePill?: boolean;
+  pillStyle?: boolean;
+  tableDesign?: string;
+  tableBgColor?: string;
+  tableBgOpacity?: string;
+  tableHeaderBgColor?: string;
+  tableHeaderTextColor?: string;
+  tableTextColor?: string;
+  tableLineColor?: string;
+  tablePanelBorderColor?: string;
+  tableRowEvenBg?: string;
+  tableRowOddBg?: string;
+  tableBorderGlow?: string;
+  tableBorderGlowColor?: string;
+  tableBorderRadius?: string;
+  tableGridLines?: boolean;
+  tableFontWeight?: string;
+};
+
 function NansaDayBoardInner() {
   const sp = useSearchParams();
   const userId = (sp.get("u") || "").trim();
+  const presetIdParam = (sp.get("p") || "").trim();
+  const urlThemeParam = (sp.get("membersTheme") || sp.get("theme") || "").trim();
+  const urlPillParam = sp.get("pillStyle") ?? sp.get("tablePill") ?? sp.get("pill");
 
   const [nansaDay, setNansaDay] = useState<NansaDayState | null>(null);
   const [members, setMembers] = useState<EligibleMember[]>([]);
+  const [excelPreset, setExcelPreset] = useState<ExcelPresetTheme | null>(null);
 
   const loadData = useCallback(async () => {
     if (!userId) return;
     try {
-      const res = await fetch(`/api/nansa-day?u=${encodeURIComponent(userId)}`, { cache: "no-store" });
+      const q = new URLSearchParams({ u: userId });
+      if (presetIdParam) q.set("p", presetIdParam);
+      const res = await fetch(`/api/nansa-day?${q.toString()}`, { cache: "no-store" });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) return;
       if (data.nansaDay) setNansaDay(data.nansaDay);
       if (Array.isArray(data.eligibleMembers)) setMembers(data.eligibleMembers);
+      if ("excelPreset" in data) setExcelPreset(data.excelPreset || null);
     } catch {
       /* noop */
     }
-  }, [userId]);
+  }, [userId, presetIdParam]);
 
   useEffect(() => {
     void loadData();
@@ -37,12 +76,17 @@ function NansaDayBoardInner() {
   const onSSE = useCallback(
     (incoming: unknown) => {
       const msg = incoming as { type?: string; userId?: string; nansaDay?: NansaDayState };
-      if (!msg || (msg.userId && msg.userId !== userId)) return;
+      if (!msg) return;
+      if (msg.type === "state_updated") {
+        void loadData();
+        return;
+      }
+      if (msg.userId && msg.userId !== userId) return;
       if (msg.type === "nansa_day_updated" && msg.nansaDay) {
         setNansaDay(msg.nansaDay);
       }
     },
-    [userId]
+    [userId, loadData]
   );
   useSSEConnection(onSSE);
 
@@ -60,53 +104,219 @@ function NansaDayBoardInner() {
     });
   }, [members, nansaDay?.memberStats]);
 
+  const themeStyle = useMemo(() => {
+    const presetMembersTheme =
+      excelPreset?.membersTheme && excelPreset.membersTheme !== "auto"
+        ? excelPreset.membersTheme
+        : "";
+    const themeId =
+      urlThemeParam || presetMembersTheme || excelPreset?.theme || "default";
+    const accent = resolveExcelMemberTableAccent(themeId);
+    const isGold = isExcelGoldTableTheme(themeId);
+
+    const pillFromUrl =
+      urlPillParam !== null
+        ? urlPillParam.toLowerCase() === "true" ||
+          urlPillParam === "1" ||
+          urlPillParam.toLowerCase() === "pill"
+        : undefined;
+    const pillFromPreset =
+      excelPreset?.tablePill ??
+      excelPreset?.pillStyle ??
+      (excelPreset?.tableDesign === "pill" ? true : undefined);
+    const isPill = pillFromUrl !== undefined ? pillFromUrl : pillFromPreset !== undefined ? pillFromPreset : isGold;
+
+    const headerBg =
+      (excelPreset?.tableHeaderBgColor || "").trim() ||
+      resolveTableThemeHeaderBgCss(themeId);
+    const headerText =
+      (excelPreset?.tableHeaderTextColor || "").trim() ||
+      accent?.headerText ||
+      "#ffffff";
+    const panelBorder =
+      (excelPreset?.tablePanelBorderColor || "").trim() ||
+      (excelPreset?.tableLineColor || "").trim() ||
+      accent?.panelBorder ||
+      resolveTableThemePanelBorderCss(themeId) ||
+      "rgba(255,255,255,0.14)";
+    const lineColor =
+      (excelPreset?.tableLineColor || "").trim() ||
+      accent?.headerBorder ||
+      "rgba(255,255,255,0.10)";
+
+    const rawEven =
+      (excelPreset?.tableRowEvenBg || "").trim() ||
+      resolveTableThemeRowStripeCss(themeId, "even");
+    const rawOdd =
+      (excelPreset?.tableRowOddBg || "").trim() ||
+      resolveTableThemeRowStripeCss(themeId, "odd");
+    const rowEvenBg =
+      isPill && (!rawEven || rawEven === "transparent")
+        ? "rgba(255, 255, 255, 0.08)"
+        : !rawEven || rawEven === "transparent"
+        ? "rgba(255, 255, 255, 0.03)"
+        : rawEven;
+    const rowOddBg =
+      isPill && (!rawOdd || rawOdd === "transparent")
+        ? "rgba(255, 255, 255, 0.16)"
+        : !rawOdd || rawOdd === "transparent"
+        ? "rgba(0, 0, 0, 0.18)"
+        : rawOdd;
+
+    const glowMode =
+      excelPreset?.tableBorderGlow && excelPreset.tableBorderGlow !== "none"
+        ? excelPreset.tableBorderGlow
+        : themeId === "excelViolet"
+        ? "neon"
+        : "none";
+    const glowColor =
+      (excelPreset?.tableBorderGlowColor || "").trim() ||
+      panelBorder ||
+      (themeId === "excelViolet" ? "#a855f7" : "");
+    const glowShadow = buildTableBorderGlowBoxShadow(
+      glowColor,
+      glowMode as "none" | "soft" | "neon" | "double"
+    );
+
+    const parsedRadius = Number.parseInt(excelPreset?.tableBorderRadius || "", 10);
+    const borderRadius = Number.isFinite(parsedRadius)
+      ? Math.max(0, Math.min(32, parsedRadius))
+      : isPill
+      ? 12
+      : 14;
+
+    const panelBg =
+      (excelPreset?.tableBgColor || "").trim() ||
+      (isPill ? "transparent" : "rgba(12, 14, 24, 0.86)");
+    const textColor = (excelPreset?.tableTextColor || "").trim() || "#ffffff";
+    const fontWeight = Number.parseInt(excelPreset?.tableFontWeight || "", 10) || 700;
+    const bulletColor = accent?.contributionColor || (isGold ? "#ffc107" : "#fbbf24");
+
+    return {
+      themeId,
+      isPill,
+      headerBg,
+      headerText,
+      panelBorder,
+      lineColor,
+      rowEvenBg,
+      rowOddBg,
+      glowShadow,
+      borderRadius,
+      panelBg,
+      textColor,
+      fontWeight,
+      bulletColor,
+      gridLines: excelPreset?.tableGridLines !== false,
+      panelShadow: accent?.panelShadow || "0 8px 32px rgba(0,0,0,0.37)",
+    };
+  }, [excelPreset, urlThemeParam, urlPillParam]);
+
   if (!userId) return null;
 
   return (
     <div className="min-h-screen w-full bg-transparent p-4 select-none">
-      <div className="mx-auto max-w-2xl rounded-2xl border border-rose-500/40 bg-neutral-950/90 p-4 shadow-2xl backdrop-blur-md">
-        <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2">
-          <div className="flex items-center gap-2">
-            <span className="text-lg">🔫</span>
-            <h1 className="text-base font-black text-white tracking-tight">난사데이 현황표</h1>
-          </div>
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-              nansaDay?.settings?.enabled
-                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/40"
-                : "bg-neutral-800 text-neutral-400 border border-white/10"
-            }`}
-          >
-            {nansaDay?.settings?.enabled ? "진행중" : "대기"}
-          </span>
-        </div>
-
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-white/15 text-xs text-neutral-400">
-              <th className="py-2 px-3 text-left">이름</th>
-              <th className="py-2 px-3 text-center">총알갯수</th>
-              <th className="py-2 px-3 text-right">상금</th>
-              <th className="py-2 px-3 text-right">벌금</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id} className="border-b border-white/5">
-                <td className="py-2 px-3 font-bold text-white">{r.name}</td>
-                <td className="py-2 px-3 text-center font-black text-amber-300 tabular-nums">
+      <div
+        className="mx-auto max-w-2xl"
+        style={
+          themeStyle.isPill && !excelPreset?.tableBgColor
+            ? { backgroundColor: "transparent", padding: "6px 0 8px" }
+            : {
+                backgroundColor: themeStyle.panelBg,
+                borderRadius: themeStyle.borderRadius,
+                border: `1px solid ${themeStyle.panelBorder}`,
+                boxShadow: themeStyle.glowShadow || themeStyle.panelShadow,
+                backdropFilter: "blur(14px)",
+                WebkitBackdropFilter: "blur(14px)",
+                overflow: "hidden",
+              }
+        }
+      >
+        {themeStyle.isPill ? (
+          <div className="space-y-1.5">
+            {/* 알약 스타일 헤더 */}
+            <div
+              className="grid grid-cols-4 items-center px-4 py-2 text-xs font-extrabold tracking-tight"
+              style={{
+                backgroundColor: themeStyle.headerBg,
+                color: themeStyle.headerText,
+                borderRadius: 9999,
+                border: `1px solid ${themeStyle.lineColor}`,
+              }}
+            >
+              <div className="text-left">이름</div>
+              <div className="text-center">총알갯수</div>
+              <div className="text-right">상금</div>
+              <div className="text-right">벌금</div>
+            </div>
+            {/* 알약 스타일 멤버 행 */}
+            {rows.map((r, idx) => (
+              <div
+                key={r.id}
+                className="grid grid-cols-4 items-center px-4 py-2 text-sm"
+                style={{
+                  backgroundColor: idx % 2 === 0 ? themeStyle.rowEvenBg : themeStyle.rowOddBg,
+                  color: themeStyle.textColor,
+                  fontWeight: themeStyle.fontWeight,
+                  borderRadius: 9999,
+                  border: `1px solid ${themeStyle.lineColor}`,
+                }}
+              >
+                <div className="text-left truncate">{r.name}</div>
+                <div className="text-center font-black tabular-nums" style={{ color: themeStyle.bulletColor }}>
                   {r.bullets}발
-                </td>
-                <td className="py-2 px-3 text-right font-bold text-emerald-300 tabular-nums">
+                </div>
+                <div className="text-right font-bold text-emerald-300 tabular-nums">
                   {r.prizeWon > 0 ? `+${r.prizeWon.toLocaleString("ko-KR")}원` : "0원"}
-                </td>
-                <td className="py-2 px-3 text-right font-bold text-rose-400 tabular-nums">
+                </div>
+                <div className="text-right font-bold text-rose-400 tabular-nums">
                   {r.penaltyWon > 0 ? `-${r.penaltyWon.toLocaleString("ko-KR")}원` : "0원"}
-                </td>
-              </tr>
+                </div>
+              </div>
             ))}
-          </tbody>
-        </table>
+          </div>
+        ) : (
+          <table className="w-full border-collapse text-sm" style={{ color: themeStyle.textColor }}>
+            <thead>
+              <tr
+                className="text-xs font-extrabold"
+                style={{
+                  backgroundColor: themeStyle.headerBg,
+                  color: themeStyle.headerText,
+                  borderBottom: `1px solid ${themeStyle.lineColor}`,
+                }}
+              >
+                <th className="py-2.5 px-3 text-left">이름</th>
+                <th className="py-2.5 px-3 text-center">총알갯수</th>
+                <th className="py-2.5 px-3 text-right">상금</th>
+                <th className="py-2.5 px-3 text-right">벌금</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, idx) => (
+                <tr
+                  key={r.id}
+                  style={{
+                    backgroundColor: idx % 2 === 0 ? themeStyle.rowEvenBg : themeStyle.rowOddBg,
+                    fontWeight: themeStyle.fontWeight,
+                    borderBottom: themeStyle.gridLines ? `1px solid ${themeStyle.lineColor}` : "none",
+                  }}
+                >
+                  <td className="py-2 px-3">{r.name}</td>
+                  <td className="py-2 px-3 text-center font-black tabular-nums" style={{ color: themeStyle.bulletColor }}>
+                    {r.bullets}발
+                  </td>
+                  <td className="py-2 px-3 text-right font-bold text-emerald-300 tabular-nums">
+                    {r.prizeWon > 0 ? `+${r.prizeWon.toLocaleString("ko-KR")}원` : "0원"}
+                  </td>
+                  <td className="py-2 px-3 text-right font-bold text-rose-400 tabular-nums">
+                    {r.penaltyWon > 0 ? `-${r.penaltyWon.toLocaleString("ko-KR")}원` : "0원"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );
