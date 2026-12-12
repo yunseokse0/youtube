@@ -697,7 +697,8 @@ export async function fetchToonaDonationsSinceLink(youtubeUserId: string, opts?:
     }
 
     const rows = Array.isArray(json.donations) ? json.donations : [];
-    const stateUserId = youtubeUserId;
+    const { resolveScopedOverlayUserId } = await import("@/lib/overlay-params");
+    const stateUserId = resolveScopedOverlayUserId(uid, "finalent") || uid;
     const offered: Array<{ rowId: string; event: ReturnType<typeof toonaHubDonationToEvent> }> = [];
     for (const row of rows) {
       const event = toonaHubDonationToEvent(row, session.linkedAt, {
@@ -715,7 +716,7 @@ export async function fetchToonaDonationsSinceLink(youtubeUserId: string, opts?:
       ) {
         continue;
       }
-      const enq = offerDinExcelIngest(youtubeUserId, event);
+      const enq = offerDinExcelIngest(stateUserId, event);
       if (!enq.duplicateQueued) imported += 1;
     }
     await drainDinIngestQueue(stateUserId);

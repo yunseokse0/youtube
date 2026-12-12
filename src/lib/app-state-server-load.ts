@@ -4,12 +4,14 @@ import { upstashGetAppStateJson } from "@/app/api/_shared/upstash-app-state";
 import { pickFresherAppState } from "@/lib/app-state-freshness";
 import { mergeStatePreservingDonorsUntilSettlementReset } from "@/lib/donation/merge-donation-apply-base";
 import {
+  applySettlementResetDonorPipeline,
   defaultState,
   hasMeaningfulMemberRoster,
   normalizeDonorsArray,
   totalCombined,
   type AppState,
 } from "@/lib/state";
+import { syncMemberTotalsFromDonors } from "@/lib/donation/apply-donation-state";
 import { getServerMemoryAppState, setServerMemoryAppState } from "@/lib/server-memory-app-state";
 import {
   donorShardCoalesceOnSave,
@@ -142,11 +144,22 @@ async function loadAppStateForUserIdOnce(
         }
         const picked = coalesceAppStateRedisAndMemory(saved, mem);
         if (picked) {
-          const coalesced = (await donorShardCoalesceOnSave<AppState & AppStateLikeDonors>(
+          let coalesced = (await donorShardCoalesceOnSave<AppState & AppStateLikeDonors>(
             userId,
             picked as AppState & AppStateLikeDonors,
             { callerMode: 'load', effectiveSettlementResetAt: Number(picked.settlementResetAt || 0) }
           )).final as AppState;
+          const resetAt = Number(coalesced.settlementResetAt || 0);
+          if (resetAt > 0) {
+            const before = normalizeDonorsArray(coalesced.donors);
+            const after = applySettlementResetDonorPipeline(before, resetAt, {
+              allowFullWipe: false,
+              intentionalClearAt: Number(coalesced.intentionalDonationClearAt || 0),
+            });
+            if (after.length !== before.length) {
+              coalesced = syncMemberTotalsFromDonors({ ...coalesced, donors: after });
+            }
+          }
           if (mem !== coalesced) setServerMemoryAppState(userId, coalesced);
           return coalesced;
         }

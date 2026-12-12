@@ -2,8 +2,10 @@ export const runtime = "nodejs";
 export const revalidate = 0;
 
 import { resolveWriteUserId, writeUserIdErrorResponse } from "@/app/api/_shared/user-id";
+import { writeDonationQueue } from "@/app/api/donations/_shared/queue-store";
 import { saveAppStateForRoulette } from "@/app/api/roulette/edge-state-store";
-import { loadAppStateForUserId } from "@/lib/app-state-server-load";
+import { invalidateAppStateKvCache, loadAppStateForUserId, seedAppStateKvCache } from "@/lib/app-state-server-load";
+import { donorShardWipeForReset } from "@/lib/donor-store-shard";
 import { resolveScopedOverlayUserId } from "@/lib/overlay-params";
 import { clearDonationRosterBackup } from "@/lib/donation-roster-backup";
 import { publishSseEvent } from "@/lib/sse-clients-hub";
@@ -83,8 +85,17 @@ export async function POST(req: Request) {
     resetAt,
   });
 
-  // ✅ 백업 / 브로드캐스트 클리어도 stateUserId(finalent) 기준으로 실행
-  await clearDonationRosterBackup(stateUserId, resetAt);
+  // ✅ 백업 / 샤드 / 대기열 / 브로드캐스트 클리어를 stateUserId 및 hubSessionUserId 양쪽 기준으로 실행
+  const resetTargetUserIds = Array.from(
+    new Set([stateUserId, hubSessionUserId].map((v) => String(v || "").trim()).filter(Boolean))
+  );
+  await Promise.all(
+    resetTargetUserIds.map(async (uid) => {
+      await clearDonationRosterBackup(uid, resetAt).catch(() => {});
+      await donorShardWipeForReset(uid).catch(() => {});
+      await writeDonationQueue(uid, []).catch(() => {});
+    })
+  );
 
   // ==================== FixB_settlement_reset_clear_bmode_logs (L77-1) ====================
   // 정산 리셋 직후 B모드 로그·lastIngest·pull 커서만 갱신 — 세션(email/token/streamKey)은 유지.
@@ -94,26 +105,28 @@ export async function POST(req: Request) {
   //    - resetToonaHubPullCursorAfterSettlement: after 커서 폐기 + floor=resetAt
   //    - lastIngestAt=resetAt+1s: 리셋 이전 후원 재수집 금지
   try {
-    // DIN 허브 세션은 hubSessionUserId 기준 (auth 계정과 1:1 매칭 원칙 유지)
-    await clearToonaHubDonationLogs(hubSessionUserId);
-    await resetToonaHubPullCursorAfterSettlement(hubSessionUserId, resetAt);
-    const session = await readToonaHubSession(hubSessionUserId);
-    if (session) {
-      const FORWARD_RESET_MS = 1000; // 리셋 시각보다 1초 미래로 박아서 리셋 직후 들어온 후원(at=resetAt 정확히 같음)도 "리셋 이후" 로 안정적으로 필터
-      const nextSession = {
-        ...session,
-        lastIngestAt: new Date(resetAt + FORWARD_RESET_MS).toISOString(),
-        lastIngestOk: true,
-        lastIngestError: null,
-      } as const;
-      /** clearToonaHubSession 금지 — 연결 유지 */
-      await writeToonaHubSession(nextSession);
-      logger.info("settlement reset → toona hub session lastIngestAt advanced + pull cursor cleared", {
-        hubSessionUserId,
-        stateUserId,
-        resetAt,
-        newLastIngestAt: nextSession.lastIngestAt,
-      });
+    for (const uid of resetTargetUserIds) {
+      await clearToonaHubDonationLogs(uid);
+      await resetToonaHubPullCursorAfterSettlement(uid, resetAt);
+      const session = await readToonaHubSession(uid);
+      if (session) {
+        const FORWARD_RESET_MS = 1000; // 리셋 시각보다 1초 미래로 박아서 리셋 직후 들어온 후원(at=resetAt 정확히 같음)도 "리셋 이후" 로 안정적으로 필터
+        const nextSession = {
+          ...session,
+          lastIngestAt: new Date(resetAt + FORWARD_RESET_MS).toISOString(),
+          lastIngestOk: true,
+          lastIngestError: null,
+        } as const;
+        /** clearToonaHubSession 금지 — 연결 유지 */
+        await writeToonaHubSession(nextSession);
+        logger.info("settlement reset → toona hub session lastIngestAt advanced + pull cursor cleared", {
+          uid,
+          hubSessionUserId,
+          stateUserId,
+          resetAt,
+          newLastIngestAt: nextSession.lastIngestAt,
+        });
+      }
     }
   } catch (err) {
     logger.warn("settlement reset → toona hub logs/lastIngest/cursor clear failed (non-fatal, B모드 아닐시 스킵)", {
@@ -207,8 +220,19 @@ export async function POST(req: Request) {
     finalState = forced.state;
   }
 
+  /** Redis + MySQL 동시 설정 환경에서도 MySQL app_kv 에 구 리셋 전 스냅샷이 남지 않도록 동기화 */
+  try {
+    const { isMysqlKvConfigured, mysqlKvSetJson } = await import("@/app/api/_shared/mysql-kv");
+    if (isMysqlKvConfigured()) {
+      await mysqlKvSetJson(`excel-broadcast-state-v1:${stateUserId}`, finalState);
+    }
+  } catch {
+    /* non-fatal */
+  }
+
   /** 저장 직후 KV 재조회 — stamp↑·donors=[]·금액 0 이 실제로 남았는지 확인 */
-  const reloaded = await loadAppStateForUserId(stateUserId);
+  invalidateAppStateKvCache(stateUserId);
+  const reloaded = await loadAppStateForUserId(stateUserId, { bypassCache: true });
   const verified = verifySettlementResetPersisted({
     beforeResetAt,
     expectedResetAt: resetAt,
@@ -242,6 +266,7 @@ export async function POST(req: Request) {
     );
   }
   finalState = reloaded;
+  seedAppStateKvCache(stateUserId, finalState);
 
   await publishSseEvent({
     type: "zubzub_canceled_all" as const,
