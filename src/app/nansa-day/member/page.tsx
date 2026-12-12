@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import {
   canFireNansaBurst,
   EMPTY_NANSA_LEDGER,
+  NANSA_MESSAGE_MAX_LENGTH,
   normalizeNansaDayLedger,
 } from "@/lib/nansa-day";
 import { useSSEConnection } from "@/lib/sse-client";
@@ -313,13 +314,28 @@ function MemberFireInner() {
           </div>
 
           <label className="block space-y-1">
-            <span className="text-xs text-neutral-400">커스텀 메시지 (어드민 설정 TTS로 읽힘 · 익명)</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-neutral-400">
+                커스텀 메시지 (최대 {NANSA_MESSAGE_MAX_LENGTH}자 · 익명)
+              </span>
+              <span
+                className={`text-[11px] font-semibold tabular-nums ${
+                  message.length >= NANSA_MESSAGE_MAX_LENGTH
+                    ? "text-rose-300"
+                    : message.length >= NANSA_MESSAGE_MAX_LENGTH - 20
+                    ? "text-amber-300"
+                    : "text-neutral-400"
+                }`}
+              >
+                {message.length} / {NANSA_MESSAGE_MAX_LENGTH}자
+              </span>
+            </div>
             <input
               type="text"
-              maxLength={120}
-              placeholder="예: 정신 차려라!"
+              maxLength={NANSA_MESSAGE_MAX_LENGTH}
+              placeholder={`최대 ${NANSA_MESSAGE_MAX_LENGTH}자까지 입력 가능 (예: 정신 차려라!)`}
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => setMessage(e.target.value.slice(0, NANSA_MESSAGE_MAX_LENGTH))}
               disabled={!memberInputAllowed || ledger.bullets <= 0}
               className="w-full rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-sm text-white placeholder-neutral-500"
             />

@@ -367,6 +367,7 @@ export function grantNansaDayBullets(
 }
 
 export const NANSA_RANDOM_TTS_VOICE_ID = "random";
+export const NANSA_MESSAGE_MAX_LENGTH = 120;
 
 export function resolveRandomNansaTtsVoiceId(
   requestedVoiceId: string,
@@ -430,7 +431,7 @@ export function fireNansaDayBullets(
   const prizeWon = count * nansa.settings.prizePerBulletWon;
   const penaltyWon = count * nansa.settings.penaltyPerBulletWon;
   const targetLedger = normalizeNansaDayLedger(nansa.memberStats[targetId]);
-  const message = String(input.message || "").trim().slice(0, 120);
+  const message = String(input.message || "").trim().slice(0, NANSA_MESSAGE_MAX_LENGTH);
   const ttsText = buildNansaShotTtsText(target.name, count, penaltyWon, message);
   const ttsEnabledForTarget = isMemberNansaTtsEnabled(nansa.settings, targetId);
   const rawRequestedVoiceId =
