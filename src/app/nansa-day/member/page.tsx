@@ -52,19 +52,35 @@ function MemberFireInner() {
 
   useEffect(() => {
     void loadData();
-    const id = window.setInterval(() => void loadData(), 15_000);
-    return () => window.clearInterval(id);
+    const id = window.setInterval(() => void loadData(), 8_000);
+    const onReconnect = () => {
+      if (document.visibilityState === "visible") void loadData();
+    };
+    window.addEventListener("focus", onReconnect);
+    window.addEventListener("online", onReconnect);
+    document.addEventListener("visibilitychange", onReconnect);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", onReconnect);
+      window.removeEventListener("online", onReconnect);
+      document.removeEventListener("visibilitychange", onReconnect);
+    };
   }, [loadData]);
 
   const onSSE = useCallback(
     (incoming: unknown) => {
       const msg = incoming as { type?: string; userId?: string; nansaDay?: NansaDayState };
-      if (!msg || (msg.userId && msg.userId !== userId)) return;
+      if (!msg) return;
+      if (msg.type === "state_updated") {
+        void loadData();
+        return;
+      }
+      if (msg.userId && msg.userId !== userId) return;
       if (msg.type === "nansa_day_updated" && msg.nansaDay) {
         setNansaDay(msg.nansaDay);
       }
     },
-    [userId]
+    [userId, loadData]
   );
   useSSEConnection(onSSE);
 
