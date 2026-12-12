@@ -259,7 +259,7 @@ function NansaDayBoardInner() {
   return (
     <div className="min-h-screen w-full bg-transparent p-4 select-none">
       <div
-        className="mx-auto max-w-2xl"
+        className="mx-auto max-w-[440px]"
         style={
           themeStyle.isPill && !excelPreset?.tableBgColor
             ? { backgroundColor: "transparent", padding: "6px 0 8px" }
