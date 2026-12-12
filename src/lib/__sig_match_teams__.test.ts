@@ -6,10 +6,11 @@ import {
   setSigMatchPoolMemberTeam,
   SIG_TEAM_A_POOL_ID,
   SIG_TEAM_B_POOL_ID,
+  SIG_TEAM_C_POOL_ID,
 } from "@/lib/sig-match-teams";
 
-describe("Sig Match inline A팀 / B팀 assignment", () => {
-  const valid = new Set(["m1", "m2", "m3", "m4"]);
+describe("Sig Match inline A팀 / B팀 / C팀 assignment", () => {
+  const valid = new Set(["m1", "m2", "m3", "m4", "m5", "m6"]);
 
   it("allows picking B팀 first before any A팀 member without flipping B팀 into A팀", () => {
     let pools = setSigMatchPoolMemberTeam([], valid, "m2", "B");
@@ -19,6 +20,7 @@ describe("Sig Match inline A팀 / B팀 assignment", () => {
     expect(getSigMatchTeamSummary(pools)).toEqual({
       teamACount: 0,
       teamBCount: 1,
+      teamCCount: 0,
       otherPoolCount: 0,
     });
 
@@ -59,5 +61,60 @@ describe("Sig Match inline A팀 / B팀 assignment", () => {
     pools = setSigMatchPoolMemberTeam(pools, valid, "m1", "");
     expect(getSigMatchMemberTeam(pools, "m1")).toBe("");
     expect(getSigMatchMemberTeam(pools, "m2")).toBe("B");
+  });
+
+  it("supports 1:1:1 and 2:2:2 explicit three-team pool assignment and triple overlay mode", () => {
+    let pools = setSigMatchPoolMemberTeam([], valid, "m3", "C");
+    expect(pools).toEqual([{ id: SIG_TEAM_C_POOL_ID, memberIds: ["m3"] }]);
+    expect(getSigMatchMemberTeam(pools, "m3")).toBe("C");
+    expect(resolveSigMatchOverlayTeamPools(pools)).toEqual({
+      mode: "triple",
+      teamAMemberIds: [],
+      teamBMemberIds: [],
+      teamCMemberIds: ["m3"],
+    });
+
+    // 1:1:1
+    pools = setSigMatchPoolMemberTeam(pools, valid, "m1", "A");
+    pools = setSigMatchPoolMemberTeam(pools, valid, "m2", "B");
+    expect(getSigMatchTeamSummary(pools)).toEqual({
+      teamACount: 1,
+      teamBCount: 1,
+      teamCCount: 1,
+      otherPoolCount: 0,
+    });
+    expect(resolveSigMatchOverlayTeamPools(pools)).toEqual({
+      mode: "triple",
+      teamAMemberIds: ["m1"],
+      teamBMemberIds: ["m2"],
+      teamCMemberIds: ["m3"],
+    });
+
+    // 2:2:2
+    pools = setSigMatchPoolMemberTeam(pools, valid, "m4", "A");
+    pools = setSigMatchPoolMemberTeam(pools, valid, "m5", "B");
+    pools = setSigMatchPoolMemberTeam(pools, valid, "m6", "C");
+    expect(getSigMatchTeamSummary(pools)).toEqual({
+      teamACount: 2,
+      teamBCount: 2,
+      teamCCount: 2,
+      otherPoolCount: 0,
+    });
+    expect(resolveSigMatchOverlayTeamPools(pools)).toEqual({
+      mode: "triple",
+      teamAMemberIds: ["m1", "m4"],
+      teamBMemberIds: ["m2", "m5"],
+      teamCMemberIds: ["m3", "m6"],
+    });
+
+    // Moving m6 from C to A updates counts cleanly
+    pools = setSigMatchPoolMemberTeam(pools, valid, "m6", "A");
+    expect(getSigMatchMemberTeam(pools, "m6")).toBe("A");
+    expect(getSigMatchTeamSummary(pools)).toEqual({
+      teamACount: 3,
+      teamBCount: 2,
+      teamCCount: 1,
+      otherPoolCount: 0,
+    });
   });
 });

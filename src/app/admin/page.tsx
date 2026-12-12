@@ -38,6 +38,7 @@ import {
   setSigMatchPoolMemberTeam,
   SIG_TEAM_A_POOL_ID,
   SIG_TEAM_B_POOL_ID,
+  SIG_TEAM_C_POOL_ID,
 } from "@/lib/sig-match-teams";
 import {
   isZubzubBonusContributionLog,
@@ -7912,8 +7913,8 @@ function AdminPageInner() {
     });
   };
 
-  /** 시그 대전 멤버별 A팀 / B팀 배정(sigMatchPools 동기화) */
-  const setSigMatchMemberTeam = (memberId: string, team: "A" | "B" | "") => {
+  /** 시그 대전 멤버별 A팀 / B팀 / C팀 배정(sigMatchPools 동기화) */
+  const setSigMatchMemberTeam = (memberId: string, team: "A" | "B" | "C" | "") => {
     setState((prev: AppState) => {
       const valid = new Set(prev.members.map((m) => m.id));
       const nextPools = setSigMatchPoolMemberTeam(
@@ -7935,7 +7936,7 @@ function AdminPageInner() {
     });
   };
 
-  const toggleSigMatchMemberTeam = (memberId: string, targetTeam: "A" | "B") => {
+  const toggleSigMatchMemberTeam = (memberId: string, targetTeam: "A" | "B" | "C") => {
     const current = getSigMatchMemberTeam(state.sigMatchSettings?.sigMatchPools, memberId);
     setSigMatchMemberTeam(memberId, current === targetTeam ? "" : targetTeam);
   };
@@ -8699,10 +8700,11 @@ function AdminPageInner() {
   };
 
   const renderBattleTeamToggleButtons = (params: {
-    currentTeam: "A" | "B" | "";
+    currentTeam: "A" | "B" | "C" | "";
     labelA: string;
     labelB: string;
-    onToggle: (team: "A" | "B") => void;
+    labelC?: string;
+    onToggle: (team: "A" | "B" | "C") => void;
     onClear: () => void;
     showUnassignedBtn?: boolean;
     compact?: boolean;
@@ -8734,6 +8736,20 @@ function AdminPageInner() {
         >
           {params.labelB}
         </button>
+        {params.labelC && (
+          <button
+            type="button"
+            onClick={() => params.onToggle("C")}
+            title={`${params.labelC}으로 지정 (다시 클릭하면 해제)`}
+            className={`rounded font-semibold transition ${padCls} ${
+              params.currentTeam === "C"
+                ? "bg-amber-600 text-white shadow-sm ring-1 ring-amber-300/60"
+                : "bg-neutral-800 text-neutral-300 hover:bg-amber-950/60 hover:text-amber-200 border border-white/10"
+            }`}
+          >
+            {params.labelC}
+          </button>
+        )}
         {params.showUnassignedBtn && params.currentTeam !== "" && (
           <button
             type="button"
@@ -8756,6 +8772,7 @@ function AdminPageInner() {
       currentTeam: getSigMatchMemberTeam(state.sigMatchSettings?.sigMatchPools, memberId),
       labelA: "A팀",
       labelB: "B팀",
+      labelC: "C팀",
       onToggle: (team) => toggleSigMatchMemberTeam(memberId, team),
       onClear: () => setSigMatchMemberTeam(memberId, ""),
       showUnassignedBtn: opts?.showUnassignedBtn,
@@ -8770,7 +8787,9 @@ function AdminPageInner() {
       currentTeam: getMealBattleMemberTeam(state.mealBattle, memberId),
       labelA: state.mealBattle?.teamAName?.trim() || "A팀",
       labelB: state.mealBattle?.teamBName?.trim() || "B팀",
-      onToggle: (team) => toggleMealBattleMemberTeam(memberId, team),
+      onToggle: (team) => {
+        if (team === "A" || team === "B") toggleMealBattleMemberTeam(memberId, team);
+      },
       onClear: () => setMealBattleMemberTeam(memberId, ""),
       showUnassignedBtn: opts?.showUnassignedBtn,
       compact: opts?.compact,
@@ -15723,7 +15742,7 @@ function AdminPageInner() {
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <h4 className="text-sm font-semibold text-neutral-200">랭킹 표시 멤버 (참가자) · 팀 배정 · 후원 연동</h4>
-                            {(sigTeamSummary.teamACount > 0 || sigTeamSummary.teamBCount > 0) && (
+                            {(sigTeamSummary.teamACount > 0 || sigTeamSummary.teamBCount > 0 || sigTeamSummary.teamCCount > 0) && (
                               <span className="inline-flex items-center gap-1.5 text-[11px]">
                                 <span className="rounded bg-blue-950/80 border border-blue-500/40 px-1.5 py-0.5 text-blue-200 font-semibold">
                                   A팀 {sigTeamSummary.teamACount}명
@@ -15731,15 +15750,20 @@ function AdminPageInner() {
                                 <span className="rounded bg-rose-950/80 border border-rose-500/40 px-1.5 py-0.5 text-rose-200 font-semibold">
                                   B팀 {sigTeamSummary.teamBCount}명
                                 </span>
+                                {sigTeamSummary.teamCCount > 0 && (
+                                  <span className="rounded bg-amber-950/80 border border-amber-500/40 px-1.5 py-0.5 text-amber-200 font-semibold">
+                                    C팀 {sigTeamSummary.teamCCount}명
+                                  </span>
+                                )}
                               </span>
                             )}
                           </div>
                           <p className="mt-1 text-xs text-neutral-500">
-                            체크 ON 상태에서 바로 <strong className="text-blue-300">A팀</strong> / <strong className="text-rose-300">B팀</strong> 버튼으로 팀을 지정할 수 있습니다.
+                            체크 ON 상태에서 바로 <strong className="text-blue-300">A팀</strong> / <strong className="text-rose-300">B팀</strong> / <strong className="text-amber-300">C팀</strong> 버튼으로 1:1 · 2:2 · 1:1:1 · 2:2:2 팀 풀을 지정할 수 있습니다.
                             「후원 연동 ON」인 참가자에게 엑셀과 동일하게 배정된 후원만 시그 점수에 반영됩니다.
                           </p>
                         </div>
-                        {(sigTeamSummary.teamACount > 0 || sigTeamSummary.teamBCount > 0 || sigTeamSummary.otherPoolCount > 0) && (
+                        {(sigTeamSummary.teamACount > 0 || sigTeamSummary.teamBCount > 0 || sigTeamSummary.teamCCount > 0 || sigTeamSummary.otherPoolCount > 0) && (
                           <button
                             type="button"
                             className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 px-2 py-1 text-[11px] font-semibold text-neutral-300"
@@ -15913,13 +15937,15 @@ function AdminPageInner() {
                                 ? "A팀 (풀 1)"
                                 : pool.id === SIG_TEAM_B_POOL_ID
                                   ? "B팀 (풀 2)"
-                                  : pi === 0
-                                    ? "풀 1 (A팀)"
-                                    : pi === 1
-                                      ? "풀 2 (B팀)"
-                                      : pi === 2
-                                        ? "풀 3 (C팀)"
-                                        : `풀 ${pi + 1}`}
+                                  : pool.id === SIG_TEAM_C_POOL_ID
+                                    ? "C팀 (풀 3)"
+                                    : pi === 0
+                                      ? "풀 1 (A팀)"
+                                      : pi === 1
+                                        ? "풀 2 (B팀)"
+                                        : pi === 2
+                                          ? "풀 3 (C팀)"
+                                          : `풀 ${pi + 1}`}
                             </span>
                             <button
                               type="button"
