@@ -1004,7 +1004,12 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                       disabled={busy}
                       onClick={() => {
                         if (voices.length > 0) {
-                          const picked = voices[Math.floor(Math.random() * voices.length)]!;
+                          const candidates =
+                            voices.length > 1
+                              ? voices.filter((v) => v.voiceId !== log.ttsVoiceId)
+                              : voices;
+                          const pool = candidates.length > 0 ? candidates : voices;
+                          const picked = pool[Math.floor(Math.random() * pool.length)]!;
                           void callNansaApi(
                             { action: "update_shot_tts", shotId: log.id, ttsVoiceId: picked.voiceId },
                             `🎲 랜덤 TTS 적용: ${picked.name}`
@@ -1016,7 +1021,7 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                           );
                         }
                       }}
-                      className="rounded bg-amber-700/80 hover:bg-amber-600 disabled:opacity-40 px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                      className="rounded bg-amber-700/80 hover:bg-amber-600 disabled:opacity-40 px-2 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap shrink-0"
                     >
                       🎲 랜덤
                     </button>
@@ -1028,15 +1033,21 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                           ? "오버레이 Pause 해제 후 송출할 수 있습니다"
                           : "설정한 TTS로 오버레이에 송출/재송출합니다"
                       }
-                      onClick={() =>
+                      onClick={() => {
+                        if (
+                          log.effectPlayed &&
+                          !window.confirm("이미 연출이 완료된 메시지입니다. 오버레이로 다시 송출할까요?")
+                        ) {
+                          return;
+                        }
                         void callNansaApi(
                           { action: "replay_shot", shotId: log.id },
                           "오버레이로 송출했습니다."
-                        )
-                      }
-                      className="rounded bg-sky-700/80 hover:bg-sky-600 disabled:opacity-40 px-2 py-0.5 text-[10px] font-semibold text-white"
+                        );
+                      }}
+                      className="ml-auto rounded bg-sky-700/80 hover:bg-sky-600 disabled:opacity-40 px-2.5 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap shrink-0"
                     >
-                      🔊 송출
+                      {log.effectPlayed ? "🔊 재송출" : "🔊 송출"}
                     </button>
                   </div>
                 </div>
