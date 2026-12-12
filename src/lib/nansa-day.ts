@@ -80,6 +80,7 @@ export function normalizeNansaDaySettings(raw?: Partial<NansaDaySettings> | null
     memberTtsEnabled: memberTts,
     memberTtsVoices: memberVoices,
     overlayShowMessage: s.overlayShowMessage !== false,
+    ...(typeof s.enabledAt === "number" && Number.isFinite(s.enabledAt) ? { enabledAt: s.enabledAt } : {}),
     ...(typeof s.resetAt === "number" && Number.isFinite(s.resetAt) ? { resetAt: s.resetAt } : {}),
   };
 }

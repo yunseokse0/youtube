@@ -240,6 +240,29 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
   );
   const allPlayedThisRound = eligibleMembers.length > 0 && pendingMembers.length === 0;
 
+  const countFromAt = Math.max(
+    Number(settings.resetAt || 0),
+    Number(settings.enabledAt || 0)
+  );
+  const countFromLabel =
+    countFromAt > 0
+      ? new Date(countFromAt).toLocaleString("ko-KR", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+        })
+      : null;
+  const countFromReason =
+    settings.resetAt && settings.resetAt >= (settings.enabledAt || 0)
+      ? "초기화 이후"
+      : settings.enabledAt
+      ? "활성화 이후"
+      : "활성화 상태의 신규 후원";
+
   return (
     <div className="space-y-4 text-xs text-neutral-200">
       {/* 상단 상태 & 마스터 스위치 */}
@@ -259,6 +282,20 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
           </div>
           <p className="text-[11px] text-neutral-400">
             후원 {(settings.accumulateUnitWon / 10000).toLocaleString()}만원 누적마다 1발 장전 + toona 룰렛 총알 합산 · 보유 5의 배수일 때 연발 가능 · 대표는 총알/피격 제외
+          </p>
+          <p className="text-[11px]">
+            {settings.enabled ? (
+              <span className="text-amber-200 font-semibold">
+                ⏱️ 후원 책정 시점:{" "}
+                {countFromLabel ? `${countFromLabel} (${countFromReason})` : "활성화 시점 기록 없음 (신규 유입 후원부터 자동 적립)"}
+                {" · "}
+                <span className="text-neutral-400 font-normal">이전 후원은 소급 적용되지 않음</span>
+              </span>
+            ) : (
+              <span className="text-neutral-400">
+                ⏱️ 후원 책정 시점: <strong className="text-neutral-300">대기 중</strong> (난사데이 OFF 상태에서는 후원이 총알로 적립되지 않습니다)
+              </span>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

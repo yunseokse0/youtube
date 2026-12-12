@@ -1010,6 +1010,8 @@ export type NansaDaySettings = {
   memberTtsVoices?: Record<string, string>;
   /** 오버레이에 커스텀 메시지 표시 여부 */
   overlayShowMessage?: boolean;
+  /** 난사데이 활성화 시각 (이 시각 이후 신규 후원부터 자동 적립) */
+  enabledAt?: number;
   resetAt?: number;
 };
 

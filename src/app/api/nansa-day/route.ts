@@ -239,9 +239,12 @@ export async function POST(req: NextRequest) {
     let nextState = state;
     if (action === "update_settings") {
       const prevNansa = normalizeNansaDayState(state.nansaDay);
+      const incomingSettings = body.settings && typeof body.settings === "object" ? body.settings : {};
+      const turnedOnNow = !prevNansa.settings.enabled && incomingSettings.enabled === true;
       const nextSettings = normalizeNansaDaySettings({
         ...prevNansa.settings,
-        ...(body.settings && typeof body.settings === "object" ? body.settings : {}),
+        ...incomingSettings,
+        ...(turnedOnNow ? { enabledAt: Date.now() } : {}),
         memberTtsEnabled: {
           ...(prevNansa.settings.memberTtsEnabled || {}),
           ...(body.settings?.memberTtsEnabled && typeof body.settings.memberTtsEnabled === "object"
