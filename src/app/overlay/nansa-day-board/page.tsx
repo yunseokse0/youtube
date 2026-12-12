@@ -236,7 +236,7 @@ function NansaDayBoardInner() {
           <div className="space-y-1.5">
             {/* 알약 스타일 헤더 */}
             <div
-              className="grid grid-cols-4 items-center px-4 py-2 text-xs font-extrabold tracking-tight"
+              className="grid grid-cols-[0.9fr_0.75fr_1.2fr_1.2fr] items-center px-5 py-2 text-xs font-extrabold tracking-tight"
               style={{
                 backgroundColor: themeStyle.headerBg,
                 color: themeStyle.headerText,
@@ -246,14 +246,14 @@ function NansaDayBoardInner() {
             >
               <div className="text-left">이름</div>
               <div className="text-center">총알갯수</div>
-              <div className="text-right">상금</div>
-              <div className="text-right">벌금</div>
+              <div className="text-center">상금</div>
+              <div className="text-center">벌금</div>
             </div>
             {/* 알약 스타일 멤버 행 */}
             {rows.map((r, idx) => (
               <div
                 key={r.id}
-                className="grid grid-cols-4 items-center px-4 py-2 text-sm"
+                className="grid grid-cols-[0.9fr_0.75fr_1.2fr_1.2fr] items-center px-5 py-2 text-sm"
                 style={{
                   backgroundColor: idx % 2 === 0 ? themeStyle.rowEvenBg : themeStyle.rowOddBg,
                   color: themeStyle.textColor,
@@ -266,17 +266,23 @@ function NansaDayBoardInner() {
                 <div className="text-center font-black tabular-nums" style={{ color: themeStyle.bulletColor }}>
                   {r.bullets}발
                 </div>
-                <div className="text-right font-bold text-emerald-300 tabular-nums">
+                <div className="text-center font-bold text-emerald-300 tabular-nums">
                   {r.prizeWon > 0 ? `+${r.prizeWon.toLocaleString("ko-KR")}원` : "0원"}
                 </div>
-                <div className="text-right font-bold text-rose-400 tabular-nums">
+                <div className="text-center font-bold text-rose-400 tabular-nums">
                   {r.penaltyWon > 0 ? `-${r.penaltyWon.toLocaleString("ko-KR")}원` : "0원"}
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <table className="w-full border-collapse text-sm" style={{ color: themeStyle.textColor }}>
+          <table className="w-full table-fixed border-collapse text-sm" style={{ color: themeStyle.textColor }}>
+            <colgroup>
+              <col style={{ width: "22%" }} />
+              <col style={{ width: "18%" }} />
+              <col style={{ width: "30%" }} />
+              <col style={{ width: "30%" }} />
+            </colgroup>
             <thead>
               <tr
                 className="text-xs font-extrabold"
@@ -286,10 +292,10 @@ function NansaDayBoardInner() {
                   borderBottom: `1px solid ${themeStyle.lineColor}`,
                 }}
               >
-                <th className="py-2.5 px-3 text-left">이름</th>
+                <th className="py-2.5 pl-5 pr-3 text-left">이름</th>
                 <th className="py-2.5 px-3 text-center">총알갯수</th>
-                <th className="py-2.5 px-3 text-right">상금</th>
-                <th className="py-2.5 px-3 text-right">벌금</th>
+                <th className="py-2.5 px-4 text-center">상금</th>
+                <th className="py-2.5 pl-4 pr-5 text-center">벌금</th>
               </tr>
             </thead>
             <tbody>
@@ -302,14 +308,14 @@ function NansaDayBoardInner() {
                     borderBottom: themeStyle.gridLines ? `1px solid ${themeStyle.lineColor}` : "none",
                   }}
                 >
-                  <td className="py-2 px-3">{r.name}</td>
+                  <td className="py-2 pl-5 pr-3 truncate">{r.name}</td>
                   <td className="py-2 px-3 text-center font-black tabular-nums" style={{ color: themeStyle.bulletColor }}>
                     {r.bullets}발
                   </td>
-                  <td className="py-2 px-3 text-right font-bold text-emerald-300 tabular-nums">
+                  <td className="py-2 px-4 text-center font-bold text-emerald-300 tabular-nums">
                     {r.prizeWon > 0 ? `+${r.prizeWon.toLocaleString("ko-KR")}원` : "0원"}
                   </td>
-                  <td className="py-2 px-3 text-right font-bold text-rose-400 tabular-nums">
+                  <td className="py-2 pl-4 pr-5 text-center font-bold text-rose-400 tabular-nums">
                     {r.penaltyWon > 0 ? `-${r.penaltyWon.toLocaleString("ko-KR")}원` : "0원"}
                   </td>
                 </tr>
