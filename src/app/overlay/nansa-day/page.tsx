@@ -197,7 +197,7 @@ function NansaDayOverlayInner() {
         setActiveShot(null);
       }
       const logs = (nd.logs || []) as PublicShot[];
-      if (!baselineReadyRef.current) {
+      if (!baselineReadyRef.current || !nd.settings?.autoPlayOnFire) {
         for (const l of logs) {
           if (l.id) seenShotIdsRef.current.add(l.id);
         }
@@ -227,7 +227,11 @@ function NansaDayOverlayInner() {
       if (!msg || (msg.userId && msg.userId !== userId)) return;
       if (msg.type === "nansa_day_shot" && msg.shot) {
         baselineReadyRef.current = true;
-        enqueueShots([msg.shot]);
+        if (settingsRef.current?.autoPlayOnFire) {
+          enqueueShots([msg.shot]);
+        } else if (msg.shot.id) {
+          seenShotIdsRef.current.add(msg.shot.id);
+        }
       } else if (msg.type === "nansa_day_replay" && msg.shot) {
         baselineReadyRef.current = true;
         if (!settingsRef.current?.overlayPaused) {

@@ -151,12 +151,14 @@ export async function POST(req: NextRequest) {
       }
       const publicShot = sanitizeShotForPublic(fired.shot);
       const nansa = normalizeNansaDayState(saved.state.nansaDay);
-      await publishSseEvent({
-        type: "nansa_day_shot",
-        userId: rawUserId,
-        shot: publicShot,
-        timestamp: Date.now(),
-      });
+      if (nansa.settings.autoPlayOnFire) {
+        await publishSseEvent({
+          type: "nansa_day_shot",
+          userId: rawUserId,
+          shot: publicShot,
+          timestamp: Date.now(),
+        });
+      }
       await publishSseEvent({
         type: "nansa_day_updated",
         userId: rawUserId,

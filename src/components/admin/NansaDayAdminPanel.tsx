@@ -437,6 +437,24 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
               />
               <span>발사 즉시 상벌금 적립</span>
             </label>
+            <label
+              className="flex items-center gap-1.5 cursor-pointer select-none"
+              title="해제 시(기본): 어드민에서 🔊 송출 버튼을 누르기 전까지 오버레이에 나오지 않습니다"
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(settings.autoPlayOnFire)}
+                onChange={(e) =>
+                  updateSettings(
+                    { autoPlayOnFire: e.target.checked },
+                    e.target.checked
+                      ? "발사 시 자동 송출 ON"
+                      : "수동 송출 모드 ON (🔊 송출 클릭 시에만 재생)"
+                  )
+                }
+              />
+              <span>발사 시 자동 송출</span>
+            </label>
             {settings.overlayPaused && (
               <span className="rounded bg-amber-500/20 border border-amber-400/40 px-2 py-0.5 text-[10px] font-bold text-amber-200">
                 ⏸️ 현재 Pause 상태 — 오버레이 발현 차단 중

@@ -29,7 +29,7 @@ export default function AdminNansaDayPopupPanel() {
       loading={loading}
     >
       {!state ? null : (
-        <div className="p-2 sm:p-4">
+        <div className="p-2 sm:p-4 md:h-full md:overflow-y-auto">
           <NansaDayAdminPanel
             state={state}
             userId={scopedUserId}

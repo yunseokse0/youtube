@@ -992,6 +992,8 @@ export type NansaDaySettings = {
   memberInputEnabled?: boolean;
   /** true면 오버레이 연출 재생을 기다리지 않고 발사 즉시 상금·벌금 적립 */
   instantRewardOnFire?: boolean;
+  /** true면 멤버 발사 즉시 오버레이에 자동 송출 (기본 false: 어드민 🔊 송출 클릭 시에만 송출) */
+  autoPlayOnFire?: boolean;
   /** 전체 전자녀(TTS) 마스터 스위치 */
   ttsEnabled: boolean;
   /** 오버레이 일시정지 (true면 오버레이 발현 및 TTS 출력 안됨) */
