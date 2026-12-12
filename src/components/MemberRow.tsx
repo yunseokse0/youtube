@@ -152,22 +152,22 @@ export default function MemberRow({
             {formatManThousand(member.toon)}
           </div>
         </div>
-        <div className="flex items-center justify-between">
-          <label className="text-xs text-neutral-400">
+        <div className="flex items-center justify-between gap-2">
+          <label className="text-xs text-neutral-400 whitespace-nowrap shrink-0">
             {hasRestoredContribution ? "누적 기여도" : "기여도"}
           </label>
           <div
-            className="w-32 px-2 py-1 rounded bg-neutral-800/80 border border-white/10 text-right text-sm text-neutral-200"
+            className="w-28 sm:w-32 shrink-0 px-2 py-1 rounded bg-neutral-800/80 border border-white/10 text-right text-sm text-neutral-200 tabular-nums"
             title="불러온 이전 회차 기여도 + 현재 방송 기여도 합계"
           >
             {formatManThousand(Math.max(0, Number(member.contribution) || 0))}
           </div>
         </div>
         {sessionContribution !== undefined && (
-          <div className="flex items-center justify-between">
-            <label className="text-xs text-cyan-300/90">현재방송 회차 기여도</label>
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-xs text-cyan-300/90 whitespace-nowrap shrink-0">현재방송 회차 기여도</label>
             <div
-              className="w-32 px-2 py-1 rounded bg-cyan-950/35 border border-cyan-500/25 text-right text-sm font-semibold text-cyan-200"
+              className="w-28 sm:w-32 shrink-0 px-2 py-1 rounded bg-cyan-950/35 border border-cyan-500/25 text-right text-sm font-semibold text-cyan-200 tabular-nums"
               title="이번 방송에서 새로 적립된 회차 기여도"
             >
               {formatManThousand(Math.max(0, Number(sessionContribution) || 0))}

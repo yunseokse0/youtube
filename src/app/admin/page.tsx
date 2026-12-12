@@ -14281,7 +14281,7 @@ function AdminPageInner() {
           const subItems = currentItem?.subItems || [];
           if (subItems.length <= 1) return null;
           return (
-            <div className="mb-3 flex items-center gap-1.5 overflow-x-auto rounded-xl border border-white/10 bg-[#0e1528]/85 p-1.5 backdrop-blur-md no-scrollbar shadow-sm">
+            <div className="mb-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-[#0e1528]/85 p-1.5 backdrop-blur-md shadow-sm">
               <span className="pl-2 pr-1 text-xs font-bold text-neutral-400 shrink-0 flex items-center gap-1">
                 <span>{currentItem?.icon}</span>
                 <span className="hidden sm:inline">{currentItem?.label}:</span>
