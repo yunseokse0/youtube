@@ -14104,10 +14104,10 @@ function AdminPageInner() {
             </div>
 
             {/* 우측 기능 버튼 그룹 - 원래 관리자 기능으로 복구 + DIN 허브 스타일 유지 */}
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                className="px-3 py-2 rounded-[10px] text-sm font-semibold text-neutral-200 bg-[#162040] border border-white/10 hover:bg-[#1c2850] transition"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold whitespace-nowrap shrink-0 text-neutral-200 bg-[#162040] border border-white/10 hover:bg-[#1c2850] transition"
                 onClick={() => setAccountSettingsOpen(true)}
                 title="계정 설정 · 비밀번호 변경 · 로그인 연동 관리"
               >
@@ -14115,7 +14115,7 @@ function AdminPageInner() {
               </button>
               <button
                 type="button"
-                className="px-3 py-2 rounded-[10px] text-sm font-semibold text-neutral-200 bg-[#162040] border border-white/10 hover:bg-[#1c2850] transition"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold whitespace-nowrap shrink-0 text-neutral-200 bg-[#162040] border border-white/10 hover:bg-[#1c2850] transition"
                 onClick={() => { setResetConfirmPhrase(""); setResetSheetOpen(true); }}
                 title="정산 멤버·후원 데이터를 초기화합니다 (정산 리셋 시트 열기)"
               >
@@ -14123,7 +14123,7 @@ function AdminPageInner() {
               </button>
               <button
                 type="button"
-                className="px-3 py-2 rounded-[10px] text-sm font-semibold text-emerald-200 bg-[#05140f] border border-emerald-500/30 hover:bg-[#0a2218] transition"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold whitespace-nowrap shrink-0 text-emerald-200 bg-[#05140f] border border-emerald-500/30 hover:bg-[#0a2218] transition"
                 onClick={() => openAdminDonorListPopup(overlayUserId || user?.id)}
                 title="후원자 리스트는 별도 창에서만 봅니다. 페이지네이션으로 넓게 확인"
               >
@@ -14131,7 +14131,7 @@ function AdminPageInner() {
               </button>
               <button
                 type="button"
-                className="px-3 py-2 rounded-[10px] text-sm font-semibold text-fuchsia-100 bg-[#1a0b22] border border-fuchsia-500/35 hover:bg-[#2a1234] transition"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold whitespace-nowrap shrink-0 text-fuchsia-100 bg-[#1a0b22] border border-fuchsia-500/35 hover:bg-[#2a1234] transition"
                 onClick={() => openAdminHighSocietyPopup(overlayUserId || user?.id)}
                 title="상류사회 영토는 후원과 분리된 별도 창에서 관리합니다"
               >
@@ -14139,7 +14139,7 @@ function AdminPageInner() {
               </button>
               <button
                 type="button"
-                className="px-3 py-2 rounded-[10px] text-sm font-semibold text-amber-200 bg-[#1f1505] border border-amber-500/35 hover:bg-[#2c1e08] transition flex items-center gap-1.5"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold whitespace-nowrap shrink-0 text-amber-200 bg-[#1f1505] border border-amber-500/35 hover:bg-[#2c1e08] transition flex items-center gap-1.5"
                 onClick={() => openAdminPongdangPopup(overlayUserId || user?.id)}
                 title="퐁당퐁당 엑셀표 및 기여도를 별도 전용 창에서 관리합니다"
               >
@@ -14147,7 +14147,7 @@ function AdminPageInner() {
               </button>
               <button
                 type="button"
-                className="px-3 py-2 rounded-[10px] text-sm font-semibold text-rose-200 bg-[#230912] border border-rose-500/35 hover:bg-[#340d1b] transition flex items-center gap-1.5"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold whitespace-nowrap shrink-0 text-rose-200 bg-[#230912] border border-rose-500/35 hover:bg-[#340d1b] transition flex items-center gap-1.5"
                 onClick={() => openAdminNansaDayPopup(overlayUserId || user?.id)}
                 title="난사데이 엑셀표, 총알, 멤버 링크, TTS를 별도 전용 창에서 관리합니다"
               >
@@ -14155,7 +14155,7 @@ function AdminPageInner() {
               </button>
               <button
                 type="button"
-                className="px-3 py-2 rounded-[10px] text-sm font-semibold text-emerald-200 bg-[#071d15] border border-emerald-500/35 hover:bg-[#0c2f22] transition flex items-center gap-1.5"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold whitespace-nowrap shrink-0 text-emerald-200 bg-[#071d15] border border-emerald-500/35 hover:bg-[#0c2f22] transition flex items-center gap-1.5"
                 onClick={() => {
                   moveToSection("dashboard", "block-zubzub-settings", { fromSubItem: true });
                   try {
@@ -14175,7 +14175,7 @@ function AdminPageInner() {
               </button>
               <button
                 type="button"
-                className="px-3 py-2 rounded-[10px] text-sm font-semibold text-cyan-200 bg-[#071923] border border-cyan-500/35 hover:bg-[#0d2a3a] transition flex items-center gap-1.5"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold whitespace-nowrap shrink-0 text-cyan-200 bg-[#071923] border border-cyan-500/35 hover:bg-[#0d2a3a] transition flex items-center gap-1.5"
                 onClick={() => setRestroomPopupOpen(true)}
                 title="화장실 기록부 팝업을 열어 1클릭 추가·차감·삭제합니다"
               >
@@ -14183,7 +14183,7 @@ function AdminPageInner() {
               </button>
               <button
                 type="button"
-                className="px-3.5 py-2 rounded-[10px] text-sm font-bold text-white transition"
+                className="px-3.5 py-2 rounded-[10px] text-sm font-bold whitespace-nowrap shrink-0 text-white transition"
                 style={{ background: "linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%)", boxShadow: "0 3px 12px rgba(37,99,235,0.3)", border: "1px solid rgba(96,165,250,0.5)" }}
                 onClick={onFetchLatestFromServer}
                 title="서버에 저장된 최신 상태를 정본으로 가져옵니다"
@@ -14240,11 +14240,11 @@ function AdminPageInner() {
               )}
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Link className="text-sm text-neutral-400 hover:text-neutral-200 transition" href="/settlements" prefetch={false}>정산 기록 보기</Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link className="text-sm text-neutral-400 hover:text-neutral-200 transition whitespace-nowrap" href="/settlements" prefetch={false}>정산 기록 보기</Link>
             <button
               type="button"
-              className="px-2 py-1 rounded-lg text-xs text-neutral-400 hover:text-neutral-200 hover:bg-white/5 transition"
+              className="px-2 py-1 rounded-lg text-xs text-neutral-400 hover:text-neutral-200 hover:bg-white/5 transition whitespace-nowrap"
               onClick={async () => {
                 await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
                 router.push("/login");
@@ -30931,7 +30931,7 @@ function AdminPageInner() {
               key={item.key}
               type="button"
               onClick={() => moveToSection(item.key, item.targetId)}
-              className={`rounded-lg py-2.5 text-[11px] font-bold transition ${
+              className={`rounded-lg py-2.5 px-1 text-[11px] font-bold whitespace-nowrap transition ${
                 activeNav === item.key
                   ? "bg-gradient-to-r from-blue-500 to-blue-700 text-white shadow-[0_4px_14px_rgba(59,130,246,0.35)]"
                   : "text-neutral-300 hover:bg-white/5"

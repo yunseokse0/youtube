@@ -399,7 +399,173 @@ export default function AdminDonorListPopupPanel() {
             />
           </div>
 
-          <div className="overflow-x-auto rounded border border-white/10 [-webkit-overflow-scrolling:touch] md:min-h-0 md:flex-1 md:overflow-auto">
+          {/* 모바일(<md): 가로 잘림 없이 전체 내용(후원자·금액·멤버·대상·메시지·시간·나누기·삭제) 모두 표시 */}
+          <div className="space-y-2 md:hidden">
+            {rowsVisible.length > 0 && (
+              <div className="flex items-center justify-between rounded border border-white/10 bg-neutral-900/70 px-2.5 py-1.5 text-xs text-neutral-300">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <DonorCheckboxCell
+                    isAll
+                    selected={rowsVisible.length > 0 && rowsVisible.every((d) => selectedIds.has(String(d.id)))}
+                    onToggle={toggleSelect}
+                    label="전체 선택"
+                  />
+                  <span>현재 페이지 전체 선택 ({rowsVisible.length}건)</span>
+                </label>
+              </div>
+            )}
+            {rowsVisible.map((d, idx) => {
+              const idStr = String(d.id);
+              const isSplitPart = isGroupSplitPartDonor(d);
+              const isSplitSource = isGroupSplitSourceDonor(state, d);
+              const isExcluded = isDonorExcludedFromDonationTotals(d);
+              const splitPreview =
+                !isSplitPart && !isSplitSource && !isExcluded
+                  ? previewGroupSplitDonation(state, d.amount, state.groupSplitDonationSettings)
+                  : null;
+              return (
+                <div
+                  key={`m-${idStr || idx}`}
+                  className="rounded-lg border border-white/10 bg-neutral-900/75 p-2.5 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <DonorCheckboxCell
+                        donorId={idStr}
+                        selected={selectedIds.has(idStr)}
+                        onToggle={toggleSelect}
+                      />
+                      <input
+                        className="min-w-0 flex-1 rounded border border-white/10 bg-neutral-950/80 px-2 py-1 text-xs font-semibold text-neutral-100"
+                        value={typeof draftNames[idStr] === "string" ? draftNames[idStr] : d.name || ""}
+                        onFocus={() => {
+                          setDraftNames((prev) => (idStr in prev ? prev : { ...prev, [idStr]: d.name || "" }));
+                        }}
+                        onChange={(e) => setDraftNames((prev) => ({ ...prev, [idStr]: e.target.value }))}
+                        onBlur={(e) => {
+                          const nextName = String(e.target.value || "").trim() || "무명";
+                          setDraftNames((prev) => {
+                            const next = { ...prev };
+                            delete next[idStr];
+                            return next;
+                          });
+                          if (nextName !== (String(d.name || "").trim() || "무명")) void saveName(d, nextName);
+                        }}
+                      />
+                    </div>
+                    <span className="shrink-0 font-bold text-emerald-300 tabular-nums">
+                      {formatWon(d.amount)}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-[1fr_auto] items-center gap-2">
+                    <div className="flex items-center gap-1 min-w-0">
+                      <select
+                        className="w-full min-w-0 rounded border border-white/10 bg-neutral-950/90 px-2 py-1 text-xs text-neutral-100"
+                        value={String(d.memberId || "").trim()}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          if (v && v !== d.memberId) void saveMember(d, v);
+                        }}
+                      >
+                        {donorMemberSelectOptions(d.memberId, members).map((opt) => (
+                          <option key={opt.value || "pick"} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                      {d.memberAutoAssigned && d.memberId ? (
+                        <span className="shrink-0 text-[10px] text-emerald-400/90">자동</span>
+                      ) : null}
+                    </div>
+                    <select
+                      className={`rounded border border-white/10 bg-neutral-950/90 px-2 py-1 text-xs font-medium ${
+                        resolveEffectiveDonorTarget(d) === "toon" ? "text-amber-300" : "text-emerald-300"
+                      }`}
+                      value={resolveEffectiveDonorTarget(d)}
+                      onChange={(e) => {
+                        const nextTarget = e.target.value === "account" ? "account" : "toon";
+                        if (nextTarget !== resolveEffectiveDonorTarget(d)) {
+                          void saveTarget(d, nextTarget);
+                        }
+                      }}
+                    >
+                      <option value="toon" className="text-amber-300 bg-neutral-900">투네</option>
+                      <option value="account" className="text-emerald-300 bg-neutral-900">계좌</option>
+                    </select>
+                  </div>
+
+                  <input
+                    className="w-full rounded border border-white/10 bg-neutral-950/80 px-2 py-1 text-xs text-neutral-200 placeholder-neutral-500"
+                    placeholder="메시지"
+                    value={typeof draftMessages[idStr] === "string" ? draftMessages[idStr] : d.message || ""}
+                    onFocus={() => {
+                      setDraftMessages((prev) => (idStr in prev ? prev : { ...prev, [idStr]: d.message || "" }));
+                    }}
+                    onChange={(e) => setDraftMessages((prev) => ({ ...prev, [idStr]: e.target.value }))}
+                    onBlur={(e) => {
+                      const nextMessage = e.target.value;
+                      setDraftMessages((prev) => {
+                        const next = { ...prev };
+                        delete next[idStr];
+                        return next;
+                      });
+                      if (String(nextMessage || "").trim() !== String(d.message || "").trim()) {
+                        void saveMessage(d, nextMessage);
+                      }
+                    }}
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+                    <span className="text-neutral-400 tabular-nums">
+                      {formatTime(Number(d.at || 0))}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {isSplitPart ? (
+                        <span className="text-[10px] text-violet-300">↳ 스플릿</span>
+                      ) : isSplitSource ? (
+                        <span className="text-[10px] text-violet-300">스플릿됨</span>
+                      ) : splitPreview && splitPreview.eligibleMembers.length > 0 && splitPreview.sharePerMember > 0 ? (
+                        <button
+                          type="button"
+                          className="rounded bg-violet-800 px-2 py-0.5 text-[10px] text-white hover:bg-violet-700"
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `${d.name} ${formatWon(d.amount)}을 ${splitPreview.eligibleMembers.length}명에게 나눌까요?`
+                              )
+                            ) {
+                              void splitRow(d);
+                            }
+                          }}
+                        >
+                          나누기
+                        </button>
+                      ) : null}
+                      {isSplitSource ? (
+                        <span className="text-[10px] text-neutral-500">삭제 불가</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="rounded bg-rose-900 px-2 py-0.5 text-[10px] text-rose-100 hover:bg-rose-800"
+                          onClick={() => void deleteRow(d)}
+                        >
+                          삭제
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+            {rowsVisible.length === 0 && (
+              <div className="rounded border border-white/10 p-6 text-center text-neutral-500">
+                표시할 후원이 없습니다.
+              </div>
+            )}
+          </div>
+
+          <div className="hidden md:block md:min-h-0 md:flex-1 md:overflow-auto overflow-x-auto rounded border border-white/10 [-webkit-overflow-scrolling:touch]">
             <table
               className={`w-full min-w-[600px] sm:min-w-[720px] whitespace-nowrap ${dense ? "text-[12px]" : "text-sm"} md:table-fixed`}
             >
