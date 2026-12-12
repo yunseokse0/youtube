@@ -632,6 +632,12 @@ export function mergePartialState(
   }
   if (!("nansaDay" in patch) || patch.nansaDay === undefined) {
     if (base.nansaDay !== undefined) next.nansaDay = base.nansaDay;
+  } else if (base.nansaDay !== undefined) {
+    const baseNansaUpdated = Number((base.nansaDay as { updatedAt?: number }).updatedAt || 0);
+    const patchNansaUpdated = Number((patch.nansaDay as { updatedAt?: number })?.updatedAt || 0);
+    if (baseNansaUpdated > patchNansaUpdated) {
+      next.nansaDay = base.nansaDay;
+    }
   }
 
   // ==================== ContributionLogs Merge Guard ====================
