@@ -54,6 +54,10 @@ function NansaDayBoardInner() {
   const presetIdParam = (sp.get("p") || "").trim();
   const urlThemeParam = (sp.get("membersTheme") || sp.get("theme") || "").trim();
   const urlPillParam = sp.get("pillStyle") ?? sp.get("tablePill") ?? sp.get("pill");
+  const rawMaxWidth = Number.parseInt(sp.get("maxWidth") || sp.get("w") || "", 10);
+  const boardMaxWidth = Number.isFinite(rawMaxWidth)
+    ? Math.max(280, Math.min(960, rawMaxWidth))
+    : 400;
 
   const [nansaDay, setNansaDay] = useState<NansaDayState | null>(null);
   const [members, setMembers] = useState<EligibleMember[]>([]);
@@ -259,11 +263,12 @@ function NansaDayBoardInner() {
   return (
     <div className="min-h-screen w-full bg-transparent p-4 select-none">
       <div
-        className="mx-auto max-w-[440px]"
+        className="mx-auto w-full"
         style={
           themeStyle.isPill && !excelPreset?.tableBgColor
-            ? { backgroundColor: "transparent", padding: "6px 0 8px" }
+            ? { backgroundColor: "transparent", padding: "6px 0 8px", maxWidth: boardMaxWidth }
             : {
+                maxWidth: boardMaxWidth,
                 backgroundColor: themeStyle.panelBg,
                 borderRadius: themeStyle.borderRadius,
                 border: `1px solid ${themeStyle.panelBorder}`,
@@ -278,7 +283,7 @@ function NansaDayBoardInner() {
           <div className="space-y-1.5">
             {/* 알약 스타일 헤더 */}
             <div
-              className="grid grid-cols-[0.9fr_0.75fr_1.2fr_1.2fr] items-center px-5 py-2 text-xs font-extrabold tracking-tight"
+              className="grid grid-cols-[0.85fr_0.75fr_1.15fr_1.15fr] items-center px-3.5 py-2 text-xs font-extrabold tracking-tight"
               style={{
                 backgroundColor: themeStyle.headerBg,
                 color: themeStyle.headerText,
@@ -288,15 +293,15 @@ function NansaDayBoardInner() {
               }}
             >
               <div className="text-left">이름</div>
-              <div className="text-center">총알갯수</div>
-              <div className="text-center">상금</div>
-              <div className="text-center">벌금</div>
+              <div className="text-center whitespace-nowrap">총알갯수</div>
+              <div className="text-center whitespace-nowrap">상금</div>
+              <div className="text-center whitespace-nowrap">벌금</div>
             </div>
             {/* 알약 스타일 멤버 행 */}
             {rows.map((r, idx) => (
               <div
                 key={r.id}
-                className="grid grid-cols-[0.9fr_0.75fr_1.2fr_1.2fr] items-center px-5 py-2 text-sm"
+                className="grid grid-cols-[0.85fr_0.75fr_1.15fr_1.15fr] items-center px-3.5 py-2 text-sm"
                 style={{
                   backgroundColor: idx % 2 === 0 ? themeStyle.rowEvenBg : themeStyle.rowOddBg,
                   color: themeStyle.textColor,
@@ -307,13 +312,13 @@ function NansaDayBoardInner() {
                 }}
               >
                 <div className="text-left truncate">{r.name}</div>
-                <div className="text-center font-black tabular-nums" style={{ color: themeStyle.bulletColor }}>
+                <div className="text-center font-black tabular-nums whitespace-nowrap" style={{ color: themeStyle.bulletColor }}>
                   {r.bullets}발
                 </div>
-                <div className="text-center font-bold text-emerald-300 tabular-nums">
+                <div className="text-center font-bold text-emerald-300 tabular-nums whitespace-nowrap">
                   {r.prizeWon > 0 ? `+${r.prizeWon.toLocaleString("ko-KR")}원` : "0원"}
                 </div>
-                <div className="text-center font-bold text-rose-400 tabular-nums">
+                <div className="text-center font-bold text-rose-400 tabular-nums whitespace-nowrap">
                   {r.penaltyWon > 0 ? `-${r.penaltyWon.toLocaleString("ko-KR")}원` : "0원"}
                 </div>
               </div>
@@ -337,10 +342,10 @@ function NansaDayBoardInner() {
                   textShadow: themeStyle.headerTextShadow,
                 }}
               >
-                <th className="py-2.5 pl-5 pr-3 text-left">이름</th>
-                <th className="py-2.5 px-3 text-center">총알갯수</th>
-                <th className="py-2.5 px-4 text-center">상금</th>
-                <th className="py-2.5 pl-4 pr-5 text-center">벌금</th>
+                <th className="py-2 pl-3.5 pr-1.5 text-left">이름</th>
+                <th className="py-2 px-1.5 text-center whitespace-nowrap">총알갯수</th>
+                <th className="py-2 px-2 text-center whitespace-nowrap">상금</th>
+                <th className="py-2 pl-2 pr-3.5 text-center whitespace-nowrap">벌금</th>
               </tr>
             </thead>
             <tbody>
@@ -354,14 +359,14 @@ function NansaDayBoardInner() {
                     textShadow: themeStyle.bodyTextShadow,
                   }}
                 >
-                  <td className="py-2 pl-5 pr-3 truncate">{r.name}</td>
-                  <td className="py-2 px-3 text-center font-black tabular-nums" style={{ color: themeStyle.bulletColor }}>
+                  <td className="py-2 pl-3.5 pr-1.5 truncate">{r.name}</td>
+                  <td className="py-2 px-1.5 text-center font-black tabular-nums whitespace-nowrap" style={{ color: themeStyle.bulletColor }}>
                     {r.bullets}발
                   </td>
-                  <td className="py-2 px-4 text-center font-bold text-emerald-300 tabular-nums">
+                  <td className="py-2 px-2 text-center font-bold text-emerald-300 tabular-nums whitespace-nowrap">
                     {r.prizeWon > 0 ? `+${r.prizeWon.toLocaleString("ko-KR")}원` : "0원"}
                   </td>
-                  <td className="py-2 pl-4 pr-5 text-center font-bold text-rose-400 tabular-nums">
+                  <td className="py-2 pl-2 pr-3.5 text-center font-bold text-rose-400 tabular-nums whitespace-nowrap">
                     {r.penaltyWon > 0 ? `-${r.penaltyWon.toLocaleString("ko-KR")}원` : "0원"}
                   </td>
                 </tr>
