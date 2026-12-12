@@ -12,6 +12,10 @@ import {
 } from "@/lib/excel-member-table-theme";
 import { normalizeNansaDayLedger } from "@/lib/nansa-day";
 import { useSSEConnection } from "@/lib/sse-client";
+import {
+  buildBroadcastTextOutlineShadowCss,
+  DEFAULT_OVERLAY_TEXT_OUTLINE_COLOR,
+} from "@/lib/text-outline-style";
 import type { NansaDayState } from "@/types";
 
 type EligibleMember = { id: string; name: string };
@@ -38,6 +42,10 @@ type ExcelPresetTheme = {
   tableBorderRadius?: string;
   tableGridLines?: boolean;
   tableFontWeight?: string;
+  tableTextOutlineColor?: string;
+  tableTextOutlineWidth?: string;
+  tableHeaderTextOutlineColor?: string;
+  tableHeaderTextOutlineWidth?: string;
 };
 
 function NansaDayBoardInner() {
@@ -190,7 +198,39 @@ function NansaDayBoardInner() {
       (isPill ? "transparent" : "rgba(12, 14, 24, 0.86)");
     const textColor = (excelPreset?.tableTextColor || "").trim() || "#ffffff";
     const fontWeight = Number.parseInt(excelPreset?.tableFontWeight || "", 10) || 700;
-    const bulletColor = accent?.contributionColor || (isGold ? "#ffc107" : "#fbbf24");
+    const bulletColor = "#ffffff";
+
+    const rawBodyOutlineWidth = Number.parseFloat((excelPreset?.tableTextOutlineWidth || "").trim());
+    const bodyOutlineWidthPx = Number.isFinite(rawBodyOutlineWidth)
+      ? Math.max(0, Math.min(6, rawBodyOutlineWidth))
+      : 1.5;
+    const bodyOutlineColor =
+      (excelPreset?.tableTextOutlineColor || "").trim() || DEFAULT_OVERLAY_TEXT_OUTLINE_COLOR;
+    const bodyTextShadow =
+      bodyOutlineWidthPx === 0
+        ? "none"
+        : buildBroadcastTextOutlineShadowCss({
+            outlineColor: bodyOutlineColor,
+            outlineWidthPx: bodyOutlineWidthPx,
+            sharp: true,
+          }) || "0 1px 2px rgba(0,0,0,0.9)";
+
+    const rawHeaderOutlineWidth = Number.parseFloat(
+      (excelPreset?.tableHeaderTextOutlineWidth || "").trim()
+    );
+    const headerOutlineWidthPx = Number.isFinite(rawHeaderOutlineWidth)
+      ? Math.max(0, Math.min(6, rawHeaderOutlineWidth))
+      : bodyOutlineWidthPx;
+    const headerOutlineColor =
+      (excelPreset?.tableHeaderTextOutlineColor || "").trim() || bodyOutlineColor;
+    const headerTextShadow =
+      headerOutlineWidthPx === 0
+        ? "none"
+        : buildBroadcastTextOutlineShadowCss({
+            outlineColor: headerOutlineColor,
+            outlineWidthPx: headerOutlineWidthPx,
+            sharp: true,
+          }) || bodyTextShadow;
 
     return {
       themeId,
@@ -207,6 +247,8 @@ function NansaDayBoardInner() {
       textColor,
       fontWeight,
       bulletColor,
+      bodyTextShadow,
+      headerTextShadow,
       gridLines: excelPreset?.tableGridLines !== false,
       panelShadow: accent?.panelShadow || "0 8px 32px rgba(0,0,0,0.37)",
     };
@@ -242,6 +284,7 @@ function NansaDayBoardInner() {
                 color: themeStyle.headerText,
                 borderRadius: 9999,
                 border: `1px solid ${themeStyle.lineColor}`,
+                textShadow: themeStyle.headerTextShadow,
               }}
             >
               <div className="text-left">이름</div>
@@ -260,6 +303,7 @@ function NansaDayBoardInner() {
                   fontWeight: themeStyle.fontWeight,
                   borderRadius: 9999,
                   border: `1px solid ${themeStyle.lineColor}`,
+                  textShadow: themeStyle.bodyTextShadow,
                 }}
               >
                 <div className="text-left truncate">{r.name}</div>
@@ -290,6 +334,7 @@ function NansaDayBoardInner() {
                   backgroundColor: themeStyle.headerBg,
                   color: themeStyle.headerText,
                   borderBottom: `1px solid ${themeStyle.lineColor}`,
+                  textShadow: themeStyle.headerTextShadow,
                 }}
               >
                 <th className="py-2.5 pl-5 pr-3 text-left">이름</th>
@@ -306,6 +351,7 @@ function NansaDayBoardInner() {
                     backgroundColor: idx % 2 === 0 ? themeStyle.rowEvenBg : themeStyle.rowOddBg,
                     fontWeight: themeStyle.fontWeight,
                     borderBottom: themeStyle.gridLines ? `1px solid ${themeStyle.lineColor}` : "none",
+                    textShadow: themeStyle.bodyTextShadow,
                   }}
                 >
                   <td className="py-2 pl-5 pr-3 truncate">{r.name}</td>

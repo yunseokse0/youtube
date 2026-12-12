@@ -59,6 +59,14 @@ function pickActiveExcelPresetTheme(state: AppState, requestedPresetId?: string)
     tableBorderRadius: typeof matched.tableBorderRadius === "string" ? matched.tableBorderRadius : "",
     tableGridLines: typeof matched.tableGridLines === "boolean" ? matched.tableGridLines : true,
     tableFontWeight: typeof matched.tableFontWeight === "string" ? matched.tableFontWeight : "",
+    tableTextOutlineColor:
+      typeof matched.tableTextOutlineColor === "string" ? matched.tableTextOutlineColor : "",
+    tableTextOutlineWidth:
+      typeof matched.tableTextOutlineWidth === "string" ? matched.tableTextOutlineWidth : "",
+    tableHeaderTextOutlineColor:
+      typeof matched.tableHeaderTextOutlineColor === "string" ? matched.tableHeaderTextOutlineColor : "",
+    tableHeaderTextOutlineWidth:
+      typeof matched.tableHeaderTextOutlineWidth === "string" ? matched.tableHeaderTextOutlineWidth : "",
   };
 }
 
