@@ -10,14 +10,8 @@ import {
   normalizeNansaDayLedger,
   normalizeNansaDayState,
 } from "@/lib/nansa-day";
+import { pickPlayfulTypecastVoices, type TypecastVoiceItem } from "@/lib/nansa-day-tts";
 import type { AppState, NansaDaySettings } from "@/types";
-
-type TypecastVoiceItem = {
-  voiceId: string;
-  name: string;
-  language: string | null;
-  gender: string | null;
-};
 
 type Props = {
   state: AppState;
@@ -178,6 +172,16 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
       showAppToast(abs, { variant: "info", durationMs: 4000 });
     }
   };
+
+  const recommendedVoices = useMemo(() => pickPlayfulTypecastVoices(voices, 10), [voices]);
+  const recommendedVoiceIdSet = useMemo(
+    () => new Set(recommendedVoices.map((v) => v.voiceId)),
+    [recommendedVoices]
+  );
+  const otherVoices = useMemo(
+    () => voices.filter((v) => !recommendedVoiceIdSet.has(v.voiceId)),
+    [voices, recommendedVoiceIdSet]
+  );
 
   const memberNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -906,26 +910,45 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                     >
                       <option value="">기본 보이스</option>
                       <option value={NANSA_RANDOM_TTS_VOICE_ID}>🎲 랜덤 TTS</option>
-                      {voices.map((v) => (
-                        <option key={v.voiceId} value={v.voiceId}>
-                          {v.name}{v.gender ? ` (${v.gender})` : ""}
-                        </option>
-                      ))}
+                      {recommendedVoices.length > 0 && (
+                        <optgroup label="⭐ 장난스러운 추천 (난사데이 PICK)">
+                          {recommendedVoices.map((v) => (
+                            <option key={`rec_${v.voiceId}`} value={v.voiceId}>
+                              ⭐ {v.name}{v.gender ? ` (${v.gender})` : ""}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {otherVoices.length > 0 && (
+                        <optgroup label={`전체 보이스 (${otherVoices.length})`}>
+                          {otherVoices.map((v) => (
+                            <option key={v.voiceId} value={v.voiceId}>
+                              {v.name}{v.gender ? ` (${v.gender})` : ""}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
                     </select>
                     <button
                       type="button"
                       disabled={busy}
+                      title={
+                        recommendedVoices.length > 0
+                          ? "장난스러운 추천 보이스 중에서 랜덤 선택합니다"
+                          : "랜덤 보이스를 선택합니다"
+                      }
                       onClick={() => {
-                        if (voices.length > 0) {
+                        const basePool = recommendedVoices.length > 0 ? recommendedVoices : voices;
+                        if (basePool.length > 0) {
                           const candidates =
-                            voices.length > 1
-                              ? voices.filter((v) => v.voiceId !== log.ttsVoiceId)
-                              : voices;
-                          const pool = candidates.length > 0 ? candidates : voices;
+                            basePool.length > 1
+                              ? basePool.filter((v) => v.voiceId !== log.ttsVoiceId)
+                              : basePool;
+                          const pool = candidates.length > 0 ? candidates : basePool;
                           const picked = pool[Math.floor(Math.random() * pool.length)]!;
                           void callNansaApi(
                             { action: "update_shot_tts", shotId: log.id, ttsVoiceId: picked.voiceId },
-                            `🎲 랜덤 TTS 적용: ${picked.name}`
+                            `🎲 추천 랜덤 TTS 적용: ${picked.name}`
                           );
                         } else {
                           void callNansaApi(
@@ -936,7 +959,7 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                       }}
                       className="rounded bg-amber-700/80 hover:bg-amber-600 disabled:opacity-40 px-2 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap shrink-0"
                     >
-                      🎲 랜덤
+                      🎲 추천 랜덤
                     </button>
                     <button
                       type="button"
