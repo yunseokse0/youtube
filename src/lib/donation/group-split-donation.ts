@@ -52,8 +52,14 @@ export const GROUP_SPLIT_AUTO_KEYWORDS = [
 
 export const COMMON_POSITIONS = [
   "대표",
+  "부대표",
+  "총괄",
   "실장",
+  "여왕",
+  "왕비",
+  "황족",
   "공주",
+  "시녀",
   "부장",
   "과장",
   "팀장",

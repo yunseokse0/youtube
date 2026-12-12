@@ -5,6 +5,7 @@ import { applyMealBattleDonationToParticipants, mealBattleUsesRawDonationScore }
 import { resolveBattleDonationValue } from "@/lib/battle-gauge-scoring";
 import { resolveMealBattleScoreOptions } from "@/lib/battle-donation-sync";
 import { isOperatingSettlementMember } from "@/lib/settlement-utils";
+import { buildRankLinkedMemberPositions } from "@/lib/utils";
 import { normalizeAnonymousDonorDisplayName } from "@/lib/donation/anonymous-donor-name";
 import { resolveEffectiveDonorTarget } from "@/lib/state";
 import {
@@ -123,9 +124,21 @@ export function applyDonationToAppState(
         : {}),
     };
   } else {
+    const effectiveMemberPositions =
+      currentState.memberPositionMode === "rankLinked"
+        ? buildRankLinkedMemberPositions(
+            currentState.members || [],
+            currentState.memberPositions,
+            currentState.rankPositionLabels,
+            {
+              rankingMetric: currentState.memberRankingMetric,
+              fixedPositionMemberIds: currentState.fixedPositionMemberIds,
+            }
+          )
+        : currentState.memberPositions;
     processedEvent = mapToMember(rawEvent, currentState.members || [], aliases, {
       autoAssignToonPlayer: true,
-      memberPositions: currentState.memberPositions,
+      memberPositions: effectiveMemberPositions,
       preferredAutoAssignMemberId: currentState.donationAutoAssignMemberId,
     });
   }

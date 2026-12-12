@@ -1508,4 +1508,70 @@ describe("contribution formula (apply-from-now)", () => {
     expect(hard?.members[0]?.contribution).toBe(1_000);
     expect(hard?.donors).toHaveLength(0);
   });
+
+  it("matches unique rank-linked positions (황족/공주/시녀) during donation auto-assignment and keeps fallback for duplicates", () => {
+    const base = {
+      ...defaultState(),
+      memberPositionMode: "rankLinked" as const,
+      memberPositions: { m_rep: "대표" },
+      rankPositionLabels: ["황족", "공주", "시녀"],
+      members: [
+        { id: "m_rep", name: "자키", account: 0, toon: 0, contribution: 0 },
+        { id: "m1", name: "진아", account: 0, toon: 500_000, contribution: 500_000 },
+        { id: "m2", name: "수린", account: 0, toon: 200_000, contribution: 200_000 },
+        { id: "m3", name: "채영", account: 0, toon: 50_000, contribution: 50_000 },
+      ],
+      donors: [],
+    };
+
+    const r1 = applyDonationToAppState(base, {
+      id: "toonation:rank-royal-1",
+      provider: "toonation",
+      externalId: "rank-royal-1",
+      donorName: "팬A",
+      amount: 10_000,
+      message: "황족 화이팅",
+      at: new Date().toISOString(),
+      target: "toon",
+      status: "queued",
+    });
+    expect(r1.ok).toBe(true);
+    if (!r1.ok) return;
+    expect(r1.state.donors?.[0]?.memberId).toBe("m1");
+
+    const r2 = applyDonationToAppState(r1.state, {
+      id: "toonation:rank-maid-1",
+      provider: "toonation",
+      externalId: "rank-maid-1",
+      donorName: "팬B",
+      amount: 10_000,
+      message: "시녀 응원",
+      at: new Date().toISOString(),
+      target: "toon",
+      status: "queued",
+    });
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    expect(r2.state.donors?.[0]?.memberId).toBe("m3");
+
+    // Duplicate position ("공주" x 2) keeps existing fallback (대표)
+    const dupState = {
+      ...base,
+      rankPositionLabels: ["황족", "공주", "공주"],
+    };
+    const rDup = applyDonationToAppState(dupState, {
+      id: "toonation:rank-princess-dup",
+      provider: "toonation",
+      externalId: "rank-princess-dup",
+      donorName: "팬C",
+      amount: 10_000,
+      message: "공주 화이팅",
+      at: new Date().toISOString(),
+      target: "toon",
+      status: "queued",
+    });
+    expect(rDup.ok).toBe(true);
+    if (!rDup.ok) return;
+    expect(rDup.state.donors?.[0]?.memberId).toBe("m_rep");
+  });
 });
