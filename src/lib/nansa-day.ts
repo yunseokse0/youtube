@@ -4,11 +4,31 @@ import type {
   Member,
   NansaDayBulletGrantLog,
   NansaDayMemberLedger,
+  NansaDayOverlayTheme,
   NansaDayRoundLog,
   NansaDaySettings,
   NansaDayShotEvent,
   NansaDayState,
 } from "@/types";
+
+export const NANSA_OVERLAY_THEMES: Array<{
+  id: NansaDayOverlayTheme;
+  label: string;
+  desc: string;
+}> = [
+  { id: "broadcast", label: "방송 속보", desc: "크림슨 좌측 바 · 뉴스 속보형" },
+  { id: "studio", label: "다크 미니멀", desc: "리니어 차콜 · 군더더기 없는 깔끔형" },
+  { id: "gold", label: "골드 VIP", desc: "옵시디언 + 메탈릭 골드" },
+  { id: "violet", label: "바이올렛", desc: "엑셀 바이올렛 상황표 연동" },
+];
+
+export function normalizeNansaDayOverlayTheme(raw?: unknown): NansaDayOverlayTheme {
+  const v = String(raw || "").trim().toLowerCase();
+  if (v === "studio" || v === "gold" || v === "violet" || v === "broadcast") {
+    return v;
+  }
+  return "broadcast";
+}
 
 export const DEFAULT_NANSA_DAY_SETTINGS: NansaDaySettings = {
   enabled: false,
@@ -26,6 +46,7 @@ export const DEFAULT_NANSA_DAY_SETTINGS: NansaDaySettings = {
   memberTtsEnabled: {},
   memberTtsVoices: {},
   overlayShowMessage: true,
+  overlayTheme: "broadcast",
 };
 
 export const EMPTY_NANSA_LEDGER: NansaDayMemberLedger = {
@@ -80,6 +101,7 @@ export function normalizeNansaDaySettings(raw?: Partial<NansaDaySettings> | null
     memberTtsEnabled: memberTts,
     memberTtsVoices: memberVoices,
     overlayShowMessage: s.overlayShowMessage !== false,
+    overlayTheme: normalizeNansaDayOverlayTheme(s.overlayTheme),
     ...(typeof s.enabledAt === "number" && Number.isFinite(s.enabledAt) ? { enabledAt: s.enabledAt } : {}),
     ...(typeof s.resetAt === "number" && Number.isFinite(s.resetAt) ? { resetAt: s.resetAt } : {}),
   };

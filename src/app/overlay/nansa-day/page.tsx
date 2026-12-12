@@ -2,9 +2,107 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { formatManLabel, NANSA_RANDOM_TTS_VOICE_ID } from "@/lib/nansa-day";
+import {
+  formatManLabel,
+  NANSA_RANDOM_TTS_VOICE_ID,
+  normalizeNansaDayOverlayTheme,
+} from "@/lib/nansa-day";
 import { useSSEConnection } from "@/lib/sse-client";
-import type { NansaDayShotEvent, NansaDayState } from "@/types";
+import type { NansaDayOverlayTheme, NansaDayShotEvent, NansaDayState } from "@/types";
+
+type ThemeTokens = {
+  containerBg: string;
+  borderColor: string;
+  leftBarColor: string;
+  topLineColor: string;
+  badgeBg: string;
+  badgeText: string;
+  countColor: string;
+  penaltyBg: string;
+  penaltyText: string;
+  targetBoxBg: string;
+  targetBoxBorder: string;
+  messageBg: string;
+  messageBorder: string;
+  messageLabelColor: string;
+  shadow: string;
+  radius: number;
+};
+
+const OVERLAY_THEME_TOKENS: Record<NansaDayOverlayTheme, ThemeTokens> = {
+  broadcast: {
+    containerBg: "rgba(11, 12, 16, 0.94)",
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    leftBarColor: "#e11d48",
+    topLineColor: "transparent",
+    badgeBg: "#e11d48",
+    badgeText: "#ffffff",
+    countColor: "#fbbf24",
+    penaltyBg: "#be123c",
+    penaltyText: "#ffffff",
+    targetBoxBg: "rgba(255, 255, 255, 0.06)",
+    targetBoxBorder: "rgba(255, 255, 255, 0.12)",
+    messageBg: "rgba(255, 255, 255, 0.05)",
+    messageBorder: "rgba(253, 224, 71, 0.35)",
+    messageLabelColor: "#d4d4d8",
+    shadow: "0 16px 40px rgba(0, 0, 0, 0.55)",
+    radius: 10,
+  },
+  studio: {
+    containerBg: "rgba(15, 16, 17, 0.95)",
+    borderColor: "#2c2f36",
+    leftBarColor: "transparent",
+    topLineColor: "#5e6ad2",
+    badgeBg: "rgba(94, 106, 210, 0.22)",
+    badgeText: "#c7d2fe",
+    countColor: "#f8fafc",
+    penaltyBg: "rgba(244, 63, 94, 0.18)",
+    penaltyText: "#fda4af",
+    targetBoxBg: "rgba(255, 255, 255, 0.04)",
+    targetBoxBorder: "#2c2f36",
+    messageBg: "#141517",
+    messageBorder: "#343740",
+    messageLabelColor: "#8a8f98",
+    shadow: "0 14px 36px rgba(0, 0, 0, 0.5)",
+    radius: 12,
+  },
+  gold: {
+    containerBg: "rgba(16, 13, 8, 0.95)",
+    borderColor: "rgba(212, 168, 67, 0.65)",
+    leftBarColor: "transparent",
+    topLineColor: "#d4a843",
+    badgeBg: "rgba(212, 168, 67, 0.2)",
+    badgeText: "#f6d88b",
+    countColor: "#f6d88b",
+    penaltyBg: "rgba(185, 28, 28, 0.9)",
+    penaltyText: "#fef2f2",
+    targetBoxBg: "rgba(212, 168, 67, 0.08)",
+    targetBoxBorder: "rgba(212, 168, 67, 0.3)",
+    messageBg: "rgba(255, 255, 255, 0.04)",
+    messageBorder: "rgba(212, 168, 67, 0.32)",
+    messageLabelColor: "#d4a843",
+    shadow: "0 16px 40px rgba(0, 0, 0, 0.6)",
+    radius: 10,
+  },
+  violet: {
+    containerBg: "rgba(15, 10, 26, 0.94)",
+    borderColor: "rgba(139, 92, 246, 0.6)",
+    leftBarColor: "#8b5cf6",
+    topLineColor: "transparent",
+    badgeBg: "rgba(124, 58, 237, 0.32)",
+    badgeText: "#ede9fe",
+    countColor: "#fde047",
+    penaltyBg: "#e11d48",
+    penaltyText: "#ffffff",
+    targetBoxBg: "rgba(139, 92, 246, 0.12)",
+    targetBoxBorder: "rgba(167, 139, 250, 0.32)",
+    messageBg: "rgba(255, 255, 255, 0.05)",
+    messageBorder: "rgba(167, 139, 250, 0.35)",
+    messageLabelColor: "#c4b5fd",
+    shadow: "0 16px 40px rgba(0, 0, 0, 0.58)",
+    radius: 12,
+  },
+};
 
 type PublicShot = Omit<NansaDayShotEvent, "shooterMemberId">;
 
@@ -253,6 +351,11 @@ function NansaDayOverlayInner() {
 
   const showMessage = nansaDay?.settings?.overlayShowMessage !== false;
   const isPaused = Boolean(nansaDay?.settings?.overlayPaused);
+  const urlThemeParam = (sp.get("theme") || "").trim();
+  const activeThemeId = normalizeNansaDayOverlayTheme(
+    urlThemeParam || nansaDay?.settings?.overlayTheme
+  );
+  const theme = OVERLAY_THEME_TOKENS[activeThemeId];
   const [messageVisible, setMessageVisible] = useState(false);
 
   useEffect(() => {
@@ -264,24 +367,16 @@ function NansaDayOverlayInner() {
     return () => window.clearTimeout(timer);
   }, [activeShot, showMessage]);
 
-  const bulletPips = activeShot ? Math.min(10, Math.max(1, Number(activeShot.bulletCount) || 1)) : 0;
-
   return (
     <div className="min-h-screen w-full bg-transparent flex items-start justify-center p-6 pointer-events-none select-none">
       <style>{`
-        @keyframes nansaImpactIn {
-          0% { opacity: 0; transform: scale(1.16) translateY(-10px); filter: brightness(1.8); }
-          45% { opacity: 1; transform: scale(0.97) translateY(2px); filter: brightness(1.15); }
-          75% { transform: scale(1.01) translateY(-1px); }
-          100% { opacity: 1; transform: scale(1) translateY(0); filter: brightness(1); }
-        }
-        @keyframes nansaMsgReveal {
-          0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+        @keyframes nansaSlideIn {
+          0% { opacity: 0; transform: translateY(-10px) scale(0.985); }
           100% { opacity: 1; transform: translateY(0) scale(1); }
         }
-        @keyframes nansaPulseGlow {
-          0%, 100% { box-shadow: 0 0 28px rgba(244,63,94,0.55), 0 0 60px rgba(245,158,11,0.22); }
-          50% { box-shadow: 0 0 42px rgba(244,63,94,0.8), 0 0 80px rgba(245,158,11,0.35); }
+        @keyframes nansaMsgReveal {
+          0% { opacity: 0; transform: translateY(6px); }
+          100% { opacity: 1; transform: translateY(0); }
         }
       `}</style>
 
@@ -289,87 +384,83 @@ function NansaDayOverlayInner() {
         <div
           key={activeShot.id}
           style={{
-            animation: "nansaImpactIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards, nansaPulseGlow 1.8s ease-in-out infinite",
+            animation: "nansaSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards",
+            backgroundColor: theme.containerBg,
+            border: `1px solid ${theme.borderColor}`,
+            borderRadius: theme.radius,
+            boxShadow: theme.shadow,
+            borderLeftWidth: theme.leftBarColor !== "transparent" ? 5 : 1,
+            borderLeftColor: theme.leftBarColor !== "transparent" ? theme.leftBarColor : theme.borderColor,
+            borderTopWidth: theme.topLineColor !== "transparent" ? 3 : 1,
+            borderTopColor: theme.topLineColor !== "transparent" ? theme.topLineColor : theme.borderColor,
+            maxWidth: 560,
           }}
-          className="relative max-w-2xl w-full overflow-hidden rounded-2xl border-2 border-rose-500/90 bg-gradient-to-b from-neutral-950/95 via-rose-950/90 to-neutral-950/95 backdrop-blur-md"
+          className="relative w-full overflow-hidden backdrop-blur-md"
         >
-          {/* 상단 난사데이 경고 스트라이프 */}
-          <div
-            className="h-2 w-full"
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(-45deg, #f59e0b 0 12px, #171717 12px 24px)",
-            }}
-          />
-
-          {/* 코너 조준선 장식 */}
-          <div className="pointer-events-none absolute top-4 left-3 h-4 w-4 border-t-2 border-l-2 border-amber-400/70" />
-          <div className="pointer-events-none absolute top-4 right-3 h-4 w-4 border-t-2 border-r-2 border-amber-400/70" />
-          <div className="pointer-events-none absolute bottom-3 left-3 h-4 w-4 border-b-2 border-l-2 border-rose-400/70" />
-          <div className="pointer-events-none absolute bottom-3 right-3 h-4 w-4 border-b-2 border-r-2 border-rose-400/70" />
-
-          <div className="px-7 py-5 space-y-3 text-center">
-            {/* 상단 태그 & 탄환 인디케이터 */}
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-400/50 bg-rose-600/25 px-3 py-0.5 text-[11px] font-black tracking-wider text-rose-200">
-                <span>🔫</span>
-                <span>난사데이</span>
+          <div className="px-6 py-4 space-y-2.5 text-center">
+            {/* 상단 미니 헤더 */}
+            <div className="flex items-center justify-center gap-2">
+              <span
+                className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-bold tracking-wide"
+                style={{ backgroundColor: theme.badgeBg, color: theme.badgeText }}
+              >
+                난사데이
               </span>
-              <div className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5">
-                {Array.from({ length: bulletPips }).map((_, i) => (
-                  <span key={i} className="inline-block h-2.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_6px_rgba(252,211,77,0.9)]" />
-                ))}
-                {activeShot.bulletCount > 10 && (
-                  <span className="ml-0.5 text-[10px] font-black text-amber-200">
-                    +{activeShot.bulletCount - 10}
-                  </span>
-                )}
-              </div>
+              <span className="text-xs font-semibold text-neutral-300 tabular-nums">
+                총알 {activeShot.bulletCount}발
+              </span>
             </div>
 
             {/* 1단계: 익명 총알 00개 발사 완료! */}
-            <div className="text-2xl sm:text-3xl font-black tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
+            <div className="text-xl sm:text-2xl font-black tracking-tight text-white">
               익명 총알{" "}
-              <span className="text-amber-300 underline decoration-amber-400/60 decoration-2 underline-offset-4">
+              <span className="tabular-nums" style={{ color: theme.countColor }}>
                 {activeShot.bulletCount}개
               </span>{" "}
               발사 완료!
             </div>
 
             {/* 2단계: 멤버이름 벌금 얼마! */}
-            <div className="inline-flex flex-wrap items-center justify-center gap-2.5 rounded-xl border border-rose-400/40 bg-black/55 px-5 py-2 shadow-inner">
-              <span className="text-xl sm:text-2xl font-black text-white">
-                🎯 {activeShot.targetMemberName}
+            <div
+              className="inline-flex flex-wrap items-center justify-center gap-2.5 rounded-lg px-4 py-1.5"
+              style={{
+                backgroundColor: theme.targetBoxBg,
+                border: `1px solid ${theme.targetBoxBorder}`,
+              }}
+            >
+              <span className="text-lg sm:text-xl font-extrabold text-white">
+                {activeShot.targetMemberName}
               </span>
-              <span className="rounded-lg bg-rose-600/90 px-3 py-0.5 text-lg sm:text-xl font-black text-white shadow-[0_0_14px_rgba(244,63,94,0.7)]">
+              <span
+                className="rounded px-2.5 py-0.5 text-base sm:text-lg font-black tabular-nums"
+                style={{ backgroundColor: theme.penaltyBg, color: theme.penaltyText }}
+              >
                 벌금 {formatManLabel(activeShot.penaltyWon)}!
               </span>
             </div>
 
-            {/* 3단계(순차 등장): 사용자 지정 메시지 */}
+            {/* 3단계(순차 등장): 사용자 지정 메시지 (노란색) */}
             {showMessage && activeShot.message && messageVisible ? (
               <div
-                style={{ animation: "nansaMsgReveal 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards" }}
-                className="mx-auto max-w-xl rounded-xl border border-amber-300/40 bg-gradient-to-r from-amber-500/15 via-white/10 to-rose-500/15 px-5 py-3 shadow-lg"
+                style={{
+                  animation: "nansaMsgReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards",
+                  backgroundColor: theme.messageBg,
+                  border: `1px solid ${theme.messageBorder}`,
+                }}
+                className="mx-auto max-w-lg rounded-lg px-4 py-2.5"
               >
-                <div className="text-[10px] font-bold tracking-wider text-amber-300/90 uppercase mb-1">
-                  💬 익명 메시지
+                <div
+                  className="text-[10px] font-semibold tracking-wider mb-0.5"
+                  style={{ color: theme.messageLabelColor }}
+                >
+                  익명 메시지
                 </div>
-                <div className="text-lg sm:text-xl font-extrabold text-yellow-300 break-words leading-snug drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)]">
-                  “{activeShot.message}”
+                <div className="text-base sm:text-lg font-extrabold text-yellow-300 break-words leading-snug">
+                  {activeShot.message}
                 </div>
               </div>
             ) : null}
           </div>
-
-          {/* 하단 경고 스트라이프 */}
-          <div
-            className="h-1.5 w-full opacity-80"
-            style={{
-              backgroundImage:
-                "repeating-linear-gradient(-45deg, #f43f5e 0 12px, #171717 12px 24px)",
-            }}
-          />
         </div>
       ) : null}
     </div>

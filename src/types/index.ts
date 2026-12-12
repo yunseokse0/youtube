@@ -1010,10 +1010,14 @@ export type NansaDaySettings = {
   memberTtsVoices?: Record<string, string>;
   /** 오버레이에 커스텀 메시지 표시 여부 */
   overlayShowMessage?: boolean;
+  /** 공용 연출 오버레이 디자인 테마 */
+  overlayTheme?: NansaDayOverlayTheme;
   /** 난사데이 활성화 시각 (이 시각 이후 신규 후원부터 자동 적립) */
   enabledAt?: number;
   resetAt?: number;
 };
+
+export type NansaDayOverlayTheme = "broadcast" | "studio" | "gold" | "violet";
 
 export type NansaDayMemberLedger = {
   /** 현재 보유 총알 수 */

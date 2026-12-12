@@ -6,8 +6,10 @@ import {
   canFireNansaBurst,
   getNansaDayEligibleMembers,
   isMemberNansaTtsEnabled,
+  NANSA_OVERLAY_THEMES,
   NANSA_RANDOM_TTS_VOICE_ID,
   normalizeNansaDayLedger,
+  normalizeNansaDayOverlayTheme,
   normalizeNansaDayState,
 } from "@/lib/nansa-day";
 import { pickPlayfulTypecastVoices, type TypecastVoiceItem } from "@/lib/nansa-day-tts";
@@ -318,17 +320,17 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
               updateSettings(
                 { memberInputEnabled: !memberInputAllowed },
                 memberInputAllowed
-                  ? "🔒 멤버 발사 입력 잠금됨"
-                  : "🔓 멤버 발사 입력 허용됨"
+                  ? "🔒 플레이어 발사 입력 불가(잠금) 상태로 전환됨"
+                  : "🔓 플레이어 발사 입력 가능 상태로 전환됨"
               )
             }
-            className={`rounded px-3.5 py-1.5 text-xs font-bold ${
+            className={`rounded px-3.5 py-1.5 text-xs font-bold whitespace-nowrap ${
               memberInputAllowed
                 ? "bg-sky-600 hover:bg-sky-500 text-white"
                 : "bg-neutral-800 hover:bg-neutral-700 text-sky-200 border border-sky-500/40"
             }`}
           >
-            {memberInputAllowed ? "🔓 멤버 입력 가능 (ON)" : "🔒 멤버 입력 잠금 (OFF)"}
+            {memberInputAllowed ? "🔓 플레이어 입력 가능" : "🔒 플레이어 입력 불가"}
           </button>
           <button
             type="button"
@@ -501,6 +503,37 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                 ⏸️ 현재 Pause 상태 — 오버레이 발현 차단 중
               </span>
             )}
+          </div>
+          <div className="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold text-neutral-300 whitespace-nowrap">
+              연출 오버레이 테마
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {NANSA_OVERLAY_THEMES.map((t) => {
+                const active = normalizeNansaDayOverlayTheme(settings.overlayTheme) === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    disabled={busy}
+                    title={t.desc}
+                    onClick={() =>
+                      updateSettings(
+                        { overlayTheme: t.id },
+                        `연출 오버레이 테마: ${t.label}`
+                      )
+                    }
+                    className={`rounded px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition ${
+                      active
+                        ? "bg-indigo-600 text-white border border-indigo-400/60"
+                        : "bg-neutral-900 hover:bg-neutral-800 text-neutral-300 border border-white/10"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-neutral-400">
