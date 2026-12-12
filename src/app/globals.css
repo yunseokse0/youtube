@@ -949,3 +949,71 @@ html body main.admin-page-root #donor-list-content select.donor-member-select {
   width: 100% !important;
   color: rgb(241 245 249) !important;
 }
+
+/* ============================================================================
+   DESIGN.md — Dark Studio Design Tokens & Safe Admin UX Polish
+   (main.admin-page-root 범위로 한정하여 /overlay/* 투명 오버레이에는 무영향)
+   ============================================================================ */
+:root {
+  --studio-bg-canvas: #09090b;
+  --studio-bg-surface: rgba(15, 20, 30, 0.72);
+  --studio-bg-elevated: rgba(24, 24, 27, 0.90);
+  --studio-bg-input: rgba(13, 17, 29, 0.78);
+  --studio-border-subtle: rgba(255, 255, 255, 0.10);
+  --studio-border-strong: rgba(255, 255, 255, 0.18);
+  --studio-border-focus: #8b5cf6;
+}
+
+main.admin-page-root :is(button, a, input, select, textarea, [tabindex="0"]):focus-visible {
+  outline: 2px solid var(--studio-border-focus);
+  outline-offset: 2px;
+}
+
+main.admin-page-root :is(button, [role="tab"]) {
+  word-break: keep-all;
+}
+
+main.admin-page-root,
+main.admin-page-root .overflow-y-auto,
+main.admin-page-root .overflow-auto {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) rgba(15, 23, 42, 0.35);
+}
+
+main.admin-page-root::-webkit-scrollbar,
+main.admin-page-root .overflow-y-auto::-webkit-scrollbar,
+main.admin-page-root .overflow-auto::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+main.admin-page-root::-webkit-scrollbar-track,
+main.admin-page-root .overflow-y-auto::-webkit-scrollbar-track,
+main.admin-page-root .overflow-auto::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.35);
+  border-radius: 9999px;
+}
+
+main.admin-page-root::-webkit-scrollbar-thumb,
+main.admin-page-root .overflow-y-auto::-webkit-scrollbar-thumb,
+main.admin-page-root .overflow-auto::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+main.admin-page-root::-webkit-scrollbar-thumb:hover,
+main.admin-page-root .overflow-y-auto::-webkit-scrollbar-thumb:hover,
+main.admin-page-root .overflow-auto::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main.admin-page-root *,
+  main.admin-page-root *::before,
+  main.admin-page-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
