@@ -267,11 +267,43 @@ function triggerSingleGunshot(ctx: AudioContext, startAt: number, gainLevel: num
   osc.stop(startAt + 0.14);
 }
 
-/** 발사한 총알 개수만큼 Web Audio 총성 효과음을 연발 재생 (최대 20발 캡) */
-async function playBulletSfxBurst(bulletCount: number, volumePct: number): Promise<void> {
+/** 발사한 총알 개수만큼 커스텀 업로드 효과음 또는 내장 Web Audio 총성을 연발 재생 (최대 20발 캡) */
+async function playBulletSfxBurst(
+  bulletCount: number,
+  volumePct: number,
+  customSfxUrl?: string
+): Promise<void> {
   const count = Math.max(1, Math.min(20, Math.floor(Number(bulletCount) || 1)));
   const clampedVol = Math.max(0, Math.min(200, Number(volumePct) || 80));
   if (clampedVol <= 0) return;
+
+  const url = String(customSfxUrl || "").trim();
+  if (url) {
+    try {
+      const spacingMs = 160;
+      const audioVol = Math.max(0, Math.min(1, clampedVol / 100));
+      let startedAny = false;
+      for (let i = 0; i < count; i++) {
+        const audio = new Audio(url);
+        audio.volume = audioVol;
+        try {
+          await audio.play();
+          startedAny = true;
+        } catch {
+          if (i === 0 && !startedAny) break;
+        }
+        if (i < count - 1) {
+          await new Promise<void>((resolve) => window.setTimeout(resolve, spacingMs));
+        }
+      }
+      if (startedAny) {
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 260));
+        return;
+      }
+    } catch {
+      /* fall back to built-in gunshot below */
+    }
+  }
 
   const spacingSec = 0.13;
   const totalMs = Math.min(2800, Math.round((count - 1) * spacingSec * 1000 + 220));
@@ -333,9 +365,14 @@ function NansaDayOverlayInner() {
         }
         const masterTts = settingsRef.current ? settingsRef.current.ttsEnabled !== false : true;
         const volume = Number(settingsRef.current?.ttsVolume ?? 80);
+        const sfxEnabled = settingsRef.current ? settingsRef.current.sfxEnabled !== false : true;
+        const sfxVolume = Number(settingsRef.current?.sfxVolume ?? 80);
+        const sfxUrl = String(settingsRef.current?.sfxUrl || "").trim();
         const minDisplayPromise = new Promise<void>((r) => window.setTimeout(r, 4200));
         // 발사한 총알 수만큼 효과음을 먼저 연발 재생한 뒤 TTS가 자연스럽게 이어지도록 대기
-        await playBulletSfxBurst(next.bulletCount, volume);
+        if (sfxEnabled) {
+          await playBulletSfxBurst(next.bulletCount, sfxVolume, sfxUrl);
+        }
         if (masterTts && next.ttsEnabledForTarget) {
           const voiceId = String(next.ttsVoiceId || settingsRef.current?.ttsVoiceId || "").trim();
           await Promise.all([

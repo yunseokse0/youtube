@@ -1012,6 +1012,14 @@ export type NansaDaySettings = {
   overlayShowMessage?: boolean;
   /** 공용 연출 오버레이 디자인 테마 */
   overlayTheme?: NansaDayOverlayTheme;
+  /** 총알 효과음 ON/OFF (기본 true) */
+  sfxEnabled?: boolean;
+  /** 업로드된 커스텀 총알 효과음 URL (미설정 시 내장 Web Audio 총성 사용) */
+  sfxUrl?: string;
+  /** 업로드된 커스텀 효과음 파일명 */
+  sfxName?: string;
+  /** 총알 효과음 볼륨 (0~200, 기본 80) */
+  sfxVolume?: number;
   /** 난사데이 활성화 시각 (이 시각 이후 신규 후원부터 자동 적립) */
   enabledAt?: number;
   resetAt?: number;

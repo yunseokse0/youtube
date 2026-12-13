@@ -35,6 +35,57 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
   const [typecastConfigured, setTypecastConfigured] = useState(false);
   const [voiceSearch, setVoiceSearch] = useState("");
   const [ttsPreviewBusy, setTtsPreviewBusy] = useState(false);
+  const [sfxUploading, setSfxUploading] = useState(false);
+
+  const handleSfxFileUpload = async (file: File | null) => {
+    if (!file || !userId) return;
+    setSfxUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch(`/api/upload/nansa-sfx?u=${encodeURIComponent(userId)}`, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok || !data.url) {
+        showAppToast(data?.error || "효과음 업로드 실패", { variant: "error", durationMs: 3200 });
+        return;
+      }
+      updateSettings(
+        {
+          sfxUrl: String(data.url),
+          sfxName: String(data.name || file.name || "커스텀 효과음"),
+          sfxEnabled: true,
+        },
+        `효과음 등록 완료: ${String(data.name || file.name)}`
+      );
+    } catch {
+      showAppToast("효과음 업로드 중 네트워크 오류", { variant: "error", durationMs: 3000 });
+    } finally {
+      setSfxUploading(false);
+    }
+  };
+
+  const previewSfxSound = () => {
+    const volPct = Math.max(0, Math.min(200, Number(settings.sfxVolume ?? 80)));
+    if (settings.sfxUrl) {
+      try {
+        const audio = new Audio(settings.sfxUrl);
+        audio.volume = Math.max(0, Math.min(1, volPct / 100));
+        void audio.play().catch(() => {
+          showAppToast("효과음 재생에 실패했습니다.", { variant: "error", durationMs: 2500 });
+        });
+      } catch {
+        showAppToast("효과음 재생에 실패했습니다.", { variant: "error", durationMs: 2500 });
+      }
+      return;
+    }
+    showAppToast("업로드된 효과음이 없어 기본 내장 총성이 사용됩니다.", {
+      variant: "info",
+      durationMs: 2500,
+    });
+  };
 
   useEffect(() => {
     setUnitDraft(String(settings.accumulateUnitWon));
@@ -541,7 +592,7 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
               {!typecastConfigured && " (TYPECAST_API_KEY 미설정 시 브라우저 TTS 폴백)"}
             </span>
             <label className="flex items-center gap-1.5 text-[11px] text-neutral-400 shrink-0">
-              볼륨
+              TTS 볼륨
               <input
                 type="range"
                 min={0}
@@ -552,6 +603,80 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                 className="w-20 accent-rose-500"
               />
               <span className="w-8 text-right text-neutral-200 tabular-nums">{settings.ttsVolume ?? 80}</span>
+            </label>
+          </div>
+          <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={settings.sfxEnabled !== false}
+                  onChange={(e) =>
+                    updateSettings(
+                      { sfxEnabled: e.target.checked },
+                      e.target.checked ? "총알 효과음 ON" : "총알 효과음 OFF"
+                    )
+                  }
+                />
+                <span>총알 효과음</span>
+              </label>
+              <label
+                className={`rounded px-2.5 py-1 text-[11px] font-semibold cursor-pointer whitespace-nowrap border ${
+                  sfxUploading
+                    ? "bg-neutral-800 text-neutral-500 border-white/10 cursor-wait"
+                    : "bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border-white/15"
+                }`}
+              >
+                {sfxUploading ? "업로드 중..." : "파일 업로드 (mp3/wav)"}
+                <input
+                  type="file"
+                  accept=".mp3,.wav,.ogg,.m4a,audio/*"
+                  disabled={sfxUploading || busy}
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] || null;
+                    e.target.value = "";
+                    void handleSfxFileUpload(f);
+                  }}
+                />
+              </label>
+              <span className="text-[11px] text-neutral-400 truncate max-w-[180px]" title={settings.sfxName || "기본 내장 총성"}>
+                {settings.sfxUrl ? `등록됨: ${settings.sfxName || "커스텀 효과음"}` : "기본 내장 총성"}
+              </span>
+              {settings.sfxUrl && (
+                <>
+                  <button
+                    type="button"
+                    onClick={previewSfxSound}
+                    className="rounded bg-sky-700/80 hover:bg-sky-600 px-2 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap"
+                  >
+                    미리 듣기
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      updateSettings({ sfxUrl: "", sfxName: "" }, "기본 내장 총성으로 되돌렸습니다.")
+                    }
+                    className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 px-2 py-0.5 text-[10px] text-neutral-300 whitespace-nowrap"
+                  >
+                    기본 총성으로
+                  </button>
+                </>
+              )}
+            </div>
+            <label className="flex items-center gap-1.5 text-[11px] text-neutral-400 shrink-0">
+              효과음 볼륨
+              <input
+                type="range"
+                min={0}
+                max={200}
+                step={5}
+                value={settings.sfxVolume ?? 80}
+                onChange={(e) => updateSettings({ sfxVolume: Number(e.target.value) })}
+                className="w-20 accent-amber-500"
+              />
+              <span className="w-8 text-right text-neutral-200 tabular-nums">{settings.sfxVolume ?? 80}</span>
             </label>
           </div>
         </div>

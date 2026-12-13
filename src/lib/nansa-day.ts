@@ -47,6 +47,10 @@ export const DEFAULT_NANSA_DAY_SETTINGS: NansaDaySettings = {
   memberTtsVoices: {},
   overlayShowMessage: true,
   overlayTheme: "broadcast",
+  sfxEnabled: true,
+  sfxUrl: "",
+  sfxName: "",
+  sfxVolume: 80,
 };
 
 export const EMPTY_NANSA_LEDGER: NansaDayMemberLedger = {
@@ -102,6 +106,12 @@ export function normalizeNansaDaySettings(raw?: Partial<NansaDaySettings> | null
     memberTtsVoices: memberVoices,
     overlayShowMessage: s.overlayShowMessage !== false,
     overlayTheme: normalizeNansaDayOverlayTheme(s.overlayTheme),
+    sfxEnabled: s.sfxEnabled !== false,
+    sfxUrl: typeof s.sfxUrl === "string" ? s.sfxUrl.trim() : "",
+    sfxName: typeof s.sfxName === "string" ? s.sfxName.trim() : "",
+    sfxVolume: Number.isFinite(Number(s.sfxVolume))
+      ? Math.max(0, Math.min(200, Math.round(Number(s.sfxVolume))))
+      : 80,
     ...(typeof s.enabledAt === "number" && Number.isFinite(s.enabledAt) ? { enabledAt: s.enabledAt } : {}),
     ...(typeof s.resetAt === "number" && Number.isFinite(s.resetAt) ? { resetAt: s.resetAt } : {}),
   };
