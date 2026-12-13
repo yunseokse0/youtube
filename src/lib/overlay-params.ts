@@ -3304,6 +3304,10 @@ export function shouldSuppressOverlaySseConnection(): boolean {
   try {
     const sp = new URLSearchParams(window.location.search);
     if (sp.get("overlayAllowSse") === "1") return false;
+    // 난사데이 공용 연출 오버레이는 실시간 송출(nansa_day_replay) 수신을 위해 host=obs에서도 SSE 허용
+    if (window.location.pathname.startsWith("/overlay/nansa-day") && !window.location.pathname.startsWith("/overlay/nansa-day-board")) {
+      return false;
+    }
     if (shouldSkipOverlaySseForObsBroadcast()) return true;
     if (isOverlayToolsHubPath(window.location.pathname)) return true;
     if (sp.get("hubPreview") === "1") return true;
