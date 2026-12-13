@@ -655,9 +655,12 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() =>
-                      updateSettings({ sfxUrl: "", sfxName: "" }, "기본 내장 총성으로 되돌렸습니다.")
-                    }
+                    onClick={() => {
+                      if (!window.confirm("등록된 커스텀 효과음을 삭제하고 기본 내장 총성으로 되돌릴까요?")) {
+                        return;
+                      }
+                      updateSettings({ sfxUrl: "", sfxName: "" }, "기본 내장 총성으로 되돌렸습니다.");
+                    }}
                     className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 px-2 py-0.5 text-[10px] text-neutral-300 whitespace-nowrap"
                   >
                     기본 총성으로

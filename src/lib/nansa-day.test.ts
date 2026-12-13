@@ -657,4 +657,36 @@ describe("nansa-day engine", () => {
       expect(state.nansaDay?.memberStats[id]?.hitBullets).toBe(1);
     }
   });
+
+  it("preserves uploaded custom SFX settings across NansaDay reset and settlement reset", async () => {
+    const { pickSettingsPreservedAcrossSettlementReset } = await import("@/lib/settlement-reset-preserve");
+    const base = makeNansaState();
+    const withSfx: AppState = {
+      ...base,
+      nansaDay: {
+        ...base.nansaDay!,
+        settings: {
+          ...base.nansaDay!.settings,
+          sfxEnabled: true,
+          sfxUrl: "/api/uploads-nansa-sfx/zakiexcel/sfx-custom.mp3",
+          sfxName: "pang.mp3",
+          sfxVolume: 120,
+        },
+      },
+    };
+
+    const afterNansaReset = resetNansaDayState(withSfx);
+    expect(afterNansaReset.nansaDay?.settings.sfxUrl).toBe(
+      "/api/uploads-nansa-sfx/zakiexcel/sfx-custom.mp3"
+    );
+    expect(afterNansaReset.nansaDay?.settings.sfxName).toBe("pang.mp3");
+    expect(afterNansaReset.nansaDay?.settings.sfxVolume).toBe(120);
+    expect(afterNansaReset.nansaDay?.settings.sfxEnabled).toBe(true);
+
+    const preserved = pickSettingsPreservedAcrossSettlementReset(withSfx);
+    expect(preserved.nansaDay?.settings.sfxUrl).toBe(
+      "/api/uploads-nansa-sfx/zakiexcel/sfx-custom.mp3"
+    );
+    expect(preserved.nansaDay?.settings.sfxName).toBe("pang.mp3");
+  });
 });

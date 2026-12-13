@@ -52,6 +52,7 @@ export function pickSettingsPreservedAcrossSettlementReset(
     sigRollingMeta: state.sigRollingMeta,
     sigMatchSettings: state.sigMatchSettings,
     mealMatchSettings: state.mealMatchSettings,
+    ...(state.nansaDay !== undefined ? { nansaDay: state.nansaDay } : {}),
     generalTimer: state.generalTimer,
     matchTimer: state.matchTimer,
     matchTimerEnabled: state.matchTimerEnabled,
