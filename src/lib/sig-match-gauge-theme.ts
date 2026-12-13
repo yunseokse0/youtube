@@ -15,6 +15,7 @@ export type SigMatchGaugeTheme = {
   label: string;
   leftFill: string;
   rightFill: string;
+  thirdFill: string;
   trackBg: string;
   trackBorder: string;
   trackShadow: string;
@@ -27,6 +28,7 @@ export type SigMatchGaugeTheme = {
   gapText: string;
   leftAccent: string;
   rightAccent: string;
+  thirdAccent: string;
 };
 
 export const SIG_MATCH_GAUGE_THEMES: Record<SigMatchGaugeThemeId, SigMatchGaugeTheme> = {
@@ -35,6 +37,7 @@ export const SIG_MATCH_GAUGE_THEMES: Record<SigMatchGaugeThemeId, SigMatchGaugeT
     label: "네온 이스포츠",
     leftFill: "linear-gradient(180deg, #ff5a8a 0%, #ff1e56 42%, #c4003a 100%)",
     rightFill: "linear-gradient(180deg, #4da3ff 0%, #0072ff 42%, #004bb5 100%)",
+    thirdFill: "linear-gradient(180deg, #fbbf24 0%, #d97706 42%, #b45309 100%)",
     trackBg: "rgba(6, 8, 16, 0.55)",
     trackBorder: "rgba(255,255,255,0.22)",
     trackShadow: "0 8px 28px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(255,255,255,0.08)",
@@ -47,12 +50,14 @@ export const SIG_MATCH_GAUGE_THEMES: Record<SigMatchGaugeThemeId, SigMatchGaugeT
     gapText: "#ffe566",
     leftAccent: "#ff1e56",
     rightAccent: "#0072ff",
+    thirdAccent: "#fbbf24",
   },
   cyberpunk: {
     id: "cyberpunk",
     label: "사이버펑크",
     leftFill: "linear-gradient(180deg, #ff7ad9 0%, #ff2bd6 42%, #a0008a 100%)",
     rightFill: "linear-gradient(180deg, #5fffd7 0%, #00e5c0 42%, #00997a 100%)",
+    thirdFill: "linear-gradient(180deg, #fde047 0%, #eab308 42%, #a16207 100%)",
     trackBg: "rgba(18, 4, 32, 0.72)",
     trackBorder: "rgba(192, 132, 252, 0.55)",
     trackShadow: "0 8px 28px rgba(88, 28, 135, 0.55), 0 0 18px rgba(255, 43, 214, 0.22)",
@@ -65,12 +70,14 @@ export const SIG_MATCH_GAUGE_THEMES: Record<SigMatchGaugeThemeId, SigMatchGaugeT
     gapText: "#e9d5ff",
     leftAccent: "#ff2bd6",
     rightAccent: "#00e5c0",
+    thirdAccent: "#fde047",
   },
   "gold-luxury": {
     id: "gold-luxury",
     label: "골드 럭셔리",
     leftFill: "linear-gradient(180deg, #f8fafc 0%, #cbd5e1 45%, #64748b 100%)",
     rightFill: "linear-gradient(180deg, #f5e6c8 0%, #d4af37 45%, #8a6a1a 100%)",
+    thirdFill: "linear-gradient(180deg, #e8c5b0 0%, #b87333 45%, #6e3f16 100%)",
     trackBg: "rgba(10, 10, 12, 0.72)",
     trackBorder: "rgba(212, 175, 55, 0.55)",
     trackShadow: "0 8px 28px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(212,175,55,0.2)",
@@ -83,12 +90,14 @@ export const SIG_MATCH_GAUGE_THEMES: Record<SigMatchGaugeThemeId, SigMatchGaugeT
     gapText: "#f5e6c8",
     leftAccent: "#e2e8f0",
     rightAccent: "#d4af37",
+    thirdAccent: "#c88a55",
   },
   "clean-minimal": {
     id: "clean-minimal",
     label: "클린 미니멀",
     leftFill: "linear-gradient(180deg, #fda4af 0%, #fb7185 45%, #e11d48 100%)",
     rightFill: "linear-gradient(180deg, #a5b4fc 0%, #818cf8 45%, #4f46e5 100%)",
+    thirdFill: "linear-gradient(180deg, #6ee7b7 0%, #10b981 45%, #047857 100%)",
     trackBg: "rgba(15, 23, 42, 0.45)",
     trackBorder: "rgba(148, 163, 184, 0.4)",
     trackShadow: "0 6px 20px rgba(15, 23, 42, 0.35)",
@@ -101,12 +110,14 @@ export const SIG_MATCH_GAUGE_THEMES: Record<SigMatchGaugeThemeId, SigMatchGaugeT
     gapText: "#f1f5f9",
     leftAccent: "#fb7185",
     rightAccent: "#818cf8",
+    thirdAccent: "#10b981",
   },
   "violet-luxury": {
     id: "violet-luxury",
     label: "바이올렛 럭셔리",
     leftFill: "linear-gradient(180deg, #d8b4fe 0%, #a855f7 42%, #6b21a8 100%)",
     rightFill: "linear-gradient(180deg, #c084fc 0%, #7e22ce 42%, #3b0764 100%)",
+    thirdFill: "linear-gradient(180deg, #f472b6 0%, #db2777 42%, #831843 100%)",
     trackBg: "rgba(24, 10, 40, 0.65)",
     trackBorder: "rgba(192, 132, 252, 0.55)",
     trackShadow: "0 8px 28px rgba(107, 33, 168, 0.45), inset 0 0 0 1px rgba(192, 132, 252, 0.25)",
@@ -119,6 +130,7 @@ export const SIG_MATCH_GAUGE_THEMES: Record<SigMatchGaugeThemeId, SigMatchGaugeT
     gapText: "#f3e8ff",
     leftAccent: "#c084fc",
     rightAccent: "#a855f7",
+    thirdAccent: "#f472b6",
   },
 };
 

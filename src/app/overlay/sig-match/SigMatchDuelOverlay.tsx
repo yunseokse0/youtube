@@ -1070,7 +1070,16 @@ export default function SigMatchDuelOverlay({
                 transition={{ duration: 0.4 }}
               >
                 <div className="relative">
-                  <div className={`relative ${sigVsBarHeightClass(compact)}`} data-sig-vs-bar="true">
+                  <div
+                    className={`relative ${sigVsBarHeightClass(compact)}`}
+                    data-sig-vs-bar="true"
+                    data-gauge-theme={gaugeTheme.id}
+                    style={{
+                      background: gaugeTheme.trackBg,
+                      border: `1px solid ${gaugeTheme.trackBorder}`,
+                      boxShadow: gaugeTheme.trackShadow,
+                    }}
+                  >
                     <div className="flex h-full w-full">
                       {duelData.sides.map((side, i) => (
                         <motion.div
@@ -1079,10 +1088,10 @@ export default function SigMatchDuelOverlay({
                           style={{
                             background:
                               i === 0
-                                ? "linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%)"
+                                ? gaugeTheme.leftFill
                                 : i === 1
-                                  ? "linear-gradient(180deg, #f87171 0%, #dc2626 55%, #b91c1c 100%)"
-                                  : "linear-gradient(180deg, #fbbf24 0%, #d97706 55%, #b45309 100%)",
+                                  ? gaugeTheme.rightFill
+                                  : gaugeTheme.thirdFill,
                           }}
                           title={side.label}
                           initial={false}
@@ -1147,6 +1156,13 @@ export default function SigMatchDuelOverlay({
                       scoreClass="text-white/85"
                       teamLeading={Boolean(tripleBar.leading[i])}
                       teamTint={i === 0 ? "sky" : i === 1 ? "pink" : "amber"}
+                      accentColor={
+                        i === 0
+                          ? gaugeTheme.leftAccent
+                          : i === 1
+                            ? gaugeTheme.rightAccent
+                            : gaugeTheme.thirdAccent
+                      }
                     />
                   </div>
                 ))}
