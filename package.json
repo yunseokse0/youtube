@@ -20,6 +20,7 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:core": "vitest run src/lib/nansa-day.test.ts src/lib/__sig_match_teams__.test.ts src/lib/donation/apply-donation-state.test.ts src/lib/donation/toonation/owner-donation-remap.test.ts src/lib/donation/toonation/auto-apply-flow.test.ts src/lib/visual-settings-patch.test.ts",
     "test:watch": "vitest",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",

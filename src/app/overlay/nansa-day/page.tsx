@@ -55,7 +55,7 @@ const OVERLAY_THEME_TOKENS: Record<NansaDayOverlayTheme, ThemeTokens> = {
     topLineColor: "#5e6ad2",
     badgeBg: "rgba(94, 106, 210, 0.22)",
     badgeText: "#c7d2fe",
-    countColor: "#f8fafc",
+    countColor: "#93c5fd",
     penaltyBg: "rgba(244, 63, 94, 0.18)",
     penaltyText: "#fda4af",
     targetBoxBg: "rgba(255, 255, 255, 0.04)",
@@ -374,9 +374,17 @@ function NansaDayOverlayInner() {
           0% { opacity: 0; transform: translateY(-10px) scale(0.985); }
           100% { opacity: 1; transform: translateY(0) scale(1); }
         }
+        @keyframes nansaTargetReveal {
+          0% { opacity: 0; transform: translateY(5px) scale(0.97); }
+          100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
         @keyframes nansaMsgReveal {
           0% { opacity: 0; transform: translateY(6px); }
           100% { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes nansaProgressShrink {
+          0% { transform: scaleX(1); }
+          100% { transform: scaleX(0); }
         }
       `}</style>
 
@@ -412,7 +420,10 @@ function NansaDayOverlayInner() {
             </div>
 
             {/* 1단계: 익명 총알 00개 발사 완료! */}
-            <div className="text-xl sm:text-2xl font-black tracking-tight text-white">
+            <div
+              className="text-xl sm:text-2xl font-black tracking-tight text-white"
+              style={{ textShadow: "0 1px 3px rgba(0,0,0,0.92), 0 0 1px rgba(0,0,0,0.98)" }}
+            >
               익명 총알{" "}
               <span className="tabular-nums" style={{ color: theme.countColor }}>
                 {activeShot.bulletCount}개
@@ -424,16 +435,25 @@ function NansaDayOverlayInner() {
             <div
               className="inline-flex flex-wrap items-center justify-center gap-2.5 rounded-lg px-4 py-1.5"
               style={{
+                opacity: 0,
+                animation: "nansaTargetReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards",
                 backgroundColor: theme.targetBoxBg,
                 border: `1px solid ${theme.targetBoxBorder}`,
               }}
             >
-              <span className="text-lg sm:text-xl font-extrabold text-white">
+              <span
+                className="text-lg sm:text-xl font-extrabold text-white"
+                style={{ textShadow: "0 1px 2px rgba(0,0,0,0.9)" }}
+              >
                 {activeShot.targetMemberName}
               </span>
               <span
                 className="rounded px-2.5 py-0.5 text-base sm:text-lg font-black tabular-nums"
-                style={{ backgroundColor: theme.penaltyBg, color: theme.penaltyText }}
+                style={{
+                  backgroundColor: theme.penaltyBg,
+                  color: theme.penaltyText,
+                  textShadow: "0 1px 2px rgba(0,0,0,0.65)",
+                }}
               >
                 벌금 {formatManLabel(activeShot.penaltyWon)}!
               </span>
@@ -455,11 +475,29 @@ function NansaDayOverlayInner() {
                 >
                   익명 메시지
                 </div>
-                <div className="text-base sm:text-lg font-extrabold text-yellow-300 break-words leading-snug">
+                <div
+                  className="text-base sm:text-lg font-extrabold text-yellow-300 break-words leading-snug"
+                  style={{ textShadow: "0 1px 3px rgba(0,0,0,0.95), 0 0 1px rgba(0,0,0,0.98)" }}
+                >
                   {activeShot.message}
                 </div>
               </div>
             ) : null}
+          </div>
+          {/* 하단 최소 노출 시간 진행 바 */}
+          <div className="h-[2px] w-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full w-full origin-left"
+              style={{
+                backgroundColor:
+                  theme.leftBarColor !== "transparent"
+                    ? theme.leftBarColor
+                    : theme.topLineColor !== "transparent"
+                    ? theme.topLineColor
+                    : theme.countColor,
+                animation: "nansaProgressShrink 4.2s linear forwards",
+              }}
+            />
           </div>
         </div>
       ) : null}
