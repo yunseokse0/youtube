@@ -15995,46 +15995,6 @@ function AdminPageInner() {
                     </div>
                   )}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr] gap-2 items-end">
-                  <label className="block space-y-1">
-                    <span className="text-xs text-neutral-400">추가 단위 ({sigMatchScoringMode === "amount" ? "원" : "건"})</span>
-                    <input
-                      className="w-full px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
-                      type="number"
-                      min={1}
-                      value={sigMatchNumericDraft.manualAddStep}
-                      onFocus={() => setSigMatchDraftEditing("manualAddStep", true)}
-                      onChange={(e) =>
-                        setSigMatchNumericDraft((prev) => ({ ...prev, manualAddStep: e.target.value.replace(/[^\d]/g, "") }))
-                      }
-                      onBlur={commitSigMatchManualAddStepDraft}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") e.currentTarget.blur();
-                      }}
-                    />
-                  </label>
-                  <label className="block space-y-1">
-                    <span className="text-xs text-neutral-400">차감 단위 ({sigMatchScoringMode === "amount" ? "원" : "건"})</span>
-                    <input
-                      className="w-full px-3 py-2 rounded bg-neutral-900/80 border border-white/10"
-                      type="number"
-                      min={1}
-                      value={sigMatchNumericDraft.manualDeductStep}
-                      onFocus={() => setSigMatchDraftEditing("manualDeductStep", true)}
-                      onChange={(e) =>
-                        setSigMatchNumericDraft((prev) => ({ ...prev, manualDeductStep: e.target.value.replace(/[^\d]/g, "") }))
-                      }
-                      onBlur={commitSigMatchManualDeductStepDraft}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") e.currentTarget.blur();
-                      }}
-                    />
-                  </label>
-                </div>
-                <p className="text-[11px] text-neutral-500">
-                  참가 멤버 행의「추가 / 차감」버튼에 위 단위가 적용됩니다. 보정값은 후원 집계 점수에 더해지며, 차감은 음수 보정으로
-                  반영됩니다(최종 점수 0 미만은 0).
-                </p>
                 <div className="space-y-2">
                   {sigMatchRanking.map((row) => (
                     <div key={row.memberId} className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 bg-[#1f1f1f] px-3 py-2">
@@ -16042,54 +16002,11 @@ function AdminPageInner() {
                         <div className="text-sm font-semibold truncate">{row.name}</div>
                         <div className="text-xs text-neutral-400">
                           점수 {formatSigMatchStat(row.score)} · 매칭 {formatSigMatchStat(row.matchedCount)}건 · 합계{" "}
-                          {formatSigMatchStat(row.matchedAmount)} · 추가·차감 {row.manualAdjust >= 0 ? "+" : ""}
-                          {formatSigMatchStat(row.manualAdjust)}
+                          {formatSigMatchStat(row.matchedAmount)}
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-1 justify-end">
                         {renderSigMatchTeamToggleButtons(row.memberId, { showUnassignedBtn: true, compact: true })}
-                        <label className="flex items-center gap-1 text-[11px] text-neutral-400">
-                          보정
-                          <input
-                            key={`sig-manual-${row.memberId}-${row.manualAdjust}`}
-                            className="w-24 px-2 py-1 rounded bg-neutral-900/80 border border-white/10 text-right text-neutral-100"
-                            type="number"
-                            defaultValue={row.manualAdjust === 0 ? "" : String(row.manualAdjust)}
-                            placeholder="0"
-                            onBlur={(e) => {
-                              const raw = e.target.value.trim();
-                              if (raw === "" || raw === "-") {
-                                setSigMatchManualAdjust(row.memberId, 0);
-                                return;
-                              }
-                              const n = Number(raw);
-                              if (Number.isFinite(n)) setSigMatchManualAdjust(row.memberId, n);
-                            }}
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          className="px-2 py-1 rounded bg-emerald-800 hover:bg-emerald-700 text-xs"
-                          onClick={() => adjustSigMatchManual(row.memberId, sigMatchManualSteps.addStep)}
-                        >
-                          추가 +{formatSigMatchManualAdjustStepLabel(sigMatchManualSteps.addStep, sigMatchScoringMode)}
-                        </button>
-                        <button
-                          type="button"
-                          className="px-2 py-1 rounded bg-red-900/70 hover:bg-red-800 text-xs"
-                          onClick={() => adjustSigMatchManual(row.memberId, -sigMatchManualSteps.deductStep)}
-                        >
-                          차감 −{formatSigMatchManualAdjustStepLabel(sigMatchManualSteps.deductStep, sigMatchScoringMode)}
-                        </button>
-                        {row.manualAdjust !== 0 ? (
-                          <button
-                            type="button"
-                            className="px-2 py-1 rounded bg-neutral-700 hover:bg-neutral-600 text-[11px] text-neutral-200"
-                            onClick={() => setSigMatchManualAdjust(row.memberId, 0)}
-                          >
-                            보정 초기화
-                          </button>
-                        ) : null}
                       </div>
                     </div>
                   ))}
