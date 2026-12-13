@@ -97,8 +97,8 @@ type SigMatchDuelLayout =
 
 function sigVsBarHeightClass(hubPreview: boolean): string {
   return hubPreview
-    ? "h-16 w-full min-h-[4rem] overflow-hidden rounded-xl bg-black/35 ring-1 ring-white/15 sm:h-20"
-    : "h-12 w-full overflow-hidden rounded-xl bg-black/30 ring-1 ring-white/12 sm:h-14";
+    ? "h-10 w-full min-h-[2.5rem] overflow-hidden rounded-xl bg-black/35 ring-1 ring-white/15 sm:h-11"
+    : "h-9 w-full overflow-hidden rounded-xl bg-black/30 ring-1 ring-white/12 sm:h-10";
 }
 
 /** 게이지 정중앙 — VS + 선두 차이 (차액은 바 아래 별도 행) */
@@ -1064,11 +1064,78 @@ export default function SigMatchDuelOverlay({
                   />
                 </div>
               ) : null}
-              <div className="grid w-full grid-cols-3 items-end gap-2">
+              <motion.div
+                className="relative shrink-0"
+                animate={{ scale: barPulseKey > 0 ? [1, 1.015, 1] : 1 }}
+                transition={{ duration: 0.4 }}
+              >
+                <div className="relative">
+                  <div className={`relative ${sigVsBarHeightClass(compact)}`} data-sig-vs-bar="true">
+                    <div className="flex h-full w-full">
+                      {duelData.sides.map((side, i) => (
+                        <motion.div
+                          key={`sig-triple-seg-${i}-${side.ids.join("-")}`}
+                          className="relative h-full overflow-hidden"
+                          style={{
+                            background:
+                              i === 0
+                                ? "linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%)"
+                                : i === 1
+                                  ? "linear-gradient(180deg, #f87171 0%, #dc2626 55%, #b91c1c 100%)"
+                                  : "linear-gradient(180deg, #fbbf24 0%, #d97706 55%, #b45309 100%)",
+                          }}
+                          title={side.label}
+                          initial={false}
+                          animate={{ width: `${tripleBar.pcts[i]}%` }}
+                          transition={vsBarSpring}
+                        >
+                          <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/20 to-transparent" />
+                          <SigVsBarSegmentLabel
+                            score={side.score}
+                            scoringMode={scoringMode}
+                            narrow={(tripleBar.pcts[i] ?? 0) < 24}
+                            leading={Boolean(tripleBar.leading[i])}
+                            compact={compact}
+                            align={i === 0 ? "start" : i === 2 ? "end" : "center"}
+                          />
+                        </motion.div>
+                      ))}
+                    </div>
+                  </div>
+                  {/* 각 게이지 경계(A↔B, B↔C)에 VS 배지 배치 */}
+                  {[
+                    tripleBar.pcts[0] ?? 100 / 3,
+                    (tripleBar.pcts[0] ?? 100 / 3) + (tripleBar.pcts[1] ?? 100 / 3),
+                  ].map((seamPct, idx) => (
+                    <motion.div
+                      key={`sig-triple-vs-${idx}`}
+                      className="pointer-events-none absolute top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+                      initial={false}
+                      animate={{ left: `${Math.max(4, Math.min(96, seamPct))}%` }}
+                      transition={vsBarSpring}
+                    >
+                      <SigVsBarCenterLabel
+                        compact
+                        gapLabel={vsCenterGapLabel}
+                        variant="inline"
+                        vsDesign={sigSettings.vsDesign}
+                      />
+                    </motion.div>
+                  ))}
+                </div>
+                <SigVsBarCenterLabel
+                  compact={compact}
+                  gapLabel={vsCenterGapLabel}
+                  variant="belowBar"
+                  vsDesign={sigSettings.vsDesign}
+                />
+                <SigFloatingScores bursts={floatingBursts} />
+              </motion.div>
+              <div className="mt-1 grid w-full grid-cols-3 items-start gap-2">
                 {duelData.sides.map((side, i) => (
                   <div
                     key={`sig-triple-members-${i}-${side.ids.join("-") || "x"}`}
-                    className="flex min-w-0 flex-col items-center justify-end px-0.5"
+                    className="flex min-w-0 flex-col items-center justify-start px-0.5"
                   >
                     <SigTeamMemberBox
                       members={tripleMemberLines[i] ?? []}
@@ -1084,59 +1151,6 @@ export default function SigMatchDuelOverlay({
                   </div>
                 ))}
               </div>
-              <motion.div
-                className="relative shrink-0"
-                animate={{ scale: barPulseKey > 0 ? [1, 1.015, 1] : 1 }}
-                transition={{ duration: 0.4 }}
-              >
-                <div className={`relative ${sigVsBarHeightClass(compact)}`} data-sig-vs-bar="true">
-                  <div className="flex h-full w-full">
-                    {duelData.sides.map((side, i) => (
-                      <motion.div
-                        key={`sig-triple-seg-${i}-${side.ids.join("-")}`}
-                        className="relative h-full overflow-hidden"
-                        style={{
-                          background:
-                            i === 0
-                              ? "linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%)"
-                              : i === 1
-                                ? "linear-gradient(180deg, #f87171 0%, #dc2626 55%, #b91c1c 100%)"
-                                : "linear-gradient(180deg, #fbbf24 0%, #d97706 55%, #b45309 100%)",
-                        }}
-                        title={side.label}
-                        initial={false}
-                        animate={{ width: `${tripleBar.pcts[i]}%` }}
-                        transition={vsBarSpring}
-                      >
-                        <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/20 to-transparent" />
-                        <SigVsBarSegmentLabel
-                          score={side.score}
-                          scoringMode={scoringMode}
-                          narrow={(tripleBar.pcts[i] ?? 0) < 24}
-                          leading={Boolean(tripleBar.leading[i])}
-                          compact={compact}
-                          align={i === 0 ? "start" : i === 2 ? "end" : "center"}
-                        />
-                      </motion.div>
-                    ))}
-                  </div>
-                  <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
-                    <SigVsBarCenterLabel
-                      compact={compact}
-                      gapLabel={vsCenterGapLabel}
-                      variant="inline"
-                      vsDesign={sigSettings.vsDesign}
-                    />
-                  </div>
-                </div>
-                <SigVsBarCenterLabel
-                  compact={compact}
-                  gapLabel={vsCenterGapLabel}
-                  variant="belowBar"
-                  vsDesign={sigSettings.vsDesign}
-                />
-                <SigFloatingScores bursts={floatingBursts} />
-              </motion.div>
             </div>
           ) : null}
 
