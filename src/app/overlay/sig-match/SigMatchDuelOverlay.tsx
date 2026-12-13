@@ -1050,12 +1050,11 @@ export default function SigMatchDuelOverlay({
                   />
                 </div>
               ) : null}
-              <div className="flex w-full items-end">
+              <div className="grid w-full grid-cols-3 items-end gap-2">
                 {duelData.sides.map((side, i) => (
                   <div
                     key={`sig-triple-members-${i}-${side.ids.join("-") || "x"}`}
                     className="flex min-w-0 flex-col items-center justify-end px-0.5"
-                    style={{ width: `${tripleBar.pcts[i]}%` }}
                   >
                     <SigTeamMemberBox
                       members={tripleMemberLines[i] ?? []}
