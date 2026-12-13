@@ -108,14 +108,6 @@ export function resolveSigMatchOverlayTeamPools(pools: SigMatchPool[] | null | u
   const list = (Array.isArray(pools) ? pools : []).filter(
     (p) => Array.isArray(p.memberIds) && p.memberIds.length >= 1
   );
-  if (list.length >= 3) {
-    return {
-      mode: "triple",
-      teamAMemberIds: list[0]!.memberIds,
-      teamBMemberIds: list[1]!.memberIds,
-      teamCMemberIds: list[2]!.memberIds,
-    };
-  }
   const hasExplicitC = list.some((p) => p.id === SIG_TEAM_C_POOL_ID);
   const hasExplicit = list.some(
     (p) =>
@@ -132,6 +124,14 @@ export function resolveSigMatchOverlayTeamPools(pools: SigMatchPool[] | null | u
       teamAMemberIds: teamA?.memberIds || [],
       teamBMemberIds: teamB?.memberIds || [],
       teamCMemberIds: hasExplicitC ? teamC?.memberIds || [] : [],
+    };
+  }
+  if (list.length >= 3) {
+    return {
+      mode: "triple",
+      teamAMemberIds: list[0]!.memberIds,
+      teamBMemberIds: list[1]!.memberIds,
+      teamCMemberIds: list[2]!.memberIds,
     };
   }
   if (list.length >= 2) {

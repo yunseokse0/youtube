@@ -117,4 +117,18 @@ describe("Sig Match inline A팀 / B팀 / C팀 assignment", () => {
       otherPoolCount: 0,
     });
   });
+
+  it("preserves explicit A/B/C identity even when pools array is out of order", () => {
+    const shuffled = [
+      { id: SIG_TEAM_C_POOL_ID, memberIds: ["m5", "m6"] },
+      { id: SIG_TEAM_A_POOL_ID, memberIds: ["m1", "m2"] },
+      { id: SIG_TEAM_B_POOL_ID, memberIds: ["m3", "m4"] },
+    ];
+    expect(resolveSigMatchOverlayTeamPools(shuffled)).toEqual({
+      mode: "triple",
+      teamAMemberIds: ["m1", "m2"],
+      teamBMemberIds: ["m3", "m4"],
+      teamCMemberIds: ["m5", "m6"],
+    });
+  });
 });
