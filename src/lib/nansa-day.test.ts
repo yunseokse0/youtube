@@ -506,4 +506,155 @@ describe("nansa-day engine", () => {
       }).ok
     ).toBe(false);
   });
+
+  it("serializes concurrent multi-player firing, records round completion once, and blocks double-spend + double-ack", async () => {
+    const { runExclusivePerUser } = await import("@/lib/per-user-mutex");
+    let sharedState = makeNansaState();
+    const g1 = grantNansaDayBullets(sharedState, { memberId: "m_jina", count: 1, source: "manual" });
+    if (!g1.ok) throw new Error(g1.error);
+    sharedState = g1.state;
+    const g2 = grantNansaDayBullets(sharedState, { memberId: "m_yuha", count: 2, source: "manual" });
+    if (!g2.ok) throw new Error(g2.error);
+    sharedState = g2.state;
+
+    // 3 simultaneous requests: m_jina fires twice with only 1 bullet, m_yuha fires once
+    const results = await Promise.all([
+      runExclusivePerUser("nansa_conc_test", async () => {
+        const res = fireNansaDayBullets(sharedState, {
+          shooterMemberId: "m_jina",
+          targetMemberId: "m_yuha",
+          count: 1,
+          message: "동시발사1",
+        });
+        if (res.ok) sharedState = res.state;
+        return res;
+      }),
+      runExclusivePerUser("nansa_conc_test", async () => {
+        const res = fireNansaDayBullets(sharedState, {
+          shooterMemberId: "m_jina",
+          targetMemberId: "m_yuha",
+          count: 1,
+          message: "동시발사-중복시도",
+        });
+        if (res.ok) sharedState = res.state;
+        return res;
+      }),
+      runExclusivePerUser("nansa_conc_test", async () => {
+        const res = fireNansaDayBullets(sharedState, {
+          shooterMemberId: "m_yuha",
+          targetMemberId: "m_jina",
+          count: 1,
+          message: "동시발사2",
+        });
+        if (res.ok) sharedState = res.state;
+        return res;
+      }),
+    ]);
+
+    const okResults = results.filter((r) => r.ok);
+    const failResults = results.filter((r) => !r.ok);
+    expect(okResults).toHaveLength(2);
+    expect(failResults).toHaveLength(1);
+    expect(sharedState.nansaDay?.memberStats.m_jina?.bullets).toBe(0);
+    expect(sharedState.nansaDay?.memberStats.m_yuha?.bullets).toBe(1);
+    expect(sharedState.nansaDay?.logs).toHaveLength(2);
+    expect(sharedState.nansaDay?.roundLogs).toHaveLength(1);
+
+    // Concurrent ack_play calls for the same shot IDs must apply prize/penalty strictly once
+    const shotIds = (sharedState.nansaDay?.logs || []).map((l) => l.id);
+    const ackResults = await Promise.all(
+      [...shotIds, ...shotIds].map((shotId) =>
+        runExclusivePerUser("nansa_conc_test", async () => {
+          const ack = ackNansaDayShotPlayed(sharedState, shotId);
+          if (ack.applied) sharedState = ack.state;
+          return ack.applied;
+        })
+      )
+    );
+    expect(ackResults.filter(Boolean)).toHaveLength(2);
+    expect(sharedState.nansaDay?.memberStats.m_jina?.prizeWon).toBe(20_000);
+    expect(sharedState.nansaDay?.memberStats.m_jina?.penaltyWon).toBe(20_000);
+    expect(sharedState.nansaDay?.memberStats.m_yuha?.prizeWon).toBe(20_000);
+    expect(sharedState.nansaDay?.memberStats.m_yuha?.penaltyWon).toBe(20_000);
+  });
+
+  it("handles all 6 eligible members firing at the exact same instant with zero lost logs and exact settlement", async () => {
+    const { runExclusivePerUser } = await import("@/lib/per-user-mutex");
+    const ids = ["m_jina", "m_jeking", "m_surin", "m_chaeyoung", "m_chohwa", "m_yuha"];
+    const names = ["진아", "제킹", "수린", "채영", "초화", "서유하"];
+    let state: AppState = {
+      ...defaultState(),
+      members: [
+        { id: "m_rep", name: "자키", account: 0, toon: 0, contribution: 0 },
+        ...ids.map((id, i) => ({ id, name: names[i]!, account: 0, toon: 0, contribution: 0 })),
+      ],
+      memberPositions: { m_rep: "대표" },
+      nansaDay: {
+        settings: {
+          enabled: true,
+          accumulateUnitWon: 300_000,
+          prizePerBulletWon: 20_000,
+          penaltyPerBulletWon: 20_000,
+          memberInputEnabled: true,
+          ttsEnabled: true,
+          overlayShowMessage: true,
+        },
+        memberStats: {},
+        logs: [],
+      },
+    };
+    for (const id of ids) {
+      const g = grantNansaDayBullets(state, { memberId: id, count: 1, source: "manual" });
+      if (!g.ok) throw new Error(g.error);
+      state = g.state;
+    }
+
+    // All 6 members fire simultaneously in a ring: i -> (i+1) % 6
+    const fireResults = await Promise.all(
+      ids.map((shooterId, i) => {
+        const targetId = ids[(i + 1) % ids.length]!;
+        return runExclusivePerUser("nansa_all6_test", async () => {
+          const res = fireNansaDayBullets(state, {
+            shooterMemberId: shooterId,
+            targetMemberId: targetId,
+            count: 1,
+            message: `${names[i]} 동시 발사`,
+          });
+          if (res.ok) state = res.state;
+          return res;
+        });
+      })
+    );
+
+    expect(fireResults.every((r) => r.ok)).toBe(true);
+    expect(state.nansaDay?.logs).toHaveLength(6);
+    expect(state.nansaDay?.roundLogs).toHaveLength(1);
+    expect(state.nansaDay?.roundLogs?.[0]?.memberIds).toHaveLength(6);
+    expect(state.nansaDay?.roundLogs?.[0]?.totalBullets).toBe(6);
+
+    for (const id of ids) {
+      expect(state.nansaDay?.memberStats[id]?.bullets).toBe(0);
+      expect(state.nansaDay?.memberStats[id]?.firedBullets).toBe(1);
+      expect(state.nansaDay?.memberStats[id]?.roundFiredCount).toBe(1);
+    }
+
+    // Simulate 12 simultaneous ack_play requests (each shot acked twice)
+    const shotIds = (state.nansaDay?.logs || []).map((l) => l.id);
+    const acks = await Promise.all(
+      [...shotIds, ...shotIds].map((shotId) =>
+        runExclusivePerUser("nansa_all6_test", async () => {
+          const ack = ackNansaDayShotPlayed(state, shotId);
+          if (ack.applied) state = ack.state;
+          return ack.applied;
+        })
+      )
+    );
+    expect(acks.filter(Boolean)).toHaveLength(6);
+
+    for (const id of ids) {
+      expect(state.nansaDay?.memberStats[id]?.prizeWon).toBe(20_000);
+      expect(state.nansaDay?.memberStats[id]?.penaltyWon).toBe(20_000);
+      expect(state.nansaDay?.memberStats[id]?.hitBullets).toBe(1);
+    }
+  });
 });
