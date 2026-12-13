@@ -269,10 +269,29 @@ function triggerSingleGunshot(ctx: AudioContext, startAt: number, gainLevel: num
 
 const sfxBufferCache = new Map<string, AudioBuffer>();
 const sfxLoadInFlight = new Map<string, Promise<AudioBuffer | null>>();
+const sfxAudioElCache = new Map<string, HTMLAudioElement>();
+
+function preloadCustomSfxAudioEl(url: string): HTMLAudioElement | null {
+  if (typeof window === "undefined") return null;
+  const key = String(url || "").trim();
+  if (!key) return null;
+  const cached = sfxAudioElCache.get(key);
+  if (cached) return cached;
+  try {
+    const el = new Audio(key);
+    el.preload = "auto";
+    el.load();
+    sfxAudioElCache.set(key, el);
+    return el;
+  } catch {
+    return null;
+  }
+}
 
 async function loadCustomSfxBuffer(url: string): Promise<AudioBuffer | null> {
   const key = String(url || "").trim();
   if (!key) return null;
+  preloadCustomSfxAudioEl(key);
   const cached = sfxBufferCache.get(key);
   if (cached) return cached;
   const existing = sfxLoadInFlight.get(key);
@@ -299,15 +318,30 @@ async function loadCustomSfxBuffer(url: string): Promise<AudioBuffer | null> {
 }
 
 async function ensureAudioContextRunning(ctx: AudioContext): Promise<boolean> {
-  if (ctx.state === "running") return true;
   if (ctx.state === "closed") return false;
-  try {
-    await Promise.race([
-      ctx.resume(),
-      new Promise<void>((resolve) => window.setTimeout(resolve, 250)),
-    ]);
-  } catch {
-    /* noop */
+  const wasSuspended = ctx.state === "suspended";
+  if (wasSuspended) {
+    try {
+      await Promise.race([
+        ctx.resume(),
+        new Promise<void>((resolve) => window.setTimeout(resolve, 800)),
+      ]);
+    } catch {
+      /* noop */
+    }
+  }
+  if (ctx.state === "running" && wasSuspended) {
+    // 첫 발 소리 씹힘 방지: 무음 1샘플 웜업 후 오디오 출력 장치 깨움 대기
+    try {
+      const dummy = ctx.createBuffer(1, 1, ctx.sampleRate);
+      const src = ctx.createBufferSource();
+      src.buffer = dummy;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      /* noop */
+    }
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 90));
   }
   return ctx.state === "running";
 }
@@ -372,8 +406,10 @@ async function playBulletSfxBurst(
           new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), ms)),
         ]);
       for (let i = 0; i < count; i++) {
-        const audio = new Audio(url);
+        const baseEl = preloadCustomSfxAudioEl(url);
+        const audio = baseEl ? (baseEl.cloneNode(true) as HTMLAudioElement) : new Audio(url);
         audio.preload = "auto";
+        audio.currentTime = 0;
         audio.volume = audioVol;
         const ok = await playWithTimeout(audio, 1200);
         if (ok) {
