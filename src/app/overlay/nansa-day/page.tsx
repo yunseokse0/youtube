@@ -267,7 +267,52 @@ function triggerSingleGunshot(ctx: AudioContext, startAt: number, gainLevel: num
   osc.stop(startAt + 0.14);
 }
 
-/** 발사한 총알 개수만큼 커스텀 업로드 효과음 또는 내장 Web Audio 총성을 연발 재생 (최대 20발 캡) */
+const sfxBufferCache = new Map<string, AudioBuffer>();
+const sfxLoadInFlight = new Map<string, Promise<AudioBuffer | null>>();
+
+async function loadCustomSfxBuffer(url: string): Promise<AudioBuffer | null> {
+  const key = String(url || "").trim();
+  if (!key) return null;
+  const cached = sfxBufferCache.get(key);
+  if (cached) return cached;
+  const existing = sfxLoadInFlight.get(key);
+  if (existing) return existing;
+
+  const task = (async () => {
+    const ctx = getSfxAudioContext();
+    if (!ctx) return null;
+    try {
+      const res = await fetch(key, { cache: "force-cache" });
+      if (!res.ok) return null;
+      const arr = await res.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arr.slice(0));
+      sfxBufferCache.set(key, decoded);
+      return decoded;
+    } catch {
+      return null;
+    } finally {
+      sfxLoadInFlight.delete(key);
+    }
+  })();
+  sfxLoadInFlight.set(key, task);
+  return task;
+}
+
+async function ensureAudioContextRunning(ctx: AudioContext): Promise<boolean> {
+  if (ctx.state === "running") return true;
+  if (ctx.state === "closed") return false;
+  try {
+    await Promise.race([
+      ctx.resume(),
+      new Promise<void>((resolve) => window.setTimeout(resolve, 250)),
+    ]);
+  } catch {
+    /* noop */
+  }
+  return ctx.state === "running";
+}
+
+/** 발사한 총알 개수만큼 커스텀 업로드 효과음(프리로드 AudioBuffer 우선) 또는 내장 Web Audio 총성을 연발 재생 (최대 20발 캡) */
 async function playBulletSfxBurst(
   bulletCount: number,
   volumePct: number,
@@ -278,6 +323,41 @@ async function playBulletSfxBurst(
   if (clampedVol <= 0) return;
 
   const url = String(customSfxUrl || "").trim();
+  const ctx = getSfxAudioContext();
+  if (ctx) {
+    await ensureAudioContextRunning(ctx);
+  }
+
+  // 1순위: 프리로드된 AudioBuffer로 정확한 타이밍 연발 재생 (네트워크 지연/누락 없음)
+  if (url && ctx) {
+    try {
+      const buffer = await Promise.race<AudioBuffer | null>([
+        loadCustomSfxBuffer(url),
+        new Promise<AudioBuffer | null>((resolve) => window.setTimeout(() => resolve(null), 1200)),
+      ]);
+      if (buffer && ctx.state === "running") {
+        const spacingSec = 0.16;
+        const gainVal = Math.max(0, Math.min(1.5, clampedVol / 100));
+        const now = ctx.currentTime + 0.02;
+        for (let i = 0; i < count; i++) {
+          const src = ctx.createBufferSource();
+          src.buffer = buffer;
+          const g = ctx.createGain();
+          g.gain.value = i === 0 ? gainVal : gainVal * (0.9 + Math.random() * 0.1);
+          src.connect(g);
+          g.connect(ctx.destination);
+          src.start(now + i * spacingSec);
+        }
+        const totalMs = Math.min(2800, Math.round((count - 1) * spacingSec * 1000 + Math.min(buffer.duration * 1000, 600)));
+        await new Promise<void>((resolve) => window.setTimeout(resolve, totalMs));
+        return;
+      }
+    } catch {
+      /* fall back below */
+    }
+  }
+
+  // 2순위: HTML Audio 폴백 (AudioContext가 suspend된 환경 등)
   if (url) {
     try {
       const spacingMs = 160;
@@ -295,7 +375,7 @@ async function playBulletSfxBurst(
         const audio = new Audio(url);
         audio.preload = "auto";
         audio.volume = audioVol;
-        const ok = await playWithTimeout(audio, 800);
+        const ok = await playWithTimeout(audio, 1200);
         if (ok) {
           startedAny = true;
         } else if (i === 0 && !startedAny) {
@@ -314,16 +394,14 @@ async function playBulletSfxBurst(
     }
   }
 
+  // 3순위: 내장 Web Audio 총성 합성 폴백
+  if (!ctx) return;
   const spacingSec = 0.13;
   const totalMs = Math.min(2800, Math.round((count - 1) * spacingSec * 1000 + 220));
-  const ctx = getSfxAudioContext();
-  if (!ctx) return;
-
   try {
     const baseGain = Math.min(0.65, (clampedVol / 100) * 0.36);
     const now = ctx.currentTime + 0.02;
     for (let i = 0; i < count; i++) {
-      // slight natural pitch/gain variance isn't harsh on multi-shot bursts
       const shotGain = i === 0 ? baseGain : baseGain * (0.85 + Math.random() * 0.15);
       triggerSingleGunshot(ctx, now + i * spacingSec, shotGain);
     }
@@ -347,6 +425,10 @@ function NansaDayOverlayInner() {
 
   useEffect(() => {
     if (nansaDay?.settings) settingsRef.current = nansaDay.settings;
+    const sfxUrl = String(nansaDay?.settings?.sfxUrl || "").trim();
+    if (sfxUrl && nansaDay?.settings?.sfxEnabled !== false) {
+      void loadCustomSfxBuffer(sfxUrl);
+    }
   }, [nansaDay?.settings]);
 
   const pumpQueue = useCallback(async () => {
