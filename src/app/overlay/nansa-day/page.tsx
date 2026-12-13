@@ -283,14 +283,23 @@ async function playBulletSfxBurst(
       const spacingMs = 160;
       const audioVol = Math.max(0, Math.min(1, clampedVol / 100));
       let startedAny = false;
+      const playWithTimeout = (audio: HTMLAudioElement, ms: number) =>
+        Promise.race<boolean>([
+          audio
+            .play()
+            .then(() => true)
+            .catch(() => false),
+          new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), ms)),
+        ]);
       for (let i = 0; i < count; i++) {
         const audio = new Audio(url);
+        audio.preload = "auto";
         audio.volume = audioVol;
-        try {
-          await audio.play();
+        const ok = await playWithTimeout(audio, 800);
+        if (ok) {
           startedAny = true;
-        } catch {
-          if (i === 0 && !startedAny) break;
+        } else if (i === 0 && !startedAny) {
+          break;
         }
         if (i < count - 1) {
           await new Promise<void>((resolve) => window.setTimeout(resolve, spacingMs));
@@ -369,9 +378,12 @@ function NansaDayOverlayInner() {
         const sfxVolume = Number(settingsRef.current?.sfxVolume ?? 80);
         const sfxUrl = String(settingsRef.current?.sfxUrl || "").trim();
         const minDisplayPromise = new Promise<void>((r) => window.setTimeout(r, 4200));
-        // 발사한 총알 수만큼 효과음을 먼저 연발 재생한 뒤 TTS가 자연스럽게 이어지도록 대기
+        // 발사한 총알 수만큼 효과음을 먼저 연발 재생 (최대 3초 안전 타임아웃 — 큐 멈춤 방지)
         if (sfxEnabled) {
-          await playBulletSfxBurst(next.bulletCount, sfxVolume, sfxUrl);
+          await Promise.race([
+            playBulletSfxBurst(next.bulletCount, sfxVolume, sfxUrl),
+            new Promise<void>((r) => window.setTimeout(r, 3000)),
+          ]);
         }
         if (masterTts && next.ttsEnabledForTarget) {
           const voiceId = String(next.ttsVoiceId || settingsRef.current?.ttsVoiceId || "").trim();
@@ -476,7 +488,7 @@ function NansaDayOverlayInner() {
         }
       }
     },
-    [enqueueShots, userId]
+    [enqueueShots, pumpQueue, userId]
   );
   useSSEConnection(onSSE);
 
