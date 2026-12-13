@@ -224,6 +224,17 @@ function memberFloatX(
   return 50;
 }
 
+function hexToRgba(hex: string | undefined, alpha: number, fallback: string): string {
+  if (!hex) return fallback;
+  const clean = hex.trim().replace(/^#/, "");
+  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return fallback;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 /** 팀 단위 한 박스 — 왼쪽: 이름|금액, 오른쪽: 금액|이름(대칭) */
 function SigTeamMemberBox({
   members,
@@ -259,25 +270,44 @@ function SigTeamMemberBox({
 }) {
   if (members.length === 0) return <div className="min-h-[2px] w-full" aria-hidden />;
   const amountFirst = align === "right";
-  const tintBg =
+  const fallbackTintBg =
     teamTint === "sky"
       ? "rgba(8, 15, 28, 0.88)"
       : teamTint === "amber"
         ? "rgba(22, 16, 8, 0.88)"
         : "rgba(22, 10, 16, 0.88)";
+  const accentBg = accentColor
+    ? `linear-gradient(180deg, ${hexToRgba(accentColor, 0.24, fallbackTintBg)} 0%, rgba(10, 10, 16, 0.90) 62%)`
+    : fallbackTintBg;
+  const accentBorderColor = teamLeading
+    ? "rgba(251, 191, 36, 0.92)"
+    : accentColor
+      ? hexToRgba(accentColor, 0.72, "rgba(255,255,255,0.22)")
+      : undefined;
   const accentStyle: CSSProperties = {
-    backgroundColor: tintBg,
+    background: accentBg,
+    ...(accentBorderColor ? { borderColor: accentBorderColor } : {}),
     ...(teamLeading
       ? {
-          boxShadow: `0 6px 22px rgba(251,191,36,0.28), 0 0 0 1.5px rgba(251,191,36,0.88), inset 0 1px 0 rgba(254,243,199,0.35)`,
+          boxShadow: accentColor
+            ? `0 6px 22px rgba(251,191,36,0.28), 0 0 0 1px ${hexToRgba(accentColor, 0.6, "rgba(251,191,36,0.5)")}, inset 0 1px 0 rgba(254,243,199,0.35)`
+            : `0 6px 22px rgba(251,191,36,0.28), 0 0 0 1.5px rgba(251,191,36,0.88), inset 0 1px 0 rgba(254,243,199,0.35)`,
         }
       : accentColor
         ? {
-            boxShadow: `0 4px 16px rgba(0,0,0,0.55), 0 0 0 1px ${accentColor}99, inset 0 0 0 1px ${accentColor}33`,
+            boxShadow: `0 6px 18px rgba(0,0,0,0.55), 0 0 12px ${hexToRgba(accentColor, 0.22, "rgba(0,0,0,0)")}, inset 0 1px 0 ${hexToRgba(accentColor, 0.32, "rgba(255,255,255,0.1)")}`,
           }
         : {}),
   };
   const showHeader = teamLabel != null || teamTotalScore != null;
+  const frameClass = accentColor ? "" : sigTeamBoxLeadingClasses(teamTint, teamLeading);
+  const pillStyle: CSSProperties = accentColor
+    ? {
+        ...sigMemberAmountStyle,
+        backgroundColor: hexToRgba(accentColor, 0.28, "rgba(255,255,255,0.12)"),
+        border: `1px solid ${hexToRgba(accentColor, 0.65, "rgba(255,255,255,0.22)")}`,
+      }
+    : sigMemberAmountStyle;
 
   return (
     <div
@@ -286,7 +316,7 @@ function SigTeamMemberBox({
       data-sig-team-amount-first={amountFirst ? "true" : "false"}
       aria-label={teamLeading ? "선두 팀" : undefined}
       style={accentStyle}
-      className={`w-full min-w-0 rounded-lg border px-2.5 py-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.55)] backdrop-blur-md sm:px-3 sm:py-2 ${borderClass} ${sigTeamBoxLeadingClasses(teamTint, teamLeading)}`}
+      className={`w-full min-w-0 rounded-lg border px-2.5 py-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.55)] backdrop-blur-md sm:px-3 sm:py-2 ${borderClass} ${frameClass}`}
     >
       {showHeader ? (
         <div
@@ -298,8 +328,8 @@ function SigTeamMemberBox({
           <div className="flex min-w-0 items-center gap-1.5">
             {teamLabel ? (
               <span
-                className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-xs font-extrabold tracking-tight text-white/90"
-                style={sigMemberAmountStyle}
+                className="shrink-0 rounded px-1.5 py-0.5 text-xs font-extrabold tracking-tight text-white"
+                style={pillStyle}
               >
                 {teamLabel}
               </span>
