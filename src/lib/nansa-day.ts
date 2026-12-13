@@ -685,6 +685,39 @@ export function updateNansaDayShotTts(
 export function advanceNansaDayRound(state: AppState): AppState {
   const prev = normalizeNansaDayState(state.nansaDay);
   const now = Date.now();
+  const currentRound = Math.max(1, Number(prev.currentRound) || 1);
+  const existingRoundLogs = prev.roundLogs || [];
+  const alreadyRecorded = existingRoundLogs.some((r) => r.roundNumber === currentRound);
+  const roundShots = (prev.logs || []).filter((l) => (l.roundNumber || 1) === currentRound);
+  const playedIds = Array.from(
+    new Set(
+      Object.entries(prev.memberStats)
+        .filter(([, l]) => (l?.roundFiredCount ?? 0) >= 1)
+        .map(([id]) => id)
+        .concat(roundShots.map((s) => s.shooterMemberId).filter(Boolean))
+    )
+  );
+  const memberNameMap = new Map((state.members || []).map((m) => [m.id, m.name]));
+  const nextRoundLogs =
+    !alreadyRecorded && (roundShots.length > 0 || playedIds.length > 0)
+      ? [
+          {
+            id: `nd_round_${currentRound}_${now}`,
+            roundNumber: currentRound,
+            completedAt: now,
+            memberIds: playedIds,
+            memberNames: playedIds.map((id) => memberNameMap.get(id) || id),
+            totalShots: roundShots.length,
+            totalBullets: roundShots.reduce(
+              (acc, s) => acc + Math.max(0, Number(s.bulletCount) || 0),
+              0
+            ),
+            shotIds: roundShots.map((s) => s.id),
+          },
+          ...existingRoundLogs,
+        ].slice(0, MAX_ROUND_LOGS)
+      : existingRoundLogs;
+
   const nextStats: Record<string, NansaDayMemberLedger> = {};
   for (const [memberId, ledger] of Object.entries(prev.memberStats)) {
     nextStats[memberId] = {
@@ -697,7 +730,8 @@ export function advanceNansaDayRound(state: AppState): AppState {
     nansaDay: {
       ...prev,
       memberStats: nextStats,
-      currentRound: Math.max(1, Number(prev.currentRound) || 1) + 1,
+      currentRound: currentRound + 1,
+      roundLogs: nextRoundLogs,
       updatedAt: now,
     },
     updatedAt: now,

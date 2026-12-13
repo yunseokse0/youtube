@@ -689,4 +689,30 @@ describe("nansa-day engine", () => {
     );
     expect(preserved.nansaDay?.settings.sfxName).toBe("pang.mp3");
   });
+
+  it("records a round log when manually advancing to the next round even if not every member fired", () => {
+    let state = makeNansaState();
+    const g = grantNansaDayBullets(state, { memberId: "m_jina", count: 1, source: "manual" });
+    if (!g.ok) throw new Error(g.error);
+    state = g.state;
+
+    // Only m_jina fires (m_yuha has not fired yet)
+    const f = fireNansaDayBullets(state, {
+      shooterMemberId: "m_jina",
+      targetMemberId: "m_yuha",
+      count: 1,
+    });
+    if (!f.ok) throw new Error(f.error);
+    state = f.state;
+    expect(state.nansaDay?.roundLogs || []).toHaveLength(0);
+
+    // Admin advances round -> Round 1 summary is automatically recorded
+    const next = advanceNansaDayRound(state);
+    expect(next.nansaDay?.currentRound).toBe(2);
+    expect(next.nansaDay?.roundLogs).toHaveLength(1);
+    expect(next.nansaDay?.roundLogs?.[0]?.roundNumber).toBe(1);
+    expect(next.nansaDay?.roundLogs?.[0]?.memberIds).toEqual(["m_jina"]);
+    expect(next.nansaDay?.roundLogs?.[0]?.totalBullets).toBe(1);
+    expect(next.nansaDay?.memberStats.m_jina?.roundFiredCount).toBe(0);
+  });
 });

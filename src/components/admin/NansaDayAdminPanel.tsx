@@ -976,183 +976,211 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
       </div>
 
       {/* 최근 발사 & 획득 로그 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-semibold text-neutral-200">
-              💥 최근 발사 & 멘트 입력 내역 ({nansa.logs.length}건 · 관리자용 발사자 표시)
-            </div>
-            {nansa.logs.some((l) => !l.effectPlayed && !l.rewardApplied) && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void callNansaApi(
-                    { action: "ack_all_pending" },
-                    "연출대기 건의 상벌금이 일괄 반영되었습니다."
-                  )
-                }
-                className="rounded border border-amber-400/40 bg-amber-950/60 hover:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-200"
-              >
-                미반영 상벌금 일괄 반영 ({nansa.logs.filter((l) => !l.effectPlayed && !l.rewardApplied).length}건)
-              </button>
-            )}
-          </div>
-          <div className="max-h-48 overflow-y-auto space-y-1 text-[11px]">
-            {nansa.logs.slice(0, 30).map((log) => {
-              const shooterName = log.shooterMemberId
-                ? memberNameById.get(log.shooterMemberId) || log.shooterMemberId
-                : "익명";
-              return (
-                <div key={log.id} className="rounded border border-white/5 bg-neutral-900/60 px-2 py-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-rose-200 font-semibold">
-                      {shooterName} → {log.targetMemberName} ({log.bulletCount}발 · 상금 +{log.prizeWon.toLocaleString("ko-KR")} / 벌금 -{log.penaltyWon.toLocaleString("ko-KR")}원)
-                    </span>
-                    <span className="flex items-center gap-1.5 text-[10px]">
-                      <span
-                        className={`rounded px-1.5 py-0.5 font-semibold ${
-                          log.effectPlayed
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : log.rewardApplied
-                            ? "bg-sky-500/20 text-sky-200"
-                            : "bg-amber-500/20 text-amber-200"
-                        }`}
-                      >
-                        {log.effectPlayed
-                          ? "연출완료"
-                          : log.rewardApplied
-                          ? "즉시적립·연출대기"
-                          : "연출대기"}
-                      </span>
-                      {!log.effectPlayed && !log.rewardApplied && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void callNansaApi(
-                              { action: "ack_play", shotId: log.id },
-                              "상벌금이 반영되었습니다."
-                            )
-                          }
-                          className="rounded bg-amber-700/70 hover:bg-amber-600 px-1.5 py-0.5 font-semibold text-white"
-                        >
-                          반영
-                        </button>
-                      )}
-                      <span className="text-neutral-500">
-                        {new Date(log.at).toLocaleTimeString("ko-KR")}
-                      </span>
-                    </span>
-                  </div>
-                  {log.message ? (
-                    <div className="text-neutral-200 mt-0.5">💬 {log.message}</div>
-                  ) : (
-                    <div className="text-neutral-500 mt-0.5">(멘트 없음)</div>
+      {(() => {
+        const pendingLogs = nansa.logs.filter((l) => !l.effectPlayed);
+        const completedLogs = nansa.logs.filter((l) => l.effectPlayed);
+        const unrewardedCount = pendingLogs.filter((l) => !l.rewardApplied).length;
+        const renderShotLogCard = (log: (typeof nansa.logs)[number]) => {
+          const shooterName = log.shooterMemberId
+            ? memberNameById.get(log.shooterMemberId) || log.shooterMemberId
+            : "익명";
+          return (
+            <div key={log.id} className="rounded border border-white/5 bg-neutral-900/60 px-2 py-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-rose-200 font-semibold">
+                  {shooterName} → {log.targetMemberName} ({log.bulletCount}발 · 상금 +{log.prizeWon.toLocaleString("ko-KR")} / 벌금 -{log.penaltyWon.toLocaleString("ko-KR")}원)
+                </span>
+                <span className="flex items-center gap-1.5 text-[10px]">
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-semibold ${
+                      log.effectPlayed
+                        ? "bg-emerald-500/20 text-emerald-300"
+                        : log.rewardApplied
+                        ? "bg-sky-500/20 text-sky-200"
+                        : "bg-amber-500/20 text-amber-200"
+                    }`}
+                  >
+                    {log.effectPlayed
+                      ? "연출완료"
+                      : log.rewardApplied
+                      ? "즉시적립·연출대기"
+                      : "연출대기"}
+                  </span>
+                  {!log.effectPlayed && !log.rewardApplied && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void callNansaApi(
+                          { action: "ack_play", shotId: log.id },
+                          "상벌금이 반영되었습니다."
+                        )
+                      }
+                      className="rounded bg-amber-700/70 hover:bg-amber-600 px-1.5 py-0.5 font-semibold text-white"
+                    >
+                      반영
+                    </button>
                   )}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/5">
-                    <span className="text-[10px] text-neutral-400">🎙️ 이 메시지 TTS:</span>
-                    <select
-                      disabled={busy}
-                      className="flex-1 min-w-[140px] max-w-[220px] rounded border border-white/10 bg-neutral-950 px-1.5 py-0.5 text-[10px] text-neutral-200"
-                      value={log.ttsVoiceId || ""}
-                      onChange={(e) => {
-                        const vid = e.target.value;
-                        const found = voices.find((v) => v.voiceId === vid);
-                        void callNansaApi(
-                          { action: "update_shot_tts", shotId: log.id, ttsVoiceId: vid },
-                          vid === NANSA_RANDOM_TTS_VOICE_ID
-                            ? "이 메시지 TTS: 🎲 랜덤 설정됨"
-                            : found
-                            ? `이 메시지 TTS: ${found.name}`
-                            : "이 메시지 TTS: 기본 보이스"
-                        );
-                      }}
-                    >
-                      <option value="">기본 보이스</option>
-                      <option value={NANSA_RANDOM_TTS_VOICE_ID}>🎲 랜덤 TTS</option>
-                      {recommendedVoices.length > 0 && (
-                        <optgroup label="⭐ 장난스러운 추천 (난사데이 PICK)">
-                          {recommendedVoices.map((v) => (
-                            <option key={`rec_${v.voiceId}`} value={v.voiceId}>
-                              ⭐ {v.name}{v.gender ? ` (${v.gender})` : ""}
-                            </option>
-                          ))}
-                        </optgroup>
-                      )}
-                      {otherVoices.length > 0 && (
-                        <optgroup label={`전체 보이스 (${otherVoices.length})`}>
-                          {otherVoices.map((v) => (
-                            <option key={v.voiceId} value={v.voiceId}>
-                              {v.name}{v.gender ? ` (${v.gender})` : ""}
-                            </option>
-                          ))}
-                        </optgroup>
-                      )}
-                    </select>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      title={
-                        recommendedVoices.length > 0
-                          ? "장난스러운 추천 보이스 중에서 랜덤 선택합니다"
-                          : "랜덤 보이스를 선택합니다"
-                      }
-                      onClick={() => {
-                        const basePool = recommendedVoices.length > 0 ? recommendedVoices : voices;
-                        if (basePool.length > 0) {
-                          const candidates =
-                            basePool.length > 1
-                              ? basePool.filter((v) => v.voiceId !== log.ttsVoiceId)
-                              : basePool;
-                          const pool = candidates.length > 0 ? candidates : basePool;
-                          const picked = pool[Math.floor(Math.random() * pool.length)]!;
-                          void callNansaApi(
-                            { action: "update_shot_tts", shotId: log.id, ttsVoiceId: picked.voiceId },
-                            `🎲 추천 랜덤 TTS 적용: ${picked.name}`
-                          );
-                        } else {
-                          void callNansaApi(
-                            { action: "update_shot_tts", shotId: log.id, ttsVoiceId: NANSA_RANDOM_TTS_VOICE_ID },
-                            "🎲 랜덤 TTS 적용됨"
-                          );
-                        }
-                      }}
-                      className="rounded bg-amber-700/80 hover:bg-amber-600 disabled:opacity-40 px-2 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap shrink-0"
-                    >
-                      🎲 추천 랜덤
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy || Boolean(settings.overlayPaused)}
-                      title={
-                        settings.overlayPaused
-                          ? "오버레이 Pause 해제 후 송출할 수 있습니다"
-                          : "설정한 TTS로 오버레이에 송출/재송출합니다"
-                      }
-                      onClick={() => {
-                        if (
-                          log.effectPlayed &&
-                          !window.confirm("이미 연출이 완료된 메시지입니다. 오버레이로 다시 송출할까요?")
-                        ) {
-                          return;
-                        }
-                        void callNansaApi(
-                          { action: "replay_shot", shotId: log.id },
-                          "오버레이로 송출했습니다."
-                        );
-                      }}
-                      className="ml-auto rounded bg-sky-700/80 hover:bg-sky-600 disabled:opacity-40 px-2.5 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap shrink-0"
-                    >
-                      {log.effectPlayed ? "🔊 재송출" : "🔊 송출"}
-                    </button>
+                  <span className="text-neutral-500">
+                    {new Date(log.at).toLocaleTimeString("ko-KR")}
+                  </span>
+                </span>
+              </div>
+              {log.message ? (
+                <div className="text-neutral-200 mt-0.5">💬 {log.message}</div>
+              ) : (
+                <div className="text-neutral-500 mt-0.5">(멘트 없음)</div>
+              )}
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/5">
+                <span className="text-[10px] text-neutral-400">🎙️ 이 메시지 TTS:</span>
+                <select
+                  disabled={busy}
+                  className="flex-1 min-w-[140px] max-w-[220px] rounded border border-white/10 bg-neutral-950 px-1.5 py-0.5 text-[10px] text-neutral-200"
+                  value={log.ttsVoiceId || ""}
+                  onChange={(e) => {
+                    const vid = e.target.value;
+                    const found = voices.find((v) => v.voiceId === vid);
+                    void callNansaApi(
+                      { action: "update_shot_tts", shotId: log.id, ttsVoiceId: vid },
+                      vid === NANSA_RANDOM_TTS_VOICE_ID
+                        ? "이 메시지 TTS: 🎲 랜덤 설정됨"
+                        : found
+                        ? `이 메시지 TTS: ${found.name}`
+                        : "이 메시지 TTS: 기본 보이스"
+                    );
+                  }}
+                >
+                  <option value="">기본 보이스</option>
+                  <option value={NANSA_RANDOM_TTS_VOICE_ID}>🎲 랜덤 TTS</option>
+                  {recommendedVoices.length > 0 && (
+                    <optgroup label="⭐ 장난스러운 추천 (난사데이 PICK)">
+                      {recommendedVoices.map((v) => (
+                        <option key={`rec_${v.voiceId}`} value={v.voiceId}>
+                          ⭐ {v.name}{v.gender ? ` (${v.gender})` : ""}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {otherVoices.length > 0 && (
+                    <optgroup label={`전체 보이스 (${otherVoices.length})`}>
+                      {otherVoices.map((v) => (
+                        <option key={v.voiceId} value={v.voiceId}>
+                          {v.name}{v.gender ? ` (${v.gender})` : ""}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+                <button
+                  type="button"
+                  disabled={busy}
+                  title={
+                    recommendedVoices.length > 0
+                      ? "장난스러운 추천 보이스 중에서 랜덤 선택합니다"
+                      : "랜덤 보이스를 선택합니다"
+                  }
+                  onClick={() => {
+                    const basePool = recommendedVoices.length > 0 ? recommendedVoices : voices;
+                    if (basePool.length > 0) {
+                      const candidates =
+                        basePool.length > 1
+                          ? basePool.filter((v) => v.voiceId !== log.ttsVoiceId)
+                          : basePool;
+                      const pool = candidates.length > 0 ? candidates : basePool;
+                      const picked = pool[Math.floor(Math.random() * pool.length)]!;
+                      void callNansaApi(
+                        { action: "update_shot_tts", shotId: log.id, ttsVoiceId: picked.voiceId },
+                        `🎲 추천 랜덤 TTS 적용: ${picked.name}`
+                      );
+                    } else {
+                      void callNansaApi(
+                        { action: "update_shot_tts", shotId: log.id, ttsVoiceId: NANSA_RANDOM_TTS_VOICE_ID },
+                        "🎲 랜덤 TTS 적용됨"
+                      );
+                    }
+                  }}
+                  className="rounded bg-amber-700/80 hover:bg-amber-600 disabled:opacity-40 px-2 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap shrink-0"
+                >
+                  🎲 추천 랜덤
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || Boolean(settings.overlayPaused)}
+                  title={
+                    settings.overlayPaused
+                      ? "오버레이 Pause 해제 후 송출할 수 있습니다"
+                      : "설정한 TTS로 오버레이에 송출/재송출합니다"
+                  }
+                  onClick={() => {
+                    if (
+                      log.effectPlayed &&
+                      !window.confirm("이미 연출이 완료된 메시지입니다. 오버레이로 다시 송출할까요?")
+                    ) {
+                      return;
+                    }
+                    void callNansaApi(
+                      { action: "replay_shot", shotId: log.id },
+                      "오버레이로 송출했습니다."
+                    );
+                  }}
+                  className="ml-auto rounded bg-sky-700/80 hover:bg-sky-600 disabled:opacity-40 px-2.5 py-0.5 text-[10px] font-semibold text-white whitespace-nowrap shrink-0"
+                >
+                  {log.effectPlayed ? "🔊 재송출" : "🔊 송출"}
+                </button>
+              </div>
+            </div>
+          );
+        };
+
+        return (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {/* 연출 대기 섹션 */}
+              <div className="rounded-lg border border-amber-500/30 bg-amber-950/10 p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-semibold text-amber-200">
+                    ⏳ 연출 대기 내역 ({pendingLogs.length}건 · 관리자용 발사자 표시)
                   </div>
+                  {unrewardedCount > 0 && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void callNansaApi(
+                          { action: "ack_all_pending" },
+                          "연출대기 건의 상벌금이 일괄 반영되었습니다."
+                        )
+                      }
+                      className="rounded border border-amber-400/40 bg-amber-950/60 hover:bg-amber-900/60 px-2 py-0.5 text-[10px] font-bold text-amber-200"
+                    >
+                      미반영 상벌금 일괄 반영 ({unrewardedCount}건)
+                    </button>
+                  )}
                 </div>
-              );
-            })}
-            {nansa.logs.length === 0 && <div className="text-neutral-500">아직 발사 기록이 없습니다.</div>}
+                <div className="max-h-60 overflow-y-auto space-y-1.5 text-[11px]">
+                  {pendingLogs.slice(0, 30).map(renderShotLogCard)}
+                  {pendingLogs.length === 0 && (
+                    <div className="text-neutral-500 py-2">대기 중인 발사 내역이 없습니다.</div>
+                  )}
+                </div>
+              </div>
+
+              {/* 연출 완료 섹션 */}
+              <div className="rounded-lg border border-emerald-500/25 bg-neutral-950/40 p-3 space-y-2">
+                <div className="font-semibold text-emerald-300">
+                  ✅ 연출 완료 내역 ({completedLogs.length}건 · 재송출 가능)
+                </div>
+                <div className="max-h-60 overflow-y-auto space-y-1.5 text-[11px]">
+                  {completedLogs.slice(0, 30).map(renderShotLogCard)}
+                  {completedLogs.length === 0 && (
+                    <div className="text-neutral-500 py-2">아직 연출 완료된 내역이 없습니다.</div>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+        );
+      })()}
 
         <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-2">
           <div className="font-semibold text-neutral-200">🎯 최근 총알 장전/룰렛/수동 내역 ({(nansa.bulletGrants || []).length}건)</div>
@@ -1176,7 +1204,6 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
             {(nansa.bulletGrants || []).length === 0 && <div className="text-neutral-500">장전 기록이 없습니다.</div>}
           </div>
         </div>
-      </div>
 
       {/* 전체 인원 순회 완료 기록 */}
       <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-2">
@@ -1205,7 +1232,7 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
           ))}
           {roundLogs.length === 0 && (
             <div className="text-neutral-500">
-              아직 전체 인원이 1회씩 플레이를 완료한 라운드 기록이 없습니다.
+              아직 완료된 라운드 기록이 없습니다.
             </div>
           )}
         </div>
