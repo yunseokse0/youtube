@@ -32,16 +32,14 @@ export default function MemberRow({
   hasRestoredContribution = false,
 }: Props) {
   const [localRestroom, setLocalRestroom] = useState(String(Math.max(0, member.restroom || 0)));
-  const [localGoal, setLocalGoal] = useState(member.goal ? String(member.goal) : "");
   const [localName, setLocalName] = useState(member.name);
   const prevAccount = useRef(member.account);
   const [flash, setFlash] = useState(false);
 
   useEffect(() => {
     setLocalRestroom(String(Math.max(0, member.restroom || 0)));
-    setLocalGoal(member.goal ? String(member.goal) : "");
     setLocalName(member.name);
-  }, [member.restroom, member.goal, member.name]);
+  }, [member.restroom, member.name]);
 
   useEffect(() => {
     if (member.account > prevAccount.current) {
@@ -51,20 +49,6 @@ export default function MemberRow({
     }
     prevAccount.current = member.account;
   }, [member.account]);
-
-  const commitGoal = (val: string) => {
-    const cleaned = (val || "").replace(/[^\d]/g, "");
-    const parsed = parseInt(cleaned || "0", 10);
-    const nextGoal = isNaN(parsed) ? 0 : Math.max(0, parsed);
-    if (nextGoal >= 100_000_000) {
-      const ok = typeof window !== "undefined" ? window.confirm("목표 금액이 1억 이상입니다. 계속할까요?") : false;
-      if (!ok) {
-        setLocalGoal(member.goal ? String(member.goal) : "");
-        return;
-      }
-    }
-    onChange({ ...member, goal: nextGoal > 0 ? nextGoal : undefined });
-  };
 
   const adjustRestroom = (delta: 1 | -1, amount = 1) => {
     if (onRestroomAdjust) {
@@ -107,18 +91,12 @@ export default function MemberRow({
             placeholder="멤버 이름"
           />
         </div>
-        <div className="grid grid-cols-[1fr_auto] gap-2">
-          <input
-            className="w-full px-3 py-2 rounded bg-neutral-800/80 border border-white/10"
-            inputMode="numeric"
-            value={localGoal}
-            onChange={(e) => setLocalGoal(e.target.value.replace(/[^\d]/g, ""))}
-            onBlur={() => commitGoal(localGoal)}
-            placeholder="목표(원)"
-            title="개인 목표 금액(원)"
-          />
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] text-neutral-400">
+            개인 목표는 오버레이 설정에서 관리
+          </span>
           <label
-            className="px-3 py-2 rounded bg-neutral-800/70 border border-white/10 flex items-center gap-2 text-xs text-neutral-300"
+            className="px-3 py-1.5 rounded bg-neutral-800/70 border border-white/10 flex items-center gap-2 text-xs text-neutral-300 whitespace-nowrap shrink-0"
             title="체크 시 랭크에서 제외되고 표 하단에 고정 표시됩니다."
           >
             <input
