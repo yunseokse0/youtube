@@ -200,6 +200,98 @@ async function speakTypecastOrFallback(
   await speakBrowserKoreanFallback(text, isRandomFallback);
 }
 
+let sharedSfxCtx: AudioContext | null = null;
+
+function getSfxAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  try {
+    if (!sharedSfxCtx || sharedSfxCtx.state === "closed") {
+      sharedSfxCtx = new AudioCtx();
+    }
+    if (sharedSfxCtx.state === "suspended") {
+      void sharedSfxCtx.resume().catch(() => {});
+    }
+    return sharedSfxCtx;
+  } catch {
+    return null;
+  }
+}
+
+function triggerSingleGunshot(ctx: AudioContext, startAt: number, gainLevel: number): void {
+  // 1) Crisp filtered noise crack
+  const noiseDur = 0.14;
+  const sampleCount = Math.max(1, Math.floor(ctx.sampleRate * noiseDur));
+  const noiseBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+  const data = noiseBuf.getChannelData(0);
+  for (let i = 0; i < sampleCount; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleCount * 0.22));
+  }
+  const noiseSrc = ctx.createBufferSource();
+  noiseSrc.buffer = noiseBuf;
+
+  const filter = ctx.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.frequency.setValueAtTime(1900, startAt);
+  filter.frequency.exponentialRampToValueAtTime(380, startAt + noiseDur);
+  filter.Q.value = 0.85;
+
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.0001, startAt);
+  noiseGain.gain.linearRampToValueAtTime(gainLevel * 0.9, startAt + 0.006);
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, startAt + noiseDur);
+
+  noiseSrc.connect(filter);
+  filter.connect(noiseGain);
+  noiseGain.connect(ctx.destination);
+  noiseSrc.start(startAt);
+  noiseSrc.stop(startAt + noiseDur + 0.02);
+
+  // 2) Punchy low-end body thump
+  const osc = ctx.createOscillator();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(190, startAt);
+  osc.frequency.exponentialRampToValueAtTime(42, startAt + 0.11);
+
+  const oscGain = ctx.createGain();
+  oscGain.gain.setValueAtTime(0.0001, startAt);
+  oscGain.gain.linearRampToValueAtTime(gainLevel * 0.65, startAt + 0.004);
+  oscGain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.12);
+
+  osc.connect(oscGain);
+  oscGain.connect(ctx.destination);
+  osc.start(startAt);
+  osc.stop(startAt + 0.14);
+}
+
+/** 발사한 총알 개수만큼 Web Audio 총성 효과음을 연발 재생 (최대 20발 캡) */
+async function playBulletSfxBurst(bulletCount: number, volumePct: number): Promise<void> {
+  const count = Math.max(1, Math.min(20, Math.floor(Number(bulletCount) || 1)));
+  const clampedVol = Math.max(0, Math.min(200, Number(volumePct) || 80));
+  if (clampedVol <= 0) return;
+
+  const spacingSec = 0.13;
+  const totalMs = Math.min(2800, Math.round((count - 1) * spacingSec * 1000 + 220));
+  const ctx = getSfxAudioContext();
+  if (!ctx) return;
+
+  try {
+    const baseGain = Math.min(0.65, (clampedVol / 100) * 0.36);
+    const now = ctx.currentTime + 0.02;
+    for (let i = 0; i < count; i++) {
+      // slight natural pitch/gain variance isn't harsh on multi-shot bursts
+      const shotGain = i === 0 ? baseGain : baseGain * (0.85 + Math.random() * 0.15);
+      triggerSingleGunshot(ctx, now + i * spacingSec, shotGain);
+    }
+    await new Promise<void>((resolve) => window.setTimeout(resolve, totalMs));
+  } catch {
+    /* noop */
+  }
+}
+
 function NansaDayOverlayInner() {
   const sp = useSearchParams();
   const userId = (sp.get("u") || "").trim();
@@ -240,10 +332,12 @@ function NansaDayOverlayInner() {
           }).catch(() => {});
         }
         const masterTts = settingsRef.current ? settingsRef.current.ttsEnabled !== false : true;
+        const volume = Number(settingsRef.current?.ttsVolume ?? 80);
         const minDisplayPromise = new Promise<void>((r) => window.setTimeout(r, 4200));
+        // 발사한 총알 수만큼 효과음을 먼저 연발 재생한 뒤 TTS가 자연스럽게 이어지도록 대기
+        await playBulletSfxBurst(next.bulletCount, volume);
         if (masterTts && next.ttsEnabledForTarget) {
           const voiceId = String(next.ttsVoiceId || settingsRef.current?.ttsVoiceId || "").trim();
-          const volume = Number(settingsRef.current?.ttsVolume ?? 80);
           await Promise.all([
             speakTypecastOrFallback(next.ttsText, voiceId, volume),
             minDisplayPromise,
