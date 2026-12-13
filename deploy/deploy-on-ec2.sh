@@ -339,13 +339,16 @@ start_pm2_app_fresh() {
 }
 
 if ! reload_pm2_app; then
-  echo "== pm2 reload 실패 — .next 롤백 후 fresh start =="
-  rm -rf .next
-  if [[ -d .next.old ]]; then
-    mv .next.old .next
+  echo "== pm2 reload 실패 — 새 .next 유지한 채 fresh start 재시도 =="
+  if ! start_pm2_app_fresh; then
+    echo "== fresh start 실패 — .next 롤백 후 재기동 =="
+    rm -rf .next
+    if [[ -d .next.old ]]; then
+      mv .next.old .next
+    fi
+    start_pm2_app_fresh || true
+    exit 1
   fi
-  start_pm2_app_fresh || true
-  exit 1
 fi
 pm2 save 2>/dev/null || true
 
