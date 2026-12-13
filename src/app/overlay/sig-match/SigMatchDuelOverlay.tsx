@@ -139,11 +139,16 @@ function SigVsBarCenterLabel({
   );
 }
 
-function sigTeamBoxLeadingClasses(_tint: "pink" | "sky" | "amber", leading: boolean): string {
-  /** 회색 패널 없음 — 선두만 얇은 링 */
+function sigTeamBoxLeadingClasses(tint: "pink" | "sky" | "amber", leading: boolean): string {
+  const baseBorder =
+    tint === "sky"
+      ? "border-sky-400/45"
+      : tint === "amber"
+        ? "border-amber-400/45"
+        : "border-rose-400/45";
   return leading
-    ? "border-transparent bg-transparent ring-1 ring-emerald-400/55"
-    : "border-transparent bg-transparent ring-0";
+    ? `${baseBorder} ring-1 ring-emerald-400/75`
+    : `${baseBorder} ring-1 ring-white/15`;
 }
 
 const sigMemberNameStyle = sigMemberNameOutlineStyle;
@@ -245,11 +250,20 @@ function SigTeamMemberBox({
 }) {
   if (members.length === 0) return <div className="min-h-[2px] w-full" aria-hidden />;
   const amountFirst = align === "right";
-  const accentStyle: CSSProperties | undefined = accentColor
-    ? {
-        boxShadow: `0 4px 16px rgba(0,0,0,0.45), 0 0 0 1px ${accentColor}99, inset 0 0 0 1px ${accentColor}33`,
-      }
-    : undefined;
+  const tintBg =
+    teamTint === "sky"
+      ? "rgba(8, 15, 28, 0.88)"
+      : teamTint === "amber"
+        ? "rgba(22, 16, 8, 0.88)"
+        : "rgba(22, 10, 16, 0.88)";
+  const accentStyle: CSSProperties = {
+    backgroundColor: tintBg,
+    ...(accentColor
+      ? {
+          boxShadow: `0 4px 16px rgba(0,0,0,0.55), 0 0 0 1px ${accentColor}99, inset 0 0 0 1px ${accentColor}33`,
+        }
+      : {}),
+  };
 
   return (
     <div
@@ -258,7 +272,7 @@ function SigTeamMemberBox({
       data-sig-team-amount-first={amountFirst ? "true" : "false"}
       aria-label={teamLeading ? "선두 팀" : undefined}
       style={accentStyle}
-      className={`w-full min-w-0 rounded-lg bg-neutral-950/80 px-2 py-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.45)] ring-1 ring-white/20 backdrop-blur-sm sm:px-2.5 sm:py-2 ${borderClass} ${sigTeamBoxLeadingClasses(teamTint, teamLeading)}`}
+      className={`w-full min-w-0 rounded-lg border px-2.5 py-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.55)] backdrop-blur-md sm:px-3 sm:py-2 ${borderClass} ${sigTeamBoxLeadingClasses(teamTint, teamLeading)}`}
     >
       <ul className="flex w-full flex-col gap-1.5 sm:gap-2">
         {members.map((m, idx) => {
@@ -275,7 +289,7 @@ function SigTeamMemberBox({
           );
           const amountEl = (
             <span
-              className={`max-w-[8rem] shrink-0 truncate whitespace-nowrap rounded-md bg-black/45 px-1.5 py-0.5 text-base font-black tabular-nums ring-1 ring-white/15 sm:max-w-[8.5rem] sm:text-lg ${scoreClass}`}
+              className={`max-w-[8rem] shrink-0 truncate whitespace-nowrap rounded-md bg-black/65 px-2 py-0.5 text-base font-black tabular-nums ring-1 ring-white/20 sm:max-w-[8.5rem] sm:text-lg ${scoreClass}`}
               style={sigMemberAmountStyle}
             >
               {amountLabel}
