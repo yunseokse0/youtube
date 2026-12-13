@@ -336,10 +336,12 @@ function SigTeamMemberBox({
             ) : null}
             {teamLeading && leadingBadgeLabel ? (
               <span
-                className="shrink-0 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-2 py-0.5 text-[11px] font-black tracking-tight text-neutral-950 shadow-[0_0_12px_rgba(251,191,36,0.55)]"
+                className="shrink-0 text-lg leading-none drop-shadow-[0_0_8px_rgba(251,191,36,0.85)] sm:text-xl"
                 data-sig-team-win-badge="true"
+                title={leadingBadgeLabel}
+                aria-label={leadingBadgeLabel}
               >
-                👑 {leadingBadgeLabel}
+                👑
               </span>
             ) : null}
           </div>
@@ -1253,7 +1255,6 @@ export default function SigMatchDuelOverlay({
                               ? gaugeTheme.rightAccent
                               : gaugeTheme.thirdAccent
                         }
-                        teamLabel={side.teamLabel || `${String.fromCharCode(65 + i)}팀`}
                         teamTotalScore={side.score}
                         leadingBadgeLabel={winBadge}
                       />
