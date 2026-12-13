@@ -1061,11 +1061,11 @@ export default function SigMatchDuelOverlay({
                       scoringMode={scoringMode}
                       align="center"
                       nameClass={
-                        i === 0 ? "text-rose-100" : i === 1 ? "text-amber-100" : "text-sky-100"
+                        i === 0 ? "text-sky-100" : i === 1 ? "text-rose-100" : "text-amber-100"
                       }
                       scoreClass="text-white/85"
                       teamLeading={Boolean(tripleBar.leading[i])}
-                      teamTint={i === 0 ? "pink" : i === 1 ? "amber" : "sky"}
+                      teamTint={i === 0 ? "sky" : i === 1 ? "pink" : "amber"}
                     />
                   </div>
                 ))}
@@ -1084,10 +1084,10 @@ export default function SigMatchDuelOverlay({
                         style={{
                           background:
                             i === 0
-                              ? "linear-gradient(180deg, #f87171 0%, #dc2626 55%, #b91c1c 100%)"
+                              ? "linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%)"
                               : i === 1
-                                ? "linear-gradient(180deg, #fbbf24 0%, #d97706 55%, #b45309 100%)"
-                                : "linear-gradient(180deg, #60a5fa 0%, #2563eb 55%, #1d4ed8 100%)",
+                                ? "linear-gradient(180deg, #f87171 0%, #dc2626 55%, #b91c1c 100%)"
+                                : "linear-gradient(180deg, #fbbf24 0%, #d97706 55%, #b45309 100%)",
                         }}
                         title={side.label}
                         initial={false}
