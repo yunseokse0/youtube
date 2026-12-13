@@ -204,10 +204,10 @@ export function isMemberNansaTtsEnabled(settings: NansaDaySettings, memberId: st
   return perMember !== false;
 }
 
-/** 보유 총알이 5의 배수(5, 10, 15...)일 때만 연발(원하는 개수) 발사 가능 */
+/** 보유 총알이 5발 이상일 때 연발(원하는 개수) 발사 가능 */
 export function canFireNansaBurst(bullets: number): boolean {
   const b = Math.floor(Number(bullets) || 0);
-  return b > 0 && b % 5 === 0;
+  return b >= 5;
 }
 
 export function validateNansaFireCount(
@@ -220,7 +220,7 @@ export function validateNansaFireCount(
   if (c < 1) return { ok: false, error: "발사할 총알은 1발 이상이어야 합니다." };
   if (c > b) return { ok: false, error: `보유 총알(${b}발)보다 많이 쏠 수 없습니다.` };
   if (c > 1 && !canFireNansaBurst(b)) {
-    return { ok: false, error: "연발 발사는 보유 총알이 5의 배수(5, 10, 15...)일 때만 가능합니다." };
+    return { ok: false, error: "연발 발사는 보유 총알이 5발 이상일 때 가능합니다." };
   }
   return { ok: true, count: c };
 }

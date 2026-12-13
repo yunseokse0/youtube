@@ -849,7 +849,7 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                       <span className="font-bold text-amber-300">{l.bullets}발</span>
                       {burstOk && (
                         <span className="ml-1.5 rounded bg-rose-500/20 border border-rose-400/40 px-1.5 py-0.5 text-[10px] text-rose-200">
-                          5배수 연발
+                          연발 가능
                         </span>
                       )}
                       <span className="ml-1.5 text-[10px] text-neutral-500">

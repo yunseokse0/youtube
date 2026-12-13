@@ -284,8 +284,8 @@ function MemberFireInner() {
               <span className="text-xs text-neutral-400">발사 개수</span>
               <span className="text-[11px] text-neutral-400">
                 {burstAllowed
-                  ? `5의 배수 보유 중 (1 ~ ${ledger.bullets}발 자유 선택)`
-                  : "일반 상태 (1발씩 발사 가능 · 5의 배수일 때 연발)"}
+                  ? `연발 가능 (1 ~ ${ledger.bullets}발 자유 선택)`
+                  : "일반 상태 (1발씩 발사 가능 · 5발 이상 보유 시 연발)"}
               </span>
             </div>
             {burstAllowed ? (
@@ -307,13 +307,18 @@ function MemberFireInner() {
                 >
                   1발
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setFireCount(Math.min(5, ledger.bullets))}
-                  className="rounded bg-rose-800 hover:bg-rose-700 px-2.5 py-1.5 text-xs"
-                >
-                  5발
-                </button>
+                {[5, 10, 15, 20, 25]
+                  .filter((n) => n < ledger.bullets)
+                  .map((n) => (
+                    <button
+                      key={`burst-${n}`}
+                      type="button"
+                      onClick={() => setFireCount(n)}
+                      className="rounded bg-rose-800 hover:bg-rose-700 px-2.5 py-1.5 text-xs"
+                    >
+                      {n}발
+                    </button>
+                  ))}
                 <button
                   type="button"
                   onClick={() => setFireCount(ledger.bullets)}
