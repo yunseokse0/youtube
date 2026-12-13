@@ -182,8 +182,9 @@ export function ZubzubOverlayBanner({
   onClearClaimedEventRef.current = onClearClaimedEvent;
   const lastClaimKeyRef = useRef<string>("");
 
-  // 10개 이상 밀렸을 때 무한 롤링 상태
-  const isRolling = waitingItems.length >= 10;
+  // 표시 개수(maxVisibleItems)를 초과해 대기 시그가 쌓이면 즉시 무한 롤링
+  const effectiveMaxVisible = Math.min(10, Math.max(1, Math.round(Number(maxVisibleItems) || 3)));
+  const isRolling = waitingItems.length > effectiveMaxVisible;
   const [scrollIndex, setScrollIndex] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(true);
   const itemRef = useRef<HTMLDivElement | null>(null);
@@ -234,19 +235,16 @@ export function ZubzubOverlayBanner({
   }, [waitingItems]);
 
   const visibleCount = React.useMemo(() => {
-    return Math.min(
-      sortedWaitings.length,
-      Math.min(5, Math.max(2, Math.round(Number(maxVisibleItems) || 3)))
-    );
-  }, [sortedWaitings.length, maxVisibleItems]);
+    return Math.min(sortedWaitings.length, effectiveMaxVisible);
+  }, [sortedWaitings.length, effectiveMaxVisible]);
 
   // 롤링 버퍼 (원형 큐 무한 롤링을 위해 앞부분을 뒤에 이어붙임)
   const displayItems = React.useMemo(() => {
     if (!isRolling) {
-      return sortedWaitings.slice(0, Math.min(10, Math.max(1, Math.round(Number(maxVisibleItems) || 3))));
+      return sortedWaitings.slice(0, effectiveMaxVisible);
     }
     return [...sortedWaitings, ...sortedWaitings.slice(0, visibleCount + 1)];
-  }, [isRolling, sortedWaitings, visibleCount, maxVisibleItems]);
+  }, [isRolling, sortedWaitings, visibleCount, effectiveMaxVisible]);
 
   // 첫 번째 아이템의 실제 렌더링 높이 측정 (반응형 폰트/패딩 호환)
   useEffect(() => {
