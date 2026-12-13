@@ -235,6 +235,9 @@ function SigTeamMemberBox({
   teamLeading = false,
   teamTint = "pink",
   accentColor,
+  teamLabel,
+  teamTotalScore,
+  leadingBadgeLabel,
 }: {
   members: SigMemberScoreLine[];
   scoringMode: "count" | "amount" | "contribution";
@@ -247,6 +250,12 @@ function SigTeamMemberBox({
   teamTint?: "pink" | "sky" | "amber";
   /** 테마 좌/우 메인 컬러 — 테두리 포인트 */
   accentColor?: string;
+  /** 상단 팀 헤더 라벨 (3팀 모드 등 합계·선두 표시용) */
+  teamLabel?: string;
+  /** 상단 팀 합계 점수 (게이지가 좁아져도 항상 선명하게 표시) */
+  teamTotalScore?: number;
+  /** 선두 팀 배지 문구 (예: "1위", "공동 1위") */
+  leadingBadgeLabel?: string;
 }) {
   if (members.length === 0) return <div className="min-h-[2px] w-full" aria-hidden />;
   const amountFirst = align === "right";
@@ -258,12 +267,17 @@ function SigTeamMemberBox({
         : "rgba(22, 10, 16, 0.88)";
   const accentStyle: CSSProperties = {
     backgroundColor: tintBg,
-    ...(accentColor
+    ...(teamLeading
       ? {
-          boxShadow: `0 4px 16px rgba(0,0,0,0.55), 0 0 0 1px ${accentColor}99, inset 0 0 0 1px ${accentColor}33`,
+          boxShadow: `0 6px 22px rgba(251,191,36,0.28), 0 0 0 1.5px rgba(251,191,36,0.88), inset 0 1px 0 rgba(254,243,199,0.35)`,
         }
-      : {}),
+      : accentColor
+        ? {
+            boxShadow: `0 4px 16px rgba(0,0,0,0.55), 0 0 0 1px ${accentColor}99, inset 0 0 0 1px ${accentColor}33`,
+          }
+        : {}),
   };
+  const showHeader = teamLabel != null || teamTotalScore != null;
 
   return (
     <div
@@ -274,6 +288,44 @@ function SigTeamMemberBox({
       style={accentStyle}
       className={`w-full min-w-0 rounded-lg border px-2.5 py-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.55)] backdrop-blur-md sm:px-3 sm:py-2 ${borderClass} ${sigTeamBoxLeadingClasses(teamTint, teamLeading)}`}
     >
+      {showHeader ? (
+        <div
+          className={`mb-1.5 flex items-center justify-between gap-2 border-b pb-1.5 ${
+            teamLeading ? "border-amber-300/45" : "border-white/15"
+          }`}
+          data-sig-team-header="true"
+        >
+          <div className="flex min-w-0 items-center gap-1.5">
+            {teamLabel ? (
+              <span
+                className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-xs font-extrabold tracking-tight text-white/90"
+                style={sigMemberAmountStyle}
+              >
+                {teamLabel}
+              </span>
+            ) : null}
+            {teamLeading && leadingBadgeLabel ? (
+              <span
+                className="shrink-0 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 px-2 py-0.5 text-[11px] font-black tracking-tight text-neutral-950 shadow-[0_0_12px_rgba(251,191,36,0.55)]"
+                data-sig-team-win-badge="true"
+              >
+                👑 {leadingBadgeLabel}
+              </span>
+            ) : null}
+          </div>
+          {teamTotalScore != null ? (
+            <span
+              className={`shrink-0 whitespace-nowrap text-base font-black tabular-nums sm:text-lg ${
+                teamLeading ? "text-amber-200" : "text-white"
+              }`}
+              style={sigMemberAmountStyle}
+              data-sig-team-total="true"
+            >
+              {formatSigMatchScoreLabel(teamTotalScore, scoringMode)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       <ul className="flex w-full flex-col gap-1.5 sm:gap-2">
         {members.map((m, idx) => {
           const amountLabel = formatSigMatchScoreLabel(m.score, scoringMode);
@@ -1099,38 +1151,43 @@ export default function SigMatchDuelOverlay({
                           transition={vsBarSpring}
                         >
                           <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/20 to-transparent" />
-                          <SigVsBarSegmentLabel
-                            score={side.score}
-                            scoringMode={scoringMode}
-                            narrow={(tripleBar.pcts[i] ?? 0) < 24}
-                            leading={Boolean(tripleBar.leading[i])}
-                            compact={compact}
-                            align={i === 0 ? "start" : i === 2 ? "end" : "center"}
-                          />
+                          {(tripleBar.pcts[i] ?? 0) >= 16 ? (
+                            <SigVsBarSegmentLabel
+                              score={side.score}
+                              scoringMode={scoringMode}
+                              narrow={(tripleBar.pcts[i] ?? 0) < 24}
+                              leading={Boolean(tripleBar.leading[i])}
+                              compact={compact}
+                              align={i === 0 ? "start" : i === 2 ? "end" : "center"}
+                            />
+                          ) : null}
                         </motion.div>
                       ))}
                     </div>
                   </div>
-                  {/* 각 게이지 경계(A↔B, B↔C)에 VS 배지 배치 */}
-                  {[
-                    tripleBar.pcts[0] ?? 100 / 3,
-                    (tripleBar.pcts[0] ?? 100 / 3) + (tripleBar.pcts[1] ?? 100 / 3),
-                  ].map((seamPct, idx) => (
-                    <motion.div
-                      key={`sig-triple-vs-${idx}`}
-                      className="pointer-events-none absolute top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center"
-                      initial={false}
-                      animate={{ left: `${Math.max(4, Math.min(96, seamPct))}%` }}
-                      transition={vsBarSpring}
-                    >
-                      <SigVsBarCenterLabel
-                        compact
-                        gapLabel={vsCenterGapLabel}
-                        variant="inline"
-                        vsDesign={sigSettings.vsDesign}
-                      />
-                    </motion.div>
-                  ))}
+                  {/* 각 게이지 경계(A↔B, B↔C)에 VS 배지 배치 (좁은 구간 겹침 방지 최소 간격) */}
+                  {(() => {
+                    const p0 = tripleBar.pcts[0] ?? 100 / 3;
+                    const p1 = tripleBar.pcts[1] ?? 100 / 3;
+                    const seam0 = Math.max(4, Math.min(87, p0));
+                    const seam1 = Math.max(seam0 + 9, Math.min(96, p0 + p1));
+                    return [seam0, seam1].map((seamPct, idx) => (
+                      <motion.div
+                        key={`sig-triple-vs-${idx}`}
+                        className="pointer-events-none absolute top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center"
+                        initial={false}
+                        animate={{ left: `${seamPct}%` }}
+                        transition={vsBarSpring}
+                      >
+                        <SigVsBarCenterLabel
+                          compact
+                          gapLabel={vsCenterGapLabel}
+                          variant="inline"
+                          vsDesign={sigSettings.vsDesign}
+                        />
+                      </motion.div>
+                    ));
+                  })()}
                 </div>
                 <SigVsBarCenterLabel
                   compact={compact}
@@ -1141,31 +1198,38 @@ export default function SigMatchDuelOverlay({
                 <SigFloatingScores bursts={floatingBursts} />
               </motion.div>
               <div className="mt-1 grid w-full grid-cols-3 items-start gap-2">
-                {duelData.sides.map((side, i) => (
-                  <div
-                    key={`sig-triple-members-${i}-${side.ids.join("-") || "x"}`}
-                    className="flex min-w-0 flex-col items-center justify-start px-0.5"
-                  >
-                    <SigTeamMemberBox
-                      members={tripleMemberLines[i] ?? []}
-                      scoringMode={scoringMode}
-                      align="center"
-                      nameClass={
-                        i === 0 ? "text-sky-100" : i === 1 ? "text-rose-100" : "text-amber-100"
-                      }
-                      scoreClass="text-white/85"
-                      teamLeading={Boolean(tripleBar.leading[i])}
-                      teamTint={i === 0 ? "sky" : i === 1 ? "pink" : "amber"}
-                      accentColor={
-                        i === 0
-                          ? gaugeTheme.leftAccent
-                          : i === 1
-                            ? gaugeTheme.rightAccent
-                            : gaugeTheme.thirdAccent
-                      }
-                    />
-                  </div>
-                ))}
+                {(() => {
+                  const leaderCount = tripleBar.leading.filter(Boolean).length;
+                  const winBadge = leaderCount > 1 ? "공동 1위" : "1위";
+                  return duelData.sides.map((side, i) => (
+                    <div
+                      key={`sig-triple-members-${i}-${side.ids.join("-") || "x"}`}
+                      className="flex min-w-0 flex-col items-center justify-start px-0.5"
+                    >
+                      <SigTeamMemberBox
+                        members={tripleMemberLines[i] ?? []}
+                        scoringMode={scoringMode}
+                        align="center"
+                        nameClass={
+                          i === 0 ? "text-sky-100" : i === 1 ? "text-rose-100" : "text-amber-100"
+                        }
+                        scoreClass="text-white/85"
+                        teamLeading={Boolean(tripleBar.leading[i])}
+                        teamTint={i === 0 ? "sky" : i === 1 ? "pink" : "amber"}
+                        accentColor={
+                          i === 0
+                            ? gaugeTheme.leftAccent
+                            : i === 1
+                              ? gaugeTheme.rightAccent
+                              : gaugeTheme.thirdAccent
+                        }
+                        teamLabel={side.teamLabel || `${String.fromCharCode(65 + i)}팀`}
+                        teamTotalScore={side.score}
+                        leadingBadgeLabel={winBadge}
+                      />
+                    </div>
+                  ));
+                })()}
               </div>
             </div>
           ) : null}
