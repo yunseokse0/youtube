@@ -27,6 +27,9 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
   const eligibleMembers = useMemo(() => getNansaDayEligibleMembers(state), [state]);
 
   const [busy, setBusy] = useState(false);
+  const stateRef = React.useRef(state);
+  stateRef.current = state;
+  const apiChainRef = React.useRef<Promise<void>>(Promise.resolve());
   const [manualInputs, setManualInputs] = useState<Record<string, string>>({});
   const [unitDraft, setUnitDraft] = useState(String(settings.accumulateUnitWon));
   const [prizeDraft, setPrizeDraft] = useState(String(settings.prizePerBulletWon));
@@ -174,33 +177,38 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
     }
   };
 
-  const callNansaApi = async (payload: Record<string, unknown>, successMsg?: string) => {
-    if (!userId) return;
-    setBusy(true);
-    try {
-      const res = await fetch("/api/nansa-day", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, ...payload }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok) {
-        showAppToast(data?.error || "난사데이 요청 실패", { variant: "error" });
-        return;
-      }
-      if (data.nansaDay && onSyncState) {
-        onSyncState({
-          ...state,
-          nansaDay: data.nansaDay,
-          updatedAt: Date.now(),
+  const callNansaApi = (payload: Record<string, unknown>, successMsg?: string) => {
+    if (!userId) return Promise.resolve();
+    const run = async () => {
+      setBusy(true);
+      try {
+        const res = await fetch("/api/nansa-day", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId, ...payload }),
         });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok) {
+          showAppToast(data?.error || "난사데이 요청 실패", { variant: "error" });
+          return;
+        }
+        if (data.nansaDay && onSyncState) {
+          onSyncState({
+            ...stateRef.current,
+            nansaDay: data.nansaDay,
+            updatedAt: Date.now(),
+          });
+        }
+        if (successMsg) showAppToast(successMsg, { variant: "success", durationMs: 2200 });
+      } catch {
+        showAppToast("난사데이 통신 오류", { variant: "error" });
+      } finally {
+        setBusy(false);
       }
-      if (successMsg) showAppToast(successMsg, { variant: "success", durationMs: 2200 });
-    } catch {
-      showAppToast("난사데이 통신 오류", { variant: "error" });
-    } finally {
-      setBusy(false);
-    }
+    };
+    const next = apiChainRef.current.then(run, run);
+    apiChainRef.current = next;
+    return next;
   };
 
   const updateSettings = (patch: Partial<NansaDaySettings>, msg?: string) => {
@@ -863,7 +871,6 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
-                          disabled={busy}
                           onClick={() => grantManual(m.id, -1)}
                           className="rounded bg-neutral-800 hover:bg-neutral-700 px-1.5 py-0.5 text-[11px]"
                         >
@@ -871,7 +878,6 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                         </button>
                         <button
                           type="button"
-                          disabled={busy}
                           onClick={() => grantManual(m.id, 1)}
                           className="rounded bg-amber-700 hover:bg-amber-600 px-1.5 py-0.5 text-[11px] text-white"
                         >
@@ -879,7 +885,6 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                         </button>
                         <button
                           type="button"
-                          disabled={busy}
                           onClick={() => grantManual(m.id, 5)}
                           className="rounded bg-rose-700 hover:bg-rose-600 px-1.5 py-0.5 text-[11px] text-white"
                         >
@@ -894,7 +899,7 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                         />
                         <button
                           type="button"
-                          disabled={busy || !customVal}
+                          disabled={!customVal}
                           onClick={() => {
                             const n = Number.parseInt(customVal, 10);
                             if (Number.isFinite(n) && n !== 0) {
