@@ -16138,12 +16138,14 @@ function AdminPageInner() {
                           SIG_TEAM_D_POOL_ID,
                         ];
                         const now = Date.now();
-                        updateSigMatchPools(() =>
-                          targetIds.map((memberId, idx) => ({
+                        updateSigMatchSettings({
+                          participantMemberIds: targetIds,
+                          participantFilterActive: true,
+                          sigMatchPools: targetIds.map((memberId, idx) => ({
                             id: presetIds[idx] || `pool_${now}_${idx + 1}`,
                             memberIds: [memberId],
-                          }))
-                        );
+                          })),
+                        });
                       }}
                       title="현재 참가 중인 멤버 수만큼 1명씩 풀을 한 번에 생성합니다 (1:1:1:1...)"
                     >

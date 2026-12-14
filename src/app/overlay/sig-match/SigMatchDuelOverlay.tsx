@@ -721,8 +721,8 @@ export default function SigMatchDuelOverlay({
       (p) => Array.isArray(p.memberIds) && p.memberIds.length >= 1
     );
     const scoreMap = new Map(ranking.map((r) => [r.memberId, r.score]));
-    /** 집계(ranking)에 올라온 멤버만 대결 표시 — 운영비 등 집계 제외 멤버가 풀에 있어도 VS 상대로 나오지 않게 함 */
-    const playableIdSet = new Set(ranking.map((r) => r.memberId));
+    /** 실제 로스터에 존재하는 비차단 멤버만 표시 (운영비 등은 blockedMemberIds로 제외) */
+    const validMemberIdSet = new Set((overlayState?.members || []).map((m) => m.id));
     const makeSide = (
       memberIds: string[],
       fallbackLabel: string,
@@ -732,7 +732,7 @@ export default function SigMatchDuelOverlay({
         [
           ...new Set(
             memberIds.filter(
-              (id) => Boolean(id) && playableIdSet.has(id) && !blockedMemberIds.has(id)
+              (id) => Boolean(id) && validMemberIdSet.has(id) && !blockedMemberIds.has(id)
             )
           ),
         ].map((memberId) => ({ memberId })),
