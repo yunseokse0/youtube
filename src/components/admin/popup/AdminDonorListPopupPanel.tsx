@@ -704,7 +704,18 @@ export default function AdminDonorListPopupPanel() {
                           }}
                         />
                       </td>
-                      <td className="p-1 text-right whitespace-nowrap">{formatWon(d.amount)}</td>
+                      <td className="p-1 text-right whitespace-nowrap">
+                        <div>{formatWon(d.amount)}</div>
+                        {typeof d.rouletteContributionMultiplier === "number" &&
+                          d.rouletteContributionMultiplier !== 1 && (
+                            <div className="text-[10px] font-semibold text-amber-300">
+                              🎰 기여도 {d.rouletteContributionMultiplier}배
+                              {typeof d.contributionPoints === "number"
+                                ? ` (${d.contributionPoints.toLocaleString("ko-KR")})`
+                                : ""}
+                            </div>
+                          )}
+                      </td>
                       {!dense && (
                         <td className="p-1 text-right">
                           {isSplitPart ? (

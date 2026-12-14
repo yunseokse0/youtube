@@ -95,6 +95,12 @@ export type Donor = {
   zubzubMultiplier?: number;
   /** 대표 시그 줍줍을 획득시킨 원본 후원 ID (보너스 Donor용) */
   claimedDonationId?: string;
+  /** 룰렛 당첨 항목 라벨 */
+  rouletteLabel?: string;
+  /** 룰렛 금액대 이름 */
+  rouletteTierName?: string;
+  /** 룰렛 기여도 배수 (예: 2 = 2배) */
+  rouletteContributionMultiplier?: number;
 };
 
 export type ZubZubQueueStatus = "WAITING" | "CLAIMED" | "CANCELED";

@@ -3,8 +3,10 @@ vi.mock("server-only", () => ({}));
 import { sanitizeDonationEventFromIngestBody } from "@/lib/donation/din-ingest";
 import {
   applyDonationToAppState,
+  syncMemberTotalsFromDonors,
   updateDonorTargetInAppState,
 } from "@/lib/donation/apply-donation-state";
+import { createZubzubBonusContributionLog } from "@/lib/zubzub/zubzub-engine";
 import type { AppState } from "@/types";
 
 function makeBaseState(): AppState {
@@ -79,5 +81,44 @@ describe("roulette contribution multiplier integration", () => {
     const updatedMember = switched!.members.find((m) => m.id === "m1")!;
     expect(updatedMember.toon).toBe(10000);
     expect(updatedMember.contribution).toBe(15000); // 10000 * 50% * 3배
+  });
+
+  it("adds zubzub bonus contribution on top of toona roulette multiplier", () => {
+    const state = makeBaseState();
+    const event = sanitizeDonationEventFromIngestBody({
+      id: "toon:roulette:z1",
+      provider: "toon",
+      externalId: "ext-z1",
+      donorName: "마에스트라",
+      playerName: "자키",
+      amount: 31000,
+      at: "2026-12-15T04:30:00.000Z",
+      target: "toon",
+      contributionPoints: 62000, // toona 2배
+      rouletteLabel: "기여도 2배 UP!",
+      rouletteContributionMultiplier: 2,
+    })!;
+
+    const applied = applyDonationToAppState(state, event);
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+
+    // 줍줍 2배 보너스(+1배 = +31,000) 추가
+    const zubLog = createZubzubBonusContributionLog(
+      "zq_1",
+      "m1",
+      31000,
+      "띠띠빵빵",
+      Date.now(),
+      { doubleContribution: true, multiplier: 2, baseSigPrice: 31000 }
+    );
+    const withZub = syncMemberTotalsFromDonors({
+      ...applied.state,
+      contributionLogs: [zubLog],
+    });
+    const member = withZub.members.find((m) => m.id === "m1")!;
+    expect(member.toon).toBe(31000);
+    // toona 2배(62,000) + 줍줍 보너스(+31,000) = 93,000
+    expect(member.contribution).toBe(93000);
   });
 });
