@@ -9,6 +9,7 @@ import { loadAppStateForUserId } from "@/lib/app-state-server-load";
 import {
   ackAllPendingNansaDayShots,
   ackNansaDayShotPlayed,
+  adjustNansaDayReward,
   advanceNansaDayRound,
   fireNansaDayBullets,
   getNansaDayEligibleMembers,
@@ -286,6 +287,16 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: granted.error }, { status: 400 });
       }
       nextState = granted.state;
+    } else if (action === "manual_reward") {
+      const adjusted = adjustNansaDayReward(state, {
+        memberId: String(body.memberId || ""),
+        prizeDeltaWon: Number(body.prizeDeltaWon ?? 0),
+        penaltyDeltaWon: Number(body.penaltyDeltaWon ?? 0),
+      });
+      if (!adjusted.ok) {
+        return NextResponse.json({ error: adjusted.error }, { status: 400 });
+      }
+      nextState = adjusted.state;
     } else if (action === "ack_all_pending") {
       nextState = ackAllPendingNansaDayShots(state).state;
     } else if (action === "update_shot_tts") {

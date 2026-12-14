@@ -31,6 +31,8 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
   stateRef.current = state;
   const apiChainRef = React.useRef<Promise<void>>(Promise.resolve());
   const [manualInputs, setManualInputs] = useState<Record<string, string>>({});
+  const [manualPrizeInputs, setManualPrizeInputs] = useState<Record<string, string>>({});
+  const [manualPenaltyInputs, setManualPenaltyInputs] = useState<Record<string, string>>({});
   const [unitDraft, setUnitDraft] = useState(String(settings.accumulateUnitWon));
   const [prizeDraft, setPrizeDraft] = useState(String(settings.prizePerBulletWon));
   const [penaltyDraft, setPenaltyDraft] = useState(String(settings.penaltyPerBulletWon));
@@ -220,6 +222,26 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
     void callNansaApi(
       { action: "manual_grant", memberId, count, note: note || "관리자 수동 조정" },
       count > 0 ? `총알 +${count}발 추가됨` : `총알 ${count}발 차감됨`
+    );
+  };
+
+  const adjustManualReward = (
+    memberId: string,
+    delta: { prizeDeltaWon?: number; penaltyDeltaWon?: number }
+  ) => {
+    const prizeDelta = Math.trunc(Number(delta.prizeDeltaWon) || 0);
+    const penaltyDelta = Math.trunc(Number(delta.penaltyDeltaWon) || 0);
+    if (prizeDelta === 0 && penaltyDelta === 0) return;
+    const parts: string[] = [];
+    if (prizeDelta !== 0) {
+      parts.push(`상금 ${prizeDelta > 0 ? "+" : ""}${prizeDelta.toLocaleString("ko-KR")}원`);
+    }
+    if (penaltyDelta !== 0) {
+      parts.push(`벌금 ${penaltyDelta > 0 ? "+" : ""}${penaltyDelta.toLocaleString("ko-KR")}원`);
+    }
+    void callNansaApi(
+      { action: "manual_reward", memberId, prizeDeltaWon: prizeDelta, penaltyDeltaWon: penaltyDelta },
+      `${parts.join(" · ")} 반영됨`
     );
   };
 
@@ -839,6 +861,18 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                 const ttsOn = isMemberNansaTtsEnabled(settings, m.id);
                 const memberFirePath = `/nansa-day/member?u=${encodeURIComponent(userId)}&m=${encodeURIComponent(m.id)}`;
                 const customVal = manualInputs[m.id] ?? "";
+                const customPrizeVal = manualPrizeInputs[m.id] ?? "";
+                const customPenaltyVal = manualPenaltyInputs[m.id] ?? "";
+                const prizeStep = Math.max(1000, settings.prizePerBulletWon || 20_000);
+                const penaltyStep = Math.max(1000, settings.penaltyPerBulletWon || 20_000);
+                const prizeStepLabel =
+                  prizeStep % 10_000 === 0
+                    ? `${prizeStep / 10_000}만`
+                    : prizeStep.toLocaleString("ko-KR");
+                const penaltyStepLabel =
+                  penaltyStep % 10_000 === 0
+                    ? `${penaltyStep / 10_000}만`
+                    : penaltyStep.toLocaleString("ko-KR");
                 return (
                   <tr key={m.id} className="border-b border-white/5 hover:bg-white/[0.02]">
                     <td className="py-2 px-2 font-semibold text-white whitespace-nowrap">{m.name}</td>
@@ -913,11 +947,97 @@ export function NansaDayAdminPanel({ state, userId, onSyncState }: Props) {
                         </button>
                       </div>
                     </td>
-                    <td className="py-2 px-2 text-right font-semibold text-emerald-300 whitespace-nowrap">
-                      {l.prizeWon > 0 ? `+${l.prizeWon.toLocaleString("ko-KR")}원` : "0원"}
+                    <td className="py-2 px-2 text-right whitespace-nowrap">
+                      <div className="font-semibold text-emerald-300">
+                        {l.prizeWon > 0 ? `+${l.prizeWon.toLocaleString("ko-KR")}원` : "0원"}
+                      </div>
+                      <div className="mt-1 flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => adjustManualReward(m.id, { prizeDeltaWon: -prizeStep })}
+                          className="rounded bg-neutral-800 hover:bg-neutral-700 px-1.5 py-0.5 text-[10px] text-neutral-300"
+                          title={`상금 -${prizeStep.toLocaleString("ko-KR")}원`}
+                        >
+                          -{prizeStepLabel}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => adjustManualReward(m.id, { prizeDeltaWon: prizeStep })}
+                          className="rounded bg-emerald-800/80 hover:bg-emerald-700 px-1.5 py-0.5 text-[10px] text-emerald-100"
+                          title={`상금 +${prizeStep.toLocaleString("ko-KR")}원`}
+                        >
+                          +{prizeStepLabel}
+                        </button>
+                        <input
+                          type="number"
+                          placeholder="원"
+                          className="w-16 rounded border border-white/10 bg-neutral-900 px-1 py-0.5 text-[10px] text-right"
+                          value={customPrizeVal}
+                          onChange={(e) =>
+                            setManualPrizeInputs((prev) => ({ ...prev, [m.id]: e.target.value }))
+                          }
+                        />
+                        <button
+                          type="button"
+                          disabled={!customPrizeVal}
+                          onClick={() => {
+                            const n = Number.parseInt(customPrizeVal, 10);
+                            if (Number.isFinite(n) && n !== 0) {
+                              adjustManualReward(m.id, { prizeDeltaWon: n });
+                              setManualPrizeInputs((prev) => ({ ...prev, [m.id]: "" }));
+                            }
+                          }}
+                          className="rounded bg-neutral-700 hover:bg-neutral-600 px-1.5 py-0.5 text-[10px] text-white"
+                        >
+                          적용
+                        </button>
+                      </div>
                     </td>
-                    <td className="py-2 px-2 text-right font-semibold text-rose-300 whitespace-nowrap">
-                      {l.penaltyWon > 0 ? `-${l.penaltyWon.toLocaleString("ko-KR")}원` : "0원"}
+                    <td className="py-2 px-2 text-right whitespace-nowrap">
+                      <div className="font-semibold text-rose-300">
+                        {l.penaltyWon > 0 ? `-${l.penaltyWon.toLocaleString("ko-KR")}원` : "0원"}
+                      </div>
+                      <div className="mt-1 flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => adjustManualReward(m.id, { penaltyDeltaWon: -penaltyStep })}
+                          className="rounded bg-neutral-800 hover:bg-neutral-700 px-1.5 py-0.5 text-[10px] text-neutral-300"
+                          title={`벌금 -${penaltyStep.toLocaleString("ko-KR")}원`}
+                        >
+                          -{penaltyStepLabel}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => adjustManualReward(m.id, { penaltyDeltaWon: penaltyStep })}
+                          className="rounded bg-rose-800/80 hover:bg-rose-700 px-1.5 py-0.5 text-[10px] text-rose-100"
+                          title={`벌금 +${penaltyStep.toLocaleString("ko-KR")}원`}
+                        >
+                          +{penaltyStepLabel}
+                        </button>
+                        <input
+                          type="number"
+                          placeholder="원"
+                          className="w-16 rounded border border-white/10 bg-neutral-900 px-1 py-0.5 text-[10px] text-right"
+                          value={customPenaltyVal}
+                          onChange={(e) =>
+                            setManualPenaltyInputs((prev) => ({ ...prev, [m.id]: e.target.value }))
+                          }
+                        />
+                        <button
+                          type="button"
+                          disabled={!customPenaltyVal}
+                          onClick={() => {
+                            const n = Number.parseInt(customPenaltyVal, 10);
+                            if (Number.isFinite(n) && n !== 0) {
+                              adjustManualReward(m.id, { penaltyDeltaWon: n });
+                              setManualPenaltyInputs((prev) => ({ ...prev, [m.id]: "" }));
+                            }
+                          }}
+                          className="rounded bg-neutral-700 hover:bg-neutral-600 px-1.5 py-0.5 text-[10px] text-white"
+                        >
+                          적용
+                        </button>
+                      </div>
                     </td>
                     <td
                       className={`py-2 px-2 text-right font-bold whitespace-nowrap ${

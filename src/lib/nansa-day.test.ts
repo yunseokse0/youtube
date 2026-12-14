@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ackAllPendingNansaDayShots,
   ackNansaDayShotPlayed,
+  adjustNansaDayReward,
   advanceNansaDayRound,
   applyNansaDayDonationAccumulation,
   fireNansaDayBullets,
@@ -713,5 +714,24 @@ describe("nansa-day engine", () => {
     expect(next.nansaDay?.roundLogs?.[0]?.memberIds).toEqual(["m_jina"]);
     expect(next.nansaDay?.roundLogs?.[0]?.totalBullets).toBe(1);
     expect(next.nansaDay?.memberStats.m_jina?.roundFiredCount).toBe(0);
+  });
+
+  it("allows manual prize/penalty adjustments clamped at zero and rejects excluded members", () => {
+    let state = makeNansaState();
+    const r1 = adjustNansaDayReward(state, { memberId: "m_jina", prizeDeltaWon: 20_000, penaltyDeltaWon: 40_000 });
+    expect(r1.ok).toBe(true);
+    if (!r1.ok) return;
+    state = r1.state;
+    expect(state.nansaDay?.memberStats.m_jina?.prizeWon).toBe(20_000);
+    expect(state.nansaDay?.memberStats.m_jina?.penaltyWon).toBe(40_000);
+
+    const r2 = adjustNansaDayReward(state, { memberId: "m_jina", prizeDeltaWon: -50_000, penaltyDeltaWon: -20_000 });
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+    expect(r2.state.nansaDay?.memberStats.m_jina?.prizeWon).toBe(0);
+    expect(r2.state.nansaDay?.memberStats.m_jina?.penaltyWon).toBe(20_000);
+
+    const repRes = adjustNansaDayReward(state, { memberId: "m_rep", prizeDeltaWon: 20_000 });
+    expect(repRes.ok).toBe(false);
   });
 });

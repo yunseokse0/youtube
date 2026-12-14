@@ -754,6 +754,46 @@ export function advanceNansaDayRound(state: AppState): AppState {
   };
 }
 
+export function adjustNansaDayReward(
+  state: AppState,
+  input: { memberId: string; prizeDeltaWon?: number; penaltyDeltaWon?: number }
+): { ok: true; state: AppState } | { ok: false; error: string } {
+  const member = (state.members || []).find((m) => m.id === input.memberId);
+  if (!member) return { ok: false, error: "멤버를 찾을 수 없습니다." };
+  if (isNansaDayExcludedMember(state, member)) {
+    return { ok: false, error: "대표/운영비 멤버는 난사데이 대상이 아닙니다." };
+  }
+  const prizeDelta = Math.trunc(Number(input.prizeDeltaWon) || 0);
+  const penaltyDelta = Math.trunc(Number(input.penaltyDeltaWon) || 0);
+  if (prizeDelta === 0 && penaltyDelta === 0) {
+    return { ok: false, error: "조정할 금액이 0원입니다." };
+  }
+  const nansa = normalizeNansaDayState(state.nansaDay);
+  const prev = normalizeNansaDayLedger(nansa.memberStats[member.id]);
+  const nextPrize = Math.max(0, prev.prizeWon + prizeDelta);
+  const nextPenalty = Math.max(0, prev.penaltyWon + penaltyDelta);
+  const now = Date.now();
+  return {
+    ok: true,
+    state: {
+      ...state,
+      nansaDay: {
+        ...nansa,
+        memberStats: {
+          ...nansa.memberStats,
+          [member.id]: {
+            ...prev,
+            prizeWon: nextPrize,
+            penaltyWon: nextPenalty,
+          },
+        },
+        updatedAt: now,
+      },
+      updatedAt: now,
+    },
+  };
+}
+
 export function resetNansaDayState(state: AppState): AppState {
   const prev = normalizeNansaDayState(state.nansaDay);
   const now = Date.now();
