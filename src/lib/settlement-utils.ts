@@ -338,7 +338,7 @@ export function getSigMatchRankings(
     const link = resolveSigMatchDonationLink(settings, memberId);
     if (!link.active) continue;
     const donorAt = parseDonorAtMs(d.at);
-    const effectiveStartAt = link.startedAt > 0 ? link.startedAt : roundCutoffAt;
+    const effectiveStartAt = Math.max(link.startedAt, roundCutoffAt);
     if (effectiveStartAt > 0 && (donorAt <= 0 || donorAt < effectiveStartAt)) continue;
     const rawAmount = Math.max(0, Number(d.amount || 0));
     const resolvedValue = resolveBattleDonationValue(d, scoreOpts);
@@ -393,7 +393,7 @@ export function getSigMatchRankings(
         isActiveMember: (mid) => byMember.has(mid) && resolveSigMatchDonationLink(settings, mid).active,
         getSinceForMember: (mid) => {
           const startedAt = resolveSigMatchDonationLink(settings, mid).startedAt;
-          return startedAt > 0 ? startedAt : roundCutoffAt;
+          return Math.max(startedAt, roundCutoffAt);
         },
       }
     );

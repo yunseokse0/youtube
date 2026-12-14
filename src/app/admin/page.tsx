@@ -7893,6 +7893,7 @@ function AdminPageInner() {
 
   /** 시그 대전 멤버별 후원 연동 ON/OFF (엑셀 배정 donors → 시그 점수) */
   const toggleSigDonationLink = (memberId: string) => {
+    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
     setState((prev: AppState) => {
       if (!prev.members.some((m) => m.id === memberId)) return prev;
       const valid = new Set(prev.members.map((m) => m.id));
@@ -8001,6 +8002,7 @@ function AdminPageInner() {
   };
 
   const setAllSigDonationLinks = (active: boolean) => {
+    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
     setState((prev: AppState) => {
       const playable = prev.members.filter(
         (m) => !isOperatingSettlementMember(m, prev.memberPositions)
@@ -8044,8 +8046,12 @@ function AdminPageInner() {
 
   /** 시그 대전 집계 시작 시각 변경 — 후원 목록·정산은 그대로, 점수만 그 시각 이후 후원으로 다시 집계 */
   const applySigMatchCountFrom = (fromAt: number, opts?: { clearManualAdjust?: boolean }) => {
+    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
     setState((prev: AppState) => {
-      const targets = sigMatchCountTargetIds(prev);
+      const playableIds = prev.members
+        .filter((m) => !isOperatingSettlementMember(m, prev.memberPositions))
+        .map((m) => m.id);
+      const targets = Array.from(new Set([...sigMatchCountTargetIds(prev), ...playableIds]));
       if (targets.length === 0) return prev;
       const valid = new Set(prev.members.map((m) => m.id));
       const settings = setSigMatchDonationCountFrom(prev.sigMatchSettings, targets, fromAt);
@@ -8107,6 +8113,7 @@ function AdminPageInner() {
   };
 
   const turnOffSigMatchCalculation = () => {
+    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
     setState((prev: AppState) => {
       const links: Record<string, { active: boolean; startedAt?: number }> = {};
       for (const m of prev.members) {

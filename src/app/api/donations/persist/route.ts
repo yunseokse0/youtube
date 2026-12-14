@@ -66,6 +66,21 @@ export async function POST(req: Request) {
     const returnState = body.returnState !== false;
     let incomingState = requestedState;
     const server = await loadAppStateForUserId(userId);
+    if (server) {
+      /** 후원 편집/삭제/나누기 팝업(donors, pongdang 등)의 stale 스냅샷이 시그대전·식사대전·타이머·전광판·난사데이 설정을 덮어쓰며 초기화하는 것을 방지 */
+      incomingState = {
+        ...incomingState,
+        ...(server.sigMatchSettings ? { sigMatchSettings: server.sigMatchSettings } : {}),
+        ...(server.sigMatch ? { sigMatch: server.sigMatch } : {}),
+        ...(server.mealMatchSettings ? { mealMatchSettings: server.mealMatchSettings } : {}),
+        ...(server.mealMatch ? { mealMatch: server.mealMatch } : {}),
+        ...(server.mealBattle ? { mealBattle: server.mealBattle } : {}),
+        ...(server.matchTimer ? { matchTimer: server.matchTimer } : {}),
+        ...(server.generalTimer ? { generalTimer: server.generalTimer } : {}),
+        ...(server.tickerSettings ? { tickerSettings: server.tickerSettings } : {}),
+        ...(server.nansaDay ? { nansaDay: server.nansaDay } : {}),
+      };
+    }
     if (body.allowSettlementRestore !== true) {
       const guarded = dropRebumpedPreResetDonors(incomingState, server);
       if (guarded.dropped > 0) {
