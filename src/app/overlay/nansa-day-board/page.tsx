@@ -57,7 +57,7 @@ function NansaDayBoardInner() {
   const rawMaxWidth = Number.parseInt(sp.get("maxWidth") || sp.get("w") || "", 10);
   const boardMaxWidth = Number.isFinite(rawMaxWidth)
     ? Math.max(280, Math.min(960, rawMaxWidth))
-    : 400;
+    : 480;
 
   const [nansaDay, setNansaDay] = useState<NansaDayState | null>(null);
   const [members, setMembers] = useState<EligibleMember[]>([]);
@@ -258,6 +258,11 @@ function NansaDayBoardInner() {
     };
   }, [excelPreset, urlThemeParam, urlPillParam]);
 
+  const hasLargeWon = useMemo(
+    () => rows.some((r) => r.prizeWon >= 10_000_000 || r.penaltyWon >= 10_000_000),
+    [rows]
+  );
+
   if (!userId) return null;
 
   return (
@@ -283,7 +288,7 @@ function NansaDayBoardInner() {
           <div className="space-y-1.5">
             {/* 알약 스타일 헤더 */}
             <div
-              className="grid grid-cols-[0.85fr_0.75fr_1.15fr_1.15fr] items-center px-3.5 py-2 text-xs font-extrabold tracking-tight"
+              className="grid grid-cols-[0.8fr_0.65fr_1.275fr_1.275fr] gap-1.5 items-center px-3 py-2 text-xs font-extrabold tracking-tight"
               style={{
                 backgroundColor: themeStyle.headerBg,
                 color: themeStyle.headerText,
@@ -301,7 +306,7 @@ function NansaDayBoardInner() {
             {rows.map((r, idx) => (
               <div
                 key={r.id}
-                className="grid grid-cols-[0.85fr_0.75fr_1.15fr_1.15fr] items-center px-3.5 py-2 text-sm"
+                className={`grid grid-cols-[0.8fr_0.65fr_1.275fr_1.275fr] gap-1.5 items-center px-3 py-2 ${hasLargeWon ? "text-xs" : "text-sm"}`}
                 style={{
                   backgroundColor: idx % 2 === 0 ? themeStyle.rowEvenBg : themeStyle.rowOddBg,
                   color: themeStyle.textColor,
@@ -325,12 +330,12 @@ function NansaDayBoardInner() {
             ))}
           </div>
         ) : (
-          <table className="w-full table-fixed border-collapse text-sm" style={{ color: themeStyle.textColor }}>
+          <table className={`w-full table-fixed border-collapse ${hasLargeWon ? "text-xs" : "text-sm"}`} style={{ color: themeStyle.textColor }}>
             <colgroup>
-              <col style={{ width: "22%" }} />
-              <col style={{ width: "18%" }} />
-              <col style={{ width: "30%" }} />
-              <col style={{ width: "30%" }} />
+              <col style={{ width: "20%" }} />
+              <col style={{ width: "16%" }} />
+              <col style={{ width: "32%" }} />
+              <col style={{ width: "32%" }} />
             </colgroup>
             <thead>
               <tr
