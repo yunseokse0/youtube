@@ -403,6 +403,7 @@ export type MatchTimerEnabled = {
 /** 시그 n:n 규칙: 같은 풀에 속한 멤버는 시그 1건을 풀 인원 수로 나눠 동일 반영. 풀에 없는 멤버는 1:1(후원 건의 memberId만). */
 export type SigMatchPool = {
   id: string;
+  name?: string;
   memberIds: string[];
 };
 

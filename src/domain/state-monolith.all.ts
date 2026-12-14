@@ -383,13 +383,15 @@ export function normalizeSigMatchPools(raw: unknown, validMemberIds: Set<string>
       typeof idRaw === "string" && idRaw.trim()
         ? idRaw.trim()
         : `pool_${out.length}_${Math.random().toString(36).slice(2, 6)}`;
+    const nameRaw = (item as Record<string, unknown>).name;
+    const name = typeof nameRaw === "string" ? nameRaw.trim().slice(0, 24) : "";
     const idsRaw = (item as Record<string, unknown>).memberIds;
     const ids = Array.isArray(idsRaw)
       ? idsRaw.map((x) => String(x)).filter((mid) => mid && validMemberIds.has(mid) && !assigned.has(mid))
       : [];
     /** "+ 풀 추가"로 방금 만든 빈 풀도 멤버 체크 전까지 유지 */
     for (const mid of ids) assigned.add(mid);
-    out.push({ id, memberIds: ids });
+    out.push({ id, ...(name ? { name } : {}), memberIds: ids });
   }
   return out;
 }

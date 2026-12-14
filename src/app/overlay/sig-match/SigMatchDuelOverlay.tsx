@@ -755,18 +755,20 @@ export default function SigMatchDuelOverlay({
     /** 풀 3개: 삼자 막대 (1:1:1·혼합 팀 등) */
     if (teamPools.mode === "triple") {
       const sides: [SigMatchSide, SigMatchSide, SigMatchSide] = [
-        makeSide(teamPools.teamAMemberIds, "1", "A팀"),
-        makeSide(teamPools.teamBMemberIds, "2", "B팀"),
-        makeSide(teamPools.teamCMemberIds, "3", "C팀"),
+        makeSide(teamPools.teamAMemberIds, "1", teamPools.teamPools[0]?.label || "A팀"),
+        makeSide(teamPools.teamBMemberIds, "2", teamPools.teamPools[1]?.label || "B팀"),
+        makeSide(teamPools.teamCMemberIds, "3", teamPools.teamPools[2]?.label || "C팀"),
       ];
       return { mode: "triple", sides };
     }
     /** 풀 2개 또는 명시적 A팀/B팀 풀: 좌·우만 (1:2, 2:1, 2:2 …) — 막대는 팀 합산 금액 */
     if (teamPools.mode === "dual") {
+      const customA = teamPools.teamPools[0]?.label;
+      const customB = teamPools.teamPools[1]?.label;
       return {
         mode: "dual",
-        left: makeSide(teamPools.teamAMemberIds, "A팀", "A팀"),
-        right: makeSide(teamPools.teamBMemberIds, "B팀", "B팀"),
+        left: makeSide(teamPools.teamAMemberIds, "A팀", customA && customA !== "A팀" ? customA : undefined),
+        right: makeSide(teamPools.teamBMemberIds, "B팀", customB && customB !== "B팀" ? customB : undefined),
       };
     }
 
@@ -1203,6 +1205,7 @@ export default function SigMatchDuelOverlay({
                     teamLeading={Boolean(dualBar?.leftLeading)}
                     teamTint="pink"
                     accentColor={gaugeTheme.leftAccent}
+                    teamLabel={duelData.left.teamLabel}
                   />
                 </div>
                 <div className="min-w-0">
@@ -1215,6 +1218,7 @@ export default function SigMatchDuelOverlay({
                     teamLeading={Boolean(dualBar?.rightLeading)}
                     teamTint="sky"
                     accentColor={gaugeTheme.rightAccent}
+                    teamLabel={duelData.right.teamLabel}
                   />
                 </div>
               </div>

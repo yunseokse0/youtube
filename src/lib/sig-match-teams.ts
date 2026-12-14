@@ -115,10 +115,34 @@ export function setSigMatchPoolMemberTeam(
   }
 
   const nextRaw: SigMatchPool[] = [];
-  if (nextA.length > 0) nextRaw.push({ id: SIG_TEAM_A_POOL_ID, memberIds: nextA });
-  if (nextB.length > 0) nextRaw.push({ id: SIG_TEAM_B_POOL_ID, memberIds: nextB });
-  if (nextC.length > 0) nextRaw.push({ id: SIG_TEAM_C_POOL_ID, memberIds: nextC });
-  if (nextD.length > 0) nextRaw.push({ id: SIG_TEAM_D_POOL_ID, memberIds: nextD });
+  if (nextA.length > 0) {
+    nextRaw.push({
+      id: SIG_TEAM_A_POOL_ID,
+      ...(teamAPool?.name ? { name: teamAPool.name } : {}),
+      memberIds: nextA,
+    });
+  }
+  if (nextB.length > 0) {
+    nextRaw.push({
+      id: SIG_TEAM_B_POOL_ID,
+      ...(teamBPool?.name ? { name: teamBPool.name } : {}),
+      memberIds: nextB,
+    });
+  }
+  if (nextC.length > 0) {
+    nextRaw.push({
+      id: SIG_TEAM_C_POOL_ID,
+      ...(teamCPool?.name ? { name: teamCPool.name } : {}),
+      memberIds: nextC,
+    });
+  }
+  if (nextD.length > 0) {
+    nextRaw.push({
+      id: SIG_TEAM_D_POOL_ID,
+      ...(teamDPool?.name ? { name: teamDPool.name } : {}),
+      memberIds: nextD,
+    });
+  }
   nextRaw.push(...nextOthers);
   return normalizeSigMatchPools(nextRaw, validMemberIds);
 }
@@ -142,12 +166,12 @@ export function resolveSigMatchOverlayTeamPools(pools: SigMatchPool[] | null | u
     const teamD = list.find((p) => p.id === SIG_TEAM_D_POOL_ID);
     const others = list.filter((p) => !EXPLICIT_TEAM_IDS.has(p.id));
     const ordered: Array<{ label: string; memberIds: string[] }> = [];
-    if (teamA) ordered.push({ label: "A팀", memberIds: teamA.memberIds });
-    if (teamB) ordered.push({ label: "B팀", memberIds: teamB.memberIds });
-    if (teamC) ordered.push({ label: "C팀", memberIds: teamC.memberIds });
-    if (teamD) ordered.push({ label: "D팀", memberIds: teamD.memberIds });
-    others.forEach((p, idx) => {
-      ordered.push({ label: `풀 ${ordered.length + idx + 1}`, memberIds: p.memberIds });
+    if (teamA) ordered.push({ label: teamA.name?.trim() || "A팀", memberIds: teamA.memberIds });
+    if (teamB) ordered.push({ label: teamB.name?.trim() || "B팀", memberIds: teamB.memberIds });
+    if (teamC) ordered.push({ label: teamC.name?.trim() || "C팀", memberIds: teamC.memberIds });
+    if (teamD) ordered.push({ label: teamD.name?.trim() || "D팀", memberIds: teamD.memberIds });
+    others.forEach((p) => {
+      ordered.push({ label: p.name?.trim() || `풀 ${ordered.length + 1}`, memberIds: p.memberIds });
     });
 
     if (ordered.length >= 4 || Boolean(teamD)) {
@@ -164,9 +188,9 @@ export function resolveSigMatchOverlayTeamPools(pools: SigMatchPool[] | null | u
         ordered.length === 3
           ? ordered
           : [
-              { label: "A팀", memberIds: teamA?.memberIds || [] },
-              { label: "B팀", memberIds: teamB?.memberIds || [] },
-              { label: "C팀", memberIds: teamC?.memberIds || [] },
+              { label: teamA?.name?.trim() || "A팀", memberIds: teamA?.memberIds || [] },
+              { label: teamB?.name?.trim() || "B팀", memberIds: teamB?.memberIds || [] },
+              { label: teamC?.name?.trim() || "C팀", memberIds: teamC?.memberIds || [] },
             ];
       return {
         mode: "triple",
@@ -182,8 +206,8 @@ export function resolveSigMatchOverlayTeamPools(pools: SigMatchPool[] | null | u
       teamBMemberIds: teamB?.memberIds || [],
       teamCMemberIds: [],
       teamPools: [
-        { label: "A팀", memberIds: teamA?.memberIds || [] },
-        { label: "B팀", memberIds: teamB?.memberIds || [] },
+        { label: teamA?.name?.trim() || "A팀", memberIds: teamA?.memberIds || [] },
+        { label: teamB?.name?.trim() || "B팀", memberIds: teamB?.memberIds || [] },
       ],
     };
   }
@@ -195,7 +219,7 @@ export function resolveSigMatchOverlayTeamPools(pools: SigMatchPool[] | null | u
       teamBMemberIds: list[1]!.memberIds,
       teamCMemberIds: list[2]!.memberIds,
       teamPools: list.map((p, idx) => ({
-        label: teamLabels[idx] || `풀 ${idx + 1}`,
+        label: p.name?.trim() || teamLabels[idx] || `풀 ${idx + 1}`,
         memberIds: p.memberIds,
       })),
     };
@@ -207,9 +231,9 @@ export function resolveSigMatchOverlayTeamPools(pools: SigMatchPool[] | null | u
       teamBMemberIds: list[1]!.memberIds,
       teamCMemberIds: list[2]!.memberIds,
       teamPools: [
-        { label: "A팀", memberIds: list[0]!.memberIds },
-        { label: "B팀", memberIds: list[1]!.memberIds },
-        { label: "C팀", memberIds: list[2]!.memberIds },
+        { label: list[0]!.name?.trim() || "A팀", memberIds: list[0]!.memberIds },
+        { label: list[1]!.name?.trim() || "B팀", memberIds: list[1]!.memberIds },
+        { label: list[2]!.name?.trim() || "C팀", memberIds: list[2]!.memberIds },
       ],
     };
   }
@@ -220,8 +244,8 @@ export function resolveSigMatchOverlayTeamPools(pools: SigMatchPool[] | null | u
       teamBMemberIds: list[1]!.memberIds,
       teamCMemberIds: [],
       teamPools: [
-        { label: "A팀", memberIds: list[0]!.memberIds },
-        { label: "B팀", memberIds: list[1]!.memberIds },
+        { label: list[0]!.name?.trim() || "A팀", memberIds: list[0]!.memberIds },
+        { label: list[1]!.name?.trim() || "B팀", memberIds: list[1]!.memberIds },
       ],
     };
   }

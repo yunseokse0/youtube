@@ -16158,26 +16158,52 @@ function AdminPageInner() {
                     <div className="space-y-3">
                       {(state.sigMatchSettings.sigMatchPools || []).map((pool, pi) => (
                         <div key={pool.id} className="rounded border border-white/10 bg-neutral-900/60 p-2">
-                          <div className="mb-2 flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-neutral-300">
-                              {pool.id === SIG_TEAM_A_POOL_ID
-                                ? "A팀 (풀 1)"
-                                : pool.id === SIG_TEAM_B_POOL_ID
-                                  ? "B팀 (풀 2)"
-                                  : pool.id === SIG_TEAM_C_POOL_ID
-                                    ? "C팀 (풀 3)"
-                                    : pool.id === SIG_TEAM_D_POOL_ID
-                                      ? "D팀 (풀 4)"
-                                      : pi === 0
-                                        ? "풀 1 (A팀)"
-                                        : pi === 1
-                                          ? "풀 2 (B팀)"
-                                          : pi === 2
-                                            ? "풀 3 (C팀)"
-                                            : pi === 3
-                                              ? "풀 4 (D팀)"
-                                              : `풀 ${pi + 1}`}
-                            </span>
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-medium text-neutral-300">
+                                {pool.id === SIG_TEAM_A_POOL_ID
+                                  ? "A팀 (풀 1)"
+                                  : pool.id === SIG_TEAM_B_POOL_ID
+                                    ? "B팀 (풀 2)"
+                                    : pool.id === SIG_TEAM_C_POOL_ID
+                                      ? "C팀 (풀 3)"
+                                      : pool.id === SIG_TEAM_D_POOL_ID
+                                        ? "D팀 (풀 4)"
+                                        : pi === 0
+                                          ? "풀 1 (A팀)"
+                                          : pi === 1
+                                            ? "풀 2 (B팀)"
+                                            : pi === 2
+                                              ? "풀 3 (C팀)"
+                                              : pi === 3
+                                                ? "풀 4 (D팀)"
+                                                : `풀 ${pi + 1}`}
+                              </span>
+                              <input
+                                key={`${pool.id}:${pool.name || ""}`}
+                                type="text"
+                                maxLength={24}
+                                defaultValue={pool.name || ""}
+                                placeholder="팀 이름 커스텀"
+                                className="w-32 rounded border border-white/15 bg-neutral-950/80 px-2 py-0.5 text-[11px] text-white placeholder:text-neutral-500 focus:border-sky-400 focus:outline-none"
+                                onBlur={(e) => {
+                                  const nextName = e.target.value.trim().slice(0, 24);
+                                  if (nextName === (pool.name || "")) return;
+                                  updateSigMatchPools((pools) =>
+                                    pools.map((p) => {
+                                      if (p.id !== pool.id) return p;
+                                      const { name: _drop, ...rest } = p;
+                                      return nextName ? { ...rest, name: nextName } : rest;
+                                    })
+                                  );
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                                    e.currentTarget.blur();
+                                  }
+                                }}
+                              />
+                            </div>
                             <button
                               type="button"
                               className="rounded bg-red-900/60 px-2 py-0.5 text-[11px] hover:bg-red-800/80"
