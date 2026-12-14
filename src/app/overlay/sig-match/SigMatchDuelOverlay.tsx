@@ -93,7 +93,35 @@ function SigVsBarSegmentLabel({
 }
 type SigMatchDuelLayout =
   | { mode: "dual"; left: SigMatchSide; right: SigMatchSide }
-  | { mode: "triple"; sides: [SigMatchSide, SigMatchSide, SigMatchSide] };
+  | { mode: "triple"; sides: [SigMatchSide, SigMatchSide, SigMatchSide] }
+  | { mode: "multi"; sides: SigMatchSide[] };
+
+const EXTRA_SIG_SEGMENT_STYLES = [
+  {
+    fill: "linear-gradient(180deg, #34d399 0%, #10b981 42%, #047857 100%)",
+    accent: "#10b981",
+    tint: "emerald" as const,
+    nameClass: "text-emerald-100",
+  },
+  {
+    fill: "linear-gradient(180deg, #c084fc 0%, #9333ea 42%, #6b21a8 100%)",
+    accent: "#a855f7",
+    tint: "violet" as const,
+    nameClass: "text-violet-100",
+  },
+  {
+    fill: "linear-gradient(180deg, #22d3ee 0%, #06b6d4 42%, #0e7490 100%)",
+    accent: "#06b6d4",
+    tint: "cyan" as const,
+    nameClass: "text-cyan-100",
+  },
+  {
+    fill: "linear-gradient(180deg, #fb923c 0%, #ea580c 42%, #9a3412 100%)",
+    accent: "#f97316",
+    tint: "amber" as const,
+    nameClass: "text-orange-100",
+  },
+];
 
 function sigVsBarHeightClass(hubPreview: boolean): string {
   return hubPreview
@@ -139,13 +167,21 @@ function SigVsBarCenterLabel({
   );
 }
 
-function sigTeamBoxLeadingClasses(tint: "pink" | "sky" | "amber", leading: boolean): string {
+type SigTeamTint = "pink" | "sky" | "amber" | "emerald" | "violet" | "cyan";
+
+function sigTeamBoxLeadingClasses(tint: SigTeamTint, leading: boolean): string {
   const baseBorder =
     tint === "sky"
       ? "border-sky-400/45"
       : tint === "amber"
         ? "border-amber-400/45"
-        : "border-rose-400/45";
+        : tint === "emerald"
+          ? "border-emerald-400/45"
+          : tint === "violet"
+            ? "border-violet-400/45"
+            : tint === "cyan"
+              ? "border-cyan-400/45"
+              : "border-rose-400/45";
   return leading
     ? `${baseBorder} ring-1 ring-emerald-400/75`
     : `${baseBorder} ring-1 ring-white/15`;
@@ -232,18 +268,19 @@ function memberFloatX(
   memberId: string,
   duel: SigMatchDuelLayout,
   dualBar: { leftPct: number; rightPct: number } | null,
-  tripleBar: { pcts: [number, number, number] } | null
+  multiBar: { pcts: number[] } | null
 ): number {
   if (duel.mode === "dual" && dualBar) {
     if (duel.left.ids.includes(memberId)) return Math.max(10, dualBar.leftPct * 0.42);
     if (duel.right.ids.includes(memberId)) return Math.min(90, 100 - dualBar.rightPct * 0.42);
   }
-  if (duel.mode === "triple" && tripleBar) {
+  if ((duel.mode === "triple" || duel.mode === "multi") && multiBar) {
     const i = duel.sides.findIndex((s) => s.ids.includes(memberId));
     if (i >= 0) {
       let start = 0;
-      for (let j = 0; j < i; j++) start += tripleBar.pcts[j] ?? 0;
-      return start + (tripleBar.pcts[i] ?? 33) * 0.5;
+      for (let j = 0; j < i; j++) start += multiBar.pcts[j] ?? 0;
+      const fallbackWidth = 100 / Math.max(1, duel.sides.length);
+      return start + (multiBar.pcts[i] ?? fallbackWidth) * 0.5;
     }
   }
   return 50;
@@ -283,7 +320,7 @@ function SigTeamMemberBox({
   scoreClass?: string;
   borderClass?: string;
   teamLeading?: boolean;
-  teamTint?: "pink" | "sky" | "amber";
+  teamTint?: SigTeamTint;
   /** 테마 좌/우 메인 컬러 — 테두리 포인트 */
   accentColor?: string;
   /** 상단 팀 헤더 라벨 (3팀 모드 등 합계·선두 표시용) */
@@ -300,7 +337,13 @@ function SigTeamMemberBox({
       ? "rgba(8, 15, 28, 0.88)"
       : teamTint === "amber"
         ? "rgba(22, 16, 8, 0.88)"
-        : "rgba(22, 10, 16, 0.88)";
+        : teamTint === "emerald"
+          ? "rgba(6, 22, 16, 0.88)"
+          : teamTint === "violet"
+            ? "rgba(18, 10, 28, 0.88)"
+            : teamTint === "cyan"
+              ? "rgba(6, 20, 26, 0.88)"
+              : "rgba(22, 10, 16, 0.88)";
   const accentBg = accentColor
     ? `linear-gradient(180deg, ${hexToRgba(accentColor, 0.24, fallbackTintBg)} 0%, rgba(10, 10, 16, 0.90) 62%)`
     : fallbackTintBg;
@@ -446,7 +489,7 @@ function SigMemberVerticalList({
   nameClass: string;
   scoreClass?: string;
   teamLeading?: boolean;
-  teamTint?: "pink" | "sky" | "amber";
+  teamTint?: SigTeamTint;
 }) {
   return (
     <SigTeamMemberBox
@@ -702,7 +745,14 @@ export default function SigMatchDuelOverlay({
 
     const teamPools = resolveSigMatchOverlayTeamPools(pools);
 
-    /** 풀 3개 이상: 상위 3개 풀 → 삼자 막대 (1:1:1·혼합 팀 등) */
+    /** 풀 4개 이상: 1:1:1:1 등 다자 막대 */
+    if (teamPools.mode === "multi" && teamPools.teamPools.length >= 4) {
+      const sides: SigMatchSide[] = teamPools.teamPools.map((tp, idx) =>
+        makeSide(tp.memberIds, String(idx + 1), tp.label)
+      );
+      return { mode: "multi", sides };
+    }
+    /** 풀 3개: 삼자 막대 (1:1:1·혼합 팀 등) */
     if (teamPools.mode === "triple") {
       const sides: [SigMatchSide, SigMatchSide, SigMatchSide] = [
         makeSide(teamPools.teamAMemberIds, "1", "A팀"),
@@ -856,39 +906,42 @@ export default function SigMatchDuelOverlay({
     totalDualMemberIds === 1 &&
     duelData.left.ids.length === 0 !== (duelData.right.ids.length === 0);
 
-  const tripleBar =
-    duelData.mode === "triple"
+  const multiBar =
+    duelData.mode === "triple" || duelData.mode === "multi"
       ? (() => {
-          const [a, b, c] = duelData.sides;
-          const t = a.score + b.score + c.score;
-          let p0: number;
-          let p1: number;
-          let p2: number;
-          if (t > 0) {
-            p0 = (a.score / t) * 100;
-            p1 = (b.score / t) * 100;
-            p2 = 100 - p0 - p1;
+          const sides = duelData.sides;
+          const total = sides.reduce((s, side) => s + side.score, 0);
+          const n = Math.max(1, sides.length);
+          const pcts: number[] = [];
+          if (total > 0) {
+            let acc = 0;
+            for (let i = 0; i < n; i++) {
+              if (i === n - 1) {
+                pcts.push(Math.max(0, 100 - acc));
+              } else {
+                const p = (sides[i]!.score / total) * 100;
+                pcts.push(p);
+                acc += p;
+              }
+            }
           } else {
-            p0 = 100 / 3;
-            p1 = 100 / 3;
-            p2 = 100 / 3;
+            const equal = 100 / n;
+            for (let i = 0; i < n; i++) pcts.push(equal);
           }
-          const maxS = Math.max(a.score, b.score, c.score);
+          const maxS = sides.reduce((m, s) => Math.max(m, s.score), 0);
           const lead = maxS > 0;
           return {
-            pcts: [p0, p1, p2] as [number, number, number],
-            leading: [lead && a.score === maxS, lead && b.score === maxS, lead && c.score === maxS] as [
-              boolean,
-              boolean,
-              boolean,
-            ],
+            pcts,
+            leading: sides.map((s) => lead && s.score === maxS),
           };
         })()
       : null;
 
   const aggregateDuelScore = useMemo(() => {
     if (duelData.mode === "dual") return duelData.left.score + duelData.right.score;
-    if (duelData.mode === "triple") return duelData.sides.reduce((sum, s) => sum + s.score, 0);
+    if (duelData.mode === "triple" || duelData.mode === "multi") {
+      return duelData.sides.reduce((sum, s) => sum + s.score, 0);
+    }
     return ranking.reduce((sum, r) => sum + r.score, 0);
   }, [duelData, ranking]);
 
@@ -897,7 +950,7 @@ export default function SigMatchDuelOverlay({
       const gap = Math.abs(duelData.left.score - duelData.right.score);
       return formatSigMatchGapLabel(gap, scoringMode);
     }
-    if (duelData.mode === "triple") {
+    if (duelData.mode === "triple" || duelData.mode === "multi") {
       const scores = duelData.sides.map((s) => s.score);
       const sorted = [...scores].sort((a, b) => b - a);
       const gap = Math.max(0, (sorted[0] ?? 0) - (sorted[1] ?? 0));
@@ -937,7 +990,7 @@ export default function SigMatchDuelOverlay({
           const onLeft = duelData.mode === "dual" && duelData.left.ids.includes(r.memberId);
           const onRight = duelData.mode === "dual" && duelData.right.ids.includes(r.memberId);
           const color = onLeft ? "#fbcfe8" : onRight ? "#bae6fd" : "#fde68a";
-          const x = memberFloatX(r.memberId, duelData, dualBar, tripleBar) + (Math.random() * 8 - 4);
+          const x = memberFloatX(r.memberId, duelData, dualBar, multiBar) + (Math.random() * 8 - 4);
           setFloatingBursts((b) => [
             ...b,
             {
@@ -960,7 +1013,7 @@ export default function SigMatchDuelOverlay({
       prev[r.memberId] = r.score;
     }
     lastMemberScoresRef.current = { ...prev };
-  }, [ranking, duelData, dualBar, tripleBar, scoringMode]);
+  }, [ranking, duelData, dualBar, multiBar, scoringMode]);
 
   const sigScores = useMemo(() => overlayState?.sigMatch ?? {}, [overlayState?.sigMatch]);
 
@@ -978,9 +1031,9 @@ export default function SigMatchDuelOverlay({
         : [],
     [duelData, ranking, memberMap, sigScores]
   );
-  const tripleMemberLines = useMemo(
+  const multiMemberLines = useMemo(
     () =>
-      duelData.mode === "triple"
+      duelData.mode === "triple" || duelData.mode === "multi"
         ? duelData.sides.map((side) => memberScoresForSide(side, ranking, memberMap, sigScores))
         : [],
     [duelData, ranking, memberMap, sigScores]
@@ -1167,7 +1220,7 @@ export default function SigMatchDuelOverlay({
               </div>
             </div>
           ) : null}
-          {tripleBar && duelData.mode === "triple" ? (
+          {multiBar && (duelData.mode === "triple" || duelData.mode === "multi") ? (
             <div className={`flex flex-col ${compact ? "gap-2 pt-0" : "gap-2.5 pt-1"}`}>
               <h1
                 className={`text-center font-black tracking-wide ${compact ? "text-lg sm:text-xl" : "text-xl sm:text-2xl"}`}
@@ -1205,47 +1258,57 @@ export default function SigMatchDuelOverlay({
                     }}
                   >
                     <div className="flex h-full w-full">
-                      {duelData.sides.map((side, i) => (
-                        <motion.div
-                          key={`sig-triple-seg-${i}-${side.ids.join("-")}`}
-                          className="relative h-full overflow-hidden"
-                          style={{
-                            background:
-                              i === 0
-                                ? gaugeTheme.leftFill
-                                : i === 1
-                                  ? gaugeTheme.rightFill
-                                  : gaugeTheme.thirdFill,
-                          }}
-                          title={side.label}
-                          initial={false}
-                          animate={{ width: `${tripleBar.pcts[i]}%` }}
-                          transition={vsBarSpring}
-                        >
-                          <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/20 to-transparent" />
-                          {(tripleBar.pcts[i] ?? 0) >= 16 ? (
-                            <SigVsBarSegmentLabel
-                              score={side.score}
-                              scoringMode={scoringMode}
-                              narrow={(tripleBar.pcts[i] ?? 0) < 24}
-                              leading={Boolean(tripleBar.leading[i])}
-                              compact={compact}
-                              align={i === 0 ? "start" : i === 2 ? "end" : "center"}
-                            />
-                          ) : null}
-                        </motion.div>
-                      ))}
+                      {duelData.sides.map((side, i) => {
+                        const segFill =
+                          i === 0
+                            ? gaugeTheme.leftFill
+                            : i === 1
+                              ? gaugeTheme.rightFill
+                              : i === 2
+                                ? gaugeTheme.thirdFill
+                                : EXTRA_SIG_SEGMENT_STYLES[(i - 3) % EXTRA_SIG_SEGMENT_STYLES.length]!.fill;
+                        const segPct = multiBar.pcts[i] ?? 0;
+                        return (
+                          <motion.div
+                            key={`sig-multi-seg-${i}-${side.ids.join("-")}`}
+                            className="relative h-full overflow-hidden"
+                            style={{ background: segFill }}
+                            title={side.label}
+                            initial={false}
+                            animate={{ width: `${segPct}%` }}
+                            transition={vsBarSpring}
+                          >
+                            <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/20 to-transparent" />
+                            {segPct >= 14 ? (
+                              <SigVsBarSegmentLabel
+                                score={side.score}
+                                scoringMode={scoringMode}
+                                narrow={segPct < 24}
+                                leading={Boolean(multiBar.leading[i])}
+                                compact={compact}
+                                align={i === 0 ? "start" : i === duelData.sides.length - 1 ? "end" : "center"}
+                              />
+                            ) : null}
+                          </motion.div>
+                        );
+                      })}
                     </div>
                   </div>
-                  {/* 각 게이지 경계(A↔B, B↔C)에 VS 배지 배치 (좁은 구간 겹침 방지 최소 간격) */}
+                  {/* 각 게이지 경계에 VS 배지 배치 (좁은 구간 겹침 방지 최소 간격) */}
                   {(() => {
-                    const p0 = tripleBar.pcts[0] ?? 100 / 3;
-                    const p1 = tripleBar.pcts[1] ?? 100 / 3;
-                    const seam0 = Math.max(4, Math.min(87, p0));
-                    const seam1 = Math.max(seam0 + 9, Math.min(96, p0 + p1));
-                    return [seam0, seam1].map((seamPct, idx) => (
+                    const n = duelData.sides.length;
+                    const seams: number[] = [];
+                    let cum = 0;
+                    const minGap = 8;
+                    for (let i = 0; i < n - 1; i++) {
+                      cum += multiBar.pcts[i] ?? 100 / n;
+                      const minPos = i === 0 ? 4 : seams[i - 1]! + minGap;
+                      const maxPos = 96 - (n - 2 - i) * minGap;
+                      seams.push(Math.max(minPos, Math.min(maxPos, cum)));
+                    }
+                    return seams.map((seamPct, idx) => (
                       <motion.div
-                        key={`sig-triple-vs-${idx}`}
+                        key={`sig-multi-vs-${idx}`}
                         className="pointer-events-none absolute top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center"
                         initial={false}
                         animate={{ left: `${seamPct}%` }}
@@ -1269,37 +1332,66 @@ export default function SigMatchDuelOverlay({
                 />
                 <SigFloatingScores bursts={floatingBursts} />
               </motion.div>
-              <div className="mt-1 grid w-full grid-cols-3 items-start gap-2">
+              <div
+                className={`mt-1 grid w-full items-start gap-2 ${
+                  duelData.sides.length === 3
+                    ? "grid-cols-3"
+                    : duelData.sides.length === 4
+                      ? "grid-cols-2 sm:grid-cols-4"
+                      : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+                }`}
+              >
                 {(() => {
-                  const leaderCount = tripleBar.leading.filter(Boolean).length;
+                  const leaderCount = multiBar.leading.filter(Boolean).length;
                   const winBadge = leaderCount > 1 ? "공동 1위" : "1위";
-                  return duelData.sides.map((side, i) => (
-                    <div
-                      key={`sig-triple-members-${i}-${side.ids.join("-") || "x"}`}
-                      className="flex min-w-0 flex-col items-center justify-start px-0.5"
-                    >
-                      <SigTeamMemberBox
-                        members={tripleMemberLines[i] ?? []}
-                        scoringMode={scoringMode}
-                        align="center"
-                        nameClass={
-                          i === 0 ? "text-sky-100" : i === 1 ? "text-rose-100" : "text-amber-100"
-                        }
-                        scoreClass="text-white/85"
-                        teamLeading={Boolean(tripleBar.leading[i])}
-                        teamTint={i === 0 ? "sky" : i === 1 ? "pink" : "amber"}
-                        accentColor={
-                          i === 0
-                            ? gaugeTheme.leftAccent
-                            : i === 1
-                              ? gaugeTheme.rightAccent
-                              : gaugeTheme.thirdAccent
-                        }
-                        teamTotalScore={side.score}
-                        leadingBadgeLabel={winBadge}
-                      />
-                    </div>
-                  ));
+                  return duelData.sides.map((side, i) => {
+                    const extraStyle =
+                      i >= 3 ? EXTRA_SIG_SEGMENT_STYLES[(i - 3) % EXTRA_SIG_SEGMENT_STYLES.length]! : null;
+                    return (
+                      <div
+                        key={`sig-multi-members-${i}-${side.ids.join("-") || "x"}`}
+                        className="flex min-w-0 flex-col items-center justify-start px-0.5"
+                      >
+                        <SigTeamMemberBox
+                          members={multiMemberLines[i] ?? []}
+                          scoringMode={scoringMode}
+                          align="center"
+                          nameClass={
+                            i === 0
+                              ? "text-sky-100"
+                              : i === 1
+                                ? "text-rose-100"
+                                : i === 2
+                                  ? "text-amber-100"
+                                  : extraStyle!.nameClass
+                          }
+                          scoreClass="text-white/85"
+                          teamLeading={Boolean(multiBar.leading[i])}
+                          teamTint={
+                            i === 0
+                              ? "sky"
+                              : i === 1
+                                ? "pink"
+                                : i === 2
+                                  ? "amber"
+                                  : extraStyle!.tint
+                          }
+                          accentColor={
+                            i === 0
+                              ? gaugeTheme.leftAccent
+                              : i === 1
+                                ? gaugeTheme.rightAccent
+                                : i === 2
+                                  ? gaugeTheme.thirdAccent
+                                  : extraStyle!.accent
+                          }
+                          teamLabel={side.teamLabel}
+                          teamTotalScore={side.score}
+                          leadingBadgeLabel={winBadge}
+                        />
+                      </div>
+                    );
+                  });
                 })()}
               </div>
             </div>
