@@ -105,14 +105,22 @@ function MemberFireInner() {
   }, [nansaDay, memberId]);
 
   const burstAllowed = canFireNansaBurst(ledger.bullets);
+  const allowedFireCounts = useMemo(() => {
+    if (ledger.bullets <= 0) return [1];
+    const list = [1];
+    for (let n = 5; n <= ledger.bullets; n += 5) {
+      list.push(n);
+    }
+    return list;
+  }, [ledger.bullets]);
 
   useEffect(() => {
     if (!burstAllowed) {
       setFireCount(1);
-    } else if (fireCount > ledger.bullets) {
-      setFireCount(Math.max(1, ledger.bullets));
+    } else if (!allowedFireCounts.includes(fireCount)) {
+      setFireCount(1);
     }
-  }, [burstAllowed, fireCount, ledger.bullets]);
+  }, [allowedFireCounts, burstAllowed, fireCount]);
 
   const incomingShots = useMemo(() => {
     const logs = (nansaDay?.logs || []) as PublicShot[];
@@ -284,48 +292,42 @@ function MemberFireInner() {
               <span className="text-xs text-neutral-400">발사 개수</span>
               <span className="text-[11px] text-neutral-400">
                 {burstAllowed
-                  ? `연발 가능 (1 ~ ${ledger.bullets}발 자유 선택)`
-                  : "일반 상태 (1발씩 발사 가능 · 5발 이상 보유 시 연발)"}
+                  ? "1발 또는 5의 배수(5, 10, 15...) 선택 가능"
+                  : "일반 상태 (1발씩 발사 가능 · 5발 이상 보유 시 5의 배수 연발)"}
               </span>
             </div>
             {burstAllowed ? (
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={ledger.bullets}
-                  value={fireCount}
-                  onChange={(e) =>
-                    setFireCount(Math.max(1, Math.min(ledger.bullets, Number(e.target.value) || 1)))
-                  }
-                  className="w-24 rounded-lg border border-white/10 bg-neutral-950 px-3 py-1.5 text-sm text-white"
-                />
-                <button
-                  type="button"
-                  onClick={() => setFireCount(1)}
-                  className="rounded bg-neutral-800 hover:bg-neutral-700 px-2.5 py-1.5 text-xs"
-                >
-                  1발
-                </button>
-                {[5, 10, 15, 20, 25]
-                  .filter((n) => n < ledger.bullets)
-                  .map((n) => (
+                {allowedFireCounts.length > 10 && (
+                  <select
+                    value={fireCount}
+                    onChange={(e) => setFireCount(Number(e.target.value) || 1)}
+                    className="rounded-lg border border-white/10 bg-neutral-950 px-3 py-1.5 text-sm text-white"
+                  >
+                    {allowedFireCounts.map((n) => (
+                      <option key={`opt-${n}`} value={n}>
+                        {n}발
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {allowedFireCounts.slice(0, 10).map((n) => {
+                  const selected = fireCount === n;
+                  return (
                     <button
                       key={`burst-${n}`}
                       type="button"
                       onClick={() => setFireCount(n)}
-                      className="rounded bg-rose-800 hover:bg-rose-700 px-2.5 py-1.5 text-xs"
+                      className={`rounded px-2.5 py-1.5 text-xs font-bold border transition-colors ${
+                        selected
+                          ? "bg-rose-600 text-white border-rose-400"
+                          : "bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border-white/10"
+                      }`}
                     >
                       {n}발
                     </button>
-                  ))}
-                <button
-                  type="button"
-                  onClick={() => setFireCount(ledger.bullets)}
-                  className="rounded bg-amber-700 hover:bg-amber-600 px-2.5 py-1.5 text-xs"
-                >
-                  전량 ({ledger.bullets}발)
-                </button>
+                  );
+                })}
               </div>
             ) : (
               <div className="rounded-lg border border-white/10 bg-neutral-950 px-3 py-2 text-xs text-neutral-300">

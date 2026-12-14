@@ -435,23 +435,12 @@ describe("nansa-day engine", () => {
     expect(grantNansaDayBullets(state, { memberId: "m_jina", count: 0, source: "manual" }).ok).toBe(false);
     expect(grantNansaDayBullets(state, { memberId: "m_jina", count: -1, source: "roulette" }).ok).toBe(false);
 
-    // 5. Grant 5 bullets -> burst 3 leaves 2, then trying to fire 3 or 2 (non-multiple-of-5) is rejected
-    const g5 = grantNansaDayBullets(state, { memberId: "m_jina", count: 5, source: "manual" });
-    if (!g5.ok) throw new Error(g5.error);
-    state = g5.state;
+    // 5. Grant 27 bullets -> only 1 or multiples of 5 (5, 10, 15, 20, 25) are allowed; 27 or 3 are rejected
+    const g27 = grantNansaDayBullets(state, { memberId: "m_jina", count: 27, source: "manual" });
+    if (!g27.ok) throw new Error(g27.error);
+    state = g27.state;
 
-    const f3 = fireNansaDayBullets(state, {
-      shooterMemberId: "m_jina",
-      targetMemberId: "m_yuha",
-      count: 3,
-    });
-    expect(f3.ok).toBe(true);
-    if (!f3.ok) return;
-    state = f3.state;
-    expect(state.nansaDay?.memberStats.m_jina?.bullets).toBe(2);
-    expect(state.nansaDay?.memberStats.m_jina?.firedBullets).toBe(3);
-
-    // Cannot over-fire 3 when holding 2
+    // Non-multiple-of-5 (3, 27) are rejected
     expect(
       fireNansaDayBullets(state, {
         shooterMemberId: "m_jina",
@@ -459,15 +448,25 @@ describe("nansa-day engine", () => {
         count: 3,
       }).ok
     ).toBe(false);
-
-    // Cannot burst 2 when holding 2 (not a multiple of 5)
     expect(
       fireNansaDayBullets(state, {
         shooterMemberId: "m_jina",
         targetMemberId: "m_yuha",
-        count: 2,
+        count: 27,
       }).ok
     ).toBe(false);
+
+    // Firing 25 (multiple of 5) succeeds and leaves 2
+    const f25 = fireNansaDayBullets(state, {
+      shooterMemberId: "m_jina",
+      targetMemberId: "m_yuha",
+      count: 25,
+    });
+    expect(f25.ok).toBe(true);
+    if (!f25.ok) return;
+    state = f25.state;
+    expect(state.nansaDay?.memberStats.m_jina?.bullets).toBe(2);
+    expect(state.nansaDay?.memberStats.m_jina?.firedBullets).toBe(25);
 
     // Cannot self-shot
     expect(
@@ -496,7 +495,7 @@ describe("nansa-day engine", () => {
     expect(f1b.ok).toBe(true);
     if (!f1b.ok) return;
     expect(f1b.state.nansaDay?.memberStats.m_jina?.bullets).toBe(0);
-    expect(f1b.state.nansaDay?.memberStats.m_jina?.firedBullets).toBe(5);
+    expect(f1b.state.nansaDay?.memberStats.m_jina?.firedBullets).toBe(27);
 
     expect(
       fireNansaDayBullets(f1b.state, {

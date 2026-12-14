@@ -647,6 +647,11 @@ function NansaDayOverlayInner() {
           0% { transform: scaleX(1); }
           100% { transform: scaleX(0); }
         }
+        @keyframes nansaTargetPulse {
+          0% { transform: scale(0.85); opacity: 0.7; }
+          50% { transform: scale(1.06); opacity: 1; }
+          100% { transform: scale(1); opacity: 1; }
+        }
       `}</style>
 
       {!isPaused && activeShot ? (
@@ -662,39 +667,45 @@ function NansaDayOverlayInner() {
             borderLeftColor: theme.leftBarColor !== "transparent" ? theme.leftBarColor : theme.borderColor,
             borderTopWidth: theme.topLineColor !== "transparent" ? 3 : 1,
             borderTopColor: theme.topLineColor !== "transparent" ? theme.topLineColor : theme.borderColor,
-            maxWidth: 560,
+            maxWidth: 600,
           }}
           className="relative w-full overflow-hidden backdrop-blur-md"
         >
-          <div className="px-6 py-4 space-y-2.5 text-center">
-            {/* 상단 미니 헤더 */}
-            <div className="flex items-center justify-center gap-2">
-              <span
-                className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-bold tracking-wide"
-                style={{ backgroundColor: theme.badgeBg, color: theme.badgeText }}
+          <div className="px-6 py-4 space-y-3 text-center">
+            {/* 상단 과녁 이미지 + 총알 수 */}
+            <div className="flex items-center justify-center gap-3">
+              <div
+                className="relative flex h-12 w-12 shrink-0 items-center justify-center"
+                style={{ animation: "nansaTargetPulse 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards" }}
               >
-                난사데이
-              </span>
-              <span className="text-xs font-semibold text-neutral-300 tabular-nums">
-                총알 {activeShot.bulletCount}발
-              </span>
+                <svg viewBox="0 0 64 64" className="h-12 w-12 drop-shadow-[0_2px_8px_rgba(244,63,94,0.55)]" aria-hidden="true">
+                  <circle cx="32" cy="32" r="28" fill="#ffffff" stroke="#ef4444" strokeWidth="4" />
+                  <circle cx="32" cy="32" r="20" fill="#ef4444" />
+                  <circle cx="32" cy="32" r="12" fill="#ffffff" />
+                  <circle cx="32" cy="32" r="5.5" fill="#dc2626" />
+                  <line x1="32" y1="2" x2="32" y2="12" stroke="#111827" strokeWidth="2.5" strokeLinecap="round" />
+                  <line x1="32" y1="52" x2="32" y2="62" stroke="#111827" strokeWidth="2.5" strokeLinecap="round" />
+                  <line x1="2" y1="32" x2="12" y2="32" stroke="#111827" strokeWidth="2.5" strokeLinecap="round" />
+                  <line x1="52" y1="32" x2="62" y2="32" stroke="#111827" strokeWidth="2.5" strokeLinecap="round" />
+                </svg>
+              </div>
+              <div className="text-left">
+                <div
+                  className="text-xl sm:text-2xl font-black tracking-tight text-white"
+                  style={{ textShadow: "0 1px 3px rgba(0,0,0,0.92), 0 0 1px rgba(0,0,0,0.98)" }}
+                >
+                  익명 총알{" "}
+                  <span className="tabular-nums" style={{ color: theme.countColor }}>
+                    {activeShot.bulletCount}개
+                  </span>{" "}
+                  발사 완료!
+                </div>
+              </div>
             </div>
 
-            {/* 1단계: 익명 총알 00개 발사 완료! */}
+            {/* 2단계: 멤버이름 + 크게 강조된 벌금 */}
             <div
-              className="text-xl sm:text-2xl font-black tracking-tight text-white"
-              style={{ textShadow: "0 1px 3px rgba(0,0,0,0.92), 0 0 1px rgba(0,0,0,0.98)" }}
-            >
-              익명 총알{" "}
-              <span className="tabular-nums" style={{ color: theme.countColor }}>
-                {activeShot.bulletCount}개
-              </span>{" "}
-              발사 완료!
-            </div>
-
-            {/* 2단계: 멤버이름 벌금 얼마! */}
-            <div
-              className="inline-flex flex-wrap items-center justify-center gap-2.5 rounded-lg px-4 py-1.5"
+              className="inline-flex flex-wrap items-center justify-center gap-3 rounded-xl px-5 py-2.5"
               style={{
                 opacity: 0,
                 animation: "nansaTargetReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards",
@@ -703,17 +714,17 @@ function NansaDayOverlayInner() {
               }}
             >
               <span
-                className="text-lg sm:text-xl font-extrabold text-white"
-                style={{ textShadow: "0 1px 2px rgba(0,0,0,0.9)" }}
+                className="text-xl sm:text-2xl font-black text-white"
+                style={{ textShadow: "0 1px 3px rgba(0,0,0,0.95)" }}
               >
                 {activeShot.targetMemberName}
               </span>
               <span
-                className="rounded px-2.5 py-0.5 text-base sm:text-lg font-black tabular-nums"
+                className="rounded-lg px-4 py-1 text-2xl sm:text-3xl font-black tabular-nums tracking-tight"
                 style={{
                   backgroundColor: theme.penaltyBg,
                   color: theme.penaltyText,
-                  textShadow: "0 1px 2px rgba(0,0,0,0.65)",
+                  textShadow: "0 2px 4px rgba(0,0,0,0.75)",
                 }}
               >
                 벌금 {formatManLabel(activeShot.penaltyWon)}!
