@@ -148,7 +148,30 @@ function speakBrowserKoreanFallback(text: string, randomize = false): Promise<vo
   });
 }
 
-async function speakTypecastOrFallback(
+async function prefetchTypecastAudioUrl(
+  text: string,
+  voiceId: string,
+  volume: number
+): Promise<string | null> {
+  if (!text.trim() || !voiceId || voiceId === NANSA_RANDOM_TTS_VOICE_ID) {
+    return null;
+  }
+  try {
+    const res = await fetch("/api/nansa-day/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, voiceId, volume }),
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  }
+}
+
+async function playTtsWithPrefetch(
+  prefetchedUrlPromise: Promise<string | null> | null,
   text: string,
   voiceId: string,
   volume: number
@@ -158,44 +181,34 @@ async function speakTypecastOrFallback(
     return;
   }
   const isRandomFallback = voiceId === NANSA_RANDOM_TTS_VOICE_ID;
-  if (voiceId && !isRandomFallback) {
-    try {
-      const res = await fetch("/api/nansa-day/tts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, voiceId, volume }),
+  const url = prefetchedUrlPromise
+    ? await prefetchedUrlPromise
+    : await prefetchTypecastAudioUrl(text, voiceId, volume);
+  if (url) {
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        URL.revokeObjectURL(url);
+        resolve();
+      };
+      const timer = window.setTimeout(finish, 15_000);
+      const audio = new Audio(url);
+      audio.onended = () => {
+        window.clearTimeout(timer);
+        window.setTimeout(finish, 300);
+      };
+      audio.onerror = () => {
+        window.clearTimeout(timer);
+        finish();
+      };
+      void audio.play().catch(() => {
+        window.clearTimeout(timer);
+        finish();
       });
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        await new Promise<void>((resolve) => {
-          let settled = false;
-          const finish = () => {
-            if (settled) return;
-            settled = true;
-            URL.revokeObjectURL(url);
-            resolve();
-          };
-          const timer = window.setTimeout(finish, 15_000);
-          const audio = new Audio(url);
-          audio.onended = () => {
-            window.clearTimeout(timer);
-            window.setTimeout(finish, 500);
-          };
-          audio.onerror = () => {
-            window.clearTimeout(timer);
-            finish();
-          };
-          void audio.play().catch(() => {
-            window.clearTimeout(timer);
-            finish();
-          });
-        });
-        return;
-      }
-    } catch {
-      /* fallback below */
-    }
+    });
+    return;
   }
   await speakBrowserKoreanFallback(text, isRandomFallback);
 }
@@ -382,7 +395,7 @@ async function playBulletSfxBurst(
           g.connect(ctx.destination);
           src.start(now + i * spacingSec);
         }
-        const totalMs = Math.min(2800, Math.round((count - 1) * spacingSec * 1000 + Math.min(buffer.duration * 1000, 600)));
+        const totalMs = Math.min(2200, Math.round((count - 1) * spacingSec * 1000 + Math.min(buffer.duration * 1000, 150)));
         await new Promise<void>((resolve) => window.setTimeout(resolve, totalMs));
         return;
       }
@@ -422,7 +435,7 @@ async function playBulletSfxBurst(
         }
       }
       if (startedAny) {
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 260));
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 80));
         return;
       }
     } catch {
@@ -433,7 +446,7 @@ async function playBulletSfxBurst(
   // 3순위: 내장 Web Audio 총성 합성 폴백
   if (!ctx) return;
   const spacingSec = 0.13;
-  const totalMs = Math.min(2800, Math.round((count - 1) * spacingSec * 1000 + 220));
+  const totalMs = Math.min(2200, Math.round((count - 1) * spacingSec * 1000 + 80));
   try {
     const baseGain = Math.min(0.65, (clampedVol / 100) * 0.36);
     const now = ctx.currentTime + 0.02;
@@ -495,18 +508,22 @@ function NansaDayOverlayInner() {
         const sfxEnabled = settingsRef.current ? settingsRef.current.sfxEnabled !== false : true;
         const sfxVolume = Number(settingsRef.current?.sfxVolume ?? 80);
         const sfxUrl = String(settingsRef.current?.sfxUrl || "").trim();
+        const voiceId = String(next.ttsVoiceId || settingsRef.current?.ttsVoiceId || "").trim();
+        const shouldSpeak = masterTts && next.ttsEnabledForTarget;
+        // 총성 효과음이 재생되는 동안 Typecast TTS 오디오를 병렬로 미리 합성해 갭을 최소화
+        const prefetchedTtsPromise = shouldSpeak
+          ? prefetchTypecastAudioUrl(next.ttsText, voiceId, volume)
+          : null;
         const minDisplayPromise = new Promise<void>((r) => window.setTimeout(r, 4200));
-        // 발사한 총알 수만큼 효과음을 먼저 연발 재생 (최대 3초 안전 타임아웃 — 큐 멈춤 방지)
         if (sfxEnabled) {
           await Promise.race([
             playBulletSfxBurst(next.bulletCount, sfxVolume, sfxUrl),
-            new Promise<void>((r) => window.setTimeout(r, 3000)),
+            new Promise<void>((r) => window.setTimeout(r, 2400)),
           ]);
         }
-        if (masterTts && next.ttsEnabledForTarget) {
-          const voiceId = String(next.ttsVoiceId || settingsRef.current?.ttsVoiceId || "").trim();
+        if (shouldSpeak) {
           await Promise.all([
-            speakTypecastOrFallback(next.ttsText, voiceId, volume),
+            playTtsWithPrefetch(prefetchedTtsPromise, next.ttsText, voiceId, volume),
             minDisplayPromise,
           ]);
         } else {
