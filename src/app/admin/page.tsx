@@ -16109,7 +16109,7 @@ function AdminPageInner() {
                   <div>
                     <h4 className="text-sm font-semibold text-neutral-200">1:1 / n:n 규칙 (시그 풀)</h4>
                     <p className="mt-1 text-xs text-neutral-500">
-                      풀이 없으면 후원 멤버별 1:1 집계입니다. 풀에 넣은 멤버는 시그 1건을 풀 인원 수로 나눠 동일 반영(n:n)합니다. 멤버는 한 풀에만 속할 수 있습니다. 풀 2개 → 오버레이 좌·우(1:2·2:1 등), 풀 3개 → 삼자 막대. 풀 없이 참가자만 3명이면 오버레이는 1:1:1(삼각)로 표시됩니다. 풀을 4개 이상 만들면 시그 오버레이 막대는 <span className="text-amber-400/90">앞선 3개 풀만</span> 사용합니다.
+                      풀이 없으면 후원 멤버별 1:1 집계입니다. 풀에 넣은 멤버는 시그 1건을 풀 인원 수로 나눠 동일 반영(n:n)합니다. 멤버는 한 풀에만 속할 수 있습니다. 풀 2개 → 좌·우(1:2·2:1 등), 풀 3개 → 삼자 막대, 풀 4개 이상 → 1:1:1:1 등 다자 막대로 멤버 수만큼 풀을 만들어 대결할 수 있습니다.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -16119,11 +16119,35 @@ function AdminPageInner() {
                       onClick={() => {
                         updateSigMatchPools((pools) => [
                           ...pools,
-                          { id: `pool_${Date.now()}`, memberIds: [] },
+                          { id: `pool_${Date.now()}_${pools.length + 1}`, memberIds: [] },
                         ]);
                       }}
                     >
                       + 풀 추가
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded bg-indigo-700/80 px-2.5 py-1 text-xs font-medium text-indigo-100 hover:bg-indigo-600"
+                      onClick={() => {
+                        const targetIds = sigMatchCountTargetIds(state);
+                        if (targetIds.length === 0) return;
+                        const presetIds = [
+                          SIG_TEAM_A_POOL_ID,
+                          SIG_TEAM_B_POOL_ID,
+                          SIG_TEAM_C_POOL_ID,
+                          SIG_TEAM_D_POOL_ID,
+                        ];
+                        const now = Date.now();
+                        updateSigMatchPools(() =>
+                          targetIds.map((memberId, idx) => ({
+                            id: presetIds[idx] || `pool_${now}_${idx + 1}`,
+                            memberIds: [memberId],
+                          }))
+                        );
+                      }}
+                      title="현재 참가 중인 멤버 수만큼 1명씩 풀을 한 번에 생성합니다 (1:1:1:1...)"
+                    >
+                      멤버별 1:1 풀 생성
                     </button>
                   </div>
                   {(state.sigMatchSettings.sigMatchPools || []).length === 0 ? (

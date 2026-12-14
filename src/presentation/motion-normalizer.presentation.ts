@@ -236,7 +236,6 @@ export function normalizeSigMatchPools(raw: unknown, validMemberIds: Set<string>
     const ids = Array.isArray(idsRaw)
       ? idsRaw.map((x) => String(x)).filter((mid) => mid && validMemberIds.has(mid) && !assigned.has(mid))
       : [];
-    if (ids.length < 1) continue;
     for (const mid of ids) assigned.add(mid);
     out.push({ id, memberIds: ids });
   }

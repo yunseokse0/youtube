@@ -1299,7 +1299,7 @@ export default function SigMatchDuelOverlay({
                     const n = duelData.sides.length;
                     const seams: number[] = [];
                     let cum = 0;
-                    const minGap = 8;
+                    const minGap = Math.min(8, Math.floor(88 / Math.max(1, n - 1)));
                     for (let i = 0; i < n - 1; i++) {
                       cum += multiBar.pcts[i] ?? 100 / n;
                       const minPos = i === 0 ? 4 : seams[i - 1]! + minGap;
@@ -1338,7 +1338,11 @@ export default function SigMatchDuelOverlay({
                     ? "grid-cols-3"
                     : duelData.sides.length === 4
                       ? "grid-cols-2 sm:grid-cols-4"
-                      : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+                      : duelData.sides.length === 5
+                        ? "grid-cols-2 sm:grid-cols-5"
+                        : duelData.sides.length === 6
+                          ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
+                          : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4"
                 }`}
               >
                 {(() => {
