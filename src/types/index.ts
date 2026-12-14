@@ -508,6 +508,12 @@ export type SigMatchSettings = {
   overlayTimerDurationSec?: number;
   /** 시그 대전 오버레이 타이머 종료 시각(epoch ms). null/0이면 정지 */
   overlayTimerEndAt?: number | null;
+  /** 시그 대전 오버레이 타이머 크기 배율(%, 60~250, 기본 100) */
+  overlayTimerScalePct?: number;
+  /** 시그 대전 오버레이 타이머 글자 색상(hex, 기본 #ffffff) */
+  overlayTimerColor?: string;
+  /** 시그 대전 오버레이 타이머 배경 색상(hex 또는 'transparent', 미설정 시 기본 반투명 배경) */
+  overlayTimerBgColor?: string;
   /** 오버레이 우상단 규칙 박스 문구(비우면 숨김) */
   rulesText?: string;
   /** 규칙 박스 본문 글자 크기(px). 기본 16 */

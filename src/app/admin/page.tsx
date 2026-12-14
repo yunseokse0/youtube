@@ -10967,6 +10967,16 @@ function AdminPageInner() {
     const mm = Math.floor(rem / 60);
     const ss = rem % 60;
     const running = Boolean(battleTimer?.isActive && rem > 0);
+    const timerScalePct = Math.max(
+      60,
+      Math.min(250, Number(state.sigMatchSettings?.overlayTimerScalePct ?? 100) || 100)
+    );
+    const timerTextColorVal =
+      (state.sigMatchSettings?.overlayTimerColor || "").trim() || "#ffffff";
+    const timerBgRaw = (state.sigMatchSettings?.overlayTimerBgColor || "").trim();
+    const timerBgTransparent = timerBgRaw === "transparent";
+    const timerBgColorVal =
+      timerBgRaw && timerBgRaw !== "transparent" ? timerBgRaw : "#0a0a0a";
     return (
       <div
         id={opts?.id}
@@ -11042,6 +11052,80 @@ function AdminPageInner() {
               타이머 제어(±분·재개) →
             </a>
           </div>
+        </div>
+        <div className="pt-2 border-t border-cyan-500/20 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+          <label className="flex items-center gap-2 min-w-[200px] flex-1 max-w-xs">
+            <span className="text-[11px] text-neutral-400 shrink-0">타이머 크기</span>
+            <input
+              type="range"
+              min={60}
+              max={250}
+              step={5}
+              value={timerScalePct}
+              onChange={(e) =>
+                updateSigMatchSettings({
+                  overlayTimerScalePct: Math.max(60, Math.min(250, Number(e.target.value) || 100)),
+                })
+              }
+              className="w-full accent-cyan-400 cursor-pointer"
+            />
+            <span className="text-[11px] tabular-nums text-cyan-200 w-10 text-right shrink-0">
+              {timerScalePct}%
+            </span>
+          </label>
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <span className="text-[11px] text-neutral-400">글자색</span>
+            <input
+              type="color"
+              value={timerTextColorVal}
+              onChange={(e) => updateSigMatchSettings({ overlayTimerColor: e.target.value })}
+              className="h-6 w-8 rounded border border-white/15 bg-transparent cursor-pointer p-0"
+              title="타이머 글자 색상"
+            />
+          </label>
+          <div className="flex items-center gap-1.5">
+            <label className="flex items-center gap-1.5 cursor-pointer">
+              <span className="text-[11px] text-neutral-400">배경색</span>
+              <input
+                type="color"
+                value={timerBgColorVal}
+                disabled={timerBgTransparent}
+                onChange={(e) => updateSigMatchSettings({ overlayTimerBgColor: e.target.value })}
+                className={`h-6 w-8 rounded border border-white/15 bg-transparent p-0 ${
+                  timerBgTransparent ? "opacity-40 cursor-not-allowed" : "cursor-pointer"
+                }`}
+                title="타이머 배경 색상"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() =>
+                updateSigMatchSettings({
+                  overlayTimerBgColor: timerBgTransparent ? "" : "transparent",
+                })
+              }
+              className={`rounded px-2 py-1 text-[11px] font-medium border transition-colors ${
+                timerBgTransparent
+                  ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-200"
+                  : "border-white/15 bg-neutral-900/70 text-neutral-300 hover:bg-neutral-800"
+              }`}
+            >
+              투명
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              updateSigMatchSettings({
+                overlayTimerScalePct: 100,
+                overlayTimerColor: "",
+                overlayTimerBgColor: "",
+              })
+            }
+            className="rounded border border-white/15 bg-neutral-900/70 px-2 py-1 text-[11px] text-neutral-300 hover:bg-neutral-800"
+          >
+            기본값
+          </button>
         </div>
       </div>
     );

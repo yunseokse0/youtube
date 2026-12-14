@@ -2519,6 +2519,24 @@ export function loadState(userId?: string | null): AppState {
       overlayTimerEndAt: Number.isFinite((data as AppState).sigMatchSettings?.overlayTimerEndAt)
         ? Math.max(0, Math.floor(Number((data as AppState).sigMatchSettings!.overlayTimerEndAt)))
         : null,
+      overlayTimerScalePct: (() => {
+        const n = Number((data as AppState).sigMatchSettings?.overlayTimerScalePct);
+        if (!Number.isFinite(n)) return 100;
+        return Math.max(60, Math.min(250, Math.round(n)));
+      })(),
+      overlayTimerColor: (() => {
+        const raw = typeof (data as AppState).sigMatchSettings?.overlayTimerColor === "string"
+          ? String((data as AppState).sigMatchSettings!.overlayTimerColor).trim()
+          : "";
+        return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(raw) ? raw : "";
+      })(),
+      overlayTimerBgColor: (() => {
+        const raw = typeof (data as AppState).sigMatchSettings?.overlayTimerBgColor === "string"
+          ? String((data as AppState).sigMatchSettings!.overlayTimerBgColor).trim()
+          : "";
+        if (raw === "transparent") return "transparent";
+        return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(raw) ? raw : "";
+      })(),
       rulesText:
         typeof (data as AppState).sigMatchSettings?.rulesText === "string"
           ? String((data as AppState).sigMatchSettings!.rulesText).trim()
@@ -4856,6 +4874,24 @@ async function doLoadStateFromApi(
         overlayTimerEndAt: Number.isFinite((data as AppState).sigMatchSettings?.overlayTimerEndAt)
           ? Math.max(0, Math.floor(Number((data as AppState).sigMatchSettings!.overlayTimerEndAt)))
           : null,
+        overlayTimerScalePct: (() => {
+          const n = Number((data as AppState).sigMatchSettings?.overlayTimerScalePct);
+          if (!Number.isFinite(n)) return 100;
+          return Math.max(60, Math.min(250, Math.round(n)));
+        })(),
+        overlayTimerColor: (() => {
+          const raw = typeof (data as AppState).sigMatchSettings?.overlayTimerColor === "string"
+            ? String((data as AppState).sigMatchSettings!.overlayTimerColor).trim()
+            : "";
+          return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(raw) ? raw : "";
+        })(),
+        overlayTimerBgColor: (() => {
+          const raw = typeof (data as AppState).sigMatchSettings?.overlayTimerBgColor === "string"
+            ? String((data as AppState).sigMatchSettings!.overlayTimerBgColor).trim()
+            : "";
+          if (raw === "transparent") return "transparent";
+          return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(raw) ? raw : "";
+        })(),
         rulesText:
           typeof (data as AppState).sigMatchSettings?.rulesText === "string"
             ? String((data as AppState).sigMatchSettings!.rulesText).trim()

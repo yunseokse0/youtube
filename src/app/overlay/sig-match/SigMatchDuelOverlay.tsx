@@ -159,18 +159,43 @@ function SigCleanTimerPill({
   timerText,
   compact,
   timerTextStyle,
+  timerScalePct = 100,
+  timerColor = "",
+  timerBgColor = "",
 }: {
   timerPaused: boolean;
   timerText: string;
   compact: boolean;
   timerTextStyle: React.CSSProperties;
+  timerScalePct?: number;
+  timerColor?: string;
+  timerBgColor?: string;
 }) {
+  const scale = Math.max(0.6, Math.min(2.5, (Number(timerScalePct) || 100) / 100));
+  const baseFontPx = compact ? 18 : 20;
+  const fontSizePx = Math.round(baseFontPx * scale * 10) / 10;
+  const padY = Math.round(2 * scale * 10) / 10;
+  const padX = Math.round(10 * scale * 10) / 10;
+  const isTransparentBg = timerBgColor === "transparent";
+  const hasCustomBg = Boolean(timerBgColor && !isTransparentBg);
+  const bgClass = isTransparentBg
+    ? "bg-transparent ring-0"
+    : hasCustomBg
+      ? "ring-1 ring-white/15"
+      : `${timerPaused ? "bg-neutral-700/90" : "bg-neutral-950/85"} ring-1 ring-white/15`;
   return (
     <div
-      className={`inline-flex items-center justify-center rounded-md px-2.5 py-0.5 font-black tabular-nums text-white ring-1 ring-white/15 ${
-        timerPaused ? "bg-neutral-700/90" : "bg-neutral-950/85"
-      } ${compact ? "text-base sm:text-lg" : "text-lg sm:text-xl"}`}
-      style={timerTextStyle}
+      className={`inline-flex items-center justify-center rounded-md font-black tabular-nums ${
+        timerColor ? "" : "text-white"
+      } ${bgClass}`}
+      style={{
+        ...timerTextStyle,
+        fontSize: `${fontSizePx}px`,
+        lineHeight: 1.15,
+        padding: `${padY}px ${padX}px`,
+        ...(timerColor ? { color: timerColor } : {}),
+        ...(hasCustomBg ? { backgroundColor: timerBgColor } : {}),
+      }}
       data-sig-clean-timer="true"
     >
       <span suppressHydrationWarning>{timerText}</span>
@@ -773,6 +798,12 @@ export default function SigMatchDuelOverlay({
     WebkitTextStroke: timerOutlineWidth > 0 ? `${timerOutlineWidth}px ${timerOutlineColor}` : undefined,
     paintOrder: "stroke fill",
   };
+  const sigTimerScalePct = Math.max(
+    60,
+    Math.min(250, Number(sigSettings.overlayTimerScalePct ?? 100) || 100)
+  );
+  const sigTimerColor = (sigSettings.overlayTimerColor || "").trim();
+  const sigTimerBgColor = (sigSettings.overlayTimerBgColor || "").trim();
   const sigMatchTitleStyle: React.CSSProperties = {
     color: "#fffbeb",
     textShadow:
@@ -1019,6 +1050,9 @@ export default function SigMatchDuelOverlay({
                     timerText={timerText}
                     compact={compact}
                     timerTextStyle={timerTextOutlineStyle}
+                    timerScalePct={sigTimerScalePct}
+                    timerColor={sigTimerColor}
+                    timerBgColor={sigTimerBgColor}
                   />
                 </div>
               ) : null}
@@ -1094,6 +1128,9 @@ export default function SigMatchDuelOverlay({
                         timerText={timerText}
                         compact={compact}
                         timerTextStyle={timerTextOutlineStyle}
+                        timerScalePct={sigTimerScalePct}
+                        timerColor={sigTimerColor}
+                        timerBgColor={sigTimerBgColor}
                       />
                     ) : null
                   }
@@ -1145,6 +1182,9 @@ export default function SigMatchDuelOverlay({
                     timerText={timerText}
                     compact={compact}
                     timerTextStyle={timerTextOutlineStyle}
+                    timerScalePct={sigTimerScalePct}
+                    timerColor={sigTimerColor}
+                    timerBgColor={sigTimerBgColor}
                   />
                 </div>
               ) : null}
