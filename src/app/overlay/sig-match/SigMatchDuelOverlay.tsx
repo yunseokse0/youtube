@@ -367,7 +367,10 @@ function SigTeamMemberBox({
           }
         : {}),
   };
-  const showHeader = teamLabel != null || teamTotalScore != null;
+  const showHeader =
+    Boolean(teamLabel) ||
+    teamTotalScore != null ||
+    (teamLeading && Boolean(leadingBadgeLabel));
   const frameClass = accentColor ? "" : sigTeamBoxLeadingClasses(teamTint, teamLeading);
   const pillStyle: CSSProperties = accentColor
     ? {
@@ -748,27 +751,25 @@ export default function SigMatchDuelOverlay({
     /** 풀 4개 이상: 1:1:1:1 등 다자 막대 */
     if (teamPools.mode === "multi" && teamPools.teamPools.length >= 4) {
       const sides: SigMatchSide[] = teamPools.teamPools.map((tp, idx) =>
-        makeSide(tp.memberIds, String(idx + 1), tp.label)
+        makeSide(tp.memberIds, String(idx + 1), tp.customName)
       );
       return { mode: "multi", sides };
     }
     /** 풀 3개: 삼자 막대 (1:1:1·혼합 팀 등) */
     if (teamPools.mode === "triple") {
       const sides: [SigMatchSide, SigMatchSide, SigMatchSide] = [
-        makeSide(teamPools.teamAMemberIds, "1", teamPools.teamPools[0]?.label || "A팀"),
-        makeSide(teamPools.teamBMemberIds, "2", teamPools.teamPools[1]?.label || "B팀"),
-        makeSide(teamPools.teamCMemberIds, "3", teamPools.teamPools[2]?.label || "C팀"),
+        makeSide(teamPools.teamAMemberIds, "1", teamPools.teamPools[0]?.customName),
+        makeSide(teamPools.teamBMemberIds, "2", teamPools.teamPools[1]?.customName),
+        makeSide(teamPools.teamCMemberIds, "3", teamPools.teamPools[2]?.customName),
       ];
       return { mode: "triple", sides };
     }
     /** 풀 2개 또는 명시적 A팀/B팀 풀: 좌·우만 (1:2, 2:1, 2:2 …) — 막대는 팀 합산 금액 */
     if (teamPools.mode === "dual") {
-      const customA = teamPools.teamPools[0]?.label;
-      const customB = teamPools.teamPools[1]?.label;
       return {
         mode: "dual",
-        left: makeSide(teamPools.teamAMemberIds, "A팀", customA && customA !== "A팀" ? customA : undefined),
-        right: makeSide(teamPools.teamBMemberIds, "B팀", customB && customB !== "B팀" ? customB : undefined),
+        left: makeSide(teamPools.teamAMemberIds, "A팀", teamPools.teamPools[0]?.customName),
+        right: makeSide(teamPools.teamBMemberIds, "B팀", teamPools.teamPools[1]?.customName),
       };
     }
 
@@ -1394,7 +1395,9 @@ export default function SigMatchDuelOverlay({
                                   : extraStyle!.accent
                           }
                           teamLabel={side.teamLabel}
-                          teamTotalScore={side.score}
+                          teamTotalScore={
+                            (multiMemberLines[i]?.length ?? 0) >= 2 ? side.score : undefined
+                          }
                           leadingBadgeLabel={winBadge}
                         />
                       </div>
