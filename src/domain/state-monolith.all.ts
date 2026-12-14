@@ -1847,15 +1847,20 @@ function syncBattleStateWithMembers(data: AppState): AppState {
     ),
   };
 
+  const isPlaceholderRoster = isDefaultPlaceholderMemberList(data.members);
   const syncedSigMatchSettings: SigMatchSettings = {
     ...data.sigMatchSettings,
-    participantMemberIds: (data.sigMatchSettings?.participantMemberIds || []).filter((memberId) =>
-      isBattlePlayableId(memberId)
-    ),
-    sigMatchPools: (data.sigMatchSettings?.sigMatchPools || []).map((pool) => ({
-      ...pool,
-      memberIds: (pool.memberIds || []).filter((memberId) => isBattlePlayableId(memberId)),
-    })),
+    participantMemberIds: isPlaceholderRoster
+      ? data.sigMatchSettings?.participantMemberIds || []
+      : (data.sigMatchSettings?.participantMemberIds || []).filter((memberId) =>
+          isBattlePlayableId(memberId)
+        ),
+    sigMatchPools: isPlaceholderRoster
+      ? data.sigMatchSettings?.sigMatchPools || []
+      : (data.sigMatchSettings?.sigMatchPools || []).map((pool) => ({
+          ...pool,
+          memberIds: (pool.memberIds || []).filter((memberId) => isBattlePlayableId(memberId)),
+        })),
   };
 
   return {
@@ -2660,6 +2665,8 @@ export type SaveStateAsyncOptions = {
   territoryLogsAuthoritative?: boolean;
   /** 오버레이 프리셋 명시 추가·삭제 — 서버의 누락 프리셋 자동 보존을 우회해 삭제 반영 */
   overlayPresetsAuthoritative?: boolean;
+  /** 시그 대전 팀 배정 전체 해제·마지막 팀원 해제 등 빈 sigMatchPools 의도적 저장 */
+  sigMatchPoolsAuthoritative?: boolean;
 };
 
 export type SaveStateAsyncResult = {
@@ -2955,6 +2962,23 @@ export function mergeServerSaveApiBodies(prevJson: string, nextJson: string): st
       const clearing = next.clearSigSoldOutStamp === true;
       if (prevStamp && !clearing && !nextStamp) {
         merged.sigSoldOutStampUrl = prev.sigSoldOutStampUrl;
+      }
+    }
+    /** 시그 대전 팀 분배(sigMatchPools) — 뒤쪽 stale/빈 저장이 배정된 팀을 지우지 않게 */
+    {
+      const prevSig = prev.sigMatchSettings as Record<string, unknown> | undefined;
+      const nextSig = next.sigMatchSettings as Record<string, unknown> | undefined;
+      const prevPools = Array.isArray(prevSig?.sigMatchPools) ? prevSig!.sigMatchPools : [];
+      const nextPools = Array.isArray(nextSig?.sigMatchPools) ? nextSig!.sigMatchPools : [];
+      const authClear = next.sigMatchPoolsAuthoritative === true;
+      if (prevSig && nextSig && prevPools.length > 0 && nextPools.length === 0 && !authClear) {
+        merged.sigMatchSettings = {
+          ...nextSig,
+          sigMatchPools: prevPools,
+        };
+      }
+      if (prev.sigMatchPoolsAuthoritative === true || next.sigMatchPoolsAuthoritative === true) {
+        merged.sigMatchPoolsAuthoritative = true;
       }
     }
     {
@@ -3302,6 +3326,7 @@ export function appStatePayloadForApi(
     ...(options?.donorsReplace ? { donorsReplace: true as const } : {}),
     ...(options?.membersAuthoritative ? { membersAuthoritative: true as const } : {}),
     ...(options?.overlayPresetsAuthoritative ? { overlayPresetsAuthoritative: true as const } : {}),
+    ...(options?.sigMatchPoolsAuthoritative ? { sigMatchPoolsAuthoritative: true as const } : {}),
   };
   let payload = omitPlaceholderMembersFromApiPayload({ ...base, ...flags });
   /** 상류사회 설정-only — 후원·멤버 금액 필드를 API 에 실지 않음 (OFF·일시정지 회귀 방지) */

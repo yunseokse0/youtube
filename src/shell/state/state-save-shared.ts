@@ -517,7 +517,26 @@ export function mergePartialState(
     (next as Record<string, unknown>).excludeMainTableCustomCell = (base as Record<string, unknown>).excludeMainTableCustomCell;
   }
   if (!("sigMatch" in patch)) next.sigMatch = base.sigMatch;
-  if (!("sigMatchSettings" in patch)) next.sigMatchSettings = base.sigMatchSettings;
+  if (!("sigMatchSettings" in patch)) {
+    next.sigMatchSettings = base.sigMatchSettings;
+  } else if (patch.sigMatchSettings && typeof patch.sigMatchSettings === "object") {
+    const basePools = Array.isArray(base.sigMatchSettings?.sigMatchPools)
+      ? base.sigMatchSettings.sigMatchPools
+      : [];
+    const patchPools = Array.isArray((patch.sigMatchSettings as { sigMatchPools?: unknown }).sigMatchPools)
+      ? (patch.sigMatchSettings as { sigMatchPools: AppState["sigMatchSettings"]["sigMatchPools"] }).sigMatchPools
+      : [];
+    const authPools =
+      (patch as { sigMatchPoolsAuthoritative?: boolean }).sigMatchPoolsAuthoritative === true;
+    if (basePools.length > 0 && patchPools.length === 0 && !authPools) {
+      next.sigMatchSettings = {
+        ...base.sigMatchSettings,
+        ...patch.sigMatchSettings,
+        sigMatchPools: basePools,
+      };
+      logger.warn("sigMatchPools empty overwrite blocked — preserved base team assignments", { userId });
+    }
+  }
   if (!("highSocietySettings" in patch)) {
     next.highSocietySettings = base.highSocietySettings;
   } else if (
