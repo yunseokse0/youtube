@@ -1501,6 +1501,7 @@ function AdminPageInner() {
   const stateRef = useRef<AppState>(state);
   const lastLocalPersistAtRef = useRef<number>(0);
   const sigMatchTeamEditUntilRef = useRef<number>(0);
+  const genericSaveChainRef = useRef<Promise<void>>(Promise.resolve());
   const syncStatusRef = useRef<"loading" | "synced" | "local" | "error">("loading");
   /** ✅ 2026-09-11 관리자 페이지 숫자 왔다갔다 Fix #1: UI Atomic Freeze
    *  - 최초 서버 state hydrate 가 완료되기 전까지 3박스(총후원액/후원건수/멤버수) 숫자 대신 `--` 표시
@@ -2691,36 +2692,38 @@ function AdminPageInner() {
     stateUpdatedAtRef.current = Math.max(stateUpdatedAtRef.current, s.updatedAt || now, now);
     pendingUnsyncedRef.current = true;
     const finishGenericSave = (payload: AppState, saveOpts: typeof resolvedOpts) => {
-      saveStateAsync(payload, overlayUserId, saveOpts).then((r) => {
-        if (saveOpts?.persistToastLabel) {
-          showServerPersistToast(saveOpts.persistToastLabel, {
-            ok: r.ok,
-            storageFallback: r.storageFallback,
-          });
-        }
-        if (r.ok) {
-          if (typeof r.serverUpdatedAt === "number" && Number.isFinite(r.serverUpdatedAt)) {
-            stateUpdatedAtRef.current = r.serverUpdatedAt;
-            lastAppliedRemoteUpdatedAtRef.current = r.serverUpdatedAt;
+      const runSave = () =>
+        saveStateAsync(payload, overlayUserId, saveOpts).then((r) => {
+          if (saveOpts?.persistToastLabel) {
+            showServerPersistToast(saveOpts.persistToastLabel, {
+              ok: r.ok,
+              storageFallback: r.storageFallback,
+            });
           }
-          pendingUnsyncedRef.current = false;
-          lastSaveHttpStatusRef.current = null;
-          setSyncAuthBlocked(false);
-          if (r.storageFallback) {
-            setSyncStatus("error");
-            setSigExcelResult(
-              "서버 저장 실패 — 이 브라우저에만 반영됐습니다. 다른 PC·브라우저에는 보이지 않습니다. 네트워크·서버 연결을 확인하세요."
-            );
+          if (r.ok) {
+            if (typeof r.serverUpdatedAt === "number" && Number.isFinite(r.serverUpdatedAt)) {
+              stateUpdatedAtRef.current = r.serverUpdatedAt;
+              lastAppliedRemoteUpdatedAtRef.current = r.serverUpdatedAt;
+            }
+            pendingUnsyncedRef.current = false;
+            lastSaveHttpStatusRef.current = null;
+            setSyncAuthBlocked(false);
+            if (r.storageFallback) {
+              setSyncStatus("error");
+              setSigExcelResult(
+                "서버 저장 실패 — 이 브라우저에만 반영됐습니다. 다른 PC·브라우저에는 보이지 않습니다. 네트워크·서버 연결을 확인하세요."
+              );
+            } else {
+              setSyncStatus("synced");
+            }
           } else {
-            setSyncStatus("synced");
+            lastSaveHttpStatusRef.current = r.httpStatus ?? null;
+            setSyncAuthBlocked(r.httpStatus === 401);
+            const offline = typeof navigator !== "undefined" && !navigator.onLine;
+            setSyncStatus(offline ? "local" : "error");
           }
-        } else {
-          lastSaveHttpStatusRef.current = r.httpStatus ?? null;
-          setSyncAuthBlocked(r.httpStatus === 401);
-          const offline = typeof navigator !== "undefined" && !navigator.onLine;
-          setSyncStatus(offline ? "local" : "error");
-        }
-      });
+        });
+      genericSaveChainRef.current = genericSaveChainRef.current.then(runSave, runSave);
     };
     finishGenericSave(s, resolvedOpts);
   }, [user?.id]);
@@ -7870,19 +7873,55 @@ function AdminPageInner() {
       };
       let donationSyncMode = prev.donationSyncMode || "mealBattle";
       if (patch.isActive === true) donationSyncMode = "sigMatch";
+      const normalizedPools = normalizeSigMatchPools(merged.sigMatchPools, valid);
       const next: AppState = {
         ...prev,
         donationSyncMode,
         sigMatchSettings: {
           ...merged,
-          sigMatchPools: normalizeSigMatchPools(merged.sigMatchPools, valid),
+          sigMatchPools: normalizedPools,
           participantMemberIds: normalizeSigMatchParticipantIds(merged.participantMemberIds, valid),
           donationLinks: normalizeSigMatchDonationLinks(merged.donationLinks, valid),
         },
         updatedAt: Date.now(),
       };
+      stateRef.current = next;
       /** 시그매치 설정만 — 후원 금액은 API에서 제외 */
-      persistState(next, { omitDonationFields: true });
+      persistState(next, {
+        omitDonationFields: true,
+        ...(patch.sigMatchPools !== undefined && normalizedPools.length === 0
+          ? { sigMatchPoolsAuthoritative: true }
+          : {}),
+      });
+      return next;
+    });
+  };
+
+  const updateSigMatchPools = (
+    updater: (prevPools: NonNullable<AppState["sigMatchSettings"]["sigMatchPools"]>, validIds: Set<string>) => NonNullable<AppState["sigMatchSettings"]["sigMatchPools"]>
+  ) => {
+    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
+    setState((prev: AppState) => {
+      const valid = new Set(prev.members.map((mm) => mm.id));
+      const prevPools = (prev.sigMatchSettings?.sigMatchPools || []).map((p) => ({
+        ...p,
+        memberIds: [...p.memberIds],
+      }));
+      const normalizedPools = normalizeSigMatchPools(updater(prevPools, valid), valid);
+      const next: AppState = {
+        ...prev,
+        sigMatchSettings: {
+          ...prev.sigMatchSettings,
+          sigMatchPools: normalizedPools,
+        },
+        updatedAt: Date.now(),
+      };
+      stateRef.current = next;
+      persistState(next, {
+        omitDonationFields: true,
+        omitHighSocietyFields: true,
+        ...(normalizedPools.length === 0 ? { sigMatchPoolsAuthoritative: true } : {}),
+      });
       return next;
     });
   };
@@ -7919,6 +7958,7 @@ function AdminPageInner() {
         },
         updatedAt: Date.now(),
       };
+      stateRef.current = next;
       persistSigMatchDonationLinksOnly(next);
       return next;
     });
@@ -7943,6 +7983,7 @@ function AdminPageInner() {
         },
         updatedAt: Date.now(),
       };
+      stateRef.current = next;
       persistState(next, {
         omitDonationFields: true,
         omitHighSocietyFields: true,
@@ -7972,6 +8013,7 @@ function AdminPageInner() {
         },
         updatedAt: Date.now(),
       };
+      stateRef.current = next;
       persistState(next, {
         omitDonationFields: true,
         omitHighSocietyFields: true,
@@ -7992,6 +8034,7 @@ function AdminPageInner() {
         },
         updatedAt: Date.now(),
       };
+      stateRef.current = next;
       persistState(next, {
         omitDonationFields: true,
         omitHighSocietyFields: true,
@@ -8032,6 +8075,7 @@ function AdminPageInner() {
         },
         updatedAt: Date.now(),
       };
+      stateRef.current = next;
       persistSigMatchDonationLinksOnly(next);
       return next;
     });
@@ -16051,10 +16095,10 @@ function AdminPageInner() {
                       type="button"
                       className="rounded bg-neutral-700 px-2 py-1 text-xs hover:bg-neutral-600"
                       onClick={() => {
-                        const pools = [...(state.sigMatchSettings.sigMatchPools || [])];
-                        pools.push({ id: `pool_${Date.now()}`, memberIds: [] });
-                        const valid = new Set(state.members.map((m) => m.id));
-                        updateSigMatchSettings({ sigMatchPools: normalizeSigMatchPools(pools, valid) });
+                        updateSigMatchPools((pools) => [
+                          ...pools,
+                          { id: `pool_${Date.now()}`, memberIds: [] },
+                        ]);
                       }}
                     >
                       + 풀 추가
@@ -16086,9 +16130,7 @@ function AdminPageInner() {
                               type="button"
                               className="rounded bg-red-900/60 px-2 py-0.5 text-[11px] hover:bg-red-800/80"
                               onClick={() => {
-                                const next = (state.sigMatchSettings.sigMatchPools || []).filter((p) => p.id !== pool.id);
-                                const valid = new Set(state.members.map((m) => m.id));
-                                updateSigMatchSettings({ sigMatchPools: normalizeSigMatchPools(next, valid) });
+                                updateSigMatchPools((pools) => pools.filter((p) => p.id !== pool.id));
                               }}
                             >
                               풀 삭제
@@ -16103,22 +16145,19 @@ function AdminPageInner() {
                                   checked={pool.memberIds.includes(m.id)}
                                   onChange={(e) => {
                                     const checked = e.target.checked;
-                                    let pools = [...(state.sigMatchSettings.sigMatchPools || [])].map((p) => ({
-                                      ...p,
-                                      memberIds: [...p.memberIds],
-                                    }));
-                                    if (checked) {
-                                      pools = pools.map((p) => {
-                                        if (p.id === pool.id) return { ...p, memberIds: [...new Set([...p.memberIds, m.id])] };
-                                        return { ...p, memberIds: p.memberIds.filter((id) => id !== m.id) };
-                                      });
-                                    } else {
-                                      pools = pools.map((p) =>
-                                        p.id === pool.id ? { ...p, memberIds: p.memberIds.filter((id) => id !== m.id) } : p
-                                      );
-                                    }
-                                    const valid = new Set(state.members.map((mm) => mm.id));
-                                    updateSigMatchSettings({ sigMatchPools: normalizeSigMatchPools(pools, valid) });
+                                    updateSigMatchPools((pools) =>
+                                      checked
+                                        ? pools.map((p) =>
+                                            p.id === pool.id
+                                              ? { ...p, memberIds: [...new Set([...p.memberIds, m.id])] }
+                                              : { ...p, memberIds: p.memberIds.filter((id) => id !== m.id) }
+                                          )
+                                        : pools.map((p) =>
+                                            p.id === pool.id
+                                              ? { ...p, memberIds: p.memberIds.filter((id) => id !== m.id) }
+                                              : p
+                                          )
+                                    );
                                   }}
                                 />
                                 <span className="truncate max-w-[120px]">{m.name}</span>
