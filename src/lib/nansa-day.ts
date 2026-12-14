@@ -20,11 +20,24 @@ export const NANSA_OVERLAY_THEMES: Array<{
   { id: "studio", label: "다크 미니멀", desc: "리니어 차콜 · 군더더기 없는 깔끔형" },
   { id: "gold", label: "골드 VIP", desc: "옵시디언 + 메탈릭 골드" },
   { id: "violet", label: "바이올렛", desc: "엑셀 바이올렛 상황표 연동" },
+  { id: "neon", label: "네온 사이버", desc: "딥 네이비 + 시안·마젠타 네온 글로우" },
+  { id: "military", label: "전술 작전", desc: "밀리터리 올리브 + 앰버 스코프" },
+  { id: "arcade", label: "레트로 아케이드", desc: "하이퍼 블루 + 네온 핑크·옐로우" },
+  { id: "sakura", label: "벚꽃 핑크", desc: "다크 로즈 + 소프트 핑크" },
 ];
 
 export function normalizeNansaDayOverlayTheme(raw?: unknown): NansaDayOverlayTheme {
   const v = String(raw || "").trim().toLowerCase();
-  if (v === "studio" || v === "gold" || v === "violet" || v === "broadcast") {
+  if (
+    v === "studio" ||
+    v === "gold" ||
+    v === "violet" ||
+    v === "broadcast" ||
+    v === "neon" ||
+    v === "military" ||
+    v === "arcade" ||
+    v === "sakura"
+  ) {
     return v;
   }
   return "broadcast";

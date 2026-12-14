@@ -102,6 +102,78 @@ const OVERLAY_THEME_TOKENS: Record<NansaDayOverlayTheme, ThemeTokens> = {
     shadow: "0 16px 40px rgba(0, 0, 0, 0.58)",
     radius: 12,
   },
+  neon: {
+    containerBg: "rgba(6, 11, 28, 0.94)",
+    borderColor: "rgba(34, 211, 238, 0.65)",
+    leftBarColor: "#06b6d4",
+    topLineColor: "#ec4899",
+    badgeBg: "rgba(34, 211, 238, 0.2)",
+    badgeText: "#a5f3fc",
+    countColor: "#22d3ee",
+    penaltyBg: "#db2777",
+    penaltyText: "#ffffff",
+    targetBoxBg: "rgba(34, 211, 238, 0.08)",
+    targetBoxBorder: "rgba(34, 211, 238, 0.35)",
+    messageBg: "rgba(236, 72, 153, 0.08)",
+    messageBorder: "rgba(244, 114, 182, 0.45)",
+    messageLabelColor: "#67e8f9",
+    shadow: "0 0 32px rgba(34, 211, 238, 0.28), 0 16px 40px rgba(0, 0, 0, 0.65)",
+    radius: 14,
+  },
+  military: {
+    containerBg: "rgba(17, 22, 16, 0.95)",
+    borderColor: "rgba(132, 204, 22, 0.45)",
+    leftBarColor: "#84cc16",
+    topLineColor: "transparent",
+    badgeBg: "rgba(132, 204, 22, 0.2)",
+    badgeText: "#d9f99d",
+    countColor: "#facc15",
+    penaltyBg: "#b91c1c",
+    penaltyText: "#fef2f2",
+    targetBoxBg: "rgba(132, 204, 22, 0.08)",
+    targetBoxBorder: "rgba(132, 204, 22, 0.3)",
+    messageBg: "rgba(255, 255, 255, 0.04)",
+    messageBorder: "rgba(250, 204, 21, 0.38)",
+    messageLabelColor: "#bef264",
+    shadow: "0 16px 40px rgba(0, 0, 0, 0.68)",
+    radius: 6,
+  },
+  arcade: {
+    containerBg: "rgba(16, 12, 42, 0.95)",
+    borderColor: "#f43f5e",
+    leftBarColor: "transparent",
+    topLineColor: "#facc15",
+    badgeBg: "#facc15",
+    badgeText: "#1e1b4b",
+    countColor: "#4ade80",
+    penaltyBg: "#f43f5e",
+    penaltyText: "#ffffff",
+    targetBoxBg: "rgba(250, 204, 21, 0.1)",
+    targetBoxBorder: "rgba(250, 204, 21, 0.45)",
+    messageBg: "rgba(74, 222, 128, 0.08)",
+    messageBorder: "rgba(74, 222, 128, 0.45)",
+    messageLabelColor: "#fde047",
+    shadow: "0 0 26px rgba(244, 63, 94, 0.35), 0 14px 36px rgba(0, 0, 0, 0.65)",
+    radius: 16,
+  },
+  sakura: {
+    containerBg: "rgba(32, 14, 24, 0.93)",
+    borderColor: "rgba(244, 114, 182, 0.55)",
+    leftBarColor: "#f472b6",
+    topLineColor: "transparent",
+    badgeBg: "rgba(244, 114, 182, 0.25)",
+    badgeText: "#fbcfe8",
+    countColor: "#fde047",
+    penaltyBg: "#e11d48",
+    penaltyText: "#fff1f2",
+    targetBoxBg: "rgba(244, 114, 182, 0.12)",
+    targetBoxBorder: "rgba(244, 114, 182, 0.35)",
+    messageBg: "rgba(255, 255, 255, 0.06)",
+    messageBorder: "rgba(251, 207, 232, 0.45)",
+    messageLabelColor: "#f9a8d4",
+    shadow: "0 0 28px rgba(244, 114, 182, 0.22), 0 16px 38px rgba(0, 0, 0, 0.58)",
+    radius: 18,
+  },
 };
 
 type PublicShot = Omit<NansaDayShotEvent, "shooterMemberId">;
@@ -634,16 +706,6 @@ function NansaDayOverlayInner() {
     urlThemeParam || nansaDay?.settings?.overlayTheme
   );
   const theme = OVERLAY_THEME_TOKENS[activeThemeId];
-  const [messageVisible, setMessageVisible] = useState(false);
-
-  useEffect(() => {
-    setMessageVisible(false);
-    if (!activeShot || !showMessage || !activeShot.message) return;
-    const timer = window.setTimeout(() => {
-      setMessageVisible(true);
-    }, 550);
-    return () => window.clearTimeout(timer);
-  }, [activeShot, showMessage]);
 
   return (
     <div className="min-h-screen w-full bg-transparent flex items-start justify-center p-6 pointer-events-none select-none">
@@ -748,11 +810,10 @@ function NansaDayOverlayInner() {
               </span>
             </div>
 
-            {/* 3단계(순차 등장): 사용자 지정 메시지 (노란색) */}
-            {showMessage && activeShot.message && messageVisible ? (
+            {/* 3단계: 사용자 지정 메시지 (오버레이와 동시에 즉시 표시) */}
+            {showMessage && activeShot.message ? (
               <div
                 style={{
-                  animation: "nansaMsgReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards",
                   backgroundColor: theme.messageBg,
                   border: `1px solid ${theme.messageBorder}`,
                 }}

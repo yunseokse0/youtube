@@ -1025,7 +1025,15 @@ export type NansaDaySettings = {
   resetAt?: number;
 };
 
-export type NansaDayOverlayTheme = "broadcast" | "studio" | "gold" | "violet";
+export type NansaDayOverlayTheme =
+  | "broadcast"
+  | "studio"
+  | "gold"
+  | "violet"
+  | "neon"
+  | "military"
+  | "arcade"
+  | "sakura";
 
 export type NansaDayMemberLedger = {
   /** 현재 보유 총알 수 */

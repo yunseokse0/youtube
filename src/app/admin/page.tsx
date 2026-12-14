@@ -1500,6 +1500,7 @@ function AdminPageInner() {
   const stateUpdatedAtRef = useRef<number>(0);
   const stateRef = useRef<AppState>(state);
   const lastLocalPersistAtRef = useRef<number>(0);
+  const sigMatchTeamEditUntilRef = useRef<number>(0);
   const syncStatusRef = useRef<"loading" | "synced" | "local" | "error">("loading");
   /** ✅ 2026-09-11 관리자 페이지 숫자 왔다갔다 Fix #1: UI Atomic Freeze
    *  - 최초 서버 state hydrate 가 완료되기 전까지 3박스(총후원액/후원건수/멤버수) 숫자 대신 `--` 표시
@@ -5476,6 +5477,9 @@ function AdminPageInner() {
         );
         let next = syncMemberTotalsFromDonors({
           ...themeMerged.merged,
+          ...(Date.now() < sigMatchTeamEditUntilRef.current
+            ? { sigMatchSettings: stateRef.current.sigMatchSettings }
+            : {}),
           donors: mergedDonors,
           contributionLogs: mergedLogs,
           deletedContributionLogIds: mergeDeletedContributionLogIds(
@@ -5546,6 +5550,9 @@ function AdminPageInner() {
           );
           const next = syncMemberTotalsFromDonors({
             ...themeMerged.merged,
+            ...(Date.now() < sigMatchTeamEditUntilRef.current
+              ? { sigMatchSettings: stateRef.current.sigMatchSettings }
+              : {}),
             donors: reapplyUserEditedDonorFieldsFromPrev(prevDonorsSnapshot, pulledDonors),
             contributionLogs: mergedLogs,
             deletedContributionLogIds: mergeDeletedContributionLogIds(
@@ -7852,6 +7859,7 @@ function AdminPageInner() {
   };
 
   const updateSigMatchSettings = (patch: Partial<AppState["sigMatchSettings"]>) => {
+    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
     setState((prev: AppState) => {
       const valid = new Set(prev.members.map((mm) => mm.id));
       const merged: AppState["sigMatchSettings"] = {
@@ -7917,6 +7925,7 @@ function AdminPageInner() {
 
   /** 시그 대전 멤버별 A팀 / B팀 / C팀 배정(sigMatchPools 동기화) */
   const setSigMatchMemberTeam = (memberId: string, team: "A" | "B" | "C" | "") => {
+    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
     setState((prev: AppState) => {
       const valid = new Set(prev.members.map((m) => m.id));
       const nextPools = setSigMatchPoolMemberTeam(
@@ -7943,11 +7952,36 @@ function AdminPageInner() {
   };
 
   const toggleSigMatchMemberTeam = (memberId: string, targetTeam: "A" | "B" | "C") => {
-    const current = getSigMatchMemberTeam(state.sigMatchSettings?.sigMatchPools, memberId);
-    setSigMatchMemberTeam(memberId, current === targetTeam ? "" : targetTeam);
+    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
+    setState((prev: AppState) => {
+      const valid = new Set(prev.members.map((m) => m.id));
+      const current = getSigMatchMemberTeam(prev.sigMatchSettings?.sigMatchPools, memberId);
+      const nextTeam = current === targetTeam ? "" : targetTeam;
+      const nextPools = setSigMatchPoolMemberTeam(
+        prev.sigMatchSettings?.sigMatchPools,
+        valid,
+        memberId,
+        nextTeam
+      );
+      const next: AppState = {
+        ...prev,
+        sigMatchSettings: {
+          ...prev.sigMatchSettings,
+          sigMatchPools: nextPools,
+        },
+        updatedAt: Date.now(),
+      };
+      persistState(next, {
+        omitDonationFields: true,
+        omitHighSocietyFields: true,
+        ...(nextPools.length === 0 ? { sigMatchPoolsAuthoritative: true } : {}),
+      });
+      return next;
+    });
   };
 
   const clearAllSigMatchTeams = () => {
+    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
     setState((prev: AppState) => {
       const next: AppState = {
         ...prev,
