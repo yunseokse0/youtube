@@ -336,6 +336,125 @@ export function applyNansaDayDonationAccumulation(
   };
 }
 
+function sumNansaEligibleDonationsByMember(
+  state: AppState,
+  countFromAt: number,
+  processedSet: Set<string>
+): { sums: Map<string, number>; eligibleIds: string[] } {
+  const sums = new Map<string, number>();
+  const eligibleIds: string[] = [];
+  const memberMap = new Map((state.members || []).map((m) => [m.id, m]));
+
+  for (const don of state.donors || []) {
+    if (!don || don.donationExcluded) continue;
+    const amount = Math.round(Number(don.amount) || 0);
+    const memberId = String(don.memberId || "").trim();
+    if (!memberId || amount <= 0) continue;
+
+    const member = memberMap.get(memberId);
+    if (!member || isNansaDayExcludedMember(state, member)) continue;
+
+    const id = String(don.id || "").trim();
+    const splitIdx = id.indexOf(":split:");
+    const baseId = splitIdx > 0 ? id.slice(0, splitIdx) : id;
+    const inProcessed = Boolean((id && processedSet.has(id)) || (baseId && processedSet.has(baseId)));
+    const afterStart = countFromAt > 0 && Number(don.createdAt || 0) >= countFromAt;
+    if (!inProcessed && !afterStart) continue;
+
+    sums.set(memberId, (sums.get(memberId) || 0) + amount);
+    if (id) eligibleIds.push(id);
+  }
+
+  return { sums, eligibleIds };
+}
+
+/** 후원자 리스트 변경(멤버 재배치·나누기·삭제·수동추가) 시 난사데이 누적 금액·총알 재반영 */
+export function reconcileNansaDayFromDonorEdits(
+  nextState: AppState,
+  prevState: AppState | null | undefined
+): { state: AppState; changed: boolean } {
+  const nansa = normalizeNansaDayState(nextState.nansaDay);
+  if (!nansa.settings.enabled || !prevState) {
+    return { state: nextState, changed: false };
+  }
+
+  const unit = Math.max(1000, nansa.settings.accumulateUnitWon);
+  const countFromAt = Math.max(
+    Number(nansa.settings.resetAt || 0),
+    Number(nansa.settings.enabledAt || 0)
+  );
+  const processedSet = new Set(nansa.processedDonationIds || []);
+  const prevRes = sumNansaEligibleDonationsByMember(prevState, countFromAt, processedSet);
+  const nextRes = sumNansaEligibleDonationsByMember(nextState, countFromAt, processedSet);
+
+  const memberIds = new Set<string>([
+    ...Array.from(prevRes.sums.keys()),
+    ...Array.from(nextRes.sums.keys()),
+  ]);
+  const memberMap = new Map((nextState.members || []).map((m) => [m.id, m]));
+  const nextStats: Record<string, NansaDayMemberLedger> = { ...nansa.memberStats };
+  const newGrants: NansaDayBulletGrantLog[] = [];
+  const now = Date.now();
+  let changed = false;
+
+  for (const memberId of memberIds) {
+    const prevSum = prevRes.sums.get(memberId) || 0;
+    const nextSum = nextRes.sums.get(memberId) || 0;
+    if (prevSum === nextSum) continue;
+
+    changed = true;
+    const prevEarned = Math.floor(prevSum / unit);
+    const nextEarned = Math.floor(nextSum / unit);
+    const deltaBullets = nextEarned - prevEarned;
+    const nextCarry = nextSum % unit;
+    const prevLedger = normalizeNansaDayLedger(nextStats[memberId]);
+
+    nextStats[memberId] = {
+      ...prevLedger,
+      bullets: Math.max(0, prevLedger.bullets + deltaBullets),
+      accumulatedCarryWon: nextCarry,
+      totalEarnedBullets: Math.max(0, prevLedger.totalEarnedBullets + deltaBullets),
+    };
+
+    if (deltaBullets !== 0) {
+      newGrants.push({
+        id: `nd_sync_${now}_${Math.random().toString(36).slice(2, 7)}`,
+        at: now,
+        memberId,
+        memberName: memberMap.get(memberId)?.name || memberId,
+        count: deltaBullets,
+        source: "accumulate",
+        note: "후원자 리스트 변경 반영",
+      });
+    }
+  }
+
+  for (const id of nextRes.eligibleIds) {
+    if (!processedSet.has(id)) {
+      processedSet.add(id);
+    }
+  }
+
+  if (!changed) {
+    return { state: nextState, changed: false };
+  }
+
+  return {
+    state: {
+      ...nextState,
+      nansaDay: {
+        ...nansa,
+        memberStats: nextStats,
+        bulletGrants: [...newGrants, ...(nansa.bulletGrants || [])].slice(0, MAX_GRANT_LOGS),
+        processedDonationIds: Array.from(processedSet).slice(-MAX_PROCESSED_IDS),
+        updatedAt: now,
+      },
+      updatedAt: now,
+    },
+    changed: true,
+  };
+}
+
 /** 수동 총알 추가/차감 또는 toona 룰렛 당첨 총알 지급 */
 export function grantNansaDayBullets(
   state: AppState,

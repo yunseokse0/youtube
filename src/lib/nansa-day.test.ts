@@ -8,6 +8,7 @@ import {
   fireNansaDayBullets,
   grantNansaDayBullets,
   NANSA_RANDOM_TTS_VOICE_ID,
+  reconcileNansaDayFromDonorEdits,
   resetNansaDayState,
   resolveRandomNansaTtsVoiceId,
   updateNansaDayShotTts,
@@ -733,5 +734,91 @@ describe("nansa-day engine", () => {
 
     const repRes = adjustNansaDayReward(state, { memberId: "m_rep", prizeDeltaWon: 20_000 });
     expect(repRes.ok).toBe(false);
+  });
+
+  it("reconciles NansaDay bullets and carry when donor list is reassigned, split, or deleted", () => {
+    const baseAt = 1_700_000_000_000;
+    let prev = makeNansaState();
+    prev = {
+      ...prev,
+      nansaDay: {
+        ...prev.nansaDay!,
+        settings: {
+          ...prev.nansaDay!.settings,
+          enabledAt: baseAt,
+        },
+      },
+      donors: [
+        {
+          id: "don_rep_1",
+          name: "팬A",
+          amount: 300_000,
+          memberId: "m_rep",
+          target: "toon",
+          createdAt: baseAt + 10_000,
+        },
+        {
+          id: "don_jina_1",
+          name: "팬B",
+          amount: 400_000,
+          memberId: "m_jina",
+          target: "toon",
+          createdAt: baseAt + 20_000,
+        },
+      ],
+    };
+    prev = applyNansaDayDonationAccumulation(prev, [
+      { id: "don_rep_1", memberId: "m_rep", amount: 300_000 },
+      { id: "don_jina_1", memberId: "m_jina", amount: 400_000 },
+    ]).state;
+    expect(prev.nansaDay?.memberStats.m_jina?.bullets).toBe(1);
+    expect(prev.nansaDay?.memberStats.m_jina?.accumulatedCarryWon).toBe(100_000);
+    expect(prev.nansaDay?.memberStats.m_yuha?.bullets ?? 0).toBe(0);
+
+    const next: AppState = {
+      ...prev,
+      donors: [
+        {
+          id: "don_rep_1",
+          name: "팬A",
+          amount: 300_000,
+          memberId: "m_yuha",
+          target: "toon",
+          createdAt: baseAt + 10_000,
+        },
+        {
+          id: "don_jina_1",
+          name: "팬B",
+          amount: 400_000,
+          memberId: "m_jina",
+          target: "toon",
+          createdAt: baseAt + 20_000,
+          donationExcluded: true,
+        },
+        {
+          id: "don_jina_1:split:0",
+          name: "팬B",
+          amount: 200_000,
+          memberId: "m_jina",
+          target: "toon",
+          createdAt: baseAt + 20_000,
+        },
+        {
+          id: "don_jina_1:split:1",
+          name: "팬B",
+          amount: 200_000,
+          memberId: "m_yuha",
+          target: "toon",
+          createdAt: baseAt + 20_000,
+        },
+      ],
+    };
+
+    const res = reconcileNansaDayFromDonorEdits(next, prev);
+    expect(res.changed).toBe(true);
+    expect(res.state.nansaDay?.memberStats.m_jina?.bullets).toBe(0);
+    expect(res.state.nansaDay?.memberStats.m_jina?.accumulatedCarryWon).toBe(200_000);
+    expect(res.state.nansaDay?.memberStats.m_yuha?.bullets).toBe(1);
+    expect(res.state.nansaDay?.memberStats.m_yuha?.accumulatedCarryWon).toBe(200_000);
   });
 });

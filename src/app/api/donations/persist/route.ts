@@ -3,6 +3,7 @@ export const revalidate = 0;
 
 import { resolveWriteUserId, writeUserIdErrorResponse } from "@/app/api/_shared/user-id";
 import type { DonorsPersistMode } from "@/app/api/roulette/edge-state-store";
+import { saveAppStateForRoulette } from "@/app/api/roulette/edge-state-store";
 import { persistDonationStateToServer } from "@/lib/donation/persist-donation-like-toon";
 import { normalizeDonationEventId, syncAndRepairMemberTotals } from "@/lib/donation/apply-donation-state";
 import { assembleStateAfterDonationEvent } from "@/shell/state-assembler";
@@ -20,6 +21,8 @@ import { sanitizeRemovedDonorIds } from "@/lib/donation-replace-keep";
 import { runExclusivePerUser } from "@/lib/per-user-mutex";
 import { createModuleLogger } from "@/lib/logger";
 import { updateZubzubQueueClaimedMember } from "@/lib/zubzub/zubzub-repo";
+import { normalizeNansaDayState, reconcileNansaDayFromDonorEdits } from "@/lib/nansa-day";
+import { publishSseEvent } from "@/lib/sse-clients-hub";
 import type { AppState } from "@/types";
 
 const logger = createModuleLogger("api.donations.persist");
@@ -62,8 +65,8 @@ export async function POST(req: Request) {
     const mode: DonorsPersistMode = body.mode === "add" ? "add" : "replace";
     const returnState = body.returnState !== false;
     let incomingState = requestedState;
+    const server = await loadAppStateForUserId(userId);
     if (body.allowSettlementRestore !== true) {
-      const server = await loadAppStateForUserId(userId);
       const guarded = dropRebumpedPreResetDonors(incomingState, server);
       if (guarded.dropped > 0) {
         logger.warn("dropped rebumped pre-reset donors from browser persist", {
@@ -173,6 +176,25 @@ export async function POST(req: Request) {
     let repaired = isOk(assembleRes)
       ? assembleRes.value
       : syncAndRepairMemberTotals(persisted.state!, incomingState);
+    if (mode === "replace") {
+      const nansaReconciled = reconcileNansaDayFromDonorEdits(repaired, server);
+      if (nansaReconciled.changed) {
+        repaired = nansaReconciled.state;
+        const savedNansa = await saveAppStateForRoulette(userId, repaired, { donorsMode: "add" });
+        if (savedNansa.ok) {
+          repaired = savedNansa.state;
+        }
+        const nansa = normalizeNansaDayState(repaired.nansaDay);
+        await publishSseEvent({
+          type: "nansa_day_updated",
+          userId,
+          nansaDay: {
+            ...nansa,
+            logs: nansa.logs.map(({ shooterMemberId: _drop, ...rest }) => rest),
+          },
+        });
+      }
+    }
     const donorsEmpty =
       normalizeDonorsArray(repaired.donors).length === 0 && totalCombined(repaired) <= 0;
     if (mode === "replace" && donorsEmpty) {
