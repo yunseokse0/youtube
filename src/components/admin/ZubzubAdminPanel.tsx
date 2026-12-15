@@ -63,6 +63,29 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
     at?: string;
     error?: string;
   }>({ state: "idle" });
+  const activeMultiplier = Math.max(
+    1,
+    Math.min(10, Math.round(Number(settings.multiplier) || (settings.doubleContribution === false ? 1 : 2)))
+  );
+  const [multiplierDraft, setMultiplierDraft] = useState(String(activeMultiplier));
+
+  useEffect(() => {
+    setMultiplierDraft(String(activeMultiplier));
+  }, [activeMultiplier]);
+
+  const commitMultiplierDraft = () => {
+    const raw = multiplierDraft.trim();
+    const parsed = Math.round(Number(raw));
+    if (!raw || !Number.isFinite(parsed)) {
+      setMultiplierDraft(String(activeMultiplier));
+      return;
+    }
+    const clamped = Math.max(1, Math.min(10, parsed));
+    setMultiplierDraft(String(clamped));
+    if (clamped !== activeMultiplier) {
+      void updateSettings({ multiplier: clamped, doubleContribution: clamped > 1 });
+    }
+  };
 
   // 대표 멤버 자동 탐색
   const autoRep = (state.members || []).find((m) => {
@@ -700,14 +723,24 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
                   min="1"
                   max="10"
                   step="1"
-                  value={Math.max(1, Math.min(10, Math.round(Number(settings.multiplier) || (settings.doubleContribution === false ? 1 : 2))))}
-                  onChange={(e) => {
-                    const v = Math.max(1, Math.min(10, Math.round(Number(e.target.value) || 1)));
-                    updateSettings({ multiplier: v, doubleContribution: v > 1 });
+                  value={multiplierDraft}
+                  onChange={(e) => setMultiplierDraft(e.target.value)}
+                  onBlur={commitMultiplierDraft}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.currentTarget.blur();
+                    }
                   }}
                   className="w-14 px-2 py-0.5 rounded bg-neutral-900 border border-white/20 text-center font-bold text-amber-300 focus:outline-none focus:border-amber-400"
                 />
                 <span className="text-neutral-400 font-bold text-xs">배</span>
+                <button
+                  type="button"
+                  onClick={commitMultiplierDraft}
+                  className="rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 px-2 py-0.5 text-[11px] font-bold text-amber-200 transition cursor-pointer"
+                >
+                  적용
+                </button>
               </div>
             </div>
           </div>
@@ -1044,7 +1077,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
                       {item.sigName}
                     </div>
                     <div className="text-[11px] font-semibold text-amber-400">
-                      +{item.bonusAmount.toLocaleString()}점 복제 대기
+                      {activeMultiplier}배 적용 · 보너스 +{(item.bonusAmount * Math.max(0, activeMultiplier - 1)).toLocaleString()}점 (총 {(item.bonusAmount * activeMultiplier).toLocaleString()}점)
                     </div>
                   </div>
                 </div>
