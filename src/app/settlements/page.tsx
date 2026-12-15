@@ -7,6 +7,7 @@ import { SettlementDeleteLog, SettlementRecord, deleteSettlementRecordAndSync, l
 import { loadDailyLog, loadDailyLogFromApi, Donor } from "@/lib/state";
 import { downloadBlobFile } from "@/lib/download";
 import { buildSettlementRecordFromDonorExportFile } from "@/lib/settlement-donor-import";
+import { FinalSettlementBuilder } from "@/components/settlement/FinalSettlementBuilder";
 
 function formatMan( n: number ): string {
   if (n >= 1_0000_0000) return `${(n / 1_0000_0000).toFixed(1)}억`;
@@ -27,6 +28,7 @@ export default function SettlementsPage() {
   const [importing, setImporting] = useState(false);
   const [recovering, setRecovering] = useState(false);
   const [restoringRecordId, setRestoringRecordId] = useState<string | null>(null);
+  const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
   const fileInputId = "settlement-import-json";
   const xlsxInputId = "settlement-import-xlsx";
 
@@ -742,10 +744,37 @@ export default function SettlementsPage() {
           )}
         </section>
 
+        <FinalSettlementBuilder
+          selectedRecords={records.filter((r) => selectedRecordIds.includes(r.id))}
+          onRemoveRecord={(id) =>
+            setSelectedRecordIds((prev) => prev.filter((x) => x !== id))
+          }
+          onClearSelection={() => setSelectedRecordIds([])}
+        />
+
         <div className="rounded border border-white/10 bg-neutral-900/50 overflow-auto">
-          <table className="min-w-[960px] w-full text-sm whitespace-nowrap">
+          <table className="min-w-[1020px] w-full text-sm whitespace-nowrap">
             <thead className="sticky top-0 z-10 bg-neutral-900/95 backdrop-blur">
               <tr className="text-neutral-400 border-b border-white/10">
+                <th className="p-3 text-center w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="전체 선택"
+                    checked={
+                      filteredRecords.length > 0 &&
+                      filteredRecords.every((r) => selectedRecordIds.includes(r.id))
+                    }
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        const ids = filteredRecords.map((r) => r.id);
+                        setSelectedRecordIds((prev) => Array.from(new Set([...prev, ...ids])));
+                      } else {
+                        const filteredSet = new Set(filteredRecords.map((r) => r.id));
+                        setSelectedRecordIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+                      }
+                    }}
+                  />
+                </th>
                 <th className="p-3 text-left">일시</th>
                 <th className="p-3 text-left">제목</th>
                 <th className="p-3 text-right">참여자</th>
@@ -758,8 +787,23 @@ export default function SettlementsPage() {
             <tbody>
               {filteredRecords.map((r) => {
                 const donors = recordToDonors.get(r.id) || [];
+                const isSelected = selectedRecordIds.includes(r.id);
                 return (
-                <tr key={r.id} className="border-b border-white/10">
+                <tr key={r.id} className={`border-b border-white/10 ${isSelected ? "bg-amber-500/10" : ""}`}>
+                  <td className="p-3 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label={`${r.title} 선택`}
+                      checked={isSelected}
+                      onChange={(e) => {
+                        setSelectedRecordIds((prev) =>
+                          e.target.checked
+                            ? Array.from(new Set([...prev, r.id]))
+                            : prev.filter((id) => id !== r.id)
+                        );
+                      }}
+                    />
+                  </td>
                   <td className="p-3 whitespace-nowrap">{new Date(r.createdAt).toLocaleString()}</td>
                   <td className="p-3 whitespace-nowrap">{r.title}</td>
                   <td className="p-3 text-right">{r.members.length}</td>
@@ -776,7 +820,7 @@ export default function SettlementsPage() {
               })}
               {filteredRecords.length === 0 && (
                 <tr>
-                  <td className="p-4 text-neutral-400" colSpan={7}>조건에 맞는 정산 기록이 없습니다.</td>
+                  <td className="p-4 text-neutral-400" colSpan={8}>조건에 맞는 정산 기록이 없습니다.</td>
                 </tr>
               )}
             </tbody>
