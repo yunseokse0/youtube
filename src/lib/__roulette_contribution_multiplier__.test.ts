@@ -121,4 +121,155 @@ describe("roulette contribution multiplier integration", () => {
     // toona 2배(62,000) + 줍줍 보너스(+31,000) = 93,000
     expect(member.contribution).toBe(93000);
   });
+
+  it("handles full broadcast cumulative flow: R1(1~3x, zubzub OFF) -> R3(2x burning via TOONA or 200% formula + zubzub = 3x)", () => {
+    const baseState = makeBaseState();
+
+    // 1라운드: TOONA 1배, 2배, 3배 룰렛 (대표 줍줍 OFF)
+    const r1Events = [
+      sanitizeDonationEventFromIngestBody({
+        id: "toon:r1:1",
+        provider: "toon",
+        externalId: "ext-r1-1",
+        donorName: "팬A",
+        playerName: "자키",
+        amount: 10000,
+        at: "2026-12-16T01:00:00.000Z",
+        target: "toon",
+        contributionPoints: 10000,
+        rouletteContributionMultiplier: 1,
+      })!,
+      sanitizeDonationEventFromIngestBody({
+        id: "toon:r1:2",
+        provider: "toon",
+        externalId: "ext-r1-2",
+        donorName: "팬B",
+        playerName: "자키",
+        amount: 10000,
+        at: "2026-12-16T01:01:00.000Z",
+        target: "toon",
+        contributionPoints: 20000,
+        rouletteContributionMultiplier: 2,
+      })!,
+      sanitizeDonationEventFromIngestBody({
+        id: "toon:r1:3",
+        provider: "toon",
+        externalId: "ext-r1-3",
+        donorName: "팬C",
+        playerName: "자키",
+        amount: 10000,
+        at: "2026-12-16T01:02:00.000Z",
+        target: "toon",
+        contributionPoints: 30000,
+        rouletteContributionMultiplier: 3,
+      })!,
+    ];
+
+    let st = baseState;
+    for (const ev of r1Events) {
+      const res = applyDonationToAppState(st, ev);
+      expect(res.ok).toBe(true);
+      if (res.ok) st = res.state;
+    }
+    // R1 누적: 실정산 30,000원, 기여도 60,000 (10k + 20k + 30k)
+    expect(st.members[0]!.toon).toBe(30000);
+    expect(st.members[0]!.contribution).toBe(60000);
+
+    // 3라운드 케이스 A: TOONA 2배 버닝 + 줍줍 2배 설정(+1배 보너스) => 총 3배 확정
+    const r3Toona = sanitizeDonationEventFromIngestBody({
+      id: "toon:r3:a",
+      provider: "toon",
+      externalId: "ext-r3-a",
+      donorName: "팬D",
+      playerName: "자키",
+      amount: 50000,
+      at: "2026-12-16T03:00:00.000Z",
+      target: "toon",
+      contributionPoints: 100000, // TOONA 2배
+      rouletteContributionMultiplier: 2,
+    })!;
+    const r3a = applyDonationToAppState(st, r3Toona);
+    expect(r3a.ok).toBe(true);
+    if (!r3a.ok) return;
+    st = r3a.state;
+
+    const r3aZub = createZubzubBonusContributionLog(
+      "zq_r3a",
+      "m1",
+      50000, // multiplier 2 => +1배(50,000) 보너스
+      "버닝시그",
+      Date.now(),
+      { doubleContribution: true, multiplier: 2, baseSigPrice: 50000 }
+    );
+    st = syncMemberTotalsFromDonors({ ...st, contributionLogs: [r3aZub] });
+    // 누적 실정산 80,000원, 기여도 60,000 + 100,000 + 50,000 = 210,000 (R3 증가분 = 150,000 = 정확히 3배!)
+    expect(st.members[0]!.toon).toBe(80000);
+    expect(st.members[0]!.contribution).toBe(210000);
+
+    // 3라운드 케이스 B: TOONA 1배 + 별도 가중치(200%) 버닝 + 줍줍 2배 설정(+1배 보너스) => 총 3배 확정
+    const r3bState = {
+      ...st,
+      contributionFormula: { accountWeightPct: 200, toonWeightPct: 200 },
+    };
+    const r3FormulaEvent = sanitizeDonationEventFromIngestBody({
+      id: "toon:r3:b",
+      provider: "toon",
+      externalId: "ext-r3-b",
+      donorName: "팬E",
+      playerName: "자키",
+      amount: 50000,
+      at: "2026-12-16T03:05:00.000Z",
+      target: "toon",
+    })!;
+    const r3b = applyDonationToAppState(r3bState, r3FormulaEvent);
+    expect(r3b.ok).toBe(true);
+    if (!r3b.ok) return;
+    const r3bZub = createZubzubBonusContributionLog(
+      "zq_r3b",
+      "m1",
+      50000, // +1배 보너스
+      "버닝시그2",
+      Date.now(),
+      { doubleContribution: true, multiplier: 2, baseSigPrice: 50000 }
+    );
+    const r3bDone = syncMemberTotalsFromDonors({
+      ...r3b.state,
+      contributionLogs: [r3aZub, r3bZub],
+    });
+    // 누적 실정산 130,000원, 기여도 210,000 + 100,000(200%) + 50,000(줍줍) = 360,000 (R3b 증가분 = 150,000 = 정확히 3배!)
+    expect(r3bDone.members[0]!.toon).toBe(130000);
+    expect(r3bDone.members[0]!.contribution).toBe(360000);
+  });
+
+  it("verifies 3x zubzub multiplier warning when TOONA already sends 2x (becomes 4x total)", () => {
+    const state = makeBaseState();
+    const toona2x = sanitizeDonationEventFromIngestBody({
+      id: "toon:r3:warn",
+      provider: "toon",
+      externalId: "ext-r3-warn",
+      donorName: "팬F",
+      playerName: "자키",
+      amount: 50000,
+      at: "2026-12-16T03:10:00.000Z",
+      target: "toon",
+      contributionPoints: 100000, // TOONA 2배
+      rouletteContributionMultiplier: 2,
+    })!;
+    const applied = applyDonationToAppState(state, toona2x);
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+
+    // 줍줍 배율 3배 설정 시 보너스는 +2배(100,000) => 총 4배(200,000)
+    const zub3x = createZubzubBonusContributionLog(
+      "zq_warn3",
+      "m1",
+      100000,
+      "버닝시그3",
+      Date.now(),
+      { doubleContribution: true, multiplier: 3, baseSigPrice: 50000 }
+    );
+    const done = syncMemberTotalsFromDonors({ ...applied.state, contributionLogs: [zub3x] });
+    expect(done.members[0]!.toon).toBe(50000);
+    expect(done.members[0]!.contribution).toBe(200000);
+  });
 });
