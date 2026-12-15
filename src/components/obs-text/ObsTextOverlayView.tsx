@@ -170,7 +170,10 @@ function ObsTextBlockLine({
     display: "flex",
     flexWrap: "wrap",
     justifyContent: lineFlexJustify(align),
-    alignItems: "baseline",
+    alignItems: "center",
+    whiteSpace: "pre-wrap",
+    wordBreak: "keep-all",
+    overflow: "visible",
     boxSizing: "border-box",
     margin: 0,
     padding: 0,
@@ -302,8 +305,9 @@ function YoutubeChatEmojiImg({ seg }: { seg: ObsTextSegment }) {
         display: "inline-block",
         height: "1.35em",
         width: "1.35em",
-        margin: "0 0.08em",
-        verticalAlign: "-0.12em",
+        flexShrink: 0,
+        margin: "0 0.12em",
+        verticalAlign: "middle",
         objectFit: "contain",
       }}
     />
@@ -323,10 +327,10 @@ function ColoredSegment({
     return <YoutubeChatEmojiImg seg={seg} />;
   }
   if (effect === "gradient" || effect === "rainbow") {
-    return <span>{seg.text}</span>;
+    return <span style={{ whiteSpace: "pre-wrap" }}>{seg.text}</span>;
   }
   return (
-    <span style={{ color: seg.color, textShadow: outlineShadow }}>{seg.text}</span>
+    <span style={{ color: seg.color, textShadow: outlineShadow, whiteSpace: "pre-wrap" }}>{seg.text}</span>
   );
 }
 

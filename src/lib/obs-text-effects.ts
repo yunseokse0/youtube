@@ -166,7 +166,10 @@ export const OBS_TEXT_EFFECT_STYLES_CSS = `
   50% { filter: brightness(1.28); }
 }
 .obs-text-fx {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  vertical-align: middle;
   transform-origin: center center;
   backface-visibility: hidden;
   -webkit-font-smoothing: antialiased;
