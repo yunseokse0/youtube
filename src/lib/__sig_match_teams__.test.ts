@@ -21,11 +21,12 @@ describe("Sig Match inline A팀 / B팀 / C팀 assignment", () => {
       teamACount: 0,
       teamBCount: 1,
       teamCCount: 0,
+      teamDCount: 0,
       otherPoolCount: 0,
     });
 
     const overlayBeforeA = resolveSigMatchOverlayTeamPools(pools);
-    expect(overlayBeforeA).toEqual({
+    expect(overlayBeforeA).toMatchObject({
       mode: "dual",
       teamAMemberIds: [],
       teamBMemberIds: ["m2"],
@@ -67,11 +68,16 @@ describe("Sig Match inline A팀 / B팀 / C팀 assignment", () => {
     let pools = setSigMatchPoolMemberTeam([], valid, "m3", "C");
     expect(pools).toEqual([{ id: SIG_TEAM_C_POOL_ID, memberIds: ["m3"] }]);
     expect(getSigMatchMemberTeam(pools, "m3")).toBe("C");
-    expect(resolveSigMatchOverlayTeamPools(pools)).toEqual({
+    expect(resolveSigMatchOverlayTeamPools(pools)).toMatchObject({
       mode: "triple",
       teamAMemberIds: [],
       teamBMemberIds: [],
       teamCMemberIds: ["m3"],
+      teamPools: [
+        { label: "A팀", memberIds: [] },
+        { label: "B팀", memberIds: [] },
+        { label: "C팀", memberIds: ["m3"] },
+      ],
     });
 
     // 1:1:1
@@ -81,9 +87,10 @@ describe("Sig Match inline A팀 / B팀 / C팀 assignment", () => {
       teamACount: 1,
       teamBCount: 1,
       teamCCount: 1,
+      teamDCount: 0,
       otherPoolCount: 0,
     });
-    expect(resolveSigMatchOverlayTeamPools(pools)).toEqual({
+    expect(resolveSigMatchOverlayTeamPools(pools)).toMatchObject({
       mode: "triple",
       teamAMemberIds: ["m1"],
       teamBMemberIds: ["m2"],
@@ -98,9 +105,10 @@ describe("Sig Match inline A팀 / B팀 / C팀 assignment", () => {
       teamACount: 2,
       teamBCount: 2,
       teamCCount: 2,
+      teamDCount: 0,
       otherPoolCount: 0,
     });
-    expect(resolveSigMatchOverlayTeamPools(pools)).toEqual({
+    expect(resolveSigMatchOverlayTeamPools(pools)).toMatchObject({
       mode: "triple",
       teamAMemberIds: ["m1", "m4"],
       teamBMemberIds: ["m2", "m5"],
@@ -114,6 +122,7 @@ describe("Sig Match inline A팀 / B팀 / C팀 assignment", () => {
       teamACount: 3,
       teamBCount: 2,
       teamCCount: 1,
+      teamDCount: 0,
       otherPoolCount: 0,
     });
   });
@@ -124,11 +133,16 @@ describe("Sig Match inline A팀 / B팀 / C팀 assignment", () => {
       { id: SIG_TEAM_A_POOL_ID, memberIds: ["m1", "m2"] },
       { id: SIG_TEAM_B_POOL_ID, memberIds: ["m3", "m4"] },
     ];
-    expect(resolveSigMatchOverlayTeamPools(shuffled)).toEqual({
+    expect(resolveSigMatchOverlayTeamPools(shuffled)).toMatchObject({
       mode: "triple",
       teamAMemberIds: ["m1", "m2"],
       teamBMemberIds: ["m3", "m4"],
       teamCMemberIds: ["m5", "m6"],
+      teamPools: [
+        { label: "A팀", memberIds: ["m1", "m2"] },
+        { label: "B팀", memberIds: ["m3", "m4"] },
+        { label: "C팀", memberIds: ["m5", "m6"] },
+      ],
     });
   });
 });
