@@ -63,6 +63,12 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
     at?: string;
     error?: string;
   }>({ state: "idle" });
+  const [toggleSaveStatus, setToggleSaveStatus] = useState<{
+    state: "idle" | "saving" | "saved" | "error";
+    enabled?: boolean;
+    at?: string;
+    error?: string;
+  }>({ state: "idle" });
   const activeMultiplier = Math.max(
     1,
     Math.min(10, Math.round(Number(settings.multiplier) || (settings.doubleContribution === false ? 1 : 2)))
@@ -132,6 +138,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
   // 설정 저장
   const updateSettings = async (patch: Partial<ZubZubSettings>) => {
     const isMultiplierChange = patch.multiplier !== undefined;
+    const isEnabledChange = patch.enabled !== undefined;
     const nextSettings: ZubZubSettings = {
       ...settings,
       ...patch,
@@ -148,6 +155,12 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
         multiplier: Math.max(1, Math.min(10, Math.round(Number(patch.multiplier) || 1))),
       });
     }
+    if (isEnabledChange) {
+      setToggleSaveStatus({
+        state: "saving",
+        enabled: Boolean(patch.enabled),
+      });
+    }
 
     try {
       const res = await fetch("/api/zubzub", {
@@ -161,36 +174,50 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
+        const errMsg = data?.error ? String(data.error) : `HTTP ${res.status}`;
         if (isMultiplierChange) {
-          setMultiplierSaveStatus({
-            state: "error",
-            error: data?.error ? String(data.error) : `HTTP ${res.status}`,
-          });
+          setMultiplierSaveStatus({ state: "error", error: errMsg });
+        }
+        if (isEnabledChange) {
+          setToggleSaveStatus({ state: "error", error: errMsg });
+          onUpdateState(state);
         }
         return;
       }
-      if (data.settings) {
-        onUpdateState({
-          ...nextState,
-          zubzubSettings: { ...nextSettings, ...data.settings },
-        });
-      }
+      const appliedSettings: ZubZubSettings = data.settings
+        ? { ...nextSettings, ...data.settings }
+        : nextSettings;
+      onUpdateState({
+        ...nextState,
+        zubzubSettings: appliedSettings,
+        updatedAt: typeof data.updatedAt === "number" ? data.updatedAt : Date.now(),
+      });
+      broadcastZubzubTabEvent({
+        type: "zubzub_settings_updated",
+        userId,
+        settings: appliedSettings,
+        timestamp: Date.now(),
+      });
+      const nowLabel = new Date().toLocaleTimeString("ko-KR", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
       if (isMultiplierChange) {
         const applied = Math.max(
           1,
-          Math.min(
-            10,
-            Math.round(Number(data.settings?.multiplier ?? nextSettings.multiplier) || 1)
-          )
+          Math.min(10, Math.round(Number(appliedSettings.multiplier) || 1))
         );
-        const nowLabel = new Date().toLocaleTimeString("ko-KR", {
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-        });
         setMultiplierSaveStatus({
           state: "saved",
           multiplier: applied,
+          at: nowLabel,
+        });
+      }
+      if (isEnabledChange) {
+        setToggleSaveStatus({
+          state: "saved",
+          enabled: Boolean(appliedSettings.enabled),
           at: nowLabel,
         });
       }
@@ -201,6 +228,13 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
           state: "error",
           error: "네트워크 오류로 저장하지 못했습니다.",
         });
+      }
+      if (isEnabledChange) {
+        setToggleSaveStatus({
+          state: "error",
+          error: "네트워크 오류로 저장하지 못했습니다.",
+        });
+        onUpdateState(state);
       }
     }
   };
@@ -495,17 +529,34 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => updateSettings({ enabled: !settings.enabled })}
-          className={`rounded-lg px-4 py-2 font-bold text-xs transition-colors shadow-sm ${
-            settings.enabled
-              ? "bg-emerald-600 hover:bg-emerald-500 text-white"
-              : "bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border border-white/10"
-          }`}
-        >
-          {settings.enabled ? "기능 끄기 (OFF)" : "기능 켜기 (ON)"}
-        </button>
+        <div className="flex flex-col items-end gap-1">
+          <button
+            type="button"
+            disabled={toggleSaveStatus.state === "saving"}
+            onClick={() => updateSettings({ enabled: !settings.enabled })}
+            className={`rounded-lg px-4 py-2 font-bold text-xs transition-colors shadow-sm disabled:opacity-60 ${
+              settings.enabled
+                ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                : "bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border border-white/10"
+            }`}
+          >
+            {toggleSaveStatus.state === "saving"
+              ? "저장 중…"
+              : settings.enabled
+                ? "기능 끄기 (OFF)"
+                : "기능 켜기 (ON)"}
+          </button>
+          {toggleSaveStatus.state === "saved" && (
+            <span className="text-[10px] font-bold text-emerald-300">
+              ✅ {toggleSaveStatus.enabled ? "ON" : "OFF"} 실시간 적용됨 · {toggleSaveStatus.at}
+            </span>
+          )}
+          {toggleSaveStatus.state === "error" && (
+            <span className="text-[10px] font-bold text-rose-300">
+              ❌ 저장 실패 ({toggleSaveStatus.error})
+            </span>
+          )}
+        </div>
       </div>
 
       {/* OBS 오버레이 연동 옵션 & 단독 URL 복사 */}

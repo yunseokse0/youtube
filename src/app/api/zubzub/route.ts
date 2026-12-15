@@ -128,6 +128,7 @@ export async function POST(req: NextRequest) {
         1,
         Math.min(10, Math.round(Number(multiplier) || (isDouble ? 2 : 1)))
       );
+      const syncedDouble = parsedMultiplier > 1;
       const parsedRollInterval = Math.max(1, Math.min(10, Number(rollIntervalSec) || 2.5));
       const parsedAlign: "left" | "center" | "right" =
         align === "center" ? "center" : align === "right" ? "right" : "left";
@@ -149,7 +150,7 @@ export async function POST(req: NextRequest) {
           ? Math.min(10, Math.max(1, Math.round(parsedMaxVisibleItems)))
           : 3,
         applyContributionToPongdang: applyContributionToPongdang !== false,
-        doubleContribution: isDouble,
+        doubleContribution: syncedDouble,
         multiplier: parsedMultiplier,
         applyDoubleContributionToPongdang: applyDoubleContributionToPongdang !== false,
         align: parsedAlign,
@@ -158,20 +159,31 @@ export async function POST(req: NextRequest) {
         ...(autoExpireMinutes !== undefined ? { autoExpireMinutes: Math.max(0, Number(autoExpireMinutes) || 0) } : {}),
       };
 
+      const nowTs = Date.now();
       const nextState = {
         ...state,
         pongdangIncludeZubzub: nextSettings.applyContributionToPongdang,
         zubzubSettings: nextSettings,
-        updatedAt: Date.now(),
+        updatedAt: nowTs,
       };
-      await saveAppStateForRoulette(userId, nextState);
+      const saved = await saveAppStateForRoulette(userId, nextState);
+      if (!saved.ok) {
+        return NextResponse.json({ ok: false, error: "persist_failed" }, { status: 503 });
+      }
       await publishSseEvent({
         type: "zubzub_settings_updated",
         userId,
         settings: nextSettings,
-        timestamp: Date.now(),
+        updatedAt: nowTs,
+        timestamp: nowTs,
       });
-      return NextResponse.json({ ok: true, settings: nextSettings });
+      await publishSseEvent({
+        type: "state_updated",
+        userId,
+        updatedAt: nowTs,
+        source: "zubzub_settings",
+      });
+      return NextResponse.json({ ok: true, settings: nextSettings, updatedAt: nowTs });
     }
 
     // 4. 테스트 성공 알림 발동 (시뮬레이션)
