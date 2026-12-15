@@ -25,6 +25,9 @@ export type ToonaHubDonationApiRow = {
   actualSigName?: string;
   accountWeightPct?: number;
   toonWeightPct?: number;
+  rouletteLabel?: string | null;
+  rouletteTierName?: string | null;
+  rouletteContributionMultiplier?: number | null;
 };
 
 /** toona 후원 API 행 → youtube DonationEvent (시나리오 B ingest 와 동일 id 규칙) */
@@ -91,10 +94,23 @@ export function toonaHubDonationToEvent(
   const sigPrice = sigMeta.sigPrice;
   const isSigCredit = Boolean(sigMeta.isSigCredit);
 
+  const rouletteLabel = String(row.rouletteLabel || "").trim();
+  const rouletteTierName = String(row.rouletteTierName || "").trim();
+  const rouletteMultRaw = Number(row.rouletteContributionMultiplier);
+  const rouletteContributionMultiplier =
+    row.rouletteContributionMultiplier !== undefined &&
+    row.rouletteContributionMultiplier !== null &&
+    Number.isFinite(rouletteMultRaw) &&
+    rouletteMultRaw >= 0
+      ? Math.round(rouletteMultRaw * 100) / 100
+      : undefined;
+  const hasRouletteMult =
+    rouletteContributionMultiplier !== undefined && rouletteContributionMultiplier !== 1;
+
   const rawCp = row.contributionPoints ?? rowAny.contribution_points;
   const contributionPointsRaw =
     rawCp !== undefined
-      ? isSigCredit && Math.round(Number(rawCp)) === sigPrice
+      ? !hasRouletteMult && isSigCredit && Math.round(Number(rawCp)) === sigPrice
         ? undefined
         : Math.round(Number(rawCp))
       : undefined;
@@ -122,6 +138,9 @@ export function toonaHubDonationToEvent(
     ...(sigMeta.isRandomSig ? { isRandomSig: true } : {}),
     ...(sigMeta.actualSigName ? { actualSigName: sigMeta.actualSigName } : {}),
     ...(sigMeta.isSignature ? { isSignature: true } : {}),
+    ...(rouletteLabel ? { rouletteLabel } : {}),
+    ...(rouletteTierName ? { rouletteTierName } : {}),
+    ...(rouletteContributionMultiplier !== undefined ? { rouletteContributionMultiplier } : {}),
     ...(hasWeights
       ? {
           contributionFormula: normalizeContributionFormula({

@@ -184,4 +184,28 @@ describe("scenario B pull vs ingest dedupe", () => {
     expect(pullEvent).not.toBeNull();
     expect(isDuplicateDonationEvent(state, pullEvent!)).toBe(true);
   });
+
+  it("maps rouletteContributionMultiplier, rouletteLabel, and rouletteTierName on pull recovery", () => {
+    const event = toonaHubDonationToEvent(
+      {
+        id: "don-mult-1",
+        nickname: "후원자",
+        amount: 10000,
+        contributionPoints: 30000,
+        channel: "toon",
+        createdAt: "2026-09-03T02:00:00.000Z",
+        rouletteLabel: "기여도 3배 대박!",
+        rouletteTierName: "1만원대 룰렛",
+        rouletteContributionMultiplier: 3,
+      },
+      Date.parse("2026-09-03T00:00:00.000Z")
+    );
+    expect(event).toMatchObject({
+      id: "toonation:din:don-mult-1",
+      contributionPoints: 30000,
+      rouletteLabel: "기여도 3배 대박!",
+      rouletteTierName: "1만원대 룰렛",
+      rouletteContributionMultiplier: 3,
+    });
+  });
 });
