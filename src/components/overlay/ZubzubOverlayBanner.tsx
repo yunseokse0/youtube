@@ -157,6 +157,8 @@ type Props = {
   layoutTheme?: ZubzubLayoutTheme;
   /** 우측 엑셀표 하단 등에 인라인으로 배치할지 여부 (true면 fixed 대신 인라인 흐름 배치) */
   embedded?: boolean;
+  /** 현재 줍줍 기여도 배수 (예: 2, 3, 5) — 배너에 명확히 표시 */
+  multiplier?: number;
 };
 
 export function ZubzubOverlayBanner({
@@ -173,7 +175,27 @@ export function ZubzubOverlayBanner({
   rollIntervalSec = 2.5,
   layoutTheme = "pill",
   embedded = false,
+  multiplier,
 }: Props) {
+  const safeMult =
+    multiplier != null && Number.isFinite(Number(multiplier))
+      ? Math.max(1, Math.min(10, Math.round(Number(multiplier))))
+      : null;
+  const multBadge =
+    safeMult != null ? (
+      <span
+        className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-black leading-none tracking-tight ${
+          safeMult >= 3
+            ? "border-rose-400/70 bg-rose-500/25 text-rose-200 shadow-[0_0_8px_rgba(244,63,94,0.45)]"
+            : safeMult === 2
+              ? "border-amber-400/70 bg-amber-500/25 text-amber-200 shadow-[0_0_8px_rgba(245,158,11,0.35)]"
+              : "border-white/25 bg-white/10 text-neutral-200"
+        }`}
+        data-zubzub-mult-badge="true"
+      >
+        {safeMult}배
+      </span>
+    ) : null;
   const [activeClaim, setActiveClaim] = useState<ZubzubClaimedEvent | null>(null);
   const [claimExiting, setClaimExiting] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -418,8 +440,9 @@ export function ZubzubOverlayBanner({
           <div className="flex items-center gap-2 min-w-0">
             <span className="h-6 w-1 shrink-0 rounded-full bg-emerald-400" />
             <div className="flex flex-col min-w-0">
-              <span className="text-[10px] font-semibold text-neutral-400 leading-tight">
-                대표 줍줍 {sortedWaitings.length > 1 ? `#${itemNumber}` : ""}
+              <span className="flex items-center gap-1.5 text-[10px] font-semibold text-neutral-400 leading-tight">
+                <span>대표 줍줍 {sortedWaitings.length > 1 ? `#${itemNumber}` : ""}</span>
+                {multBadge}
               </span>
               <span className="text-xs font-bold text-white truncate leading-tight">
                 {item.sigName}
@@ -448,6 +471,7 @@ export function ZubzubOverlayBanner({
             <span className="text-[11px] font-bold text-amber-300 shrink-0">
               {sortedWaitings.length > 1 ? `#${itemNumber}` : "대표 줍줍"}
             </span>
+            {multBadge}
             <span className="text-xs font-bold text-white truncate">
               [{item.sigName}]
             </span>
@@ -475,6 +499,7 @@ export function ZubzubOverlayBanner({
         <span className="text-[11px] font-bold text-amber-300">
           {idx === 0 && !isRolling ? waitingInfo.badgeLabel : `#${itemNumber}`}
         </span>
+        {idx === 0 && multBadge}
         <span className="text-xs font-bold text-white">
           {waitingInfo.sigName}
         </span>
@@ -495,6 +520,7 @@ export function ZubzubOverlayBanner({
           >
             줍줍
           </span>
+          {multBadge}
           {sortedWaitings.length > 1 && (
             <span className="rounded-full bg-cyan-500/20 border border-cyan-400/40 px-1.5 py-0.2 text-[10px] font-bold text-cyan-200">
               {sortedWaitings.length}
@@ -512,6 +538,7 @@ export function ZubzubOverlayBanner({
           >
             🎁 대표 줍줍
           </span>
+          {multBadge}
           {sortedWaitings.length > 1 && (
             <span className="rounded-full bg-amber-500/20 border border-amber-400/40 px-1.5 py-0.2 text-[10px] font-bold text-amber-200">
               {sortedWaitings.length}
@@ -549,7 +576,10 @@ export function ZubzubOverlayBanner({
     if (theme === "card-minimal" || theme === "banner-bar") {
       return (
         <div className={`flex items-center justify-between gap-2 rounded-lg border border-white/15 bg-neutral-950/85 px-3 py-1.5 shadow-md backdrop-blur-md ${isFullWidthBar ? "w-full" : "min-w-[210px]"}`}>
-          <span className="text-[11px] font-bold text-neutral-300">🎁 대표 줍줍</span>
+          <span className="flex items-center gap-1.5 text-[11px] font-bold text-neutral-300">
+            <span>🎁 대표 줍줍</span>
+            {multBadge}
+          </span>
           <span className="text-xs font-semibold text-neutral-400">{emptyText}</span>
         </div>
       );
@@ -560,6 +590,7 @@ export function ZubzubOverlayBanner({
           🎁
         </span>
         <span className="text-[11px] font-bold text-amber-300/90">대표 줍줍 :</span>
+        {multBadge}
         <span className="text-xs font-semibold text-neutral-400">{emptyText}</span>
       </div>
     );

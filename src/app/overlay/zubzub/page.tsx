@@ -274,6 +274,18 @@ function ZubzubOverlayInner() {
           maxVisibleItems={maxVisibleItems}
           rollIntervalSec={rollIntervalSec}
           layoutTheme={layoutTheme}
+          multiplier={
+            Math.max(
+              1,
+              Math.min(
+                10,
+                Math.round(
+                  Number(overlaySettings?.multiplier ?? remoteState?.zubzubSettings?.multiplier) ||
+                    ((overlaySettings?.doubleContribution ?? remoteState?.zubzubSettings?.doubleContribution) === false ? 1 : 2)
+                )
+              )
+            )
+          }
         />
       )}
 

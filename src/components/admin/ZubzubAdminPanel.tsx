@@ -877,6 +877,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
               layoutTheme={settings.layoutTheme || "pill"}
               alwaysShowWaiting={settings.alwaysShowWaiting !== false}
               align="left"
+              multiplier={activeMultiplier}
             />
           </div>
         )}

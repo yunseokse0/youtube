@@ -7360,6 +7360,18 @@ function OverlayInner() {
                   claimedEvent={zubzubClaimedEvent}
                   onClearClaimedEvent={clearZubzubClaimedEvent}
                   alwaysShowWaiting={s?.zubzubSettings?.alwaysShowWaiting !== false && rawSp.get("zubzubAlways") !== "0"}
+                  multiplier={
+                    Math.max(
+                      1,
+                      Math.min(
+                        10,
+                        Math.round(
+                          Number(s?.zubzubSettings?.multiplier) ||
+                            (s?.zubzubSettings?.doubleContribution === false ? 1 : 2)
+                        )
+                      )
+                    )
+                  }
                     layoutTheme={
                       (rawSp.get("zubzubTheme") as any) ||
                       s?.zubzubSettings?.layoutTheme ||
@@ -7540,6 +7552,18 @@ function OverlayInner() {
             claimedEvent={zubzubClaimedEvent}
             onClearClaimedEvent={clearZubzubClaimedEvent}
             alwaysShowWaiting={s?.zubzubSettings?.alwaysShowWaiting !== false && rawSp.get("zubzubAlways") !== "0"}
+            multiplier={
+              Math.max(
+                1,
+                Math.min(
+                  10,
+                  Math.round(
+                    Number(s?.zubzubSettings?.multiplier) ||
+                      (s?.zubzubSettings?.doubleContribution === false ? 1 : 2)
+                  )
+                )
+              )
+            }
             layoutTheme={
               (rawSp.get("zubzubTheme") as any) ||
               s?.zubzubSettings?.layoutTheme ||
