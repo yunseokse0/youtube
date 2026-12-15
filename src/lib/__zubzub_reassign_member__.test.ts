@@ -348,4 +348,85 @@ describe("줍줍 후원 멤버 교체 시 기여도 동시 이전 및 퐁당퐁�
     expect(day777Map.get("m_chaeyoung")).toBe(100000);
     expect(day777Map.get("m_jina")).toBeUndefined();
   });
+
+  it("6. TOONA 룰렛 기여도 배수(2배)와 줍줍 보너스(2배, +1배)가 동시에 붙은 후원의 멤버 교체 시 둘 다 새 멤버로 정확히 이동된다", () => {
+    const comboDonation: Donor = {
+      id: "toonation:roulette:combo_1",
+      externalId: "combo_1",
+      name: "버닝열혈",
+      amount: 50000,
+      sigPrice: 50000,
+      contributionPoints: 100000, // TOONA 2배 룰렛 적용
+      rouletteContributionMultiplier: 2,
+      rouletteLabel: "기여도 2배",
+      memberId: "m_jina",
+      at: 6000000,
+      target: "toon",
+    };
+
+    const zubzubBonusDonor: Donor = {
+      id: "zubzub_bonus_q_combo_1",
+      name: "[대표 줍줍] 버닝시그",
+      amount: 50000,
+      sigPrice: 50000,
+      contributionPoints: 50000, // 줍줍 2배 설정 -> +1배 보너스
+      zubzubMultiplier: 2,
+      memberId: "m_jina",
+      at: 6000010,
+      donationExcluded: true,
+      isZubzubBonus: true,
+      zubzubQueueId: "q_combo_1",
+      claimedDonationId: "toonation:roulette:combo_1",
+      provider: "zubzub_bonus",
+    };
+
+    const zubzubLog: ContributionLog = {
+      id: "zubzub_bonus_q_combo_1",
+      memberId: "m_jina",
+      amount: 50000,
+      baseSigPrice: 50000,
+      multiplier: 2,
+      delta: 1,
+      at: 6000010,
+      isZubzubBonus: true,
+      zubzubQueueId: "q_combo_1",
+      claimedDonationId: "toonation:roulette:combo_1",
+    };
+
+    const baseState: AppState = {
+      members,
+      donors: [comboDonation, zubzubBonusDonor],
+      contributionLogs: [zubzubLog],
+      zubzubSettings: {
+        enabled: true,
+        multiplier: 2,
+        applyContributionToPongdang: true,
+        applyDoubleContributionToPongdang: true,
+      },
+    };
+
+    // 진아 -> 수린으로 멤버 교체
+    const reassigned = reassignDonorMemberInAppState(baseState, "toonation:roulette:combo_1", "m_surin");
+    expect(reassigned).not.toBeNull();
+    if (!reassigned) return;
+
+    const movedDonor = reassigned.donors?.find((d) => d.id === "toonation:roulette:combo_1");
+    expect(movedDonor?.memberId).toBe("m_surin");
+    expect(movedDonor?.rouletteContributionMultiplier).toBe(2);
+    expect(movedDonor?.contributionPoints).toBe(100000);
+
+    // syncMemberTotalsFromDonors 는 가상 zubzub_bonus_* 도너를 정규화해 contributionLogs 를 단일 정본으로 유지한다.
+    const movedLog = reassigned.contributionLogs?.find((l) => l.id === "zubzub_bonus_q_combo_1");
+    expect(movedLog?.memberId).toBe("m_surin");
+    expect(movedLog?.amount).toBe(50000);
+
+    const jinaAfter = reassigned.members?.find((m) => m.id === "m_jina")!;
+    const surinAfter = reassigned.members?.find((m) => m.id === "m_surin")!;
+    // 진아: 실정산 0원, 기여도 0점
+    expect(jinaAfter.toon).toBe(0);
+    expect(jinaAfter.contribution).toBe(0);
+    // 수린: 실정산 50,000원(원본 유지), 기여도 150,000점(TOONA 2배 100,000 + 줍줍 보너스 50,000)
+    expect(surinAfter.toon).toBe(50000);
+    expect(surinAfter.contribution).toBe(150000);
+  });
 });
