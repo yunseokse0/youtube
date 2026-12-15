@@ -882,33 +882,55 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
           </div>
         )}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
-          <div className="rounded border border-white/5 bg-black/60 p-2 space-y-1">
-            <div className="text-[10px] font-bold text-neutral-400">시그 대기 중 화면</div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/60 bg-neutral-950/85 px-3 py-1 shadow-sm">
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/20 text-[10px]">🎁</span>
-              <span className="text-[10px] font-bold text-amber-300">대표 줍줍 :</span>
-              <span className="text-[11px] font-bold text-white">[NO BATIDÃO]</span>
-              <span className="font-mono text-[11px] font-black text-emerald-400">+130,000</span>
-            </div>
-          </div>
-          <div className="rounded border border-white/5 bg-black/60 p-2 space-y-1">
-            <div className="text-[10px] font-bold text-neutral-400">대기 없을 때 (항상 표시)</div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-neutral-950/80 px-3 py-1 shadow-sm">
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/15 text-[10px]">🎁</span>
-              <span className="text-[10px] font-bold text-amber-300/90">대표 줍줍 :</span>
-              <span className="text-[11px] font-semibold text-neutral-400">대기 없음</span>
-            </div>
-          </div>
-          <div className="rounded border border-white/5 bg-black/60 p-2 space-y-1">
-            <div className="text-[10px] font-bold text-neutral-400">성공 알림 화면 (4초)</div>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-neutral-950/90 px-3 py-1 shadow-sm">
-              <span className="text-xs">🎉</span>
-              <span className="text-[11px] font-black text-amber-300">진아</span>
-              <span className="text-[11px] font-bold text-white">줍줍 성공!</span>
-              <span className="text-[10px] font-bold text-neutral-300">[NO BATIDÃO]</span>
-              <span className="font-mono text-[11px] font-black text-emerald-400">+130,000</span>
-            </div>
-          </div>
+          {(() => {
+            const multBadgeClass =
+              activeMultiplier >= 3
+                ? "border-rose-400/70 bg-rose-500/25 text-rose-200"
+                : activeMultiplier === 2
+                  ? "border-amber-400/70 bg-amber-500/25 text-amber-200"
+                  : "border-white/25 bg-white/10 text-neutral-200";
+            const sampleBonus = 130000 * Math.max(0, activeMultiplier - 1);
+            return (
+              <>
+                <div className="rounded border border-white/5 bg-black/60 p-2 space-y-1">
+                  <div className="text-[10px] font-bold text-neutral-400">시그 대기 중 화면</div>
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/60 bg-neutral-950/85 px-3 py-1 shadow-sm">
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/20 text-[10px]">🎁</span>
+                    <span className="text-[10px] font-bold text-amber-300">대표 줍줍 :</span>
+                    <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-black leading-none ${multBadgeClass}`}>
+                      {activeMultiplier}배
+                    </span>
+                    <span className="text-[11px] font-bold text-white">[NO BATIDÃO]</span>
+                    <span className="font-mono text-[11px] font-black text-emerald-400">+{sampleBonus.toLocaleString()}</span>
+                  </div>
+                </div>
+                <div className="rounded border border-white/5 bg-black/60 p-2 space-y-1">
+                  <div className="text-[10px] font-bold text-neutral-400">대기 없을 때 (항상 표시)</div>
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-neutral-950/80 px-3 py-1 shadow-sm">
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-amber-500/15 text-[10px]">🎁</span>
+                    <span className="text-[10px] font-bold text-amber-300/90">대표 줍줍 :</span>
+                    <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-black leading-none ${multBadgeClass}`}>
+                      {activeMultiplier}배
+                    </span>
+                    <span className="text-[11px] font-semibold text-neutral-400">대기 없음</span>
+                  </div>
+                </div>
+                <div className="rounded border border-white/5 bg-black/60 p-2 space-y-1">
+                  <div className="text-[10px] font-bold text-neutral-400">성공 알림 화면 (4초)</div>
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-neutral-950/90 px-3 py-1 shadow-sm">
+                    <span className="text-xs">🎉</span>
+                    <span className="text-[11px] font-black text-amber-300">진아</span>
+                    <span className="text-[11px] font-bold text-white">줍줍 성공!</span>
+                    <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-black leading-none ${multBadgeClass}`}>
+                      {activeMultiplier}배
+                    </span>
+                    <span className="text-[10px] font-bold text-neutral-300">[NO BATIDÃO]</span>
+                    <span className="font-mono text-[11px] font-black text-emerald-400">+{sampleBonus.toLocaleString()}</span>
+                  </div>
+                </div>
+              </>
+            );
+          })()}
         </div>
       </div>
 
