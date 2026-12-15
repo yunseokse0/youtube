@@ -57,6 +57,12 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
   const [manualBonusAmount, setManualBonusAmount] = useState("50000");
   const [manualTargetMemberId, setManualTargetMemberId] = useState("");
   const [submittingManual, setSubmittingManual] = useState(false);
+  const [multiplierSaveStatus, setMultiplierSaveStatus] = useState<{
+    state: "idle" | "saving" | "saved" | "error";
+    multiplier?: number;
+    at?: string;
+    error?: string;
+  }>({ state: "idle" });
 
   // 대표 멤버 자동 탐색
   const autoRep = (state.members || []).find((m) => {
@@ -102,6 +108,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
 
   // 설정 저장
   const updateSettings = async (patch: Partial<ZubZubSettings>) => {
+    const isMultiplierChange = patch.multiplier !== undefined;
     const nextSettings: ZubZubSettings = {
       ...settings,
       ...patch,
@@ -112,9 +119,15 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
       zubzubSettings: nextSettings,
     };
     onUpdateState(nextState);
+    if (isMultiplierChange) {
+      setMultiplierSaveStatus({
+        state: "saving",
+        multiplier: Math.max(1, Math.min(10, Math.round(Number(patch.multiplier) || 1))),
+      });
+    }
 
     try {
-      await fetch("/api/zubzub", {
+      const res = await fetch("/api/zubzub", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -123,8 +136,49 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
           ...nextSettings,
         }),
       });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        if (isMultiplierChange) {
+          setMultiplierSaveStatus({
+            state: "error",
+            error: data?.error ? String(data.error) : `HTTP ${res.status}`,
+          });
+        }
+        return;
+      }
+      if (data.settings) {
+        onUpdateState({
+          ...nextState,
+          zubzubSettings: { ...nextSettings, ...data.settings },
+        });
+      }
+      if (isMultiplierChange) {
+        const applied = Math.max(
+          1,
+          Math.min(
+            10,
+            Math.round(Number(data.settings?.multiplier ?? nextSettings.multiplier) || 1)
+          )
+        );
+        const nowLabel = new Date().toLocaleTimeString("ko-KR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+        setMultiplierSaveStatus({
+          state: "saved",
+          multiplier: applied,
+          at: nowLabel,
+        });
+      }
     } catch (err) {
       console.error("[ZubzubAdminPanel] update error:", err);
+      if (isMultiplierChange) {
+        setMultiplierSaveStatus({
+          state: "error",
+          error: "네트워크 오류로 저장하지 못했습니다.",
+        });
+      }
     }
   };
 
@@ -582,8 +636,34 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
         {/* 줍줍 배율 조절 및 기여도 지급 설정 */}
         <div className="pt-2.5 border-t border-white/5 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-white">🔥 줍줍 기여도 배율 설정</span>
+              {(() => {
+                const activeMult = Math.max(
+                  1,
+                  Math.min(10, Math.round(Number(settings.multiplier) || (settings.doubleContribution === false ? 1 : 2)))
+                );
+                return (
+                  <span className="rounded-full border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                    현재 적용: {activeMult}배
+                  </span>
+                );
+              })()}
+              {multiplierSaveStatus.state === "saving" && (
+                <span className="rounded-full border border-sky-400/50 bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-200">
+                  서버 저장 중… ({multiplierSaveStatus.multiplier}배)
+                </span>
+              )}
+              {multiplierSaveStatus.state === "saved" && (
+                <span className="rounded-full border border-emerald-400/60 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-200">
+                  ✅ {multiplierSaveStatus.multiplier}배 실시간 적용됨 · {multiplierSaveStatus.at}
+                </span>
+              )}
+              {multiplierSaveStatus.state === "error" && (
+                <span className="rounded-full border border-rose-400/60 bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-200">
+                  ❌ 저장 실패 ({multiplierSaveStatus.error})
+                </span>
+              )}
               <span className="text-neutral-400 text-[10px]">
                 (대표 시그 줍줍 시 획득 멤버에게 지급되는 총 기여도 배율)
               </span>
