@@ -301,9 +301,20 @@ export function getSigMatchRankings(
     (m) => !isOperatingSettlementMember(m, positionMap)
   );
   const rawParticipants = settings.participantMemberIds || [];
+  const poolMemberIds = new Set<string>();
+  for (const pool of settings.sigMatchPools || []) {
+    for (const id of pool?.memberIds || []) {
+      if (id) poolMemberIds.add(id);
+    }
+  }
   let rankingMembers = playableMembers;
   if (settings.participantFilterActive) {
     const allow = new Set(rawParticipants.filter((id) => playableMembers.some((m) => m.id === id)));
+    if (allow.size === 0 && poolMemberIds.size > 0) {
+      for (const id of poolMemberIds) {
+        if (playableMembers.some((m) => m.id === id)) allow.add(id);
+      }
+    }
     rankingMembers = playableMembers.filter((m) => allow.has(m.id));
   } else if (Array.isArray(rawParticipants) && rawParticipants.length > 0) {
     const allow = new Set(rawParticipants.filter((id) => playableMembers.some((m) => m.id === id)));
