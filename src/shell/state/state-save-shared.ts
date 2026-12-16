@@ -78,7 +78,11 @@ export function buildStateUpdatedSsePayload(
     /* noop */
   }
   if (timerDisplayStylesUpdated) pl.timerDisplayStylesUpdatedAt = updatedAt;
-  if (generalTimerUpdated) pl.generalTimerUpdatedAt = updatedAt;
+  if (generalTimerUpdated) {
+    pl.generalTimerUpdatedAt = updatedAt;
+    if (persisted.generalTimer) pl.generalTimer = persisted.generalTimer;
+    if (persisted.matchTimer) pl.matchTimer = persisted.matchTimer;
+  }
   try {
     if (body.highSocietySettings != null && typeof body.highSocietySettings === "object") {
       pl.highSocietySettingsUpdatedAt = updatedAt;

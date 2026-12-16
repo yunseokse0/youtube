@@ -914,6 +914,33 @@ export function useOverlayRemoteState(
     );
     if (Number.isFinite(generalTimerAt) && generalTimerAt > 0) {
       if (statePick === STATE_PICK_OVERLAY || statePick === STATE_PICK_OVERLAY_DONORS) {
+        const timerPayload = o as { generalTimer?: unknown; matchTimer?: unknown };
+        const sseGeneral =
+          timerPayload.generalTimer && typeof timerPayload.generalTimer === "object"
+            ? (timerPayload.generalTimer as AppState["generalTimer"])
+            : null;
+        const sseMatch =
+          timerPayload.matchTimer && typeof timerPayload.matchTimer === "object"
+            ? (timerPayload.matchTimer as AppState["matchTimer"])
+            : null;
+        if (sseGeneral || sseMatch) {
+          setState((prev) => {
+            if (!prev) return prev;
+            const nextState: AppState = {
+              ...prev,
+              ...(sseGeneral ? { generalTimer: sseGeneral } : {}),
+              ...(sseMatch ? { matchTimer: sseMatch } : {}),
+            };
+            if (lastGoodRef.current) {
+              lastGoodRef.current = {
+                ...lastGoodRef.current,
+                ...(sseGeneral ? { generalTimer: sseGeneral } : {}),
+                ...(sseMatch ? { matchTimer: sseMatch } : {}),
+              };
+            }
+            return nextState;
+          });
+        }
         void syncFromApiRef.current({ forceFull: true });
         return;
       }

@@ -3155,6 +3155,8 @@ async function runServerSaveQueue(): Promise<void> {
         let generalTimerUpdated = false;
         let highSocietySettingsUpdated = false;
         let territoryLogsUpdated = false;
+        let sseGeneralTimer: unknown = null;
+        let sseMatchTimer: unknown = null;
         try {
           const body = JSON.parse(job.apiBodyJson) as {
             membersAuthoritative?: boolean;
@@ -3170,9 +3172,15 @@ async function runServerSaveQueue(): Promise<void> {
           membersRosterUpdated = body.membersAuthoritative === true;
           timerDisplayStylesUpdated =
             body.timerDisplayStyles != null && typeof body.timerDisplayStyles === "object";
-          generalTimerUpdated =
-            (body.generalTimer != null && typeof body.generalTimer === "object") ||
-            (body.matchTimer != null && typeof body.matchTimer === "object");
+          sseGeneralTimer =
+            body.generalTimer != null && typeof body.generalTimer === "object"
+              ? body.generalTimer
+              : null;
+          sseMatchTimer =
+            body.matchTimer != null && typeof body.matchTimer === "object"
+              ? body.matchTimer
+              : null;
+          generalTimerUpdated = Boolean(sseGeneralTimer || sseMatchTimer);
           highSocietySettingsUpdated =
             body.highSocietySettings != null && typeof body.highSocietySettings === "object";
           territoryLogsUpdated =
@@ -3196,7 +3204,13 @@ async function runServerSaveQueue(): Promise<void> {
           /** 타이머 색·투명도 슬라이더 — OBS 즉시 반영 */
           ...(timerDisplayStylesUpdated ? { timerDisplayStylesUpdatedAt: updatedAt } : {}),
           /** 일반·대전 타이머 일시정지/재개 — OBS 즉시 동기화 */
-          ...(generalTimerUpdated ? { generalTimerUpdatedAt: updatedAt } : {}),
+          ...(generalTimerUpdated
+            ? {
+                generalTimerUpdatedAt: updatedAt,
+                ...(sseGeneralTimer ? { generalTimer: sseGeneralTimer } : {}),
+                ...(sseMatchTimer ? { matchTimer: sseMatchTimer } : {}),
+              }
+            : {}),
           /** 상류사회 설정·영토 기록 — OBS forceFull (디바운스 since가 오래된 lastGood을 남기지 않도록) */
           ...(highSocietySettingsUpdated ? { highSocietySettingsUpdatedAt: updatedAt } : {}),
           ...(territoryLogsUpdated ? { territoryLogsUpdatedAt: updatedAt } : {}),

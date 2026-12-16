@@ -560,6 +560,32 @@ function useRemoteState(userId?: string, enabled = true): { state: AppState | nu
       }
       const generalTimerAt = Number(incoming.generalTimerUpdatedAt);
       if (Number.isFinite(generalTimerAt) && generalTimerAt > 0) {
+        const sseGeneral =
+          incoming.generalTimer && typeof incoming.generalTimer === "object"
+            ? (incoming.generalTimer as AppState["generalTimer"])
+            : null;
+        const sseMatch =
+          incoming.matchTimer && typeof incoming.matchTimer === "object"
+            ? (incoming.matchTimer as AppState["matchTimer"])
+            : null;
+        if (sseGeneral || sseMatch) {
+          setState((prev) => {
+            if (!prev) return prev;
+            const nextState: AppState = {
+              ...prev,
+              ...(sseGeneral ? { generalTimer: sseGeneral } : {}),
+              ...(sseMatch ? { matchTimer: sseMatch } : {}),
+            };
+            if (lastGoodRef.current) {
+              lastGoodRef.current = {
+                ...lastGoodRef.current,
+                ...(sseGeneral ? { generalTimer: sseGeneral } : {}),
+                ...(sseMatch ? { matchTimer: sseMatch } : {}),
+              };
+            }
+            return nextState;
+          });
+        }
         void syncOnceRef.current({ forceFull: true });
         return;
       }
