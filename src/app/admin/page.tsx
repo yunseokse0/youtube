@@ -11363,6 +11363,10 @@ function AdminPageInner() {
         overlayPresets: nextPresets,
         updatedAt: now,
       };
+      stateRef.current = next;
+      lastLocalPersistAtRef.current = now;
+      stateUpdatedAtRef.current = Math.max(stateUpdatedAtRef.current, now);
+      pendingUnsyncedRef.current = true;
       setPresets(nextPresets);
       try {
         window.localStorage.setItem(presetStorageKey, JSON.stringify(nextPresets));
@@ -11381,9 +11385,21 @@ function AdminPageInner() {
         const pending = pendingTimerStyleSaveRef.current;
         pendingTimerStyleSaveRef.current = null;
         if (!pending) return;
+        const saveDispatchedAt = now;
         void saveGeneralTimerPatchAsync(pending.generalTimer, user?.id, {
           timerDisplayStyles: pending.timerDisplayStyles,
           overlayPresets: pending.overlayPresets,
+        }).then((r) => {
+          if (r.ok && lastLocalPersistAtRef.current <= saveDispatchedAt) {
+            if (typeof r.serverUpdatedAt === "number" && Number.isFinite(r.serverUpdatedAt)) {
+              stateUpdatedAtRef.current = Math.max(stateUpdatedAtRef.current, r.serverUpdatedAt);
+              lastAppliedRemoteUpdatedAtRef.current = Math.max(
+                lastAppliedRemoteUpdatedAtRef.current,
+                r.serverUpdatedAt
+              );
+            }
+            pendingUnsyncedRef.current = false;
+          }
         });
       }, 100);
       return next;
