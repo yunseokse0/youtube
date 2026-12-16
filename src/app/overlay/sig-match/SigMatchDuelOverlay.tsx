@@ -347,25 +347,17 @@ function SigTeamMemberBox({
   const accentBg = accentColor
     ? `linear-gradient(180deg, ${hexToRgba(accentColor, 0.24, fallbackTintBg)} 0%, rgba(10, 10, 16, 0.90) 62%)`
     : fallbackTintBg;
-  const accentBorderColor = teamLeading
-    ? "rgba(251, 191, 36, 0.92)"
-    : accentColor
-      ? hexToRgba(accentColor, 0.72, "rgba(255,255,255,0.22)")
-      : undefined;
+  const accentBorderColor = accentColor
+    ? hexToRgba(accentColor, 0.72, "rgba(255,255,255,0.22)")
+    : undefined;
   const accentStyle: CSSProperties = {
     background: accentBg,
     ...(accentBorderColor ? { borderColor: accentBorderColor } : {}),
-    ...(teamLeading
+    ...(accentColor
       ? {
-          boxShadow: accentColor
-            ? `0 6px 22px rgba(251,191,36,0.28), 0 0 0 1px ${hexToRgba(accentColor, 0.6, "rgba(251,191,36,0.5)")}, inset 0 1px 0 rgba(254,243,199,0.35)`
-            : `0 6px 22px rgba(251,191,36,0.28), 0 0 0 1.5px rgba(251,191,36,0.88), inset 0 1px 0 rgba(254,243,199,0.35)`,
+          boxShadow: `0 6px 18px rgba(0,0,0,0.55), 0 0 12px ${hexToRgba(accentColor, 0.22, "rgba(0,0,0,0)")}, inset 0 1px 0 ${hexToRgba(accentColor, 0.32, "rgba(255,255,255,0.1)")}`,
         }
-      : accentColor
-        ? {
-            boxShadow: `0 6px 18px rgba(0,0,0,0.55), 0 0 12px ${hexToRgba(accentColor, 0.22, "rgba(0,0,0,0)")}, inset 0 1px 0 ${hexToRgba(accentColor, 0.32, "rgba(255,255,255,0.1)")}`,
-          }
-        : {}),
+      : {}),
   };
   const showHeader = Boolean(teamLabel) || teamTotalScore != null;
   const crownBadge =
@@ -379,7 +371,7 @@ function SigTeamMemberBox({
         👑
       </span>
     ) : null;
-  const frameClass = accentColor ? "" : sigTeamBoxLeadingClasses(teamTint, teamLeading);
+  const frameClass = accentColor ? "" : sigTeamBoxLeadingClasses(teamTint, false);
   const pillStyle: CSSProperties = accentColor
     ? {
         ...sigMemberAmountStyle,
@@ -399,9 +391,7 @@ function SigTeamMemberBox({
     >
       {showHeader ? (
         <div
-          className={`mb-1.5 flex items-center justify-between gap-2 border-b pb-1.5 ${
-            teamLeading ? "border-amber-300/45" : "border-white/15"
-          }`}
+          className="mb-1.5 flex items-center justify-between gap-2 border-b border-white/15 pb-1.5"
           data-sig-team-header="true"
         >
           <div className="flex min-w-0 items-center gap-1.5">
@@ -417,9 +407,7 @@ function SigTeamMemberBox({
           </div>
           {teamTotalScore != null ? (
             <span
-              className={`shrink-0 whitespace-nowrap text-base font-black tabular-nums sm:text-lg ${
-                teamLeading ? "text-amber-200" : "text-white"
-              }`}
+              className="shrink-0 whitespace-nowrap text-base font-black tabular-nums text-white sm:text-lg"
               style={sigMemberAmountStyle}
               data-sig-team-total="true"
             >
@@ -1203,13 +1191,14 @@ export default function SigMatchDuelOverlay({
                     members={leftMemberLines}
                     scoringMode={scoringMode}
                     align="left"
-                    nameClass={dualBar?.leftLeading ? "text-emerald-100" : "text-rose-100"}
+                    nameClass="text-rose-100"
                     scoreClass="text-amber-50"
                     teamLeading={Boolean(dualBar?.leftLeading)}
                     teamTint="pink"
                     accentColor={gaugeTheme.leftAccent}
                     teamLabel={duelData.left.teamLabel}
                     teamTotalScore={duelData.left.teamLabel ? duelData.left.score : undefined}
+                    leadingBadgeLabel="1위"
                   />
                 </div>
                 <div className="min-w-0">
@@ -1217,13 +1206,14 @@ export default function SigMatchDuelOverlay({
                     members={rightMemberLines}
                     scoringMode={scoringMode}
                     align="right"
-                    nameClass={dualBar?.rightLeading ? "text-emerald-100" : "text-sky-100"}
+                    nameClass="text-sky-100"
                     scoreClass="text-amber-50"
                     teamLeading={Boolean(dualBar?.rightLeading)}
                     teamTint="sky"
                     accentColor={gaugeTheme.rightAccent}
                     teamLabel={duelData.right.teamLabel}
                     teamTotalScore={duelData.right.teamLabel ? duelData.right.score : undefined}
+                    leadingBadgeLabel="1위"
                   />
                 </div>
               </div>
