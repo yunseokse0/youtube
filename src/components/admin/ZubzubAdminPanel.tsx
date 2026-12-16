@@ -1137,7 +1137,12 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {waitingItems.map((item, idx) => (
+            {waitingItems.map((item, idx) => {
+              const itemMult =
+                item.multiplier != null && Number.isFinite(Number(item.multiplier))
+                  ? Math.max(1, Math.min(10, Math.round(Number(item.multiplier))))
+                  : activeMultiplier;
+              return (
               <div
                 key={item.id}
                 className="flex items-center justify-between gap-3 rounded-lg border border-indigo-500/30 bg-neutral-900/90 p-2.5 shadow-sm"
@@ -1151,7 +1156,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
                       {item.sigName}
                     </div>
                     <div className="text-[11px] font-semibold text-amber-400">
-                      {activeMultiplier}배 적용 · 보너스 +{(item.bonusAmount * Math.max(0, activeMultiplier - 1)).toLocaleString()}점 (총 {(item.bonusAmount * activeMultiplier).toLocaleString()}점)
+                      {itemMult}배 적용 · 보너스 +{(item.bonusAmount * Math.max(0, itemMult - 1)).toLocaleString()}점 (총 {(item.bonusAmount * itemMult).toLocaleString()}점)
                     </div>
                   </div>
                 </div>
@@ -1165,7 +1170,8 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
                   취소
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

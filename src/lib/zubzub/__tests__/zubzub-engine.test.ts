@@ -516,4 +516,96 @@ describe("대표 시그 줍줍(ZubZub) 엔진 및 원장 격리 테스트", () =
       expect(enq11k.queueItem.bonusAmount).toBe(11000);
     }
   });
+
+  it("11. 배수 변경 이전에 쌓여있던 대기 줍줍은 적재 시점 배수를 유지하고, 변경 이후 새로 적재된 줍줍만 새 배수를 적용한다", async () => {
+    const stateAt2x: AppState = {
+      ...baseState,
+      zubzubSettings: {
+        enabled: true,
+        minSigPrice: 0,
+        priorityMode: "fifo",
+        representativeMemberId: "m_rep",
+        multiplier: 2,
+        doubleContribution: true,
+      },
+    };
+
+    const repSig1 = {
+      id: "evt_rep_2x_1",
+      donorName: "대표팬1",
+      amount: 50000,
+      memberId: "m_rep",
+      at: new Date().toISOString(),
+      matchedSigName: "러브다이브",
+    } as any as DonationEvent;
+
+    const enq1 = await processZubzubDonationHook(userId, repSig1, stateAt2x);
+    expect(enq1.action).toBe("enqueued_waiting");
+    if (enq1.action === "enqueued_waiting") {
+      expect(enq1.queueItem.multiplier).toBe(2);
+    }
+
+    // 배수를 4배로 변경한 뒤 새 대표 시그 적재
+    const stateAt4x: AppState = {
+      ...stateAt2x,
+      zubzubSettings: {
+        ...stateAt2x.zubzubSettings!,
+        multiplier: 4,
+        doubleContribution: true,
+      },
+    };
+
+    const repSig2 = {
+      id: "evt_rep_4x_2",
+      donorName: "대표팬2",
+      amount: 50000,
+      memberId: "m_rep",
+      at: new Date(Date.now() + 1000).toISOString(),
+      matchedSigName: "러브다이브",
+    } as any as DonationEvent;
+
+    const enq2 = await processZubzubDonationHook(userId, repSig2, stateAt4x);
+    expect(enq2.action).toBe("enqueued_waiting");
+    if (enq2.action === "enqueued_waiting") {
+      expect(enq2.queueItem.multiplier).toBe(4);
+    }
+
+    // 첫 번째 줍줍 획득: 설정이 4배로 바뀌었어도 기존 대기 건은 적재 당시 2배(+50,000) 유지
+    const claim1 = await processZubzubDonationHook(
+      userId,
+      {
+        id: "evt_jina_claim_1",
+        donorName: "진아팬1",
+        amount: 50000,
+        memberId: "m_jina",
+        at: new Date(Date.now() + 2000).toISOString(),
+        matchedSigName: "러브다이브",
+      } as any as DonationEvent,
+      stateAt4x
+    );
+    expect(claim1.action).toBe("claimed");
+    if (claim1.action === "claimed") {
+      expect(claim1.contributionLog.multiplier).toBe(2);
+      expect(claim1.contributionLog.amount).toBe(50000);
+    }
+
+    // 두 번째 줍줍 획득: 변경 이후 적재된 건은 새 4배(+150,000) 적용
+    const claim2 = await processZubzubDonationHook(
+      userId,
+      {
+        id: "evt_jina_claim_2",
+        donorName: "진아팬2",
+        amount: 50000,
+        memberId: "m_jina",
+        at: new Date(Date.now() + 3000).toISOString(),
+        matchedSigName: "러브다이브",
+      } as any as DonationEvent,
+      stateAt4x
+    );
+    expect(claim2.action).toBe("claimed");
+    if (claim2.action === "claimed") {
+      expect(claim2.contributionLog.multiplier).toBe(4);
+      expect(claim2.contributionLog.amount).toBe(150000);
+    }
+  });
 });

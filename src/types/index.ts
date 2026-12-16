@@ -112,6 +112,8 @@ export type ZubZubQueueItem = {
   sigName: string;
   sigImageUrl?: string;
   bonusAmount: number;
+  /** 적재 시점의 줍줍 배율 (배수 변경 시 기존 대기 항목은 적재 시점 배율 유지) */
+  multiplier?: number;
   status: ZubZubQueueStatus;
   claimedByMemberId?: string;
   claimedDonationId?: string;
@@ -155,6 +157,16 @@ export type ZubZubSettings = {
   rollIntervalSec?: number;
 };
 
+export type TickerPreset = {
+  id: string;
+  name: string;
+  badgeText: string;
+  badgeBgColor?: string;
+  text: string;
+  speedSec?: number;
+  fontSizePx?: number;
+};
+
 export type TickerSettings = {
   enabled: boolean;
   badgeText: string;
@@ -166,6 +178,8 @@ export type TickerSettings = {
   textColor?: string;
   bgColor?: string;
   bgOpacity?: number;
+  presets?: TickerPreset[];
+  activePresetId?: string;
 };
 
 /** 기여도 계산식 — 저장 이후 후원부터 적용 (소급 없음) */

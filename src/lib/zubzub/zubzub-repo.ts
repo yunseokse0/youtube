@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS zubzub_queue (
   sig_name VARCHAR(128) NOT NULL,
   sig_image_url VARCHAR(512) NULL,
   bonus_amount INT NOT NULL,
+  multiplier TINYINT NULL,
   status ENUM('WAITING', 'CLAIMED', 'CANCELED') NOT NULL DEFAULT 'WAITING',
   claimed_by_member_id VARCHAR(128) NULL,
   claimed_donation_id VARCHAR(128) NULL,
@@ -36,6 +37,15 @@ let tableEnsured = false;
 export async function ensureZubzubQueueTable(c: PoolConnection): Promise<void> {
   if (tableEnsured) return;
   await c.execute(DDL);
+  try {
+    await c.execute(`ALTER TABLE zubzub_queue ADD COLUMN multiplier TINYINT NULL AFTER bonus_amount`);
+  } catch (err: unknown) {
+    const code = (err as { code?: string; errno?: number })?.code;
+    const errno = (err as { errno?: number })?.errno;
+    if (code !== "ER_DUP_FIELDNAME" && errno !== 1060) {
+      throw err;
+    }
+  }
   tableEnsured = true;
 }
 
@@ -58,6 +68,13 @@ export function resetInMemoryZubZubQueueForTests(userId?: string): void {
   }
 }
 
+function normalizeQueueMultiplier(val: unknown): number | undefined {
+  if (val == null || val === "") return undefined;
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 1) return undefined;
+  return Math.max(1, Math.min(10, Math.round(n)));
+}
+
 /** 줍줍 대기열 등록 (WAITING) */
 export async function insertZubzubQueueItem(
   userId: string,
@@ -67,8 +84,10 @@ export async function insertZubzubQueueItem(
     sigName: string;
     sigImageUrl?: string;
     bonusAmount: number;
+    multiplier?: number;
   }
 ): Promise<ZubZubQueueItem> {
+  const normalizedMultiplier = normalizeQueueMultiplier(item.multiplier);
   const queueItem: ZubZubQueueItem = {
     id: item.id,
     userId,
@@ -76,6 +95,7 @@ export async function insertZubzubQueueItem(
     sigName: item.sigName,
     sigImageUrl: item.sigImageUrl,
     bonusAmount: item.bonusAmount,
+    ...(normalizedMultiplier !== undefined ? { multiplier: normalizedMultiplier } : {}),
     status: "WAITING",
     createdAt: Date.now(),
   };
@@ -91,8 +111,8 @@ export async function insertZubzubQueueItem(
     await ensureZubzubQueueTable(c);
     await c.execute(
       `INSERT INTO zubzub_queue 
-       (id, user_id, trigger_donation_id, sig_name, sig_image_url, bonus_amount, status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'WAITING', NOW())`,
+       (id, user_id, trigger_donation_id, sig_name, sig_image_url, bonus_amount, multiplier, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'WAITING', NOW())`,
       [
         queueItem.id,
         userId,
@@ -100,6 +120,7 @@ export async function insertZubzubQueueItem(
         queueItem.sigName,
         queueItem.sigImageUrl || null,
         queueItem.bonusAmount,
+        normalizedMultiplier ?? null,
       ]
     );
   });
@@ -168,7 +189,7 @@ export async function claimEarliestWaitingZubzub(
       if (onlySigName) params.push(onlySigName);
       else if (excludeSigName) params.push(excludeSigName);
       const [rows] = await c.query<any[]>(
-        `SELECT id, user_id, trigger_donation_id, sig_name, sig_image_url, bonus_amount, status, UNIX_TIMESTAMP(created_at) * 1000 AS created_at
+        `SELECT id, user_id, trigger_donation_id, sig_name, sig_image_url, bonus_amount, multiplier, status, UNIX_TIMESTAMP(created_at) * 1000 AS created_at
          FROM zubzub_queue 
          WHERE user_id = ? AND status = 'WAITING'${whereAmount}${whereSig} 
          ORDER BY created_at ASC 
@@ -197,6 +218,7 @@ export async function claimEarliestWaitingZubzub(
 
       await c.commit();
 
+      const rowMultiplier = normalizeQueueMultiplier(target.multiplier);
       return {
         id: target.id,
         userId: target.user_id,
@@ -204,6 +226,7 @@ export async function claimEarliestWaitingZubzub(
         sigName: target.sig_name,
         sigImageUrl: target.sig_image_url || undefined,
         bonusAmount: Number(target.bonus_amount) || 0,
+        ...(rowMultiplier !== undefined ? { multiplier: rowMultiplier } : {}),
         status: "CLAIMED",
         claimedByMemberId: claimingMemberId,
         claimedDonationId: claimingDonationId,
@@ -239,23 +262,27 @@ export async function listWaitingZubzubQueues(userId: string): Promise<ZubZubQue
   return withMysqlBulkConn(async (c) => {
     await ensureZubzubQueueTable(c);
     const [rows] = await c.query<any[]>(
-      `SELECT id, user_id, trigger_donation_id, sig_name, sig_image_url, bonus_amount, status, UNIX_TIMESTAMP(created_at) * 1000 AS created_at
+      `SELECT id, user_id, trigger_donation_id, sig_name, sig_image_url, bonus_amount, multiplier, status, UNIX_TIMESTAMP(created_at) * 1000 AS created_at
        FROM zubzub_queue 
        WHERE user_id = ? AND status = 'WAITING' 
        ORDER BY created_at ASC`,
       [userId]
     );
 
-    return (rows || []).map((r) => ({
-      id: r.id,
-      userId: r.user_id,
-      triggerDonationId: r.trigger_donation_id,
-      sigName: r.sig_name,
-      sigImageUrl: r.sig_image_url || undefined,
-      bonusAmount: Number(r.bonus_amount) || 0,
-      status: r.status,
-      createdAt: Number(r.created_at) || Date.now(),
-    }));
+    return (rows || []).map((r) => {
+      const rowMultiplier = normalizeQueueMultiplier(r.multiplier);
+      return {
+        id: r.id,
+        userId: r.user_id,
+        triggerDonationId: r.trigger_donation_id,
+        sigName: r.sig_name,
+        sigImageUrl: r.sig_image_url || undefined,
+        bonusAmount: Number(r.bonus_amount) || 0,
+        ...(rowMultiplier !== undefined ? { multiplier: rowMultiplier } : {}),
+        status: r.status,
+        createdAt: Number(r.created_at) || Date.now(),
+      };
+    });
   });
 }
 

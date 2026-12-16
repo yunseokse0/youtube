@@ -177,25 +177,27 @@ export function ZubzubOverlayBanner({
   embedded = false,
   multiplier,
 }: Props) {
-  const safeMult =
-    multiplier != null && Number.isFinite(Number(multiplier))
-      ? Math.max(1, Math.min(10, Math.round(Number(multiplier))))
+  const normalizeMult = (val: unknown): number | null =>
+    val != null && Number.isFinite(Number(val))
+      ? Math.max(1, Math.min(10, Math.round(Number(val))))
       : null;
-  const multBadge =
-    safeMult != null ? (
+  const safeMult = normalizeMult(multiplier);
+  const renderMultBadge = (m: number | null) =>
+    m != null ? (
       <span
         className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-black leading-none tracking-tight ${
-          safeMult >= 3
+          m >= 3
             ? "border-rose-400/70 bg-rose-500/25 text-rose-200 shadow-[0_0_8px_rgba(244,63,94,0.45)]"
-            : safeMult === 2
+            : m === 2
               ? "border-amber-400/70 bg-amber-500/25 text-amber-200 shadow-[0_0_8px_rgba(245,158,11,0.35)]"
               : "border-white/25 bg-white/10 text-neutral-200"
         }`}
         data-zubzub-mult-badge="true"
       >
-        {safeMult}배
+        {m}배
       </span>
     ) : null;
+  const multBadge = renderMultBadge(safeMult);
   const [activeClaim, setActiveClaim] = useState<ZubzubClaimedEvent | null>(null);
   const [claimExiting, setClaimExiting] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -358,6 +360,8 @@ export function ZubzubOverlayBanner({
     refProp?: React.Ref<HTMLDivElement>
   ) => {
     const waitingInfo = formatZubzubSimpleWaiting(item, 1);
+    const itemMult = normalizeMult(item.multiplier) ?? safeMult;
+    const itemMultBadge = renderMultBadge(itemMult);
 
     if (theme === "card-neon") {
       return (
@@ -385,6 +389,7 @@ export function ZubzubOverlayBanner({
                 <span className="text-xs sm:text-sm font-black text-white truncate leading-tight">
                   {item.sigName}
                 </span>
+                {item.multiplier != null && itemMultBadge}
               </div>
               <div className="flex items-baseline gap-1 mt-0.5">
                 <span className="font-mono text-sm sm:text-base font-black text-amber-300 leading-tight">
@@ -415,9 +420,12 @@ export function ZubzubOverlayBanner({
               </span>
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="text-xs sm:text-sm font-black text-white truncate leading-tight">
-                {item.sigName}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs sm:text-sm font-black text-white truncate leading-tight">
+                  {item.sigName}
+                </span>
+                {item.multiplier != null && itemMultBadge}
+              </div>
               <div className="flex items-baseline gap-1 mt-0.5">
                 <span className="font-mono text-sm font-black text-emerald-400 leading-tight">
                   +{item.bonusAmount.toLocaleString()}
@@ -442,7 +450,7 @@ export function ZubzubOverlayBanner({
             <div className="flex flex-col min-w-0">
               <span className="flex items-center gap-1.5 text-[10px] font-semibold text-neutral-400 leading-tight">
                 <span>대표 줍줍 {sortedWaitings.length > 1 ? `#${itemNumber}` : ""}</span>
-                {multBadge}
+                {itemMultBadge}
               </span>
               <span className="text-xs font-bold text-white truncate leading-tight">
                 {item.sigName}
@@ -471,7 +479,7 @@ export function ZubzubOverlayBanner({
             <span className="text-[11px] font-bold text-amber-300 shrink-0">
               {sortedWaitings.length > 1 ? `#${itemNumber}` : "대표 줍줍"}
             </span>
-            {multBadge}
+            {itemMultBadge}
             <span className="text-xs font-bold text-white truncate">
               [{item.sigName}]
             </span>
@@ -499,7 +507,7 @@ export function ZubzubOverlayBanner({
         <span className="text-[11px] font-bold text-amber-300">
           {idx === 0 && !isRolling ? waitingInfo.badgeLabel : `#${itemNumber}`}
         </span>
-        {idx === 0 && multBadge}
+        {idx === 0 && itemMultBadge}
         <span className="text-xs font-bold text-white">
           {waitingInfo.sigName}
         </span>

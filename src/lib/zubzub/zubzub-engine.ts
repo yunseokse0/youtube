@@ -72,6 +72,22 @@ function logZubzubSkip(reason: string, detail?: Record<string, unknown>): Zubzub
   return { action: "skipped", reason };
 }
 
+/** 현재 설정된 줍줍 기여도 배율(1~10)을 반환 */
+export function resolveZubzubMultiplier(
+  state: Pick<AppState, "zubzubSettings"> | null | undefined
+): number {
+  return Math.max(
+    1,
+    Math.min(
+      10,
+      Math.round(
+        Number(state?.zubzubSettings?.multiplier) ||
+          (state?.zubzubSettings?.doubleContribution === false ? 1 : 2)
+      )
+    )
+  );
+}
+
 /** 줍줍 활성화 여부 확인 */
 export function isZubzubEnabled(state: AppState): boolean {
   return Boolean(state?.zubzubSettings?.enabled);
@@ -321,6 +337,7 @@ export async function processZubzubDonationHook(
     });
     const queueId = `zb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const bonusAmount = Math.max(0, Math.round(Number(event.amount) || 0));
+    const enqueueMultiplier = resolveZubzubMultiplier(state);
 
     const queueItem = await insertZubzubQueueItem(userId, {
       id: queueId,
@@ -328,6 +345,7 @@ export async function processZubzubDonationHook(
       sigName: sigInfo.sigName,
       sigImageUrl: sigInfo.sigImageUrl,
       bonusAmount,
+      multiplier: enqueueMultiplier,
     });
 
     // AppState 스냅샷 갱신
@@ -376,16 +394,10 @@ export async function processZubzubDonationHook(
     const claimingMember = (state.members || []).find((m) => m.id === memberId);
     const memberName = claimingMember?.name || "멤버";
 
-    const multiplier = Math.max(
-      1,
-      Math.min(
-        10,
-        Math.round(
-          Number(state.zubzubSettings?.multiplier) ||
-            (state.zubzubSettings?.doubleContribution === false ? 1 : 2)
-        )
-      )
-    );
+    const multiplier =
+      claimedQueue.multiplier != null && Number.isFinite(Number(claimedQueue.multiplier))
+        ? Math.max(1, Math.min(10, Math.round(Number(claimedQueue.multiplier))))
+        : resolveZubzubMultiplier(state);
     const isDouble = multiplier > 1;
     const baseSigPrice = claimedQueue.bonusAmount;
     // 일반 멤버의 시그 후원 자체로 1배(baseSigPrice)가 이미 donors 원장에 기록되므로,

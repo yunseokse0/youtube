@@ -14,6 +14,7 @@ import {
 } from "@/lib/zubzub/zubzub-repo";
 import {
   createZubzubBonusContributionLog,
+  resolveZubzubMultiplier,
   revertOrCancelZubzubQueue,
 } from "@/lib/zubzub/zubzub-engine";
 import { syncMemberTotalsFromDonors } from "@/domain/sync/sync-repair-1pass";
@@ -217,6 +218,7 @@ export async function POST(req: NextRequest) {
         sigName,
         sigImageUrl,
         bonusAmount,
+        multiplier: resolveZubzubMultiplier(state),
       });
 
       const currentWaitings = await listWaitingZubzubQueues(userId);
