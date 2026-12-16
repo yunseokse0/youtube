@@ -367,10 +367,18 @@ function SigTeamMemberBox({
           }
         : {}),
   };
-  const showHeader =
-    Boolean(teamLabel) ||
-    teamTotalScore != null ||
-    (teamLeading && Boolean(leadingBadgeLabel));
+  const showHeader = Boolean(teamLabel) || teamTotalScore != null;
+  const crownBadge =
+    teamLeading && leadingBadgeLabel ? (
+      <span
+        className="shrink-0 text-base leading-none drop-shadow-[0_0_8px_rgba(251,191,36,0.85)] sm:text-lg"
+        data-sig-team-win-badge="true"
+        title={leadingBadgeLabel}
+        aria-label={leadingBadgeLabel}
+      >
+        👑
+      </span>
+    ) : null;
   const frameClass = accentColor ? "" : sigTeamBoxLeadingClasses(teamTint, teamLeading);
   const pillStyle: CSSProperties = accentColor
     ? {
@@ -405,16 +413,7 @@ function SigTeamMemberBox({
                 {teamLabel}
               </span>
             ) : null}
-            {teamLeading && leadingBadgeLabel ? (
-              <span
-                className="shrink-0 text-lg leading-none drop-shadow-[0_0_8px_rgba(251,191,36,0.85)] sm:text-xl"
-                data-sig-team-win-badge="true"
-                title={leadingBadgeLabel}
-                aria-label={leadingBadgeLabel}
-              >
-                👑
-              </span>
-            ) : null}
+            {crownBadge}
           </div>
           {teamTotalScore != null ? (
             <span
@@ -432,14 +431,17 @@ function SigTeamMemberBox({
       <ul className="flex w-full flex-col gap-1.5 sm:gap-2">
         {members.map((m, idx) => {
           const amountLabel = formatSigMatchScoreLabel(m.score, scoringMode);
+          const inlineCrown = !showHeader && idx === 0 ? crownBadge : null;
           const nameEl = (
             <span
-              className={`min-w-0 flex-1 truncate text-lg font-black leading-snug tracking-tight sm:text-xl ${
-                amountFirst ? "text-right" : "text-left"
+              className={`flex min-w-0 flex-1 items-center gap-1.5 text-lg font-black leading-snug tracking-tight sm:text-xl ${
+                amountFirst ? "justify-end text-right" : "justify-start text-left"
               } ${nameClass}`}
               style={sigMemberNameStyle}
             >
-              {m.name}
+              {!amountFirst && inlineCrown}
+              <span className="min-w-0 truncate">{m.name}</span>
+              {amountFirst && inlineCrown}
             </span>
           );
           const amountEl = (
