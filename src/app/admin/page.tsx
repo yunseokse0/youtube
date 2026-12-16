@@ -2693,6 +2693,7 @@ function AdminPageInner() {
     stateUpdatedAtRef.current = Math.max(stateUpdatedAtRef.current, s.updatedAt || now, now);
     pendingUnsyncedRef.current = true;
     const finishGenericSave = (payload: AppState, saveOpts: typeof resolvedOpts) => {
+      const saveDispatchedAt = now;
       const runSave = () =>
         saveStateAsync(payload, overlayUserId, saveOpts).then((r) => {
           if (saveOpts?.persistToastLabel) {
@@ -2701,12 +2702,17 @@ function AdminPageInner() {
               storageFallback: r.storageFallback,
             });
           }
+          const hasNewerLocalEdit = lastLocalPersistAtRef.current > saveDispatchedAt;
           if (r.ok) {
             if (typeof r.serverUpdatedAt === "number" && Number.isFinite(r.serverUpdatedAt)) {
-              stateUpdatedAtRef.current = r.serverUpdatedAt;
-              lastAppliedRemoteUpdatedAtRef.current = r.serverUpdatedAt;
+              if (!hasNewerLocalEdit) {
+                stateUpdatedAtRef.current = r.serverUpdatedAt;
+                lastAppliedRemoteUpdatedAtRef.current = r.serverUpdatedAt;
+              }
             }
-            pendingUnsyncedRef.current = false;
+            if (!hasNewerLocalEdit) {
+              pendingUnsyncedRef.current = false;
+            }
             lastSaveHttpStatusRef.current = null;
             setSyncAuthBlocked(false);
             if (r.storageFallback) {
@@ -7863,7 +7869,7 @@ function AdminPageInner() {
   };
 
   const updateSigMatchSettings = (patch: Partial<AppState["sigMatchSettings"]>) => {
-    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
+    sigMatchTeamEditUntilRef.current = Date.now() + 25_000;
     setState((prev: AppState) => {
       const valid = new Set(prev.members.map((mm) => mm.id));
       const merged: AppState["sigMatchSettings"] = {
@@ -7887,6 +7893,9 @@ function AdminPageInner() {
         updatedAt: Date.now(),
       };
       stateRef.current = next;
+      try {
+        cacheBroadcastStateSnapshot(next, user?.id);
+      } catch {}
       /** 시그매치 설정만 — 후원 금액은 API에서 제외 */
       persistState(next, {
         omitDonationFields: true,
@@ -7901,7 +7910,7 @@ function AdminPageInner() {
   const updateSigMatchPools = (
     updater: (prevPools: NonNullable<AppState["sigMatchSettings"]["sigMatchPools"]>, validIds: Set<string>) => NonNullable<AppState["sigMatchSettings"]["sigMatchPools"]>
   ) => {
-    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
+    sigMatchTeamEditUntilRef.current = Date.now() + 25_000;
     setState((prev: AppState) => {
       const valid = new Set(prev.members.map((mm) => mm.id));
       const prevPools = (prev.sigMatchSettings?.sigMatchPools || []).map((p) => ({
@@ -7918,6 +7927,9 @@ function AdminPageInner() {
         updatedAt: Date.now(),
       };
       stateRef.current = next;
+      try {
+        cacheBroadcastStateSnapshot(next, user?.id);
+      } catch {}
       persistState(next, {
         omitDonationFields: true,
         omitHighSocietyFields: true,
@@ -7933,7 +7945,7 @@ function AdminPageInner() {
 
   /** 시그 대전 멤버별 후원 연동 ON/OFF (엑셀 배정 donors → 시그 점수) */
   const toggleSigDonationLink = (memberId: string) => {
-    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
+    sigMatchTeamEditUntilRef.current = Date.now() + 25_000;
     setState((prev: AppState) => {
       if (!prev.members.some((m) => m.id === memberId)) return prev;
       const valid = new Set(prev.members.map((m) => m.id));
@@ -7967,7 +7979,7 @@ function AdminPageInner() {
 
   /** 시그 대전 참가자 체크박스 토글 — 연속 클릭 시 stale 클로저로 체크가 풀리지 않게 함수형 업데이트 사용 */
   const toggleSigMatchParticipant = (memberId: string) => {
-    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
+    sigMatchTeamEditUntilRef.current = Date.now() + 25_000;
     setState((prev: AppState) => {
       const playableIds = prev.members
         .filter((x) => !isOperatingSettlementMember(x, prev.memberPositions))
@@ -8009,6 +8021,9 @@ function AdminPageInner() {
         updatedAt: Date.now(),
       };
       stateRef.current = next;
+      try {
+        cacheBroadcastStateSnapshot(next, user?.id);
+      } catch {}
       persistState(next, { omitDonationFields: true });
       return next;
     });
@@ -8016,7 +8031,7 @@ function AdminPageInner() {
 
   /** 시그 대전 멤버별 A팀 / B팀 / C팀 / D팀 배정(sigMatchPools 동기화) */
   const setSigMatchMemberTeam = (memberId: string, team: "A" | "B" | "C" | "D" | "") => {
-    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
+    sigMatchTeamEditUntilRef.current = Date.now() + 25_000;
     setState((prev: AppState) => {
       const valid = new Set(prev.members.map((m) => m.id));
       const nextPools = setSigMatchPoolMemberTeam(
@@ -8041,6 +8056,9 @@ function AdminPageInner() {
         updatedAt: Date.now(),
       };
       stateRef.current = next;
+      try {
+        cacheBroadcastStateSnapshot(next, user?.id);
+      } catch {}
       persistState(next, {
         omitDonationFields: true,
         omitHighSocietyFields: true,
@@ -8051,7 +8069,7 @@ function AdminPageInner() {
   };
 
   const toggleSigMatchMemberTeam = (memberId: string, targetTeam: "A" | "B" | "C" | "D") => {
-    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
+    sigMatchTeamEditUntilRef.current = Date.now() + 25_000;
     setState((prev: AppState) => {
       const valid = new Set(prev.members.map((m) => m.id));
       const current = getSigMatchMemberTeam(prev.sigMatchSettings?.sigMatchPools, memberId);
@@ -8078,6 +8096,9 @@ function AdminPageInner() {
         updatedAt: Date.now(),
       };
       stateRef.current = next;
+      try {
+        cacheBroadcastStateSnapshot(next, user?.id);
+      } catch {}
       persistState(next, {
         omitDonationFields: true,
         omitHighSocietyFields: true,
@@ -8088,7 +8109,7 @@ function AdminPageInner() {
   };
 
   const clearAllSigMatchTeams = () => {
-    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
+    sigMatchTeamEditUntilRef.current = Date.now() + 25_000;
     setState((prev: AppState) => {
       const next: AppState = {
         ...prev,
@@ -8099,6 +8120,9 @@ function AdminPageInner() {
         updatedAt: Date.now(),
       };
       stateRef.current = next;
+      try {
+        cacheBroadcastStateSnapshot(next, user?.id);
+      } catch {}
       persistState(next, {
         omitDonationFields: true,
         omitHighSocietyFields: true,
@@ -16065,6 +16089,26 @@ function AdminPageInner() {
                     >
                       전체 배제 (직접 고르기)
                     </button>
+                    {(state.sigMatchSettings?.sigMatchPools || []).some((p) => (p.memberIds || []).length > 0) && (
+                      <button
+                        type="button"
+                        className="rounded bg-sky-800/80 border border-sky-400/40 px-2.5 py-1 text-xs font-semibold text-sky-100 hover:bg-sky-700"
+                        onClick={() => {
+                          const poolIds = Array.from(
+                            new Set(
+                              (state.sigMatchSettings?.sigMatchPools || []).flatMap((p) => p.memberIds || [])
+                            )
+                          );
+                          updateSigMatchSettings({
+                            participantMemberIds: poolIds,
+                            participantFilterActive: true,
+                          });
+                        }}
+                        title="아래 팀(풀)에 배정된 멤버들만 시그 대전 참가자로 체크합니다"
+                      >
+                        🎯 팀 배정 멤버만 참가
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="rounded bg-amber-800/90 px-2 py-1 text-xs hover:bg-amber-700"
@@ -16181,6 +16225,16 @@ function AdminPageInner() {
                     >
                       멤버별 1:1 풀 생성
                     </button>
+                    {(state.sigMatchSettings.sigMatchPools || []).length > 0 && (
+                      <button
+                        type="button"
+                        className="rounded bg-rose-900/70 border border-rose-500/40 px-2.5 py-1 text-xs font-semibold text-rose-100 hover:bg-rose-800"
+                        onClick={clearAllSigMatchTeams}
+                        title="등록된 시그 풀을 한 번에 모두 삭제합니다"
+                      >
+                        🗑️ 풀 전체 삭제
+                      </button>
+                    )}
                   </div>
                   {(state.sigMatchSettings.sigMatchPools || []).length === 0 ? (
                     <p className="text-xs text-neutral-500">등록된 풀이 없습니다. 전원 1:1 방식입니다.</p>

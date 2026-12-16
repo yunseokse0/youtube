@@ -108,4 +108,22 @@ describe("ZubzubOverlayBanner - 초간결 1줄 디자인 포맷터 검증", () =
     const fullEmptyBadgeText = `🎁 ${badgeLabel} ${emptyText}`;
     expect(fullEmptyBadgeText).toBe("🎁 대표 줍줍 : 대기 없음");
   });
+
+  it("배율(multiplier) 전달 시 보너스 +기여도 텍스트도 (배수-1)에 맞춰 계산된다", () => {
+    const item: ZubZubQueueItem = {
+      id: "q_mult",
+      userId: "zakiexcel",
+      triggerDonationId: "t1",
+      sigName: "푸차",
+      bonusAmount: 100000,
+      multiplier: 3,
+      status: "WAITING",
+      createdAt: Date.now(),
+    };
+
+    expect(formatZubzubSimpleWaiting(item, 1, 1).bonusText).toBe("+0");
+    expect(formatZubzubSimpleWaiting(item, 1, 2).bonusText).toBe("+100,000");
+    expect(formatZubzubSimpleWaiting(item, 1, 3).bonusText).toBe("+200,000");
+    expect(formatZubzubSimpleWaiting(item, 1, 5).bonusText).toBe("+400,000");
+  });
 });

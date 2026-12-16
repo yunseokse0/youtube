@@ -114,12 +114,17 @@ export function limitZubzubWaitingItems(
 /** 초간결 줍줍 대기 1줄 텍스트 포맷터 */
 export function formatZubzubSimpleWaiting(
   item: ZubZubQueueItem,
-  totalCount: number = 1
+  totalCount: number = 1,
+  multiplierOverride?: number | null
 ): ZubzubSimpleWaitingInfo {
+  const effectiveBonus =
+    multiplierOverride != null && Number.isFinite(Number(multiplierOverride))
+      ? Math.max(0, Math.round(item.bonusAmount * Math.max(0, Math.round(Number(multiplierOverride)) - 1)))
+      : item.bonusAmount;
   return {
     badgeLabel: "대표 줍줍 :",
     sigName: `[${item.sigName}]`,
-    bonusText: `+${item.bonusAmount.toLocaleString()}`,
+    bonusText: `+${effectiveBonus.toLocaleString()}`,
     extraCount: totalCount > 1 ? totalCount - 1 : 0,
   };
 }
@@ -359,9 +364,13 @@ export function ZubzubOverlayBanner({
     itemNumber: number,
     refProp?: React.Ref<HTMLDivElement>
   ) => {
-    const waitingInfo = formatZubzubSimpleWaiting(item, 1);
     const itemMult = normalizeMult(item.multiplier) ?? safeMult;
     const itemMultBadge = renderMultBadge(itemMult);
+    const bonusContrib =
+      itemMult != null
+        ? Math.max(0, Math.round(item.bonusAmount * Math.max(0, itemMult - 1)))
+        : item.bonusAmount;
+    const waitingInfo = formatZubzubSimpleWaiting(item, 1, itemMult);
 
     if (theme === "card-neon") {
       return (
@@ -393,7 +402,7 @@ export function ZubzubOverlayBanner({
               </div>
               <div className="flex items-baseline gap-1 mt-0.5">
                 <span className="font-mono text-sm sm:text-base font-black text-amber-300 leading-tight">
-                  + {item.bonusAmount.toLocaleString()}
+                  + {bonusContrib.toLocaleString()}
                 </span>
                 <span className="text-[10px] font-bold text-neutral-300">기여도</span>
               </div>
@@ -428,7 +437,7 @@ export function ZubzubOverlayBanner({
               </div>
               <div className="flex items-baseline gap-1 mt-0.5">
                 <span className="font-mono text-sm font-black text-emerald-400 leading-tight">
-                  +{item.bonusAmount.toLocaleString()}
+                  +{bonusContrib.toLocaleString()}
                 </span>
                 <span className="text-[10px] font-bold text-amber-200/80">기여도</span>
               </div>
@@ -459,7 +468,7 @@ export function ZubzubOverlayBanner({
           </div>
           <div className="flex items-baseline gap-1 shrink-0">
             <span className="font-mono text-xs sm:text-sm font-black text-emerald-400">
-              +{item.bonusAmount.toLocaleString()}
+              +{bonusContrib.toLocaleString()}
             </span>
             <span className="text-[10px] text-neutral-400">기여도</span>
           </div>
@@ -486,7 +495,7 @@ export function ZubzubOverlayBanner({
           </div>
           <div className="flex items-baseline gap-1 shrink-0">
             <span className="font-mono text-xs font-black text-emerald-400">
-              +{item.bonusAmount.toLocaleString()}
+              +{bonusContrib.toLocaleString()}
             </span>
             <span className="text-[10px] text-neutral-400">기여도</span>
           </div>
