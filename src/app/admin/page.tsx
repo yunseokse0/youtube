@@ -7965,6 +7965,55 @@ function AdminPageInner() {
     });
   };
 
+  /** 시그 대전 참가자 체크박스 토글 — 연속 클릭 시 stale 클로저로 체크가 풀리지 않게 함수형 업데이트 사용 */
+  const toggleSigMatchParticipant = (memberId: string) => {
+    sigMatchTeamEditUntilRef.current = Date.now() + 8000;
+    setState((prev: AppState) => {
+      const playableIds = prev.members
+        .filter((x) => !isOperatingSettlementMember(x, prev.memberPositions))
+        .map((x) => x.id);
+      const valid = new Set(playableIds);
+      if (!valid.has(memberId)) return prev;
+      const ids = prev.sigMatchSettings?.participantMemberIds ?? [];
+      const filterActive = Boolean(prev.sigMatchSettings?.participantFilterActive);
+      const allMode = !filterActive && ids.length === 0;
+      let nextParticipantIds: string[];
+      let nextFilterActive: boolean;
+      if (allMode) {
+        const next = playableIds.filter((id) => id !== memberId);
+        nextParticipantIds = normalizeSigMatchParticipantIds(next, valid);
+        nextFilterActive = true;
+      } else {
+        const set = new Set(ids);
+        const next = set.has(memberId)
+          ? ids.filter((id) => id !== memberId)
+          : [...ids, memberId];
+        if (next.length >= playableIds.length) {
+          nextParticipantIds = [];
+          nextFilterActive = false;
+        } else if (next.length === 0) {
+          nextParticipantIds = [];
+          nextFilterActive = true;
+        } else {
+          nextParticipantIds = normalizeSigMatchParticipantIds(next, valid);
+          nextFilterActive = true;
+        }
+      }
+      const next: AppState = {
+        ...prev,
+        sigMatchSettings: {
+          ...prev.sigMatchSettings,
+          participantMemberIds: nextParticipantIds,
+          participantFilterActive: nextFilterActive,
+        },
+        updatedAt: Date.now(),
+      };
+      stateRef.current = next;
+      persistState(next, { omitDonationFields: true });
+      return next;
+    });
+  };
+
   /** 시그 대전 멤버별 A팀 / B팀 / C팀 / D팀 배정(sigMatchPools 동기화) */
   const setSigMatchMemberTeam = (memberId: string, team: "A" | "B" | "C" | "D" | "") => {
     sigMatchTeamEditUntilRef.current = Date.now() + 8000;
@@ -7976,11 +8025,18 @@ function AdminPageInner() {
         memberId,
         team
       );
+      const filterActive = Boolean(prev.sigMatchSettings?.participantFilterActive);
+      const prevIds = prev.sigMatchSettings?.participantMemberIds ?? [];
+      const nextParticipantIds =
+        team && filterActive && !prevIds.includes(memberId)
+          ? normalizeSigMatchParticipantIds([...prevIds, memberId], valid)
+          : prevIds;
       const next: AppState = {
         ...prev,
         sigMatchSettings: {
           ...prev.sigMatchSettings,
           sigMatchPools: nextPools,
+          ...(nextParticipantIds !== prevIds ? { participantMemberIds: nextParticipantIds } : {}),
         },
         updatedAt: Date.now(),
       };
@@ -8006,11 +8062,18 @@ function AdminPageInner() {
         memberId,
         nextTeam
       );
+      const filterActive = Boolean(prev.sigMatchSettings?.participantFilterActive);
+      const prevIds = prev.sigMatchSettings?.participantMemberIds ?? [];
+      const nextParticipantIds =
+        nextTeam && filterActive && !prevIds.includes(memberId)
+          ? normalizeSigMatchParticipantIds([...prevIds, memberId], valid)
+          : prevIds;
       const next: AppState = {
         ...prev,
         sigMatchSettings: {
           ...prev.sigMatchSettings,
           sigMatchPools: nextPools,
+          ...(nextParticipantIds !== prevIds ? { participantMemberIds: nextParticipantIds } : {}),
         },
         updatedAt: Date.now(),
       };
@@ -16043,40 +16106,7 @@ function AdminPageInner() {
                               type="checkbox"
                               className="rounded border-white/20"
                               checked={checked}
-                              onChange={() => {
-                                const valid = new Set(playableMemberIds);
-                                if (allMode) {
-                                  const next = playableMemberIds.filter((id) => id !== m.id);
-                                  updateSigMatchSettings({
-                                    participantMemberIds: normalizeSigMatchParticipantIds(next, valid),
-                                    participantFilterActive: true,
-                                  });
-                                } else {
-                                  const set = new Set(ids);
-                                  let next: string[];
-                                  if (set.has(m.id)) {
-                                    next = ids.filter((id) => id !== m.id);
-                                  } else {
-                                    next = [...ids, m.id];
-                                  }
-                                  if (next.length >= playableMemberIds.length) {
-                                    updateSigMatchSettings({
-                                      participantMemberIds: [],
-                                      participantFilterActive: false,
-                                    });
-                                  } else if (next.length === 0) {
-                                    updateSigMatchSettings({
-                                      participantMemberIds: [],
-                                      participantFilterActive: true,
-                                    });
-                                  } else {
-                                    updateSigMatchSettings({
-                                      participantMemberIds: normalizeSigMatchParticipantIds(next, valid),
-                                      participantFilterActive: true,
-                                    });
-                                  }
-                                }
-                              }}
+                              onChange={() => toggleSigMatchParticipant(m.id)}
                             />
                             <span className="truncate max-w-[100px] font-medium">{m.name}</span>
                           </label>
@@ -16236,6 +16266,13 @@ function AdminPageInner() {
                                               : p
                                           )
                                     );
+                                    if (
+                                      checked &&
+                                      state.sigMatchSettings?.participantFilterActive &&
+                                      !(state.sigMatchSettings?.participantMemberIds || []).includes(m.id)
+                                    ) {
+                                      toggleSigMatchParticipant(m.id);
+                                    }
                                   }}
                                 />
                                 <span className="truncate max-w-[120px]">{m.name}</span>

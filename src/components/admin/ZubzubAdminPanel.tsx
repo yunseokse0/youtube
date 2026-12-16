@@ -66,6 +66,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
   const [toggleSaveStatus, setToggleSaveStatus] = useState<{
     state: "idle" | "saving" | "saved" | "error";
     enabled?: boolean;
+    offMode?: "full_off" | "queue_only";
     at?: string;
     error?: string;
   }>({ state: "idle" });
@@ -138,7 +139,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
   // 설정 저장
   const updateSettings = async (patch: Partial<ZubZubSettings>) => {
     const isMultiplierChange = patch.multiplier !== undefined;
-    const isEnabledChange = patch.enabled !== undefined;
+    const isEnabledChange = patch.enabled !== undefined || patch.offMode !== undefined;
     const nextSettings: ZubZubSettings = {
       ...settings,
       ...patch,
@@ -158,7 +159,8 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
     if (isEnabledChange) {
       setToggleSaveStatus({
         state: "saving",
-        enabled: Boolean(patch.enabled),
+        enabled: nextSettings.enabled,
+        offMode: nextSettings.offMode,
       });
     }
 
@@ -218,6 +220,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
         setToggleSaveStatus({
           state: "saved",
           enabled: Boolean(appliedSettings.enabled),
+          offMode: appliedSettings.offMode,
           at: nowLabel,
         });
       }
@@ -518,37 +521,77 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
               className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                 settings.enabled
                   ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                  : "bg-neutral-800 text-neutral-400 border border-neutral-700"
+                  : settings.offMode === "queue_only"
+                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                    : "bg-neutral-800 text-neutral-400 border border-neutral-700"
               }`}
             >
-              {settings.enabled ? "● 줍줍 활성화 (무제한 대기)" : "○ 비활성화"}
+              {settings.enabled
+                ? "● 줍줍 활성화 (무제한 대기)"
+                : settings.offMode === "queue_only"
+                  ? "📥 OFF · 리스트만 쌓임"
+                  : "○ 완전 OFF"}
             </span>
           </div>
           <p className="text-[11px] text-neutral-400">
-            대표에게 시그니처가 터지면 대기열에 적재되고, 다음 일반 멤버가 <b>동일한 시그(같은 후원금액)</b>를 쏘면 그 대기 건을 획득해 점수를 복제 지급합니다. (실정산 현금 0원, 랭킹 기여도만 반영)
+            {settings.enabled
+              ? <>대표에게 시그니처가 터지면 대기열에 적재되고, 다음 일반 멤버가 <b>동일한 시그(같은 후원금액)</b>를 쏘면 그 대기 건을 획득해 점수를 복제 지급합니다. (실정산 현금 0원, 랭킹 기여도만 반영)</>
+              : settings.offMode === "queue_only"
+                ? <>대표 시그가 터지면 <b>대기열 리스트에는 계속 쌓이지만</b>, 일반 멤버가 시그를 받아도 <b>자동 획득/기여도 지급은 보류</b>됩니다. (다시 ON 하면 쌓인 리스트부터 획득 가능)</>
+                : <>완전 비활성화 상태입니다. 대표 시그 적재와 멤버 획득이 모두 중단됩니다.</>}
           </p>
         </div>
 
         <div className="flex flex-col items-end gap-1">
-          <button
-            type="button"
-            disabled={toggleSaveStatus.state === "saving"}
-            onClick={() => updateSettings({ enabled: !settings.enabled })}
-            className={`rounded-lg px-4 py-2 font-bold text-xs transition-colors shadow-sm disabled:opacity-60 ${
-              settings.enabled
-                ? "bg-emerald-600 hover:bg-emerald-500 text-white"
-                : "bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border border-white/10"
-            }`}
-          >
-            {toggleSaveStatus.state === "saving"
-              ? "저장 중…"
-              : settings.enabled
-                ? "기능 끄기 (OFF)"
-                : "기능 켜기 (ON)"}
-          </button>
+          <div className="inline-flex rounded-lg border border-white/10 bg-neutral-950/80 p-0.5 gap-0.5">
+            <button
+              type="button"
+              disabled={toggleSaveStatus.state === "saving"}
+              onClick={() => updateSettings({ enabled: true })}
+              className={`rounded-md px-3 py-1.5 font-bold text-xs transition-colors cursor-pointer disabled:opacity-60 ${
+                settings.enabled
+                  ? "bg-emerald-600 text-white shadow-sm"
+                  : "text-neutral-400 hover:text-white hover:bg-neutral-800"
+              }`}
+            >
+              ● 줍줍 ON
+            </button>
+            <button
+              type="button"
+              disabled={toggleSaveStatus.state === "saving"}
+              onClick={() => updateSettings({ enabled: false, offMode: "queue_only" })}
+              className={`rounded-md px-3 py-1.5 font-bold text-xs transition-colors cursor-pointer disabled:opacity-60 ${
+                !settings.enabled && settings.offMode === "queue_only"
+                  ? "bg-amber-600 text-white shadow-sm"
+                  : "text-neutral-400 hover:text-white hover:bg-neutral-800"
+              }`}
+              title="대표 시그가 터지면 대기열 리스트에는 계속 쌓이고, 멤버 획득은 OFF 상태로 둡니다"
+            >
+              📥 리스트만 쌓임 (OFF)
+            </button>
+            <button
+              type="button"
+              disabled={toggleSaveStatus.state === "saving"}
+              onClick={() => updateSettings({ enabled: false, offMode: "full_off" })}
+              className={`rounded-md px-3 py-1.5 font-bold text-xs transition-colors cursor-pointer disabled:opacity-60 ${
+                !settings.enabled && settings.offMode !== "queue_only"
+                  ? "bg-neutral-700 text-white shadow-sm"
+                  : "text-neutral-400 hover:text-white hover:bg-neutral-800"
+              }`}
+              title="대기열 적재와 멤버 획득을 모두 완전히 끕니다"
+            >
+              ○ 완전 OFF
+            </button>
+          </div>
           {toggleSaveStatus.state === "saved" && (
             <span className="text-[10px] font-bold text-emerald-300">
-              ✅ {toggleSaveStatus.enabled ? "ON" : "OFF"} 실시간 적용됨 · {toggleSaveStatus.at}
+              ✅{" "}
+              {toggleSaveStatus.enabled
+                ? "ON"
+                : toggleSaveStatus.offMode === "queue_only"
+                  ? "OFF (리스트만 쌓임)"
+                  : "완전 OFF"}{" "}
+              실시간 적용됨 · {toggleSaveStatus.at}
             </span>
           )}
           {toggleSaveStatus.state === "error" && (

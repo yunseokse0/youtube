@@ -107,6 +107,7 @@ export async function POST(req: NextRequest) {
     if (action === "update_settings") {
       const {
         enabled,
+        offMode,
         priorityMode,
         representativeMemberId,
         autoExpireMinutes,
@@ -137,8 +138,11 @@ export async function POST(req: NextRequest) {
       const parsedLayoutTheme = validThemes.includes(layoutTheme)
         ? (layoutTheme as (typeof validThemes)[number])
         : "pill";
+      const parsedOffMode: "full_off" | "queue_only" =
+        offMode === "queue_only" ? "queue_only" : "full_off";
       const nextSettings = {
         enabled: Boolean(enabled),
+        offMode: parsedOffMode,
         minSigPrice: 0,
         priorityMode: priorityMode === "highest" ? ("highest" as const) : ("fifo" as const),
         embedInMainOverlay: Boolean(embedInMainOverlay),

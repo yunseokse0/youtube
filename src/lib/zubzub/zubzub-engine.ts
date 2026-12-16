@@ -93,6 +93,11 @@ export function isZubzubEnabled(state: AppState): boolean {
   return Boolean(state?.zubzubSettings?.enabled);
 }
 
+/** 줍줍 OFF 상태에서 '리스트만 쌓임(대기열 적재만)' 모드 여부 */
+export function isZubzubQueueOnly(state: AppState): boolean {
+  return !isZubzubEnabled(state) && state?.zubzubSettings?.offMode === "queue_only";
+}
+
 /** 대표 멤버 식별 (설정값 우선, 없으면 직급 맵에서 대표 판정(id 및 name), 없으면 첫 번째 멤버) */
 export function findRepresentativeMember(state: AppState): Member | undefined {
   if (state?.zubzubSettings?.representativeMemberId) {
@@ -298,7 +303,8 @@ export async function processZubzubDonationHook(
   event: DonationEvent,
   state: AppState
 ): Promise<ZubzubHookResult> {
-  if (!isZubzubEnabled(state)) {
+  const queueOnly = isZubzubQueueOnly(state);
+  if (!isZubzubEnabled(state) && !queueOnly) {
     return { action: "skipped", reason: "zubzub_disabled" };
   }
 
@@ -324,6 +330,13 @@ export async function processZubzubDonationHook(
   }
 
   const isRepDonation = memberId === rep.id;
+
+  if (!isRepDonation && queueOnly) {
+    return logZubzubSkip("zubzub_queue_only", {
+      memberId,
+      amount: Math.max(0, Math.round(Number(event.amount) || 0)),
+    });
+  }
 
   if (isRepDonation) {
     // -------------------------------------------------------------
@@ -627,7 +640,7 @@ export async function maybeProcessZubzubDonation(
       console.log("[zubzub] skip=no_state", { userId });
       return null;
     }
-    if (!isZubzubEnabled(state)) {
+    if (!isZubzubEnabled(state) && !isZubzubQueueOnly(state)) {
       console.log("[zubzub] skip=disabled", {
         userId,
         hasSettings: Boolean(state.zubzubSettings),

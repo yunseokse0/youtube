@@ -130,6 +130,8 @@ export type ZubzubLayoutTheme =
 
 export type ZubZubSettings = {
   enabled: boolean;
+  /** OFF 상태 동작: 'full_off' = 완전 OFF(적재/획득 모두 중단), 'queue_only' = 리스트만 쌓임(대표 시그 대기열 적재만 허용, 멤버 획득 중단) */
+  offMode?: "full_off" | "queue_only";
   minSigPrice: number;
   priorityMode?: "fifo" | "highest";
   representativeMemberId?: string;

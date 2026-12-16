@@ -608,4 +608,98 @@ describe("대표 시그 줍줍(ZubZub) 엔진 및 원장 격리 테스트", () =
       expect(claim2.contributionLog.amount).toBe(150000);
     }
   });
+
+  it("12. offMode='queue_only' 일 때는 대표 시그가 대기열 리스트에만 쌓이고, 일반 멤버 획득은 차단되며 ON 전환 후 획득된다", async () => {
+    const queueOnlyState: AppState = {
+      ...baseState,
+      zubzubSettings: {
+        enabled: false,
+        offMode: "queue_only",
+        minSigPrice: 0,
+        priorityMode: "fifo",
+        representativeMemberId: "m_rep",
+        multiplier: 2,
+        doubleContribution: true,
+      },
+    };
+
+    // 1) 대표 시그는 OFF(리스트만 쌓임) 상태에서도 대기열에 정상 적재됨
+    const enqRes = await processZubzubDonationHook(
+      userId,
+      {
+        id: "evt_rep_queue_only",
+        donorName: "대표팬",
+        amount: 50000,
+        memberId: "m_rep",
+        at: new Date().toISOString(),
+        matchedSigName: "러브다이브",
+      } as any as DonationEvent,
+      queueOnlyState
+    );
+    expect(enqRes.action).toBe("enqueued_waiting");
+    expect(getInMemoryZubZubQueueForTests(userId).filter((q) => q.status === "WAITING")).toHaveLength(1);
+
+    // 2) 일반 멤버 시그는 OFF(리스트만 쌓임) 상태에서는 획득하지 못하고 스킵됨
+    const skipClaimRes = await processZubzubDonationHook(
+      userId,
+      {
+        id: "evt_jina_queue_only_skip",
+        donorName: "진아팬",
+        amount: 50000,
+        memberId: "m_jina",
+        at: new Date().toISOString(),
+        matchedSigName: "러브다이브",
+      } as any as DonationEvent,
+      queueOnlyState
+    );
+    expect(skipClaimRes).toEqual({ action: "skipped", reason: "zubzub_queue_only" });
+    expect(getInMemoryZubZubQueueForTests(userId).filter((q) => q.status === "WAITING")).toHaveLength(1);
+
+    // 3) 줍줍을 ON으로 켜면 쌓여있던 대기 건을 일반 멤버가 정상 획득함
+    const enabledState: AppState = {
+      ...queueOnlyState,
+      zubzubSettings: {
+        ...queueOnlyState.zubzubSettings!,
+        enabled: true,
+      },
+    };
+    const claimRes = await processZubzubDonationHook(
+      userId,
+      {
+        id: "evt_jina_after_enable",
+        donorName: "진아팬2",
+        amount: 50000,
+        memberId: "m_jina",
+        at: new Date().toISOString(),
+        matchedSigName: "러브다이브",
+      } as any as DonationEvent,
+      enabledState
+    );
+    expect(claimRes.action).toBe("claimed");
+    expect(getInMemoryZubZubQueueForTests(userId).filter((q) => q.status === "WAITING")).toHaveLength(0);
+
+    // 4) 완전 OFF(offMode='full_off')에서는 대표 시그도 적재되지 않음
+    const fullOffState: AppState = {
+      ...baseState,
+      zubzubSettings: {
+        enabled: false,
+        offMode: "full_off",
+        minSigPrice: 0,
+        representativeMemberId: "m_rep",
+      },
+    };
+    const fullOffRes = await processZubzubDonationHook(
+      userId,
+      {
+        id: "evt_rep_full_off",
+        donorName: "대표팬",
+        amount: 50000,
+        memberId: "m_rep",
+        at: new Date().toISOString(),
+        matchedSigName: "러브다이브",
+      } as any as DonationEvent,
+      fullOffState
+    );
+    expect(fullOffRes).toEqual({ action: "skipped", reason: "zubzub_disabled" });
+  });
 });
