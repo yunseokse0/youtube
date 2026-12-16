@@ -607,6 +607,8 @@ describe("대표 시그 줍줍(ZubZub) 엔진 및 원장 격리 테스트", () =
     if (claim2.action === "claimed") {
       expect(claim2.contributionLog.multiplier).toBe(4);
       expect(claim2.contributionLog.amount).toBe(150000);
+      const recent = await getRecentZubzubClaimEvent(userId);
+      expect(recent?.bonusAmount).toBe(150000);
     }
   });
 

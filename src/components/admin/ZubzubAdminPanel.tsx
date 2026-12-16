@@ -375,6 +375,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
       });
       const data = await res.json();
       if (data.ok && data.newState) {
+        const awardedBonus = Number(data.contributionLog?.amount ?? bonusAmount * activeMultiplier);
         const claimEv: ZubzubClaimedEvent = {
           type: "zubzub_claimed",
           queueItem: {
@@ -388,7 +389,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
           },
           memberId: manualTargetMemberId,
           memberName,
-          bonusAmount,
+          bonusAmount: awardedBonus,
           timestamp: Date.now(),
         };
         if (typeof window !== "undefined") {
@@ -398,7 +399,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
         onUpdateState(data.newState);
         setManualSigName("");
         await fetchWaitingItems();
-        alert(`[${memberName}] 멤버에게 +${bonusAmount.toLocaleString()}점 줍줍 보너스가 즉시 지급되었습니다.`);
+        alert(`[${memberName}] 멤버에게 +${awardedBonus.toLocaleString()}점 줍줍 보너스가 즉시 지급되었습니다.`);
       }
     } catch (err) {
       console.error("[ZubzubAdminPanel] manual claim error:", err);
@@ -498,7 +499,7 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
       },
       memberId: sampleMember?.id || "m_test",
       memberName: sampleMember?.name || "진아",
-      bonusAmount: 130000,
+      bonusAmount: 130000 * Math.max(0, activeMultiplier - 1),
       timestamp: Date.now(),
     };
 

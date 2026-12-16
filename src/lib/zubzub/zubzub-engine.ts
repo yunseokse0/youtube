@@ -511,7 +511,7 @@ export async function processZubzubDonationHook(
       queueItem: claimedQueue,
       memberId,
       memberName,
-      bonusAmount: claimedQueue.bonusAmount,
+      bonusAmount: bonusPoints,
       timestamp: claimTimestamp,
     });
 
@@ -522,7 +522,7 @@ export async function processZubzubDonationHook(
       queueItem: claimedQueue,
       memberId,
       memberName,
-      bonusAmount: claimedQueue.bonusAmount,
+      bonusAmount: bonusPoints,
       bonusDonor,
       contributionLog,
       remainingWaitingCount: currentWaitings.length,

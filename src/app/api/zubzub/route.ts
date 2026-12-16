@@ -357,7 +357,7 @@ export async function POST(req: NextRequest) {
         queueItem: claimedQueueItem,
         memberId: targetMember.id,
         memberName: targetMember.name,
-        bonusAmount,
+        bonusAmount: totalBonusPoints,
         timestamp: claimTimestamp,
       });
 
@@ -367,7 +367,7 @@ export async function POST(req: NextRequest) {
         queueItem: claimedQueueItem,
         memberId: targetMember.id,
         memberName: targetMember.name,
-        bonusAmount,
+        bonusAmount: totalBonusPoints,
         bonusDonor,
         contributionLog,
         remainingWaitingCount: currentWaitings.length,
