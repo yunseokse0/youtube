@@ -2413,11 +2413,14 @@ function OverlayInner() {
     };
   }, [pushZubzubClaimedEvent, userId]);
 
+  const isZubzubOverlayVisible =
+    s?.zubzubSettings?.enabled !== false || s?.zubzubSettings?.offMode === "queue_only";
+
   const zubzubEmbedActive =
     !isAdminPreview &&
     Boolean(userId) &&
     (rawSp.get("zubzub") === "1" ||
-      (Boolean(s?.zubzubSettings?.embedInMainOverlay) && s?.zubzubSettings?.enabled !== false));
+      (Boolean(s?.zubzubSettings?.embedInMainOverlay) && isZubzubOverlayVisible));
 
   useEffect(() => {
     if (!zubzubEmbedActive || !userId) return;
@@ -7353,7 +7356,7 @@ function OverlayInner() {
                 </div>
                 </div>
               </div>
-              {(rawSp.get("zubzub") === "1" || (Boolean(s?.zubzubSettings?.embedInMainOverlay) && s?.zubzubSettings?.enabled !== false)) ? (
+              {(rawSp.get("zubzub") === "1" || (Boolean(s?.zubzubSettings?.embedInMainOverlay) && isZubzubOverlayVisible)) ? (
                 <ZubzubOverlayBanner
                   embedded
                   waitingItems={s?.zubzubWaitingItems}
@@ -7546,7 +7549,7 @@ function OverlayInner() {
         ) : null}
           </main>
         </div>
-        {!(showMembers && (ready || isPreviewGuide || demoMode)) && (rawSp.get("zubzub") === "1" || (Boolean(s?.zubzubSettings?.embedInMainOverlay) && s?.zubzubSettings?.enabled !== false)) ? (
+        {!(showMembers && (ready || isPreviewGuide || demoMode)) && (rawSp.get("zubzub") === "1" || (Boolean(s?.zubzubSettings?.embedInMainOverlay) && isZubzubOverlayVisible)) ? (
           <ZubzubOverlayBanner
             waitingItems={s?.zubzubWaitingItems}
             claimedEvent={zubzubClaimedEvent}

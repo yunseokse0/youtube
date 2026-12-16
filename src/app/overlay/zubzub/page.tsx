@@ -258,7 +258,10 @@ function ZubzubOverlayInner() {
       ? themeParam
       : overlaySettings?.layoutTheme || "pill";
 
-  const isZubzubEnabled = overlaySettings ? overlaySettings.enabled !== false : remoteState?.zubzubSettings ? remoteState.zubzubSettings.enabled !== false : true;
+  const activeZubzubSettings = overlaySettings || remoteState?.zubzubSettings;
+  const isZubzubEnabled = activeZubzubSettings
+    ? activeZubzubSettings.enabled !== false || activeZubzubSettings.offMode === "queue_only"
+    : true;
 
   return (
     <div className="w-full h-full min-h-screen bg-transparent overflow-hidden select-none">
