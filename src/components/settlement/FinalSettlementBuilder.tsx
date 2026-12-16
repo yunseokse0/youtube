@@ -8,6 +8,7 @@ import {
   buildFinalSettlementWorkbookData,
   buildFinalSettlementXlsxBlob,
   formatSettlementRoundLabel,
+  type FinalSettlementMemberPayoutRow,
   type FinalSettlementSheetData,
   type FinalSettlementTaxMode,
 } from "@/lib/final-settlement-workbook";
@@ -56,7 +57,6 @@ function SheetTable({
                 [{sheet.isSummary ? `${sheet.sheetName} 합산` : `${sheet.memberName} (${isVat ? "부가세" : "원천세"})`} · 지급비율 {payoutRatioPct}%]
               </span>
             </th>
-            {!isVat && <th colSpan={2} className="bg-white" />}
           </tr>
           <tr className="font-bold text-black">
             <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: "#FFFFFF" }}>회차</th>
@@ -71,12 +71,6 @@ function SheetTable({
             <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.settlementYellow}` }}>정산금액</th>
             <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>{isVat ? "부가세" : "원천세"}</th>
             <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.depositGold}` }}>입금액</th>
-            {!isVat && (
-              <>
-                <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: "#FFFFFF" }}>소득세</th>
-                <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: "#FFFFFF" }}>지방소득세</th>
-              </>
-            )}
           </tr>
         </thead>
         <tbody>
@@ -94,12 +88,6 @@ function SheetTable({
               <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.settlementYellow}` }}>{fmtWon(row.settlementAmount)}</td>
               <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>{fmtWon(row.taxAmount)}</td>
               <td className={`${borderClass} px-2 py-1 text-right font-bold tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.depositGold}` }}>{fmtWon(row.depositAmount)}</td>
-              {!isVat && (
-                <>
-                  <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(row.incomeTax)}</td>
-                  <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(row.localIncomeTax)}</td>
-                </>
-              )}
             </tr>
           ))}
           <tr className="font-bold">
@@ -115,12 +103,112 @@ function SheetTable({
             <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.settlementYellow}` }}>{fmtWon(sheet.totals.settlementAmount)}</td>
             <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>{fmtWon(sheet.totals.taxAmount)}</td>
             <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.depositGold}` }}>{fmtWon(sheet.totals.depositAmount)}</td>
-            {!isVat && (
-              <>
-                <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(sheet.totals.incomeTax)}</td>
-                <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(sheet.totals.localIncomeTax)}</td>
-              </>
-            )}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function MemberPayoutTable({
+  rows,
+  title,
+  payoutRatioPct,
+  forPrint = false,
+}: {
+  rows: FinalSettlementMemberPayoutRow[];
+  title: string;
+  payoutRatioPct: number;
+  forPrint?: boolean;
+}) {
+  const borderClass = forPrint ? "border border-black" : "border border-neutral-500";
+  const textBase = forPrint ? "text-[11px] text-black" : "text-[11px] text-neutral-950";
+  const totals = rows.reduce(
+    (acc, r) => ({
+      account: acc.account + r.account,
+      toon: acc.toon + r.toon,
+      accountNet: acc.accountNet + r.accountNet,
+      toonNet: acc.toonNet + r.toonNet,
+      combinedNet: acc.combinedNet + r.combinedNet,
+      settlementAmount: acc.settlementAmount + r.settlementAmount,
+      withholdingTax: acc.withholdingTax + r.withholdingTax,
+      vatAmount: acc.vatAmount + r.vatAmount,
+      depositAmount: acc.depositAmount + r.depositAmount,
+    }),
+    {
+      account: 0,
+      toon: 0,
+      accountNet: 0,
+      toonNet: 0,
+      combinedNet: 0,
+      settlementAmount: 0,
+      withholdingTax: 0,
+      vatAmount: 0,
+      depositAmount: 0,
+    }
+  );
+
+  return (
+    <div
+      className={forPrint ? "bg-white p-5 text-black" : "overflow-x-auto rounded bg-white p-3 text-black"}
+      style={{ fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" }}
+    >
+      <table className={`w-full border-collapse whitespace-nowrap ${textBase}`}>
+        <thead>
+          <tr>
+            <th
+              colSpan={11}
+              className="py-3 text-center text-lg font-extrabold tracking-tight text-black"
+              style={{ backgroundColor: "#FFFFFF" }}
+            >
+              {title}
+              <span className="ml-2 text-xs font-semibold text-neutral-600">
+                [멤버별 지급내역 · 지급비율 {payoutRatioPct}%]
+              </span>
+            </th>
+          </tr>
+          <tr className="font-bold text-black">
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: "#FFFFFF" }}>멤버명</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: "#FFFFFF" }}>과세구분</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.inputBlue}` }}>계좌후원</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.inputBlue}` }}>투네이션</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.subNetBlue}` }}>계좌정산금</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.subNetBlue}` }}>투네정산금</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.combinedBlue}` }}>계좌+투네</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.settlementYellow}` }}>정산금액</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>원천세</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>부가세</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.depositGold}` }}>지급액(입금액)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={`payout-${row.sheetName}`}>
+              <td className={`${borderClass} px-2 py-1 text-left font-semibold`} style={{ backgroundColor: "#FFFFFF" }}>{row.memberName}</td>
+              <td className={`${borderClass} px-2 py-1 text-center`} style={{ backgroundColor: "#FFFFFF" }}>{row.taxMode === "vat" ? "부가세" : "원천세"}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.inputBlue}` }}>{fmtWon(row.account)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.inputBlue}` }}>{fmtWon(row.toon)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.subNetBlue}` }}>{fmtWon(row.accountNet)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.subNetBlue}` }}>{fmtWon(row.toonNet)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.combinedBlue}` }}>{fmtWon(row.combinedNet)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.settlementYellow}` }}>{fmtWon(row.settlementAmount)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>{fmtWon(row.withholdingTax)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>{fmtWon(row.vatAmount)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right font-bold tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.depositGold}` }}>{fmtWon(row.depositAmount)}</td>
+            </tr>
+          ))}
+          <tr className="font-bold">
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>합계</td>
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{rows.length}명</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(totals.account)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(totals.toon)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(totals.accountNet)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(totals.toonNet)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(totals.combinedNet)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.settlementYellow}` }}>{fmtWon(totals.settlementAmount)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>{fmtWon(totals.withholdingTax)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>{fmtWon(totals.vatAmount)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.depositGold}` }}>{fmtWon(totals.depositAmount)}</td>
           </tr>
         </tbody>
       </table>
@@ -199,22 +287,62 @@ export function FinalSettlementBuilder({ selectedRecords, onRemoveRecord, onClea
       const margin = 8;
 
       const { createRoot } = await import("react-dom/client");
-      for (let i = 0; i < allSheets.length; i++) {
-        const sheet = allSheets[i]!;
+      const pdfPages: Array<{ key: string; node: React.ReactNode }> = [
+        {
+          key: workbookData.withholdingSummary.sheetName,
+          node: (
+            <SheetTable
+              sheet={workbookData.withholdingSummary}
+              title={workbookData.title}
+              payoutRatioPct={workbookData.payoutRatioPct}
+              forPrint
+            />
+          ),
+        },
+        {
+          key: workbookData.vatSummary.sheetName,
+          node: (
+            <SheetTable
+              sheet={workbookData.vatSummary}
+              title={workbookData.title}
+              payoutRatioPct={workbookData.payoutRatioPct}
+              forPrint
+            />
+          ),
+        },
+        {
+          key: "멤버별 지급내역",
+          node: (
+            <MemberPayoutTable
+              rows={workbookData.memberPayoutSummary}
+              title={workbookData.title}
+              payoutRatioPct={workbookData.payoutRatioPct}
+              forPrint
+            />
+          ),
+        },
+        ...workbookData.memberSheets.map((ms) => ({
+          key: ms.sheetName,
+          node: (
+            <SheetTable
+              sheet={ms}
+              title={workbookData.title}
+              payoutRatioPct={workbookData.payoutRatioPct}
+              forPrint
+            />
+          ),
+        })),
+      ];
+
+      for (let i = 0; i < pdfPages.length; i++) {
+        const page = pdfPages[i]!;
         const container = document.createElement("div");
         container.style.width = "1400px";
         container.style.background = "#ffffff";
         host.innerHTML = "";
         host.appendChild(container);
         const root = createRoot(container);
-        root.render(
-          <SheetTable
-            sheet={sheet}
-            title={workbookData.title}
-            payoutRatioPct={workbookData.payoutRatioPct}
-            forPrint
-          />
-        );
+        root.render(page.node);
         await new Promise((r) => setTimeout(r, 80));
         const canvas = await html2canvas(container, {
           scale: 2,
@@ -389,27 +517,59 @@ export function FinalSettlementBuilder({ selectedRecords, onRemoveRecord, onClea
       {/* 시트 미리보기 탭 */}
       <div className="space-y-2">
         <div className="flex flex-wrap gap-1.5">
-          {allSheets.map((s) => (
+          {[workbookData.withholdingSummary, workbookData.vatSummary].map((s) => (
             <button
               key={`preview-tab-${s.sheetName}`}
               type="button"
               onClick={() => setActiveSheetName(s.sheetName)}
               className={`rounded px-2.5 py-1 text-xs font-semibold cursor-pointer ${
-                activeSheet.sheetName === s.sheetName
+                activeSheetName === s.sheetName
                   ? "bg-amber-500 text-neutral-950"
                   : "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
               }`}
             >
               {s.sheetName}
-              {!s.isSummary ? ` (${s.taxMode === "vat" ? "부가" : "원천"})` : ""}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setActiveSheetName("멤버별 지급내역")}
+            className={`rounded px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+              activeSheetName === "멤버별 지급내역"
+                ? "bg-amber-500 text-neutral-950"
+                : "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
+            }`}
+          >
+            멤버별 지급내역
+          </button>
+          {workbookData.memberSheets.map((s) => (
+            <button
+              key={`preview-tab-${s.sheetName}`}
+              type="button"
+              onClick={() => setActiveSheetName(s.sheetName)}
+              className={`rounded px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                activeSheetName === s.sheetName
+                  ? "bg-amber-500 text-neutral-950"
+                  : "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
+              }`}
+            >
+              {s.sheetName} ({s.taxMode === "vat" ? "부가" : "원천"})
             </button>
           ))}
         </div>
-        <SheetTable
-          sheet={activeSheet}
-          title={workbookData.title}
-          payoutRatioPct={workbookData.payoutRatioPct}
-        />
+        {activeSheetName === "멤버별 지급내역" ? (
+          <MemberPayoutTable
+            rows={workbookData.memberPayoutSummary}
+            title={workbookData.title}
+            payoutRatioPct={workbookData.payoutRatioPct}
+          />
+        ) : (
+          <SheetTable
+            sheet={activeSheet}
+            title={workbookData.title}
+            payoutRatioPct={workbookData.payoutRatioPct}
+          />
+        )}
       </div>
     </section>
   );

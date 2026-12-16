@@ -117,15 +117,25 @@ describe("final-settlement-workbook", () => {
     expect(data.memberSheets.map((s) => s.sheetName)).toEqual(["수린", "채영"]);
     expect(data.memberSheets[0]!.taxMode).toBe("withholding");
     expect(data.memberSheets[1]!.taxMode).toBe("vat");
+    // 원천세 합산에는 원천세 인원(수린 1,400,900)만 포함되고 부가세 인원(채영)은 제외됨
+    expect(data.withholdingSummary.rows[0]!.toon).toBe(1_400_900);
+    // 부가세 합산에는 부가세 인원(채영 210,500)만 포함됨
+    expect(data.vatSummary.rows[0]!.toon).toBe(210_500);
+    expect(data.memberPayoutSummary).toHaveLength(2);
+    expect(data.memberPayoutSummary[0]!.vatAmount).toBe(0);
+    expect(data.memberPayoutSummary[1]!.withholdingTax).toBe(0);
 
     const wb = buildFinalSettlementXlsxWorkbook(data);
-    expect(wb.SheetNames).toEqual(["원천세", "부가세", "수린", "채영"]);
+    expect(wb.SheetNames).toEqual(["원천세", "부가세", "멤버별 지급내역", "수린", "채영"]);
     expect(wb.Sheets["원천세"]!["J7"]?.f).toBe("I7*70%");
-    expect(wb.Sheets["원천세"]!["M7"]?.f).toBe("ROUNDDOWN((J7*3%),-1)");
-    expect(wb.Sheets["원천세"]!["N7"]?.f).toBe("ROUNDDOWN((M7*10%),-1)");
+    expect(wb.Sheets["원천세"]!["K7"]?.f).toBe("ROUNDDOWN((J7*3%),-1)+ROUNDDOWN((ROUNDDOWN((J7*3%),-1)*10%),-1)");
+    expect(wb.Sheets["원천세"]!["M7"]).toBeUndefined();
+    expect(wb.Sheets["원천세"]!["N7"]).toBeUndefined();
     expect(wb.Sheets["부가세"]!["K7"]?.f).toBe("J7*10%");
     expect(wb.Sheets["부가세"]!["L7"]?.f).toBe("J7+K7");
     expect(wb.Sheets["수린"]!["L7"]?.v).toBe(758_624);
     expect(wb.Sheets["채영"]!["L7"]?.v).toBe(129_668);
+    expect(wb.Sheets["멤버별 지급내역"]!["K7"]?.v).toBe(758_624);
+    expect(wb.Sheets["멤버별 지급내역"]!["K8"]?.v).toBe(129_668);
   });
 });
