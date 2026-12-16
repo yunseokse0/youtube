@@ -97,4 +97,22 @@ describe("isDefaultLikeDonorRankingsTheme", () => {
       })
     ).toBe(false);
   });
+
+  it("detects rollingEnabled and rollingPaused toggles as customized", () => {
+    expect(
+      isDefaultLikeDonorRankingsTheme({
+        ...DEFAULT_DONOR_RANKINGS_THEME,
+        rollingEnabled: true,
+      })
+    ).toBe(false);
+    expect(
+      isDefaultLikeDonorRankingsTheme({
+        ...DEFAULT_DONOR_RANKINGS_THEME,
+        rollingEnabled: true,
+        rollingPaused: true,
+        rollingIntervalSec: 6,
+        rollingPageSize: 3,
+      })
+    ).toBe(false);
+  });
 });

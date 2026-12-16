@@ -23793,6 +23793,101 @@ function AdminPageInner() {
                   </button>
                 </div>
 
+                {/* 후원 순위 롤링 · 멈춤 제어 */}
+                <div className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5 text-xs ${
+                  state.donorRankingsTheme.rollingEnabled
+                    ? state.donorRankingsTheme.rollingPaused
+                      ? "border-amber-500/45 bg-amber-950/30 text-amber-200"
+                      : "border-cyan-500/45 bg-cyan-950/30 text-cyan-200"
+                    : "border-white/10 bg-black/25 text-neutral-300"
+                }`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`inline-block h-2.5 w-2.5 rounded-full ${
+                      !state.donorRankingsTheme.rollingEnabled
+                        ? "bg-neutral-500"
+                        : state.donorRankingsTheme.rollingPaused
+                          ? "bg-amber-400"
+                          : "bg-cyan-400 animate-pulse"
+                    }`} />
+                    <span className="font-semibold">
+                      {!state.donorRankingsTheme.rollingEnabled
+                        ? "후원 순위 롤링: OFF (전체 순위 고정 표시)"
+                        : state.donorRankingsTheme.rollingPaused
+                          ? "후원 순위 롤링: ⏸ 멈춤 (현재 페이지 고정 중)"
+                          : `후원 순위 롤링: ▶ 실행 중 (${state.donorRankingsTheme.rollingPageSize ?? 5}명씩 · ${state.donorRankingsTheme.rollingIntervalSec ?? 4}초마다 전환)`}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {state.donorRankingsTheme.rollingEnabled ? (
+                      <>
+                        <label className="flex items-center gap-1 rounded border border-white/15 bg-black/30 px-2 py-1 text-[11px] text-neutral-200">
+                          <span>표시</span>
+                          <select
+                            className="bg-transparent text-xs font-bold text-white outline-none"
+                            value={state.donorRankingsTheme.rollingPageSize ?? 5}
+                            onChange={(e) =>
+                              updateDonorRankingsTheme({ rollingPageSize: Number(e.target.value) })
+                            }
+                          >
+                            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((cnt) => (
+                              <option key={cnt} value={cnt} className="bg-neutral-900">
+                                {cnt}명
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="flex items-center gap-1 rounded border border-white/15 bg-black/30 px-2 py-1 text-[11px] text-neutral-200">
+                          <span>간격</span>
+                          <select
+                            className="bg-transparent text-xs font-bold text-white outline-none"
+                            value={state.donorRankingsTheme.rollingIntervalSec ?? 4}
+                            onChange={(e) =>
+                              updateDonorRankingsTheme({ rollingIntervalSec: Number(e.target.value) })
+                            }
+                          >
+                            {[2, 3, 4, 5, 6, 8, 10, 15, 20, 30].map((sec) => (
+                              <option key={sec} value={sec} className="bg-neutral-900">
+                                {sec}초
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <button
+                          type="button"
+                          className={`px-3 py-1 rounded text-xs font-bold border transition-colors shadow-sm ${
+                            state.donorRankingsTheme.rollingPaused
+                              ? "bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-400"
+                              : "bg-amber-600 hover:bg-amber-500 text-black border-amber-300"
+                          }`}
+                          onClick={() =>
+                            updateDonorRankingsTheme({
+                              rollingPaused: !state.donorRankingsTheme.rollingPaused,
+                            })
+                          }
+                        >
+                          {state.donorRankingsTheme.rollingPaused ? "▶ 롤링 재개" : "⏸ 롤링 멈춤"}
+                        </button>
+                      </>
+                    ) : null}
+                    <button
+                      type="button"
+                      className={`px-3 py-1 rounded text-xs font-bold border transition-colors shadow-sm ${
+                        state.donorRankingsTheme.rollingEnabled
+                          ? "bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border-white/20"
+                          : "bg-cyan-600 hover:bg-cyan-500 text-white border-cyan-400"
+                      }`}
+                      onClick={() =>
+                        updateDonorRankingsTheme({
+                          rollingEnabled: !state.donorRankingsTheme.rollingEnabled,
+                          rollingPaused: false,
+                        })
+                      }
+                    >
+                      {state.donorRankingsTheme.rollingEnabled ? "롤링 끄기 (OFF)" : "롤링 켜기 (ON)"}
+                    </button>
+                  </div>
+                </div>
+
                 <label className="text-[11px] text-neutral-400 flex flex-col gap-1 rounded border border-fuchsia-500/25 bg-black/25 px-2 py-2">
                   <span>제목 문구</span>
                   <input

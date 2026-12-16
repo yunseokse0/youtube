@@ -588,6 +588,14 @@ export type DonorRankingsTheme = {
   outlineWidth: number;
   /** OBS 확대(%) — URL이 아니라 관리자 저장값으로 반영 */
   zoomPct: number;
+  /** 후원 순위 롤링(페이지 순환) 사용 여부 */
+  rollingEnabled?: boolean;
+  /** true면 롤링을 현재 페이지에서 일시정지(멈춤) */
+  rollingPaused?: boolean;
+  /** 롤링 전환 간격(초, 1~30) */
+  rollingIntervalSec?: number;
+  /** 롤링 1페이지당 표시 인원(1~10) */
+  rollingPageSize?: number;
 };
 
 export type DonorRankingsPreset = {

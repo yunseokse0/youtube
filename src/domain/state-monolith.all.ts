@@ -629,6 +629,10 @@ export const DEFAULT_DONOR_RANKINGS_THEME: DonorRankingsTheme = {
   outlineColor: "#000000",
   outlineWidth: 4,
   zoomPct: 100,
+  rollingEnabled: false,
+  rollingPaused: false,
+  rollingIntervalSec: 4,
+  rollingPageSize: 5,
 };
 
 /** 후원순위 기본 제공 테마 5종 (관리자 원클릭 적용) */
@@ -805,6 +809,10 @@ export const DEFAULT_DONOR_RANKINGS_FULL_THEME: DonorRankingsTheme = {
   outlineColor: "rgba(255, 255, 255, 0.82)",
   outlineWidth: 1.25,
   zoomPct: 100,
+  rollingEnabled: false,
+  rollingPaused: false,
+  rollingIntervalSec: 4,
+  rollingPageSize: 5,
 };
 
 function normalizeDonorRankingsTheme(
@@ -926,6 +934,10 @@ function normalizeDonorRankingsTheme(
       return Math.max(0, Math.min(DONOR_RANKINGS_OUTLINE_MAX_PX, Math.round(parsed * 100) / 100));
     })(),
     zoomPct: n(v.zoomPct, 30, 300, defaults.zoomPct ?? 100),
+    rollingEnabled: parseDonorRankingsHideAmountFlag(v.rollingEnabled, Boolean(defaults.rollingEnabled)),
+    rollingPaused: parseDonorRankingsHideAmountFlag(v.rollingPaused, Boolean(defaults.rollingPaused)),
+    rollingIntervalSec: n(v.rollingIntervalSec, 1, 30, defaults.rollingIntervalSec ?? 4),
+    rollingPageSize: n(v.rollingPageSize, 1, 10, defaults.rollingPageSize ?? 5),
   };
 }
 
@@ -1118,7 +1130,11 @@ export function isDefaultLikeDonorRankingsTheme(
     n.titleColor === d.titleColor &&
     n.outlineColor === d.outlineColor &&
     n.outlineWidth === d.outlineWidth &&
-    n.zoomPct === d.zoomPct
+    n.zoomPct === d.zoomPct &&
+    Boolean(n.rollingEnabled) === Boolean(d.rollingEnabled) &&
+    Boolean(n.rollingPaused) === Boolean(d.rollingPaused) &&
+    n.rollingIntervalSec === d.rollingIntervalSec &&
+    n.rollingPageSize === d.rollingPageSize
   );
 }
 

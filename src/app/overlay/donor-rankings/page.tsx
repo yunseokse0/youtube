@@ -935,6 +935,26 @@ export default function DonorRankingsOverlayPage() {
     sp.get("hideAmount"),
     savedTheme.hideAmount
   );
+  const rollingEnabled = Boolean(savedTheme.rollingEnabled);
+  const rollingPaused = Boolean(savedTheme.rollingPaused);
+  const rollingIntervalSec = liveThemeNumber(
+    themeLive,
+    useTest,
+    savedTheme.rollingIntervalSec ?? 4,
+    sp,
+    "rollingIntervalSec",
+    1,
+    30
+  );
+  const rollingPageSize = liveThemeNumber(
+    themeLive,
+    useTest,
+    savedTheme.rollingPageSize ?? 5,
+    sp,
+    "rollingPageSize",
+    1,
+    10
+  );
   const titleColor = liveThemeColor(themeLive, useTest, savedTheme.titleColor, sp, "titleColor", "#ffc107");
   const outlineColor = liveThemeColor(
     themeLive,
@@ -1010,6 +1030,24 @@ export default function DonorRankingsOverlayPage() {
     topN,
     isFullVertical,
   ]);
+
+  const [rollingPageIdx, setRollingPageIdx] = useState(0);
+  const rollingTotalPages = rollingEnabled
+    ? Math.max(1, Math.ceil(unifiedTop.length / rollingPageSize))
+    : 1;
+  const safeRollingPageIdx = rollingEnabled ? rollingPageIdx % rollingTotalPages : 0;
+
+  useEffect(() => {
+    if (!rollingEnabled) {
+      setRollingPageIdx(0);
+      return;
+    }
+    if (rollingPaused || rollingTotalPages <= 1) return;
+    const id = window.setInterval(() => {
+      setRollingPageIdx((prev) => (prev + 1) % rollingTotalPages);
+    }, rollingIntervalSec * 1000);
+    return () => window.clearInterval(id);
+  }, [rollingEnabled, rollingPaused, rollingTotalPages, rollingIntervalSec]);
 
   useLayoutEffect(() => {
     if (!isFullVertical) {
@@ -1134,8 +1172,13 @@ export default function DonorRankingsOverlayPage() {
         ) : null}
         {bodyImageEl && bodyPos === "abovePanel" ? bodyImageEl : null}
         {(() => {
-          const useCompactSplit = !isFullVertical && unifiedTop.length > 5;
-          const leftItems = useCompactSplit ? unifiedTop.slice(0, 5) : unifiedTop;
+          const isRollingActive = rollingEnabled && unifiedTop.length > 0;
+          const rollingStart = isRollingActive ? safeRollingPageIdx * rollingPageSize : 0;
+          const displayedUnified = isRollingActive
+            ? unifiedTop.slice(rollingStart, rollingStart + rollingPageSize)
+            : unifiedTop;
+          const useCompactSplit = !isRollingActive && !isFullVertical && unifiedTop.length > 5;
+          const leftItems = useCompactSplit ? unifiedTop.slice(0, 5) : displayedUnified;
           const rightItems = useCompactSplit ? unifiedTop.slice(5) : [];
           const wrapMaxW = useCompactSplit ? "max-w-[1500px]" : "max-w-[720px]";
           return (
@@ -1281,7 +1324,7 @@ export default function DonorRankingsOverlayPage() {
             ) : (
             <RankingColumn
               title={rankingTitle}
-              items={unifiedTop}
+              items={displayedUnified}
               amountFormat={amountFormat}
               headerBg={headerUnifiedBg}
               panelBg={panelBg}
@@ -1304,6 +1347,7 @@ export default function DonorRankingsOverlayPage() {
               disableMotion={hostObs}
               bodyImageBelowTitle={bodyPos === "belowTitle" ? bodyImageEl : null}
               bodyImageBelowList={bodyPos === "belowList" ? bodyImageEl : null}
+              rankOffset={isRollingActive ? rollingStart : 0}
               hideAmount={hideAmount}
             />
             )}
