@@ -145,9 +145,19 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
       ...patch,
       minSigPrice: 0,
     };
+    const nextWaitingItems = isMultiplierChange
+      ? waitingItems.map((item) => ({
+          ...item,
+          multiplier: Math.max(1, Math.min(10, Math.round(Number(patch.multiplier) || 1))),
+        }))
+      : waitingItems;
+    if (isMultiplierChange) {
+      setWaitingItems(nextWaitingItems);
+    }
     const nextState: AppState = {
       ...state,
       zubzubSettings: nextSettings,
+      ...(isMultiplierChange ? { zubzubWaitingItems: nextWaitingItems } : {}),
     };
     onUpdateState(nextState);
     if (isMultiplierChange) {
@@ -189,9 +199,14 @@ export function ZubzubAdminPanel({ state, onUpdateState, userId }: Props) {
       const appliedSettings: ZubZubSettings = data.settings
         ? { ...nextSettings, ...data.settings }
         : nextSettings;
+      const appliedWaitings = Array.isArray(data.waitingItems) ? data.waitingItems : nextState.zubzubWaitingItems;
+      if (Array.isArray(data.waitingItems)) {
+        setWaitingItems(data.waitingItems);
+      }
       onUpdateState({
         ...nextState,
         zubzubSettings: appliedSettings,
+        ...(appliedWaitings ? { zubzubWaitingItems: appliedWaitings } : {}),
         updatedAt: typeof data.updatedAt === "number" ? data.updatedAt : Date.now(),
       });
       broadcastZubzubTabEvent({

@@ -333,6 +333,31 @@ export async function cancelAllWaitingZubzub(userId: string): Promise<number> {
   });
 }
 
+/** 배수 변경 시 대기 중(WAITING)인 전체 줍줍 리스트의 배수를 일괄 변경 */
+export async function updateWaitingZubzubMultiplier(
+  userId: string,
+  multiplier: number
+): Promise<void> {
+  const normalized = normalizeQueueMultiplier(multiplier) ?? 1;
+  if (!isMysqlKvConfigured()) {
+    const list = inMemoryZubZubQueue.get(userId) || [];
+    for (const item of list) {
+      if (item.status === "WAITING") {
+        item.multiplier = normalized;
+      }
+    }
+    return;
+  }
+
+  await withMysqlBulkConn(async (c) => {
+    await ensureZubzubQueueTable(c);
+    await c.execute(
+      `UPDATE zubzub_queue SET multiplier = ? WHERE user_id = ? AND status = 'WAITING'`,
+      [normalized, userId]
+    );
+  });
+}
+
 /** 줍줍 획득 멤버 변경 (후원 멤버 재배치 시) */
 export async function updateZubzubQueueClaimedMember(
   userId: string,

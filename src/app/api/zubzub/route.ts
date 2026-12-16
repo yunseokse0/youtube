@@ -11,6 +11,7 @@ import {
   listWaitingZubzubQueues,
   insertZubzubQueueItem,
   recordRecentZubzubClaimEvent,
+  updateWaitingZubzubMultiplier,
 } from "@/lib/zubzub/zubzub-repo";
 import {
   createZubzubBonusContributionLog,
@@ -165,10 +166,19 @@ export async function POST(req: NextRequest) {
       };
 
       const nowTs = Date.now();
+      const prevMult = Math.max(
+        1,
+        Math.min(10, Math.round(Number(state?.zubzubSettings?.multiplier) || (state?.zubzubSettings?.doubleContribution === false ? 1 : 2)))
+      );
+      if (parsedMultiplier !== prevMult || multiplier !== undefined || doubleContribution !== undefined) {
+        await updateWaitingZubzubMultiplier(userId, parsedMultiplier);
+      }
+      const currentWaitings = await listWaitingZubzubQueues(userId);
       const nextState = {
         ...state,
         pongdangIncludeZubzub: nextSettings.applyContributionToPongdang,
         zubzubSettings: nextSettings,
+        zubzubWaitingItems: currentWaitings,
         updatedAt: nowTs,
       };
       const saved = await saveAppStateForRoulette(userId, nextState);
@@ -179,6 +189,7 @@ export async function POST(req: NextRequest) {
         type: "zubzub_settings_updated",
         userId,
         settings: nextSettings,
+        waitingItems: currentWaitings,
         updatedAt: nowTs,
         timestamp: nowTs,
       });
@@ -188,7 +199,12 @@ export async function POST(req: NextRequest) {
         updatedAt: nowTs,
         source: "zubzub_settings",
       });
-      return NextResponse.json({ ok: true, settings: nextSettings, updatedAt: nowTs });
+      return NextResponse.json({
+        ok: true,
+        settings: nextSettings,
+        waitingItems: currentWaitings,
+        updatedAt: nowTs,
+      });
     }
 
     // 4. 테스트 성공 알림 발동 (시뮬레이션)

@@ -18,6 +18,7 @@ import {
   resetInMemoryZubzubLastClaimForTests,
   resetInMemoryZubZubQueueForTests,
   getInMemoryZubZubQueueForTests,
+  updateWaitingZubzubMultiplier,
 } from "../zubzub-repo";
 import { syncMemberTotalsFromDonors } from "@/domain/sync/sync-repair-1pass";
 import { publishSseEvent } from "@/lib/sse-clients-hub";
@@ -517,7 +518,7 @@ describe("대표 시그 줍줍(ZubZub) 엔진 및 원장 격리 테스트", () =
     }
   });
 
-  it("11. 배수 변경 이전에 쌓여있던 대기 줍줍은 적재 시점 배수를 유지하고, 변경 이후 새로 적재된 줍줍만 새 배수를 적용한다", async () => {
+  it("11. 배수 변경 시 updateWaitingZubzubMultiplier로 대기열 전체 리스트의 배수가 일괄 변경된다", async () => {
     const stateAt2x: AppState = {
       ...baseState,
       zubzubSettings: {
@@ -545,7 +546,8 @@ describe("대표 시그 줍줍(ZubZub) 엔진 및 원장 격리 테스트", () =
       expect(enq1.queueItem.multiplier).toBe(2);
     }
 
-    // 배수를 4배로 변경한 뒤 새 대표 시그 적재
+    // 배수를 4배로 변경하면 대기열 전체 리스트도 4배로 일괄 변경됨
+    await updateWaitingZubzubMultiplier(userId, 4);
     const stateAt4x: AppState = {
       ...stateAt2x,
       zubzubSettings: {
@@ -570,7 +572,7 @@ describe("대표 시그 줍줍(ZubZub) 엔진 및 원장 격리 테스트", () =
       expect(enq2.queueItem.multiplier).toBe(4);
     }
 
-    // 첫 번째 줍줍 획득: 설정이 4배로 바뀌었어도 기존 대기 건은 적재 당시 2배(+50,000) 유지
+    // 기존 대기 건 + 신규 대기 건 모두 4배(+150,000)로 획득됨
     const claim1 = await processZubzubDonationHook(
       userId,
       {
@@ -585,11 +587,10 @@ describe("대표 시그 줍줍(ZubZub) 엔진 및 원장 격리 테스트", () =
     );
     expect(claim1.action).toBe("claimed");
     if (claim1.action === "claimed") {
-      expect(claim1.contributionLog.multiplier).toBe(2);
-      expect(claim1.contributionLog.amount).toBe(50000);
+      expect(claim1.contributionLog.multiplier).toBe(4);
+      expect(claim1.contributionLog.amount).toBe(150000);
     }
 
-    // 두 번째 줍줍 획득: 변경 이후 적재된 건은 새 4배(+150,000) 적용
     const claim2 = await processZubzubDonationHook(
       userId,
       {
