@@ -1209,6 +1209,7 @@ export default function SigMatchDuelOverlay({
                     teamTint="pink"
                     accentColor={gaugeTheme.leftAccent}
                     teamLabel={duelData.left.teamLabel}
+                    teamTotalScore={duelData.left.teamLabel ? duelData.left.score : undefined}
                   />
                 </div>
                 <div className="min-w-0">
@@ -1222,6 +1223,7 @@ export default function SigMatchDuelOverlay({
                     teamTint="sky"
                     accentColor={gaugeTheme.rightAccent}
                     teamLabel={duelData.right.teamLabel}
+                    teamTotalScore={duelData.right.teamLabel ? duelData.right.score : undefined}
                   />
                 </div>
               </div>
@@ -1397,9 +1399,7 @@ export default function SigMatchDuelOverlay({
                                   : extraStyle!.accent
                           }
                           teamLabel={side.teamLabel}
-                          teamTotalScore={
-                            (multiMemberLines[i]?.length ?? 0) >= 2 ? side.score : undefined
-                          }
+                          teamTotalScore={side.teamLabel ? side.score : undefined}
                           leadingBadgeLabel={winBadge}
                         />
                       </div>
