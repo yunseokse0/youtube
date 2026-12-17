@@ -77,26 +77,19 @@ function PlayerStatusOverlayContent() {
                   {visibleKeys.map((k) => {
                     const meta = STATUS_META[k];
                     const val = counts[k];
-                    const dimmed = val === 0;
                     return (
                       <div
                         key={`${m.id}-${k}`}
-                        className={`flex items-center justify-between rounded-lg border px-2 py-1 text-xs ${
-                          dimmed
-                            ? "border-white/10 bg-white/5 text-neutral-500 opacity-45"
-                            : "bg-black/50 text-white font-bold"
-                        }`}
-                        style={!dimmed ? { borderColor: `${meta.accent}88` } : undefined}
+                        className="flex items-center justify-between rounded-lg border bg-black/50 px-2 py-1 text-xs font-bold text-white"
+                        style={{ borderColor: `${meta.accent}88` }}
                       >
                         <span className="flex items-center gap-1 text-[11px]">
                           <span>{meta.emoji}</span>
-                          <span className={dimmed ? "text-neutral-500" : "text-neutral-200"}>
-                            {meta.label}
-                          </span>
+                          <span className="text-neutral-200">{meta.label}</span>
                         </span>
                         <span
                           className="text-sm font-black tabular-nums"
-                          style={!dimmed ? { color: meta.accent } : undefined}
+                          style={{ color: meta.accent }}
                         >
                           {val}
                         </span>
@@ -133,22 +126,13 @@ function PlayerStatusOverlayContent() {
                 {visibleKeys.map((k) => {
                   const meta = STATUS_META[k];
                   const val = counts[k];
-                  const dimmed = val === 0;
 
                   if (activeTheme === "light-clean") {
                     return (
                       <span
                         key={`${m.id}-${k}`}
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-extrabold tabular-nums ${
-                          dimmed
-                            ? "border-neutral-200 bg-neutral-100 text-neutral-400 opacity-55"
-                            : "bg-neutral-900 text-white"
-                        }`}
-                        style={
-                          !dimmed
-                            ? { borderColor: meta.accent, color: meta.accent }
-                            : undefined
-                        }
+                        className="inline-flex items-center gap-1 rounded-full border bg-neutral-900 px-2 py-0.5 text-xs font-extrabold tabular-nums text-white"
+                        style={{ borderColor: meta.accent, color: meta.accent }}
                       >
                         <span>{meta.emoji}</span>
                         <span>{val}</span>
@@ -160,17 +144,11 @@ function PlayerStatusOverlayContent() {
                     <span
                       key={`${m.id}-${k}`}
                       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-extrabold tabular-nums ${
-                        dimmed
-                          ? "border-white/10 bg-white/5 text-neutral-500 opacity-45"
-                          : activeTheme === "neon-arcade"
-                            ? "bg-fuchsia-950/60 text-white shadow-[0_0_10px_rgba(255,255,255,0.12)]"
-                            : "bg-black/60 text-white"
+                        activeTheme === "neon-arcade"
+                          ? "bg-fuchsia-950/60 text-white shadow-[0_0_10px_rgba(255,255,255,0.12)]"
+                          : "bg-black/60 text-white"
                       }`}
-                      style={
-                        !dimmed
-                          ? { borderColor: `${meta.accent}99`, color: meta.accent }
-                          : undefined
-                      }
+                      style={{ borderColor: `${meta.accent}99`, color: meta.accent }}
                     >
                       <span>{meta.emoji}</span>
                       <span>{val}</span>
