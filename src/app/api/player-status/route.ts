@@ -11,7 +11,9 @@ import { publishSseEvent } from "@/lib/sse-clients-hub";
 import {
   applyAdminAdjustCount,
   applyAdminStatusPolicy,
+  applyAdminStatusTheme,
   applyPlayerStatusAdd,
+  isValidPlayerStatusTheme,
   isValidStatusKey,
   normalizePlayerStatusState,
   resetAllPlayerStatusCounts,
@@ -53,6 +55,7 @@ export async function POST(req: NextRequest) {
     enabled?: boolean;
     delta?: number;
     value?: number;
+    theme?: string;
   } | null;
 
   if (!body || typeof body !== "object") {
@@ -109,6 +112,13 @@ export async function POST(req: NextRequest) {
       if (!res.ok) {
         return NextResponse.json({ ok: false, error: res.error }, { status: 400 });
       }
+      nextState = res.state;
+      nextPlayerStatus = res.playerStatus;
+    } else if (action === "admin:setTheme") {
+      if (!isValidPlayerStatusTheme(body.theme)) {
+        return NextResponse.json({ ok: false, error: "invalid_theme" }, { status: 400 });
+      }
+      const res = applyAdminStatusTheme(state, body.theme);
       nextState = res.state;
       nextPlayerStatus = res.playerStatus;
     } else if (action === "admin:resetAll") {

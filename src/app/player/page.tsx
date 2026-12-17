@@ -18,9 +18,10 @@ const CLICK_COOLDOWN_MS = 1500;
 
 function PlayerInputContent() {
   const sp = useSearchParams();
-  const userId = (sp.get("u") || "finalent").trim() || "finalent";
+  const queryUserId = (sp.get("u") || "").trim();
   const memberParam = (sp.get("m") || "").trim();
 
+  const [userId, setUserId] = useState<string>(queryUserId);
   const [members, setMembers] = useState<SimpleMember[]>([]);
   const [selectedId, setSelectedId] = useState<string>(memberParam);
   const [playerStatus, setPlayerStatus] = useState<PlayerStatusState>({
@@ -32,7 +33,22 @@ function PlayerInputContent() {
   const [feedback, setFeedback] = useState<string>("");
   const lastTapAtRef = useRef<number>(0);
 
+  useEffect(() => {
+    if (queryUserId) {
+      setUserId(queryUserId);
+      return;
+    }
+    fetch("/api/auth/me", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.user?.id) setUserId(String(d.user.id));
+        else setUserId("finalent");
+      })
+      .catch(() => setUserId("finalent"));
+  }, [queryUserId]);
+
   const fetchState = useCallback(async () => {
+    if (!userId) return;
     try {
       const res = await fetch(`/api/player-status?u=${encodeURIComponent(userId)}`, {
         cache: "no-store",
@@ -42,9 +58,14 @@ function PlayerInputContent() {
         const list = Array.isArray(data.members) ? (data.members as SimpleMember[]) : [];
         setMembers(list);
         setPlayerStatus(normalizePlayerStatusState(data.playerStatus));
+        const savedId =
+          typeof window !== "undefined"
+            ? window.localStorage.getItem(`player_status_selected_${userId}`) || ""
+            : "";
         setSelectedId((prev) => {
           if (memberParam && list.some((m) => m.id === memberParam)) return memberParam;
           if (prev && list.some((m) => m.id === prev)) return prev;
+          if (savedId && list.some((m) => m.id === savedId)) return savedId;
           return list[0]?.id || "";
         });
       }
@@ -57,6 +78,11 @@ function PlayerInputContent() {
 
   useEffect(() => {
     void fetchState();
+    const onVis = () => {
+      if (document.visibilityState === "visible") void fetchState();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
   }, [fetchState]);
 
   useSSEConnection((incoming: unknown) => {
@@ -150,7 +176,13 @@ function PlayerInputContent() {
             <span className="text-xs text-neutral-400">플레이어 선택</span>
             <select
               value={selectedId}
-              onChange={(e) => setSelectedId(e.target.value)}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedId(nextId);
+                if (typeof window !== "undefined" && userId && nextId) {
+                  window.localStorage.setItem(`player_status_selected_${userId}`, nextId);
+                }
+              }}
               disabled={loading}
               className="w-full rounded-lg border border-white/15 bg-neutral-950 px-3 py-2.5 text-sm font-semibold text-white"
             >

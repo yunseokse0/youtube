@@ -842,9 +842,17 @@ export type StatusKey = "restroom" | "eat" | "noEat" | "smoke";
 
 export type InputPolicy = Record<StatusKey, boolean>;
 
+export type PlayerStatusOverlayTheme =
+  | "dark-glass"
+  | "neon-arcade"
+  | "minimal-pill"
+  | "broadcast-board"
+  | "light-clean";
+
 export type PlayerStatusState = {
   policy: InputPolicy;
   counts: Record<string, Record<StatusKey, number>>;
+  theme?: PlayerStatusOverlayTheme;
 };
 
 export type AppState = {

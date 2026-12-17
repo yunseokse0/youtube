@@ -3,6 +3,7 @@ import type { AppState } from "@/types";
 import {
   applyAdminAdjustCount,
   applyAdminStatusPolicy,
+  applyAdminStatusTheme,
   applyPlayerStatusAdd,
   getPlayerStatusCounts,
   normalizePlayerStatusState,
@@ -73,5 +74,22 @@ describe("player-status", () => {
     const reset = resetAllPlayerStatusCounts(adjVal.state);
     expect(getPlayerStatusCounts(reset.playerStatus, "m1").noEat).toBe(0);
     expect(reset.playerStatus.policy.restroom).toBe(true);
+  });
+
+  it("persists and normalizes overlay theme across updates", () => {
+    let state = makeState();
+    expect(normalizePlayerStatusState(state.playerStatus).theme).toBe("dark-glass");
+
+    state = applyAdminStatusTheme(state, "neon-arcade").state;
+    expect(normalizePlayerStatusState(state.playerStatus).theme).toBe("neon-arcade");
+
+    const addRes = applyPlayerStatusAdd(state, "m1", "eat");
+    expect(addRes.ok).toBe(true);
+    if (addRes.ok) {
+      expect(addRes.playerStatus.theme).toBe("neon-arcade");
+    }
+
+    const reset = resetAllPlayerStatusCounts(state);
+    expect(reset.playerStatus.theme).toBe("neon-arcade");
   });
 });

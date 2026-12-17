@@ -5,14 +5,62 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSSEConnection } from "@/hooks/useSSEConnection";
 import {
+  PLAYER_STATUS_THEMES,
   STATUS_KEYS,
   STATUS_META,
   createDefaultInputPolicy,
   normalizePlayerStatusState,
+  normalizePlayerStatusTheme,
 } from "@/lib/player-status";
-import type { PlayerStatusState, StatusKey } from "@/types";
+import type { PlayerStatusOverlayTheme, PlayerStatusState, StatusKey } from "@/types";
 
 type SimpleMember = { id: string; name: string };
+
+function CountInputCell({
+  value,
+  onCommit,
+}: {
+  value: number;
+  onCommit: (nextVal: number) => void;
+}) {
+  const [draft, setDraft] = useState<string>(String(value));
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    if (!editing) {
+      setDraft(String(value));
+    }
+  }, [value, editing]);
+
+  const commit = () => {
+    setEditing(false);
+    const parsed = Math.max(0, Math.floor(Number(draft) || 0));
+    setDraft(String(parsed));
+    if (parsed !== value) {
+      onCommit(parsed);
+    }
+  };
+
+  return (
+    <input
+      type="number"
+      min={0}
+      value={editing ? draft : String(value)}
+      onFocus={() => {
+        setEditing(true);
+        setDraft(String(value));
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.currentTarget.blur();
+        }
+      }}
+      className="h-7 w-12 rounded border border-white/15 bg-neutral-950 text-center font-bold tabular-nums text-white"
+    />
+  );
+}
 
 function AdminPlayerStatusContent() {
   const sp = useSearchParams();
@@ -25,6 +73,7 @@ function AdminPlayerStatusContent() {
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>("");
+  const [showZeroInUrl, setShowZeroInUrl] = useState<boolean>(false);
 
   useEffect(() => {
     const fromQuery = (sp.get("u") || "").trim();
@@ -61,6 +110,11 @@ function AdminPlayerStatusContent() {
 
   useEffect(() => {
     void fetchState();
+    const onVis = () => {
+      if (document.visibilityState === "visible") void fetchState();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
   }, [fetchState]);
 
   useSSEConnection((incoming: unknown) => {
@@ -125,6 +179,15 @@ function AdminPlayerStatusContent() {
     void postAction({ action: "admin:adjustCount", playerId, key, ...opts });
   };
 
+  const selectTheme = (theme: PlayerStatusOverlayTheme) => {
+    setPlayerStatus((prev) => ({
+      ...prev,
+      theme,
+    }));
+    const label = PLAYER_STATUS_THEMES.find((t) => t.id === theme)?.label ?? theme;
+    void postAction({ action: "admin:setTheme", theme }, `오버레이 테마: ${label}`);
+  };
+
   const handleResetAll = () => {
     if (!confirm("모든 플레이어의 화장실/먹어/먹지마/흡연 횟수를 0으로 초기화할까요?")) return;
     void postAction({ action: "admin:resetAll" }, "전체 0으로 초기화");
@@ -139,8 +202,11 @@ function AdminPlayerStatusContent() {
     } catch {}
   };
 
+  const currentTheme = normalizePlayerStatusTheme(playerStatus.theme);
   const playerPagePath = `/player?u=${encodeURIComponent(userId || "finalent")}`;
-  const overlayPath = `/overlay/player-status?u=${encodeURIComponent(userId || "finalent")}&host=obs`;
+  const overlayPath = `/overlay/player-status?u=${encodeURIComponent(userId || "finalent")}&host=obs${
+    showZeroInUrl ? "&showZero=1" : ""
+  }`;
 
   return (
     <main className="min-h-screen bg-[#0c0d12] text-neutral-100 p-4 md:p-6">
@@ -263,6 +329,54 @@ function AdminPlayerStatusContent() {
           </div>
         </section>
 
+        {/* 오버레이 테마 선택 */}
+        <section className="rounded-lg border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-white">🎨 방송 오버레이 테마 (실시간 적용)</h2>
+              <p className="text-[11px] text-neutral-400 mt-0.5">
+                선택 즉시 연결된 OBS 오버레이에 반영됩니다. URL에 <code>&amp;theme=테마ID</code>로 개별 고정도 가능합니다.
+              </p>
+            </div>
+            <label className="inline-flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showZeroInUrl}
+                onChange={(e) => setShowZeroInUrl(e.target.checked)}
+                className="rounded border-white/20 bg-neutral-950"
+              />
+              <span>URL에 0회 항목도 표시 (`showZero=1`)</span>
+            </label>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+            {PLAYER_STATUS_THEMES.map((t) => {
+              const active = currentTheme === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => selectTheme(t.id)}
+                  className={`rounded-lg border p-2.5 text-left transition cursor-pointer ${
+                    active
+                      ? "border-amber-400/70 bg-amber-500/15 text-amber-100 shadow-[0_0_16px_rgba(245,158,11,0.18)]"
+                      : "border-white/10 bg-neutral-950/70 hover:bg-neutral-800/70 text-neutral-200"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-extrabold">{t.label}</span>
+                    {active && (
+                      <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[10px] font-black text-black">
+                        사용중
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1 text-[11px] text-neutral-400 leading-snug">{t.desc}</div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* 하단 플레이어 테이블 */}
         <section className="rounded-lg border border-white/10 bg-neutral-900/70 overflow-x-auto">
           <table className="min-w-[760px] w-full text-sm">
@@ -312,16 +426,9 @@ function AdminPlayerStatusContent() {
                             >
                               -
                             </button>
-                            <input
-                              type="number"
-                              min={0}
+                            <CountInputCell
                               value={counts[key]}
-                              onChange={(e) =>
-                                adjustCount(m.id, key, {
-                                  value: Math.max(0, Math.floor(Number(e.target.value) || 0)),
-                                })
-                              }
-                              className="h-7 w-12 rounded border border-white/15 bg-neutral-950 text-center font-bold tabular-nums text-white"
+                              onCommit={(nextVal) => adjustCount(m.id, key, { value: nextVal })}
                             />
                             <button
                               type="button"

@@ -1,4 +1,36 @@
-import type { AppState, InputPolicy, PlayerStatusState, StatusKey } from "@/types";
+import type {
+  AppState,
+  InputPolicy,
+  PlayerStatusOverlayTheme,
+  PlayerStatusState,
+  StatusKey,
+} from "@/types";
+
+export const PLAYER_STATUS_THEMES: readonly {
+  id: PlayerStatusOverlayTheme;
+  label: string;
+  desc: string;
+}[] = [
+  { id: "dark-glass", label: "다크 글래스", desc: "차콜 반투명 카드 + 컬러 배지" },
+  { id: "neon-arcade", label: "네온 아케이드", desc: "사이버 글로우 보더 + 고대비" },
+  { id: "minimal-pill", label: "미니멀 필", desc: "얇은 캡슐형 · 화면 가림 최소" },
+  { id: "broadcast-board", label: "방송 전광판", desc: "그리드 카드 · 항목명+횟수 강조" },
+  { id: "light-clean", label: "라이트 클린", desc: "화이트/크림 카드 · 밝은 시인성" },
+] as const;
+
+export function isValidPlayerStatusTheme(raw: unknown): raw is PlayerStatusOverlayTheme {
+  return (
+    raw === "dark-glass" ||
+    raw === "neon-arcade" ||
+    raw === "minimal-pill" ||
+    raw === "broadcast-board" ||
+    raw === "light-clean"
+  );
+}
+
+export function normalizePlayerStatusTheme(raw: unknown): PlayerStatusOverlayTheme {
+  return isValidPlayerStatusTheme(raw) ? raw : "dark-glass";
+}
 
 export const STATUS_KEYS: readonly StatusKey[] = ["restroom", "eat", "noEat", "smoke"] as const;
 
@@ -37,9 +69,9 @@ export function isValidStatusKey(raw: unknown): raw is StatusKey {
 export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
   const defaultPolicy = createDefaultInputPolicy();
   if (!raw || typeof raw !== "object") {
-    return { policy: defaultPolicy, counts: {} };
+    return { policy: defaultPolicy, counts: {}, theme: "dark-glass" };
   }
-  const obj = raw as { policy?: unknown; counts?: unknown };
+  const obj = raw as { policy?: unknown; counts?: unknown; theme?: unknown };
   const rawPolicy = obj.policy && typeof obj.policy === "object" ? (obj.policy as Record<string, unknown>) : {};
   const policy: InputPolicy = {
     restroom: rawPolicy.restroom !== false,
@@ -62,7 +94,7 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
       };
     }
   }
-  return { policy, counts };
+  return { policy, counts, theme: normalizePlayerStatusTheme(obj.theme) };
 }
 
 export function getPlayerStatusCounts(
@@ -91,6 +123,7 @@ export function applyPlayerStatusAdd(
   const prevCounts = cur.counts[pid] ?? createEmptyStatusCounts();
   const nextPlayerStatus: PlayerStatusState = {
     policy: { ...cur.policy },
+    theme: cur.theme,
     counts: {
       ...cur.counts,
       [pid]: {
@@ -121,6 +154,7 @@ export function applyAdminStatusPolicy(
       ...cur.policy,
       [key]: Boolean(enabled),
     },
+    theme: cur.theme,
     counts: { ...cur.counts },
   };
   return {
@@ -153,6 +187,7 @@ export function applyAdminAdjustCount(
 
   const nextPlayerStatus: PlayerStatusState = {
     policy: { ...cur.policy },
+    theme: cur.theme,
     counts: {
       ...cur.counts,
       [pid]: {
@@ -172,6 +207,26 @@ export function applyAdminAdjustCount(
   };
 }
 
+export function applyAdminStatusTheme(
+  state: AppState,
+  theme: PlayerStatusOverlayTheme
+): { state: AppState; playerStatus: PlayerStatusState } {
+  const cur = normalizePlayerStatusState(state.playerStatus);
+  const nextPlayerStatus: PlayerStatusState = {
+    policy: { ...cur.policy },
+    counts: { ...cur.counts },
+    theme: normalizePlayerStatusTheme(theme),
+  };
+  return {
+    playerStatus: nextPlayerStatus,
+    state: {
+      ...state,
+      playerStatus: nextPlayerStatus,
+      updatedAt: Date.now(),
+    },
+  };
+}
+
 export function resetAllPlayerStatusCounts(state: AppState): {
   state: AppState;
   playerStatus: PlayerStatusState;
@@ -179,6 +234,7 @@ export function resetAllPlayerStatusCounts(state: AppState): {
   const cur = normalizePlayerStatusState(state.playerStatus);
   const nextPlayerStatus: PlayerStatusState = {
     policy: { ...cur.policy },
+    theme: cur.theme,
     counts: {},
   };
   return {
