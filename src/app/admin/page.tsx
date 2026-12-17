@@ -12818,6 +12818,118 @@ function AdminPageInner() {
     setContributionNote("");
   };
 
+  const handleUndoContributionLog = (log: ContributionLog) => {
+    requestConfirm(
+      "기여도 로그 되돌리기",
+      "이 기록을 되돌리고 로그에서 제거할까요?\n(연결된 후원 행의 제외 상태도 함께 복구됩니다)",
+      () => {
+        setState((prev: AppState) => {
+          let matchedDonorId: string | null = null;
+          let matchedCount = 0;
+          const logIdStr = String(log.id || "");
+          const donorIdMatch = logIdStr.match(/:(?:apply|revert|reassign)(?::[^:]*)*:([^:]+)(?::|$)/);
+          if (donorIdMatch && donorIdMatch[1]) {
+            const candidateId = donorIdMatch[1];
+            const found = (prev.donors || []).some((d) => String(d.id) === candidateId);
+            if (found) {
+              matchedDonorId = candidateId;
+              matchedCount = 1;
+            }
+          }
+          if (!matchedDonorId) {
+            const expectExcludedAfterUndo = log.delta > 0;
+            const expectedCurrentExcluded = !expectExcludedAfterUndo;
+            const candidates: Donor[] = [];
+            for (const d of (prev.donors || [])) {
+              if (String(d.memberId || "") !== String(log.memberId)) continue;
+              if (Math.abs(Number(d.amount || 0) - Number(log.amount)) >= 0.5) continue;
+              const dExcluded = isDonorExcludedFromDonationTotals(d as any);
+              if (dExcluded === expectedCurrentExcluded) candidates.push(d);
+            }
+            if (candidates.length === 1) {
+              matchedDonorId = String(candidates[0].id);
+              matchedCount = 1;
+            } else {
+              matchedCount = candidates.length;
+            }
+          }
+          const undoMarkExcluded = log.delta > 0;
+          let nextDonors = prev.donors || [];
+          let donorUndoApplied = false;
+          if (matchedDonorId) {
+            nextDonors = nextDonors.map((d): Donor => {
+              if (String(d.id) !== matchedDonorId) return d;
+              donorUndoApplied = true;
+              return { ...(d as Donor), donationExcluded: undoMarkExcluded ? true : false };
+            });
+          }
+          const members = prev.members.map((m: Member) => {
+            if (m.id !== log.memberId) return m;
+            const curr = Math.max(0, m.contribution || 0);
+            const nextContribution =
+              log.delta > 0 ? Math.max(0, curr - log.amount) : curr + log.amount;
+            return { ...m, contribution: nextContribution };
+          });
+          if (!donorUndoApplied) {
+            setTimeout(() => {
+              if (matchedDonorId === null && matchedCount === 0) {
+                showAppToast(
+                  "완전 삭제된 후원은 로그 되돌리기로 복구할 수 없습니다.\n멤버 기여도만 복구되었으며, 후원자별 합계에 반영하려면 후원을 새로 입력해주세요.",
+                  { variant: "error", durationMs: 7000 }
+                );
+              } else if (matchedCount > 1) {
+                showAppToast(
+                  `동일 멤버+금액 후원이 ${matchedCount}건 중복되어 자동 복구할 수 없습니다.\n멤버 기여도만 복구되었으며, 후원자 리스트에서 직접 상태를 토글해주세요.`,
+                  { variant: "error", durationMs: 7000 }
+                );
+              }
+            }, 0);
+          }
+          const next: AppState = {
+            ...prev,
+            members,
+            donors: nextDonors,
+            contributionLogs: (prev.contributionLogs || []).filter((x) => x.id !== log.id),
+            deletedContributionLogIds: Array.from(
+              new Set([...(prev.deletedContributionLogIds || []), log.id])
+            ),
+          };
+          const preserved = markAuthoritativeDonationSave(
+            { serverUpdatedAt: Date.now() },
+            next,
+            { replaceDonors: true, awaitingServerSave: true }
+          );
+          stateRef.current = preserved;
+          void commitAuthoritativeDonorPersist(preserved, {
+            persistToastLabel: donorUndoApplied
+              ? `기여도 로그 되돌리기 ${undoMarkExcluded ? "· 후원 제외 적용" : "· 후원 복구 적용"}`
+              : "기여도 로그 되돌리기 (멤버값만)",
+            slimResponse: true,
+          });
+          return preserved;
+        });
+      },
+      { confirmText: "되돌리기", danger: true }
+    );
+  };
+
+  const handleDeleteContributionLog = (log: ContributionLog) => {
+    requestConfirm("기여도 로그 삭제", "값 변화 없이 로그만 삭제할까요?", () => {
+      setState((prev: AppState) => {
+        const next: AppState = {
+          ...prev,
+          contributionLogs: (prev.contributionLogs || []).filter((x) => x.id !== log.id),
+          deletedContributionLogIds: Array.from(
+            new Set([...(prev.deletedContributionLogIds || []), log.id])
+          ),
+        };
+        stateRef.current = next;
+        persistState(next, { includeDonationFields: true, donorsReplace: true });
+        return next;
+      });
+    }, { confirmText: "삭제", danger: true });
+  };
+
   const togglePongdangManualMode = useCallback((force?: boolean) => {
     setState((prev: AppState) => {
       const currentActive = prev.pongdangManualMode !== false;
@@ -21302,6 +21414,99 @@ function AdminPageInner() {
               </div>
               <div className="text-sm text-neutral-400 mt-2">후원 입력과 동일하게 건별 로그를 남기며, 로그에서 되돌리기/삭제할 수 있습니다.</div>
 
+              {/* 이번 정산 기여도 기록부 로그 (정산 리셋 전까지) */}
+              {(() => {
+                const resetAtMs = Math.max(0, Number(state.settlementResetAt) || 0);
+                const sessionContribLogs = (state.contributionLogs || [])
+                  .filter(
+                    (log) =>
+                      !isRestoredContributionLog(log) &&
+                      !(resetAtMs > 0 && Number(log.at || 0) > 0 && Number(log.at) < resetAtMs)
+                  )
+                  .slice()
+                  .sort((a, b) => b.at - a.at);
+                return (
+                  <div className="mt-4 rounded-xl border border-white/10 bg-neutral-950/50 p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs sm:text-sm font-bold text-neutral-200">
+                          📜 기여도 기록부 로그 (정산 리셋 전까지)
+                        </span>
+                        <span className="rounded-full border border-cyan-400/30 bg-cyan-500/15 px-2 py-0.5 text-[11px] font-bold text-cyan-200 tabular-nums">
+                          {sessionContribLogs.length}건
+                        </span>
+                      </div>
+                      {resetAtMs > 0 && (
+                        <span className="text-[11px] text-neutral-400">
+                          마지막 정산 리셋 이후 기록만 표시됨
+                        </span>
+                      )}
+                    </div>
+                    <div className="max-h-[240px] overflow-auto pr-1">
+                      <table className="w-full text-xs sm:text-sm">
+                        <thead>
+                          <tr className="text-neutral-400 border-b border-white/10">
+                            <th className="text-left font-medium p-1.5">시간</th>
+                            <th className="text-left font-medium p-1.5">멤버</th>
+                            <th className="text-left font-medium p-1.5">구분</th>
+                            <th className="text-right font-medium p-1.5">금액</th>
+                            <th className="text-left font-medium p-1.5">메모</th>
+                            <th className="text-right font-medium p-1.5 w-28">작업</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {sessionContribLogs.map((log) => {
+                            const member = state.members.find((m) => m.id === log.memberId);
+                            return (
+                              <tr key={`cm-log-${log.id}`} className="border-t border-white/5 hover:bg-white/[0.02]">
+                                <td className="p-1.5 text-neutral-400 whitespace-nowrap"><ClientTime ts={log.at} /></td>
+                                <td className="p-1.5 text-neutral-200 font-medium whitespace-nowrap">{member?.name || log.memberId}</td>
+                                <td className="p-1.5 whitespace-nowrap">
+                                  {log.delta > 0 ? (
+                                    <span className="text-cyan-300 font-semibold">추가</span>
+                                  ) : (
+                                    <span className="text-rose-300 font-semibold">차감</span>
+                                  )}
+                                </td>
+                                <td className="p-1.5 text-right whitespace-nowrap tabular-nums" title={`저장값 ${log.amount.toLocaleString("ko-KR")}원`}>
+                                  {formatDonorAmountDisplay(log.amount)}
+                                </td>
+                                <td className="p-1.5 text-neutral-400">{log.note || "-"}</td>
+                                <td className="p-1.5 text-right">
+                                  <div className="flex justify-end gap-1">
+                                    <button
+                                      type="button"
+                                      className="px-2 py-0.5 rounded bg-amber-700 hover:bg-amber-600 text-[11px] font-semibold"
+                                      onClick={() => handleUndoContributionLog(log)}
+                                    >
+                                      되돌리기
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-[11px]"
+                                      onClick={() => handleDeleteContributionLog(log)}
+                                    >
+                                      삭제
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                          {sessionContribLogs.length === 0 && (
+                            <tr>
+                              <td className="p-3 text-center text-neutral-500" colSpan={6}>
+                                이번 정산 구간에 기록된 기여도 로그가 없습니다.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* 퐁당퐁당 777데이 수동 기여도 관리 패널 */}
               <div className="mt-6 pt-5 border-t border-white/10 space-y-3">
                 {/* 퐁당퐁당 후원 책정 제어 박스 */}
@@ -21936,119 +22141,13 @@ function AdminPageInner() {
                               <div className="flex justify-end gap-1">
                                 <button
                                   className="px-2 py-1 rounded bg-amber-700 hover:bg-amber-600 text-xs"
-                                  onClick={() => {
-                                    requestConfirm("기여도 로그 되돌리기", "이 기록을 되돌리고 로그에서 제거할까요?\n(연결된 후원 행의 제외 상태도 함께 복구됩니다)", () => {
-                                      /** ✅ FIX: 기여도 로그 되돌리기 → donor donationExcluded 플래그도 양방향 동기화.
-                                       *  - log.delta > 0 (추가 로그 / apply donor): 되돌리면 → 해당 donor donationExcluded=true 로 마킹 (집계 제외)
-                                       *  - log.delta < 0 (차감 로그 / revert donor): 되돌리면 → 해당 donor donationExcluded=false 로 롤백 (집계 재포함)
-                                       *  - 1순위 매칭: log.id 정규식 파싱으로 donorId 직접 추출 (revert:xxx:donorId:yyy 패턴)
-                                       *  - 2순위 매칭: memberId + log.amount 동일 + 플래그 상태 일치 donor 1개 유일 매치
-                                       *  - 매칭 실패: 완전 삭제(hardDelete) case → toast 안내 + 멤버 contribution만 복구
-                                       */
-                                      setState((prev: AppState) => {
-                                        let matchedDonorId: string | null = null;
-                                        let matchedCount = 0;
-                                        const logIdStr = String(log.id || "");
-                                        const donorIdMatch = logIdStr.match(/:(?:apply|revert|reassign)(?::[^:]*)*:([^:]+)(?::|$)/);
-                                        if (donorIdMatch && donorIdMatch[1]) {
-                                          const candidateId = donorIdMatch[1];
-                                          const found = (prev.donors || []).some((d) => String(d.id) === candidateId);
-                                          if (found) {
-                                            matchedDonorId = candidateId;
-                                            matchedCount = 1;
-                                          }
-                                        }
-                                        if (!matchedDonorId) {
-                                          /** 2순위 memberId + amount 매치 + 기대 플래그 상태 1개 유일 */
-                                          const expectExcludedAfterUndo = log.delta > 0; // 추가 로그 → undo = 제외 마킹
-                                          const expectedCurrentExcluded = !expectExcludedAfterUndo; // 현재 반대 상태여야 의미가 있음
-                                          const candidates: Donor[] = [];
-                                          for (const d of (prev.donors || [])) {
-                                            if (String(d.memberId || "") !== String(log.memberId)) continue;
-                                            if (Math.abs(Number(d.amount || 0) - Number(log.amount)) >= 0.5) continue;
-                                            const dExcluded = isDonorExcludedFromDonationTotals(d as any);
-                                            if (dExcluded === expectedCurrentExcluded) candidates.push(d);
-                                          }
-                                          if (candidates.length === 1) {
-                                            matchedDonorId = String(candidates[0].id);
-                                            matchedCount = 1;
-                                          } else {
-                                            matchedCount = candidates.length;
-                                          }
-                                        }
-                                        /** 양방향: 추가 로그 undo → 마킹(true) / 차감 로그 undo → 롤백(false) */
-                                        const undoMarkExcluded = log.delta > 0;
-                                        let nextDonors = prev.donors || [];
-                                        let donorUndoApplied = false;
-                                        if (matchedDonorId) {
-                                          nextDonors = nextDonors.map((d): Donor => {
-                                            if (String(d.id) !== matchedDonorId) return d;
-                                            donorUndoApplied = true;
-                                            return { ...(d as Donor), donationExcluded: undoMarkExcluded ? true : false };
-                                          });
-                                        }
-                                        /** 멤버 contribution은 로그 delta 반대로 가감 (원래 로직 유지) */
-                                        const members = prev.members.map((m: Member) => {
-                                          if (m.id !== log.memberId) return m;
-                                          const curr = Math.max(0, m.contribution || 0);
-                                          const nextContribution = log.delta > 0
-                                            ? Math.max(0, curr - log.amount)
-                                            : curr + log.amount;
-                                          return { ...m, contribution: nextContribution };
-                                        });
-                                        /** donor 매칭 실패 → 완전 삭제 case toast 안내 */
-                                        if (!donorUndoApplied) {
-                                          setTimeout(() => {
-                                            if (matchedDonorId === null && matchedCount === 0) {
-                                              showAppToast("완전 삭제된 후원은 로그 되돌리기로 복구할 수 없습니다.\n멤버 기여도만 복구되었으며, 후원자별 합계에 반영하려면 후원을 새로 입력해주세요.", { variant: "error", durationMs: 7000 });
-                                            } else if (matchedCount > 1) {
-                                              showAppToast(`동일 멤버+금액 후원이 ${matchedCount}건 중복되어 자동 복구할 수 없습니다.\n멤버 기여도만 복구되었으며, 후원자 리스트에서 직접 상태를 토글해주세요.`, { variant: "error", durationMs: 7000 });
-                                            }
-                                          }, 0);
-                                        }
-                                        const next: AppState = {
-                                          ...prev,
-                                          members,
-                                          donors: nextDonors,
-                                          contributionLogs: (prev.contributionLogs || []).filter((x) => x.id !== log.id),
-                                          deletedContributionLogIds: Array.from(new Set([...(prev.deletedContributionLogIds || []), log.id])),
-                                        };
-                                        /** markAuthoritativeDonationSave 게이트를 거쳐서 제외 플래그 보존 + persist 1회 */
-                                        const preserved = markAuthoritativeDonationSave(
-                                          { serverUpdatedAt: Date.now() },
-                                          next,
-                                          { replaceDonors: true, awaitingServerSave: true }
-                                        );
-                                        stateRef.current = preserved;
-                                        void commitAuthoritativeDonorPersist(preserved, {
-                                          persistToastLabel: donorUndoApplied
-                                            ? `기여도 로그 되돌리기 ${undoMarkExcluded ? "· 후원 제외 적용" : "· 후원 복구 적용"}`
-                                            : "기여도 로그 되돌리기 (멤버값만)",
-                                          slimResponse: true,
-                                        });
-                                        return preserved;
-                                      });
-                                    }, { confirmText: "되돌리기", danger: true });
-                                  }}
+                                  onClick={() => handleUndoContributionLog(log)}
                                 >
                                   되돌리기
                                 </button>
                                 <button
                                   className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-xs"
-                                  onClick={() => {
-                                    requestConfirm("기여도 로그 삭제", "값 변화 없이 로그만 삭제할까요?", () => {
-                                      setState((prev: AppState) => {
-                                        const next: AppState = {
-                                          ...prev,
-                                          contributionLogs: (prev.contributionLogs || []).filter((x) => x.id !== log.id),
-                                          deletedContributionLogIds: Array.from(new Set([...(prev.deletedContributionLogIds || []), log.id])),
-                                        };
-                                        stateRef.current = next;
-                                        persistState(next, { includeDonationFields: true, donorsReplace: true });
-                                        return next;
-                                      });
-                                    }, { confirmText: "삭제", danger: true });
-                                  }}
+                                  onClick={() => handleDeleteContributionLog(log)}
                                 >
                                   삭제
                                 </button>
