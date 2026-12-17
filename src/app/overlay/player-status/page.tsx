@@ -1,9 +1,10 @@
 "use client";
 
-import React, { Suspense, useMemo } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useOverlayRemoteState } from "@/hooks/useOverlayRemoteState";
 import { getOverlayUserIdFromSearchParams } from "@/lib/overlay-params";
+import { useSSEConnection } from "@/lib/sse-client";
 import {
   STATUS_KEYS,
   STATUS_META,
@@ -13,12 +14,12 @@ import {
   normalizePlayerStatusTheme,
 } from "@/lib/player-status";
 import { isOperatingSettlementMember } from "@/lib/settlement-utils";
-import type { PlayerStatusOverlayTheme } from "@/types";
+import type { PlayerStatusOverlayTheme, PlayerStatusState } from "@/types";
 
 function PlayerStatusOverlayContent() {
   const sp = useSearchParams();
   const userId = getOverlayUserIdFromSearchParams(sp);
-  const showZero = sp.get("showZero") === "1";
+  const hideZero = sp.get("hideZero") === "1";
   const themeParam = (sp.get("theme") || "").trim();
 
   const { state } = useOverlayRemoteState(userId, {
@@ -27,9 +28,41 @@ function PlayerStatusOverlayContent() {
     overlayPollMs: 2500,
   });
 
+  const [livePlayerStatus, setLivePlayerStatus] = useState<PlayerStatusState | null>(null);
+
+  const fetchLatestStatus = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const res = await fetch(`/api/player-status?u=${encodeURIComponent(userId)}`, {
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => null);
+      if (data?.ok && data.playerStatus) {
+        setLivePlayerStatus(normalizePlayerStatusState(data.playerStatus));
+      }
+    } catch {
+      // ignore transient error
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    void fetchLatestStatus();
+  }, [fetchLatestStatus]);
+
+  useSSEConnection((incoming: unknown) => {
+    const ev = incoming as { type?: string; userId?: string; playerStatus?: unknown } | null;
+    if (!ev) return;
+    if (ev.userId && userId && String(ev.userId) !== String(userId)) return;
+    if (ev.type === "player_status_updated" && ev.playerStatus) {
+      setLivePlayerStatus(normalizePlayerStatusState(ev.playerStatus));
+    } else if (ev.type === "state_updated") {
+      void fetchLatestStatus();
+    }
+  });
+
   const playerStatus = useMemo(
-    () => normalizePlayerStatusState(state?.playerStatus),
-    [state?.playerStatus]
+    () => normalizePlayerStatusState(livePlayerStatus ?? state?.playerStatus),
+    [livePlayerStatus, state?.playerStatus]
   );
 
   const activeTheme: PlayerStatusOverlayTheme = isValidPlayerStatusTheme(themeParam)
@@ -44,6 +77,11 @@ function PlayerStatusOverlayContent() {
     [state?.members, state?.memberPositions]
   );
 
+  const enabledKeys = useMemo(
+    () => STATUS_KEYS.filter((k) => playerStatus.visible?.[k] !== false),
+    [playerStatus.visible]
+  );
+
   const containerClass =
     activeTheme === "broadcast-board"
       ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-w-4xl"
@@ -56,10 +94,10 @@ function PlayerStatusOverlayContent() {
       <div className={containerClass}>
         {playableMembers.map((m) => {
           const counts = getPlayerStatusCounts(playerStatus, m.id);
-          const visibleKeys = showZero
-            ? STATUS_KEYS
-            : STATUS_KEYS.filter((k) => counts[k] > 0);
-          if (!showZero && visibleKeys.length === 0) return null;
+          const visibleKeys = hideZero
+            ? enabledKeys.filter((k) => counts[k] > 0)
+            : enabledKeys;
+          if (visibleKeys.length === 0) return null;
 
           if (activeTheme === "broadcast-board") {
             return (

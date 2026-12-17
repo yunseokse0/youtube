@@ -68,16 +68,24 @@ export function isValidStatusKey(raw: unknown): raw is StatusKey {
 
 export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
   const defaultPolicy = createDefaultInputPolicy();
+  const defaultVisible = createDefaultInputPolicy();
   if (!raw || typeof raw !== "object") {
-    return { policy: defaultPolicy, counts: {}, theme: "dark-glass" };
+    return { policy: defaultPolicy, visible: defaultVisible, counts: {}, theme: "dark-glass" };
   }
-  const obj = raw as { policy?: unknown; counts?: unknown; theme?: unknown };
+  const obj = raw as { policy?: unknown; visible?: unknown; counts?: unknown; theme?: unknown };
   const rawPolicy = obj.policy && typeof obj.policy === "object" ? (obj.policy as Record<string, unknown>) : {};
   const policy: InputPolicy = {
     restroom: rawPolicy.restroom !== false,
     eat: rawPolicy.eat !== false,
     noEat: rawPolicy.noEat !== false,
     smoke: rawPolicy.smoke !== false,
+  };
+  const rawVisible = obj.visible && typeof obj.visible === "object" ? (obj.visible as Record<string, unknown>) : {};
+  const visible: InputPolicy = {
+    restroom: rawVisible.restroom !== false,
+    eat: rawVisible.eat !== false,
+    noEat: rawVisible.noEat !== false,
+    smoke: rawVisible.smoke !== false,
   };
 
   const counts: Record<string, Record<StatusKey, number>> = {};
@@ -94,7 +102,7 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
       };
     }
   }
-  return { policy, counts, theme: normalizePlayerStatusTheme(obj.theme) };
+  return { policy, visible, counts, theme: normalizePlayerStatusTheme(obj.theme) };
 }
 
 export function getPlayerStatusCounts(
@@ -123,12 +131,52 @@ export function applyPlayerStatusAdd(
   const prevCounts = cur.counts[pid] ?? createEmptyStatusCounts();
   const nextPlayerStatus: PlayerStatusState = {
     policy: { ...cur.policy },
+    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
     counts: {
       ...cur.counts,
       [pid]: {
         ...prevCounts,
         [key]: prevCounts[key] + 1,
+      },
+    },
+  };
+  return {
+    ok: true,
+    playerStatus: nextPlayerStatus,
+    state: {
+      ...state,
+      playerStatus: nextPlayerStatus,
+      updatedAt: Date.now(),
+    },
+  };
+}
+
+export function applyPlayerStatusSub(
+  state: AppState,
+  playerId: string,
+  key: StatusKey
+): { ok: true; state: AppState; playerStatus: PlayerStatusState } | { ok: false; error: string } {
+  const pid = String(playerId || "").trim();
+  if (!pid) return { ok: false, error: "플레이어를 선택해 주세요." };
+  const hasMember = (state.members || []).some((m) => m.id === pid);
+  if (!hasMember) return { ok: false, error: "존재하지 않는 플레이어입니다." };
+
+  const cur = normalizePlayerStatusState(state.playerStatus);
+  if (!cur.policy[key]) {
+    return { ok: false, error: "현재 입력이 제한된 항목입니다." };
+  }
+
+  const prevCounts = cur.counts[pid] ?? createEmptyStatusCounts();
+  const nextPlayerStatus: PlayerStatusState = {
+    policy: { ...cur.policy },
+    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
+    theme: cur.theme,
+    counts: {
+      ...cur.counts,
+      [pid]: {
+        ...prevCounts,
+        [key]: Math.max(0, prevCounts[key] - 1),
       },
     },
   };
@@ -153,6 +201,33 @@ export function applyAdminStatusPolicy(
     policy: {
       ...cur.policy,
       [key]: Boolean(enabled),
+    },
+    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
+    theme: cur.theme,
+    counts: { ...cur.counts },
+  };
+  return {
+    playerStatus: nextPlayerStatus,
+    state: {
+      ...state,
+      playerStatus: nextPlayerStatus,
+      updatedAt: Date.now(),
+    },
+  };
+}
+
+export function applyAdminStatusVisible(
+  state: AppState,
+  key: StatusKey,
+  visible: boolean
+): { state: AppState; playerStatus: PlayerStatusState } {
+  const cur = normalizePlayerStatusState(state.playerStatus);
+  const baseVisible = cur.visible ? { ...cur.visible } : createDefaultInputPolicy();
+  const nextPlayerStatus: PlayerStatusState = {
+    policy: { ...cur.policy },
+    visible: {
+      ...baseVisible,
+      [key]: Boolean(visible),
     },
     theme: cur.theme,
     counts: { ...cur.counts },
@@ -187,6 +262,7 @@ export function applyAdminAdjustCount(
 
   const nextPlayerStatus: PlayerStatusState = {
     policy: { ...cur.policy },
+    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
     counts: {
       ...cur.counts,
@@ -214,6 +290,7 @@ export function applyAdminStatusTheme(
   const cur = normalizePlayerStatusState(state.playerStatus);
   const nextPlayerStatus: PlayerStatusState = {
     policy: { ...cur.policy },
+    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     counts: { ...cur.counts },
     theme: normalizePlayerStatusTheme(theme),
   };
@@ -234,6 +311,7 @@ export function resetAllPlayerStatusCounts(state: AppState): {
   const cur = normalizePlayerStatusState(state.playerStatus);
   const nextPlayerStatus: PlayerStatusState = {
     policy: { ...cur.policy },
+    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
     counts: {},
   };

@@ -95,12 +95,23 @@ describe("/api/player-status sync & concurrency", () => {
     expect(blockedRes.status).toBe(403);
     expect(memoryState.playerStatus?.counts.m1.restroom).toBe(1);
 
-    // 4. Admin switches overlay theme -> persisted and broadcast in SSE
+    // 4. Admin switches overlay theme & visibility -> persisted and broadcast in SSE
     const themeRes = await POST(
       makePostReq({ action: "admin:setTheme", theme: "neon-arcade" })
     );
     const themeData = await themeRes.json();
     expect(themeData.playerStatus.theme).toBe("neon-arcade");
+
+    const visRes = await POST(
+      makePostReq({ action: "admin:setVisible", key: "smoke", visible: false })
+    );
+    expect((await visRes.json()).playerStatus.visible.smoke).toBe(false);
+
+    // 4b. Player decrements count with player:sub (clamped at 0)
+    const subRes = await POST(
+      makePostReq({ action: "player:sub", userId: "zakiexcel", playerId: "m1", key: "eat" })
+    );
+    expect((await subRes.json()).playerStatus.counts.m1.eat).toBe(0);
 
     // 5. Admin adjusts count directly and with delta
     const adjRes = await POST(

@@ -851,6 +851,7 @@ export type PlayerStatusOverlayTheme =
 
 export type PlayerStatusState = {
   policy: InputPolicy;
+  visible?: InputPolicy;
   counts: Record<string, Record<StatusKey, number>>;
   theme?: PlayerStatusOverlayTheme;
 };

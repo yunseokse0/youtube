@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSSEConnection } from "@/lib/sse-client";
 import {
@@ -14,18 +14,20 @@ import type { PlayerStatusState, StatusKey } from "@/types";
 
 type SimpleMember = { id: string; name: string };
 
-const CLICK_COOLDOWN_MS = 1500;
+const CLICK_COOLDOWN_MS = 1200;
 
 function PlayerInputContent() {
   const sp = useSearchParams();
   const queryUserId = (sp.get("u") || "").trim();
   const memberParam = (sp.get("m") || "").trim();
+  const isLockedToMember = Boolean(memberParam);
 
   const [userId, setUserId] = useState<string>(queryUserId);
   const [members, setMembers] = useState<SimpleMember[]>([]);
   const [selectedId, setSelectedId] = useState<string>(memberParam);
   const [playerStatus, setPlayerStatus] = useState<PlayerStatusState>({
     policy: createDefaultInputPolicy(),
+    visible: createDefaultInputPolicy(),
     counts: {},
   });
   const [loading, setLoading] = useState(true);
@@ -105,14 +107,21 @@ function PlayerInputContent() {
   const isCoolingDown = cooldownUntil > Date.now();
   const myCounts = getPlayerStatusCounts(playerStatus, selectedId);
   const selectedMember = members.find((m) => m.id === selectedId);
+  const visibleKeys = useMemo(
+    () => STATUS_KEYS.filter((k) => playerStatus.visible?.[k] !== false),
+    [playerStatus.visible]
+  );
 
-  const handleAdd = async (key: StatusKey) => {
+  const handleDelta = async (key: StatusKey, delta: 1 | -1) => {
     if (!selectedId) {
       setFeedback("플레이어를 먼저 선택해 주세요.");
       return;
     }
     if (!playerStatus.policy[key]) {
       setFeedback("현재 입력이 제한된 항목입니다.");
+      return;
+    }
+    if (delta === -1 && (myCounts[key] ?? 0) <= 0) {
       return;
     }
     const now = Date.now();
@@ -129,17 +138,18 @@ function PlayerInputContent() {
         ...prev,
         counts: {
           ...prev.counts,
-          [selectedId]: { ...row, [key]: row[key] + 1 },
+          [selectedId]: { ...row, [key]: Math.max(0, row[key] + delta) },
         },
       };
     });
 
     try {
+      const action = delta === 1 ? "player:add" : "player:sub";
       const res = await fetch(`/api/player-status?u=${encodeURIComponent(userId)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "player:add",
+          action,
           userId,
           playerId: selectedId,
           key,
@@ -148,7 +158,9 @@ function PlayerInputContent() {
       const data = await res.json().catch(() => null);
       if (data?.ok && data.playerStatus) {
         setPlayerStatus(normalizePlayerStatusState(data.playerStatus));
-        setFeedback(`${STATUS_META[key].emoji} ${STATUS_META[key].label} +1 반영됨!`);
+        setFeedback(
+          `${STATUS_META[key].emoji} ${STATUS_META[key].label} ${delta === 1 ? "+1" : "-1"} 반영됨!`
+        );
       } else {
         setFeedback(data?.message || data?.error || "입력 실패");
         void fetchState();
@@ -166,80 +178,117 @@ function PlayerInputContent() {
           <div className="flex items-center justify-between">
             <h1 className="text-lg font-bold">🎮 내 상태 입력</h1>
             {selectedMember && (
-              <span className="rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-0.5 text-xs font-bold text-amber-200">
+              <span className="rounded-full bg-amber-500/20 border border-amber-400/40 px-3 py-1 text-sm font-bold text-amber-200">
                 {selectedMember.name}
               </span>
             )}
           </div>
 
-          <label className="block space-y-1">
-            <span className="text-xs text-neutral-400">플레이어 선택</span>
-            <select
-              value={selectedId}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                setSelectedId(nextId);
-                if (typeof window !== "undefined" && userId && nextId) {
-                  window.localStorage.setItem(`player_status_selected_${userId}`, nextId);
-                }
-              }}
-              disabled={loading}
-              className="w-full rounded-lg border border-white/15 bg-neutral-950 px-3 py-2.5 text-sm font-semibold text-white"
-            >
-              {members.length === 0 ? (
-                <option value="">멤버 불러오는 중…</option>
-              ) : (
-                members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))
-              )}
-            </select>
-          </label>
+          {isLockedToMember ? (
+            <p className="text-xs text-neutral-400">
+              내 전용 입력 페이지입니다. 본인 항목만 수정할 수 있습니다.
+            </p>
+          ) : (
+            <label className="block space-y-1">
+              <span className="text-xs text-neutral-400">플레이어 선택</span>
+              <select
+                value={selectedId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedId(nextId);
+                  if (typeof window !== "undefined" && userId && nextId) {
+                    window.localStorage.setItem(`player_status_selected_${userId}`, nextId);
+                  }
+                }}
+                disabled={loading}
+                className="w-full rounded-lg border border-white/15 bg-neutral-950 px-3 py-2.5 text-sm font-semibold text-white"
+              >
+                {members.length === 0 ? (
+                  <option value="">멤버 불러오는 중…</option>
+                ) : (
+                  members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </label>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          {STATUS_KEYS.map((key) => {
-            const meta = STATUS_META[key];
-            const allowed = playerStatus.policy[key];
-            const disabled = !allowed || !selectedId || isCoolingDown;
-            return (
-              <button
-                key={key}
-                type="button"
-                disabled={disabled}
-                onClick={() => void handleAdd(key)}
-                className={`relative flex flex-col items-center justify-center gap-2 rounded-2xl border p-5 transition active:scale-[0.98] ${
-                  !allowed
-                    ? "border-rose-500/30 bg-neutral-900/40 text-neutral-500 cursor-not-allowed"
-                    : isCoolingDown
-                      ? "border-white/15 bg-neutral-900/70 text-neutral-300 cursor-wait opacity-75"
-                      : "border-white/20 bg-neutral-900 hover:bg-neutral-800 text-white cursor-pointer shadow-lg"
-                }`}
-                style={
-                  allowed && !isCoolingDown
-                    ? { boxShadow: `0 4px 20px ${meta.accent}22`, borderColor: `${meta.accent}66` }
-                    : undefined
-                }
-              >
-                <span className="text-4xl">{meta.emoji}</span>
-                <span className="text-base font-extrabold">{meta.label}</span>
-                <span
-                  className="rounded-full bg-black/50 px-3 py-0.5 text-sm font-black tabular-nums"
-                  style={{ color: allowed ? meta.accent : "#737373" }}
+        {visibleKeys.length === 0 ? (
+          <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-8 text-center text-sm text-neutral-400">
+            현재 활성화된 상태 항목이 없습니다.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            {visibleKeys.map((key) => {
+              const meta = STATUS_META[key];
+              const allowed = playerStatus.policy[key];
+              const count = myCounts[key] ?? 0;
+              const disabledAdd = !allowed || !selectedId || isCoolingDown;
+              const disabledSub = disabledAdd || count <= 0;
+              return (
+                <div
+                  key={key}
+                  className={`relative flex flex-col items-center justify-between gap-3 rounded-2xl border p-4 transition ${
+                    !allowed
+                      ? "border-rose-500/30 bg-neutral-900/40 text-neutral-500"
+                      : "border-white/20 bg-neutral-900 text-white shadow-lg"
+                  }`}
+                  style={
+                    allowed
+                      ? { boxShadow: `0 4px 20px ${meta.accent}22`, borderColor: `${meta.accent}66` }
+                      : undefined
+                  }
                 >
-                  {myCounts[key]}회
-                </span>
-                {!allowed && (
-                  <span className="absolute top-2 right-2 rounded bg-rose-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                    🔒 잠금
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+                  {!allowed && (
+                    <span className="absolute top-2 right-2 rounded bg-rose-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                      🔒 잠금
+                    </span>
+                  )}
+                  <div className="flex flex-col items-center gap-1 pt-1">
+                    <span className="text-4xl">{meta.emoji}</span>
+                    <span className="text-base font-extrabold">{meta.label}</span>
+                    <span
+                      className="rounded-full bg-black/50 px-3 py-0.5 text-sm font-black tabular-nums"
+                      style={{ color: allowed ? meta.accent : "#737373" }}
+                    >
+                      {count}회
+                    </span>
+                  </div>
+                  <div className="grid w-full grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={disabledSub}
+                      onClick={() => void handleDelta(key, -1)}
+                      className={`rounded-xl border py-2 text-sm font-black transition active:scale-[0.97] ${
+                        disabledSub
+                          ? "border-white/10 bg-neutral-950/60 text-neutral-600 cursor-not-allowed"
+                          : "border-white/20 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 cursor-pointer"
+                      }`}
+                    >
+                      -1
+                    </button>
+                    <button
+                      type="button"
+                      disabled={disabledAdd}
+                      onClick={() => void handleDelta(key, 1)}
+                      className={`rounded-xl border py-2 text-sm font-black transition active:scale-[0.97] ${
+                        disabledAdd
+                          ? "border-white/10 bg-neutral-950/60 text-neutral-600 cursor-not-allowed"
+                          : "border-emerald-400/50 bg-emerald-600/85 hover:bg-emerald-500 text-white cursor-pointer"
+                      }`}
+                    >
+                      +1
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         <div className="min-h-[24px] text-center text-xs font-semibold text-emerald-300">
           {isCoolingDown ? "잠시 대기 중… (연타 방지)" : feedback}

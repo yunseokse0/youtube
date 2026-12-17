@@ -12,7 +12,9 @@ import {
   applyAdminAdjustCount,
   applyAdminStatusPolicy,
   applyAdminStatusTheme,
+  applyAdminStatusVisible,
   applyPlayerStatusAdd,
+  applyPlayerStatusSub,
   isValidPlayerStatusTheme,
   isValidStatusKey,
   normalizePlayerStatusState,
@@ -53,6 +55,7 @@ export async function POST(req: NextRequest) {
     playerId?: string;
     key?: string;
     enabled?: boolean;
+    visible?: boolean;
     delta?: number;
     value?: number;
     theme?: string;
@@ -63,15 +66,15 @@ export async function POST(req: NextRequest) {
   }
 
   const action = String(body.action || "").trim();
-  const isPlayerAdd = action === "player:add";
+  const isPlayerAction = action === "player:add" || action === "player:sub";
   const uidRes = resolveWriteUserId(req, {
-    allowAnonymousUrlUser: isPlayerAdd,
+    allowAnonymousUrlUser: isPlayerAction,
   });
   if (!uidRes.ok) return writeUserIdErrorResponse(uidRes);
 
   const rawBodyUid = String(body.userId || "").trim();
   const userId =
-    isPlayerAdd && rawBodyUid && isValidUserId(rawBodyUid)
+    isPlayerAction && rawBodyUid && isValidUserId(rawBodyUid)
       ? rawBodyUid
       : uidRes.userId;
 
@@ -94,11 +97,28 @@ export async function POST(req: NextRequest) {
       }
       nextState = res.state;
       nextPlayerStatus = res.playerStatus;
+    } else if (action === "player:sub") {
+      if (!isValidStatusKey(body.key)) {
+        return NextResponse.json({ ok: false, error: "invalid_status_key" }, { status: 400 });
+      }
+      const res = applyPlayerStatusSub(state, String(body.playerId || ""), body.key);
+      if (!res.ok) {
+        return NextResponse.json({ ok: false, message: res.error, error: res.error }, { status: 403 });
+      }
+      nextState = res.state;
+      nextPlayerStatus = res.playerStatus;
     } else if (action === "admin:setPolicy") {
       if (!isValidStatusKey(body.key)) {
         return NextResponse.json({ ok: false, error: "invalid_status_key" }, { status: 400 });
       }
       const res = applyAdminStatusPolicy(state, body.key, Boolean(body.enabled));
+      nextState = res.state;
+      nextPlayerStatus = res.playerStatus;
+    } else if (action === "admin:setVisible") {
+      if (!isValidStatusKey(body.key)) {
+        return NextResponse.json({ ok: false, error: "invalid_status_key" }, { status: 400 });
+      }
+      const res = applyAdminStatusVisible(state, body.key, Boolean(body.visible));
       nextState = res.state;
       nextPlayerStatus = res.playerStatus;
     } else if (action === "admin:adjustCount") {

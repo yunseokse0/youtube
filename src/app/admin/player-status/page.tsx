@@ -73,7 +73,6 @@ function AdminPlayerStatusContent() {
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>("");
-  const [showZeroInUrl, setShowZeroInUrl] = useState<boolean>(false);
 
   useEffect(() => {
     const fromQuery = (sp.get("u") || "").trim();
@@ -161,6 +160,24 @@ function AdminPlayerStatusContent() {
     );
   };
 
+  const toggleVisible = (key: StatusKey) => {
+    const nextVisible = !(playerStatus.visible?.[key] !== false);
+    setPlayerStatus((prev) => ({
+      ...prev,
+      visible: {
+        restroom: prev.visible?.restroom !== false,
+        eat: prev.visible?.eat !== false,
+        noEat: prev.visible?.noEat !== false,
+        smoke: prev.visible?.smoke !== false,
+        [key]: nextVisible,
+      },
+    }));
+    void postAction(
+      { action: "admin:setVisible", key, visible: nextVisible },
+      `${STATUS_META[key].label} ${nextVisible ? "표시" : "숨김"}`
+    );
+  };
+
   const adjustCount = (playerId: string, key: StatusKey, opts: { delta?: number; value?: number }) => {
     setPlayerStatus((prev) => {
       const row = prev.counts[playerId] ?? { restroom: 0, eat: 0, noEat: 0, smoke: 0 };
@@ -204,9 +221,7 @@ function AdminPlayerStatusContent() {
 
   const currentTheme = normalizePlayerStatusTheme(playerStatus.theme);
   const playerPagePath = `/player?u=${encodeURIComponent(userId || "finalent")}`;
-  const overlayPath = `/overlay/player-status?u=${encodeURIComponent(userId || "finalent")}&host=obs${
-    showZeroInUrl ? "&showZero=1" : ""
-  }`;
+  const overlayPath = `/overlay/player-status?u=${encodeURIComponent(userId || "finalent")}&host=obs`;
 
   return (
     <main className="min-h-screen bg-[#0c0d12] text-neutral-100 p-4 md:p-6">
@@ -298,32 +313,50 @@ function AdminPlayerStatusContent() {
               전체 카운트 0 초기화
             </button>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {STATUS_KEYS.map((key) => {
               const meta = STATUS_META[key];
               const enabled = playerStatus.policy[key];
+              const isVisible = playerStatus.visible?.[key] !== false;
               return (
-                <button
+                <div
                   key={key}
-                  type="button"
-                  onClick={() => togglePolicy(key)}
-                  className={`flex items-center justify-between rounded-lg border px-3 py-2.5 text-sm font-bold transition cursor-pointer ${
-                    enabled
-                      ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
-                      : "border-rose-400/40 bg-rose-950/30 text-rose-200"
+                  className={`rounded-lg border p-3 space-y-2 transition ${
+                    !isVisible
+                      ? "border-white/10 bg-neutral-950/60 opacity-65"
+                      : enabled
+                        ? "border-emerald-400/40 bg-emerald-500/10"
+                        : "border-rose-400/40 bg-rose-950/25"
                   }`}
                 >
-                  <span>
-                    {meta.emoji} {meta.label}
-                  </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-black ${
-                      enabled ? "bg-emerald-500 text-black" : "bg-rose-600 text-white"
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-white">
+                      {meta.emoji} {meta.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleVisible(key)}
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold cursor-pointer transition ${
+                        isVisible
+                          ? "bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-white/15"
+                          : "bg-neutral-700 hover:bg-neutral-600 text-neutral-300 border border-white/20"
+                      }`}
+                    >
+                      {isVisible ? "👁️ 표시중" : "🙈 가림"}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => togglePolicy(key)}
+                    className={`w-full rounded-md py-1.5 text-xs font-black transition cursor-pointer ${
+                      enabled
+                        ? "bg-emerald-500 hover:bg-emerald-400 text-black"
+                        : "bg-rose-600 hover:bg-rose-500 text-white"
                     }`}
                   >
                     {enabled ? "입력 허용" : "🔒 잠금"}
-                  </span>
-                </button>
+                  </button>
+                </div>
               );
             })}
           </div>
@@ -338,15 +371,6 @@ function AdminPlayerStatusContent() {
                 선택 즉시 연결된 OBS 오버레이에 반영됩니다. URL에 <code>&amp;theme=테마ID</code>로 개별 고정도 가능합니다.
               </p>
             </div>
-            <label className="inline-flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={showZeroInUrl}
-                onChange={(e) => setShowZeroInUrl(e.target.checked)}
-                className="rounded border-white/20 bg-neutral-950"
-              />
-              <span>URL에 0회 항목도 표시 (`showZero=1`)</span>
-            </label>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
             {PLAYER_STATUS_THEMES.map((t) => {
@@ -383,11 +407,19 @@ function AdminPlayerStatusContent() {
             <thead>
               <tr className="border-b border-white/10 bg-black/30 text-neutral-300">
                 <th className="px-3 py-2.5 text-left">플레이어</th>
-                {STATUS_KEYS.map((key) => (
-                  <th key={`th-${key}`} className="px-3 py-2.5 text-center">
-                    {STATUS_META[key].emoji} {STATUS_META[key].label}
-                  </th>
-                ))}
+                {STATUS_KEYS.map((key) => {
+                  const isVisible = playerStatus.visible?.[key] !== false;
+                  return (
+                    <th key={`th-${key}`} className="px-3 py-2.5 text-center">
+                      <span>{STATUS_META[key].emoji} {STATUS_META[key].label}</span>
+                      {!isVisible && (
+                        <span className="ml-1 rounded bg-neutral-700 px-1 py-0.5 text-[10px] text-neutral-300">
+                          가림
+                        </span>
+                      )}
+                    </th>
+                  );
+                })}
                 <th className="px-3 py-2.5 text-right">개인 링크</th>
               </tr>
             </thead>
