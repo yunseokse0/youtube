@@ -16040,7 +16040,7 @@ function AdminPageInner() {
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h4 className="text-sm font-semibold text-neutral-200">랭킹 표시 멤버 (참가자) · 팀 배정 · 후원 연동</h4>
+                            <h4 className="text-sm font-semibold text-neutral-200">랭킹 표시 멤버 (참가자) · 후원 연동</h4>
                             {(sigTeamSummary.teamACount > 0 || sigTeamSummary.teamBCount > 0 || sigTeamSummary.teamCCount > 0 || sigTeamSummary.teamDCount > 0) && (
                               <span className="inline-flex flex-wrap items-center gap-1.5 text-[11px]">
                                 <span className="rounded bg-blue-950/80 border border-blue-500/40 px-1.5 py-0.5 text-blue-200 font-semibold">
@@ -16063,19 +16063,9 @@ function AdminPageInner() {
                             )}
                           </div>
                           <p className="mt-1 text-xs text-neutral-500">
-                            체크 ON 상태에서 바로 <strong className="text-blue-300">A팀</strong> / <strong className="text-rose-300">B팀</strong> / <strong className="text-amber-300">C팀</strong> / <strong className="text-emerald-300">D팀</strong> 버튼으로 1:1 · 2:2 · 1:1:1 · 1:1:1:1 팀 풀을 지정할 수 있습니다. (5팀 이상은 아래 「+ 풀 추가」 사용)
-                            「후원 연동 ON」인 참가자에게 엑셀과 동일하게 배정된 후원만 시그 점수에 반영됩니다.
+                            팀 배정은 아래 「1:1 / n:n 규칙 (시그 풀)」에서 <strong className="text-neutral-300">+ 풀 추가</strong>로만 진행합니다. 어느 풀에도 배정되지 않은 멤버는 팀에서 배제되며, 「후원 연동 ON」인 참가자의 후원만 시그 점수에 반영됩니다.
                           </p>
                         </div>
-                        {(sigTeamSummary.teamACount > 0 || sigTeamSummary.teamBCount > 0 || sigTeamSummary.teamCCount > 0 || sigTeamSummary.teamDCount > 0 || sigTeamSummary.otherPoolCount > 0) && (
-                          <button
-                            type="button"
-                            className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 px-2 py-1 text-[11px] font-semibold text-neutral-300"
-                            onClick={clearAllSigMatchTeams}
-                          >
-                            팀 배정 초기화
-                          </button>
-                        )}
                       </div>
                     );
                   })()}
@@ -16170,7 +16160,6 @@ function AdminPageInner() {
                             />
                             <span className="truncate max-w-[100px] font-medium">{m.name}</span>
                           </label>
-                          {checked && renderSigMatchTeamToggleButtons(m.id, { compact: true })}
                           <button
                             type="button"
                             disabled={!checked}
@@ -16197,9 +16186,9 @@ function AdminPageInner() {
                 </div>
                 <div className="rounded-lg border border-white/10 bg-neutral-950/40 p-3 space-y-3">
                   <div>
-                    <h4 className="text-sm font-semibold text-neutral-200">1:1 / n:n 규칙 (시그 풀)</h4>
+                    <h4 className="text-sm font-semibold text-neutral-200">팀 배정 · 1:1 / n:n 규칙 (시그 풀)</h4>
                     <p className="mt-1 text-xs text-neutral-500">
-                      풀이 없으면 후원 멤버별 1:1 집계입니다. 풀에 넣은 멤버는 시그 1건을 풀 인원 수로 나눠 동일 반영(n:n)합니다. 멤버는 한 풀에만 속할 수 있습니다. 풀 2개 → 좌·우(1:2·2:1 등), 풀 3개 → 삼자 막대, 풀 4개 이상 → 1:1:1:1 등 다자 막대로 멤버 수만큼 풀을 만들어 대결할 수 있습니다.
+                      「+ 풀 추가」로 팀(풀)을 만들어 멤버를 배정합니다. 어느 풀에도 배정되지 않은 멤버는 팀에서 배제됩니다. 풀에 넣은 멤버는 시그 1건을 풀 인원 수로 나눠 동일 반영(n:n)하며, 한 멤버는 한 풀에만 속할 수 있습니다. (풀 2개 → 좌·우, 풀 3개 → 삼자 막대, 풀 4개 이상 → 다자 막대)
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -16315,7 +16304,9 @@ function AdminPageInner() {
                             </button>
                           </div>
                           <div className="flex flex-wrap gap-x-3 gap-y-1">
-                            {state.members.map((m) => (
+                            {state.members
+                              .filter((m) => !isOperatingSettlementMember(m, state.memberPositions))
+                              .map((m) => (
                               <label key={`${pool.id}-${m.id}`} className="flex cursor-pointer items-center gap-1.5 text-xs text-neutral-300">
                                 <input
                                   type="checkbox"
