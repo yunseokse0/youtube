@@ -54,6 +54,10 @@ function PlayerStatusOverlayContent() {
 
   useEffect(() => {
     void fetchLatestStatus();
+    const timer = window.setInterval(() => {
+      void fetchLatestStatus();
+    }, 2000);
+    return () => window.clearInterval(timer);
   }, [fetchLatestStatus]);
 
   useSSEConnection((incoming: unknown) => {
@@ -89,8 +93,11 @@ function PlayerStatusOverlayContent() {
   );
 
   const enabledKeys = useMemo(
-    () => STATUS_KEYS.filter((k) => playerStatus.visible?.[k] !== false),
-    [playerStatus.visible]
+    () =>
+      STATUS_KEYS.filter(
+        (k) => playerStatus.visible?.[k] !== false && playerStatus.policy?.[k] !== false
+      ),
+    [playerStatus.visible, playerStatus.policy]
   );
 
   const containerClass =
