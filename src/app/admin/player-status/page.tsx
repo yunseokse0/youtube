@@ -1,0 +1,363 @@
+"use client";
+
+import React, { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useSSEConnection } from "@/hooks/useSSEConnection";
+import {
+  STATUS_KEYS,
+  STATUS_META,
+  createDefaultInputPolicy,
+  normalizePlayerStatusState,
+} from "@/lib/player-status";
+import type { PlayerStatusState, StatusKey } from "@/types";
+
+type SimpleMember = { id: string; name: string };
+
+function AdminPlayerStatusContent() {
+  const sp = useSearchParams();
+  const [userId, setUserId] = useState<string>((sp.get("u") || "").trim());
+  const [members, setMembers] = useState<SimpleMember[]>([]);
+  const [playerStatus, setPlayerStatus] = useState<PlayerStatusState>({
+    policy: createDefaultInputPolicy(),
+    counts: {},
+  });
+  const [loading, setLoading] = useState(true);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string>("");
+
+  useEffect(() => {
+    const fromQuery = (sp.get("u") || "").trim();
+    if (fromQuery) {
+      setUserId(fromQuery);
+      return;
+    }
+    fetch("/api/auth/me", { credentials: "include" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.user?.id) setUserId(String(d.user.id));
+        else setUserId("finalent");
+      })
+      .catch(() => setUserId("finalent"));
+  }, [sp]);
+
+  const fetchState = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const res = await fetch(`/api/player-status?u=${encodeURIComponent(userId)}`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (data?.ok) {
+        setMembers(Array.isArray(data.members) ? data.members : []);
+        setPlayerStatus(normalizePlayerStatusState(data.playerStatus));
+      }
+    } catch {
+      // ignore transient network errors
+    } finally {
+      setLoading(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    void fetchState();
+  }, [fetchState]);
+
+  useSSEConnection((incoming: unknown) => {
+    const ev = incoming as { type?: string; userId?: string; playerStatus?: unknown } | null;
+    if (!ev) return;
+    if (ev.userId && userId && String(ev.userId) !== String(userId)) return;
+    if (ev.type === "player_status_updated" && ev.playerStatus) {
+      setPlayerStatus(normalizePlayerStatusState(ev.playerStatus));
+    } else if (ev.type === "state_updated") {
+      void fetchState();
+    }
+  });
+
+  const postAction = async (payload: Record<string, unknown>, label?: string) => {
+    if (!userId) return;
+    try {
+      const res = await fetch(`/api/player-status?u=${encodeURIComponent(userId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ userId, ...payload }),
+      });
+      const data = await res.json().catch(() => null);
+      if (data?.ok && data.playerStatus) {
+        setPlayerStatus(normalizePlayerStatusState(data.playerStatus));
+        if (label) setStatusMsg(`${label} 반영됨`);
+      } else {
+        setStatusMsg(data?.error ? `오류: ${data.error}` : "저장 실패");
+      }
+    } catch {
+      setStatusMsg("네트워크 오류");
+    }
+  };
+
+  const togglePolicy = (key: StatusKey) => {
+    const nextEnabled = !playerStatus.policy[key];
+    setPlayerStatus((prev) => ({
+      ...prev,
+      policy: { ...prev.policy, [key]: nextEnabled },
+    }));
+    void postAction(
+      { action: "admin:setPolicy", key, enabled: nextEnabled },
+      `${STATUS_META[key].label} ${nextEnabled ? "입력 허용" : "잠금"}`
+    );
+  };
+
+  const adjustCount = (playerId: string, key: StatusKey, opts: { delta?: number; value?: number }) => {
+    setPlayerStatus((prev) => {
+      const row = prev.counts[playerId] ?? { restroom: 0, eat: 0, noEat: 0, smoke: 0 };
+      const nextVal =
+        typeof opts.value === "number"
+          ? Math.max(0, Math.floor(opts.value))
+          : Math.max(0, Math.floor(row[key] + (opts.delta ?? 0)));
+      return {
+        ...prev,
+        counts: {
+          ...prev.counts,
+          [playerId]: { ...row, [key]: nextVal },
+        },
+      };
+    });
+    void postAction({ action: "admin:adjustCount", playerId, key, ...opts });
+  };
+
+  const handleResetAll = () => {
+    if (!confirm("모든 플레이어의 화장실/먹어/먹지마/흡연 횟수를 0으로 초기화할까요?")) return;
+    void postAction({ action: "admin:resetAll" }, "전체 0으로 초기화");
+  };
+
+  const copyLink = async (key: string, path: string) => {
+    if (typeof window === "undefined") return;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey(null), 1500);
+    } catch {}
+  };
+
+  const playerPagePath = `/player?u=${encodeURIComponent(userId || "finalent")}`;
+  const overlayPath = `/overlay/player-status?u=${encodeURIComponent(userId || "finalent")}&host=obs`;
+
+  return (
+    <main className="min-h-screen bg-[#0c0d12] text-neutral-100 p-4 md:p-6">
+      <div className="max-w-5xl mx-auto space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+          <div>
+            <h1 className="text-xl font-bold text-white">
+              🎮 플레이어 상태 제어 (화장실 · 먹어 · 먹지마 · 흡연)
+            </h1>
+            <p className="text-xs text-neutral-400 mt-1">
+              항목별 입력 허용/잠금 전환 및 플레이어별 숫자 보정(-/+/직접입력) · 실시간 동기화
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {statusMsg && (
+              <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-200">
+                {statusMsg}
+              </span>
+            )}
+            <Link
+              href="/admin"
+              className="rounded border border-white/15 bg-neutral-900 hover:bg-neutral-800 px-3 py-1.5 text-xs text-neutral-200"
+            >
+              ← 관리자 홈
+            </Link>
+          </div>
+        </div>
+
+        {/* 빠른 링크 (플레이어 페이지 / 방송 오버레이) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-neutral-900/70 px-3 py-2.5 text-xs">
+            <div className="min-w-0">
+              <div className="font-semibold text-sky-300">📱 플레이어 입력 페이지 (`/player`)</div>
+              <div className="truncate text-[11px] text-neutral-400">{playerPagePath}</div>
+            </div>
+            <div className="flex shrink-0 gap-1.5">
+              <button
+                type="button"
+                onClick={() => void copyLink("player", playerPagePath)}
+                className="rounded bg-neutral-800 hover:bg-neutral-700 px-2.5 py-1 text-[11px]"
+              >
+                {copiedKey === "player" ? "복사됨!" : "링크 복사"}
+              </button>
+              <a
+                href={playerPagePath}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded bg-sky-700 hover:bg-sky-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+              >
+                열기 ↗
+              </a>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-neutral-900/70 px-3 py-2.5 text-xs">
+            <div className="min-w-0">
+              <div className="font-semibold text-amber-300">📺 방송 오버레이 (`/overlay/player-status`)</div>
+              <div className="truncate text-[11px] text-neutral-400">{overlayPath}</div>
+            </div>
+            <div className="flex shrink-0 gap-1.5">
+              <button
+                type="button"
+                onClick={() => void copyLink("overlay", overlayPath)}
+                className="rounded bg-neutral-800 hover:bg-neutral-700 px-2.5 py-1 text-[11px]"
+              >
+                {copiedKey === "overlay" ? "복사됨!" : "URL 복사"}
+              </button>
+              <a
+                href={overlayPath}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded bg-amber-600 hover:bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-black"
+              >
+                미리보기 ↗
+              </a>
+            </div>
+          </div>
+        </div>
+
+        {/* 상단 제어 바: 4개 항목 입력 허용 / 잠금 */}
+        <section className="rounded-lg border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-white">상단 제어 바 — 항목별 플레이어 입력 ON/OFF</h2>
+            <button
+              type="button"
+              onClick={handleResetAll}
+              className="rounded border border-rose-400/40 bg-rose-950/40 hover:bg-rose-900/60 px-3 py-1 text-xs font-semibold text-rose-200"
+            >
+              전체 카운트 0 초기화
+            </button>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            {STATUS_KEYS.map((key) => {
+              const meta = STATUS_META[key];
+              const enabled = playerStatus.policy[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => togglePolicy(key)}
+                  className={`flex items-center justify-between rounded-lg border px-3 py-2.5 text-sm font-bold transition cursor-pointer ${
+                    enabled
+                      ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-100"
+                      : "border-rose-400/40 bg-rose-950/30 text-rose-200"
+                  }`}
+                >
+                  <span>
+                    {meta.emoji} {meta.label}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-black ${
+                      enabled ? "bg-emerald-500 text-black" : "bg-rose-600 text-white"
+                    }`}
+                  >
+                    {enabled ? "입력 허용" : "🔒 잠금"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 하단 플레이어 테이블 */}
+        <section className="rounded-lg border border-white/10 bg-neutral-900/70 overflow-x-auto">
+          <table className="min-w-[760px] w-full text-sm">
+            <thead>
+              <tr className="border-b border-white/10 bg-black/30 text-neutral-300">
+                <th className="px-3 py-2.5 text-left">플레이어</th>
+                {STATUS_KEYS.map((key) => (
+                  <th key={`th-${key}`} className="px-3 py-2.5 text-center">
+                    {STATUS_META[key].emoji} {STATUS_META[key].label}
+                  </th>
+                ))}
+                <th className="px-3 py-2.5 text-right">개인 링크</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-neutral-400">
+                    불러오는 중…
+                  </td>
+                </tr>
+              ) : members.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-neutral-400">
+                    등록된 멤버가 없습니다.
+                  </td>
+                </tr>
+              ) : (
+                members.map((m) => {
+                  const counts = playerStatus.counts[m.id] ?? {
+                    restroom: 0,
+                    eat: 0,
+                    noEat: 0,
+                    smoke: 0,
+                  };
+                  const personalUrl = `${playerPagePath}&m=${encodeURIComponent(m.id)}`;
+                  return (
+                    <tr key={m.id} className="border-b border-white/5 hover:bg-white/[0.02]">
+                      <td className="px-3 py-2.5 font-semibold text-white whitespace-nowrap">{m.name}</td>
+                      {STATUS_KEYS.map((key) => (
+                        <td key={`${m.id}-${key}`} className="px-2 py-2 text-center">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => adjustCount(m.id, key, { delta: -1 })}
+                              className="h-7 w-7 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 font-bold text-neutral-200 cursor-pointer"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="number"
+                              min={0}
+                              value={counts[key]}
+                              onChange={(e) =>
+                                adjustCount(m.id, key, {
+                                  value: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                                })
+                              }
+                              className="h-7 w-12 rounded border border-white/15 bg-neutral-950 text-center font-bold tabular-nums text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => adjustCount(m.id, key, { delta: 1 })}
+                              className="h-7 w-7 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 font-bold text-neutral-200 cursor-pointer"
+                            >
+                              +
+                            </button>
+                          </div>
+                        </td>
+                      ))}
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => void copyLink(`m-${m.id}`, personalUrl)}
+                          className="rounded bg-neutral-800 hover:bg-neutral-700 px-2.5 py-1 text-xs text-neutral-200"
+                        >
+                          {copiedKey === `m-${m.id}` ? "복사됨!" : "링크 복사"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+export default function AdminPlayerStatusPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#0c0d12] p-6 text-neutral-400">로딩 중…</div>}>
+      <AdminPlayerStatusContent />
+    </Suspense>
+  );
+}

@@ -838,6 +838,15 @@ export type YoutubeClientSettings = {
   videoUrl?: string;
 };
 
+export type StatusKey = "restroom" | "eat" | "noEat" | "smoke";
+
+export type InputPolicy = Record<StatusKey, boolean>;
+
+export type PlayerStatusState = {
+  policy: InputPolicy;
+  counts: Record<string, Record<StatusKey, number>>;
+};
+
 export type AppState = {
   /** 멤버 목록 */
   members: Member[];
@@ -1011,6 +1020,8 @@ export type AppState = {
   tickerSettings?: TickerSettings;
   /** 난사데이 (총알 모으기·익명 발사·상벌금·TTS) */
   nansaDay?: NansaDayState;
+  /** 실시간 플레이어 상태 카운터 (화장실 / 먹어 / 먹지마 / 흡연) */
+  playerStatus?: PlayerStatusState;
   /** 오버레이 테이블 분할 설정 */
   tableSplit?: any;
   /** 오버레이 커스텀 열 이름 */

@@ -860,7 +860,8 @@ export function useOverlayRemoteState(
       o?.type === "zubzub_settings_updated" ||
       o?.type === "zubzub_claimed" ||
       o?.type === "zubzub_waiting" ||
-      o?.type === "zubzub_canceled"
+      o?.type === "zubzub_canceled" ||
+      o?.type === "player_status_updated"
     ) {
       void syncFromApiRef.current({ forceFull: true });
       return;

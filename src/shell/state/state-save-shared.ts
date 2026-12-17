@@ -521,6 +521,7 @@ export function mergePartialState(
     (next as Record<string, unknown>).excludeMainTableCustomCell = (base as Record<string, unknown>).excludeMainTableCustomCell;
   }
   if (!("sigMatch" in patch)) next.sigMatch = base.sigMatch;
+  if (!("playerStatus" in patch)) next.playerStatus = base.playerStatus;
   if (!("sigMatchSettings" in patch)) {
     next.sigMatchSettings = base.sigMatchSettings;
   } else if (patch.sigMatchSettings && typeof patch.sigMatchSettings === "object") {

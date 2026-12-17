@@ -246,6 +246,7 @@ function overlayCoreFields(
     territoryLogs: state.territoryLogs || [],
     deletedTerritoryLogIds: state.deletedTerritoryLogIds || [],
     tickerSettings: state.tickerSettings,
+    playerStatus: state.playerStatus,
   };
 }
 
