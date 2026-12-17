@@ -849,11 +849,14 @@ export type PlayerStatusOverlayTheme =
   | "broadcast-board"
   | "light-clean";
 
+export type PlayerStatusOverlayLayout = "vertical" | "horizontal" | "grid";
+
 export type PlayerStatusState = {
   policy: InputPolicy;
   visible?: InputPolicy;
   counts: Record<string, Record<StatusKey, number>>;
   theme?: PlayerStatusOverlayTheme;
+  layout?: PlayerStatusOverlayLayout;
 };
 
 export type AppState = {

@@ -9,18 +9,25 @@ import {
   STATUS_KEYS,
   STATUS_META,
   getPlayerStatusCounts,
+  isValidPlayerStatusLayout,
   isValidPlayerStatusTheme,
+  normalizePlayerStatusLayout,
   normalizePlayerStatusState,
   normalizePlayerStatusTheme,
 } from "@/lib/player-status";
 import { isOperatingSettlementMember } from "@/lib/settlement-utils";
-import type { PlayerStatusOverlayTheme, PlayerStatusState } from "@/types";
+import type {
+  PlayerStatusOverlayLayout,
+  PlayerStatusOverlayTheme,
+  PlayerStatusState,
+} from "@/types";
 
 function PlayerStatusOverlayContent() {
   const sp = useSearchParams();
   const userId = getOverlayUserIdFromSearchParams(sp);
   const hideZero = sp.get("hideZero") === "1";
   const themeParam = (sp.get("theme") || "").trim();
+  const layoutParam = (sp.get("layout") || "").trim();
 
   const { state } = useOverlayRemoteState(userId, {
     statePick: "overlay",
@@ -69,6 +76,10 @@ function PlayerStatusOverlayContent() {
     ? themeParam
     : normalizePlayerStatusTheme(playerStatus.theme);
 
+  const activeLayout: PlayerStatusOverlayLayout = isValidPlayerStatusLayout(layoutParam)
+    ? layoutParam
+    : normalizePlayerStatusLayout(playerStatus.layout);
+
   const playableMembers = useMemo(
     () =>
       (state?.members || []).filter(
@@ -83,10 +94,10 @@ function PlayerStatusOverlayContent() {
   );
 
   const containerClass =
-    activeTheme === "broadcast-board"
-      ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-w-4xl"
-      : activeTheme === "minimal-pill"
-        ? "flex flex-wrap gap-2"
+    activeLayout === "vertical"
+      ? "flex flex-col gap-2 w-fit"
+      : activeLayout === "grid"
+        ? "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-w-5xl"
         : "flex flex-wrap gap-2.5";
 
   return (
@@ -99,34 +110,51 @@ function PlayerStatusOverlayContent() {
             : enabledKeys;
           if (visibleKeys.length === 0) return null;
 
-          if (activeTheme === "broadcast-board") {
+          if (activeTheme === "broadcast-board" || activeLayout === "grid") {
+            const boardCardClass =
+              activeTheme === "light-clean"
+                ? "rounded-xl border-2 border-neutral-300 bg-white/95 px-4 py-3 text-neutral-900 shadow-xl"
+                : activeTheme === "neon-arcade"
+                  ? "rounded-xl border-2 border-fuchsia-400/75 bg-[#090414]/95 px-4 py-3 shadow-[0_0_24px_rgba(217,70,239,0.35)]"
+                  : "rounded-xl border-2 border-indigo-400/50 bg-[#090c16]/95 px-4 py-3 shadow-2xl";
+
             return (
-              <div
-                key={m.id}
-                className="rounded-xl border border-indigo-400/35 bg-[#0b0e18]/90 px-3.5 py-2.5 shadow-xl backdrop-blur-md"
-              >
-                <div className="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2">
-                  <span className="text-sm font-black tracking-tight text-white">{m.name}</span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300/80">
-                    STATUS
+              <div key={m.id} className={boardCardClass}>
+                <div
+                  className={`flex items-center justify-between border-b pb-1.5 mb-2.5 ${
+                    activeTheme === "light-clean" ? "border-neutral-200" : "border-white/15"
+                  }`}
+                >
+                  <span
+                    className={`text-base font-black tracking-tight ${
+                      activeTheme === "light-clean"
+                        ? "text-neutral-900"
+                        : "text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+                    }`}
+                  >
+                    {m.name}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-2">
                   {visibleKeys.map((k) => {
                     const meta = STATUS_META[k];
                     const val = counts[k];
                     return (
                       <div
                         key={`${m.id}-${k}`}
-                        className="flex items-center justify-between rounded-lg border bg-black/50 px-2 py-1 text-xs font-bold text-white"
-                        style={{ borderColor: `${meta.accent}88` }}
+                        className={`flex items-center justify-between gap-2 rounded-lg border-2 px-2.5 py-1.5 ${
+                          activeTheme === "light-clean"
+                            ? "bg-neutral-900 text-white"
+                            : "bg-black/75 text-white"
+                        }`}
+                        style={{ borderColor: `${meta.accent}cc` }}
                       >
-                        <span className="flex items-center gap-1 text-[11px]">
-                          <span>{meta.emoji}</span>
-                          <span className="text-neutral-200">{meta.label}</span>
+                        <span className="flex items-center gap-1.5 text-xs font-extrabold">
+                          <span className="text-sm">{meta.emoji}</span>
+                          <span className="text-neutral-100">{meta.label}</span>
                         </span>
                         <span
-                          className="text-sm font-black tabular-nums"
+                          className="text-base font-black tabular-nums"
                           style={{ color: meta.accent }}
                         >
                           {val}
@@ -141,26 +169,34 @@ function PlayerStatusOverlayContent() {
 
           const cardClass =
             activeTheme === "neon-arcade"
-              ? "flex items-center gap-2.5 rounded-xl border border-fuchsia-400/55 bg-[#0b0618]/90 px-3.5 py-2 shadow-[0_0_22px_rgba(217,70,239,0.28)] backdrop-blur-md"
+              ? `flex items-center justify-between gap-3.5 rounded-xl border-2 border-fuchsia-400/75 bg-[#090414]/95 px-4 py-2.5 shadow-[0_0_24px_rgba(217,70,239,0.35)]`
               : activeTheme === "minimal-pill"
-                ? "flex items-center gap-2 rounded-full border border-white/20 bg-black/75 px-3 py-1 shadow-md backdrop-blur-sm"
+                ? `flex items-center justify-between gap-3 rounded-full border-2 border-white/30 bg-[#07090f]/92 px-4 py-1.5 shadow-xl`
                 : activeTheme === "light-clean"
-                  ? "flex items-center gap-2.5 rounded-xl border border-neutral-200/90 bg-white/95 px-3.5 py-2 text-neutral-900 shadow-lg"
-                  : "flex items-center gap-2.5 rounded-xl border border-white/15 bg-neutral-950/85 px-3 py-2 shadow-lg backdrop-blur-md";
+                  ? `flex items-center justify-between gap-3.5 rounded-xl border-2 border-neutral-300 bg-white/95 px-4 py-2.5 text-neutral-900 shadow-xl`
+                  : `flex items-center justify-between gap-3.5 rounded-xl border-2 border-white/25 bg-[#090c15]/95 px-4 py-2.5 shadow-2xl`;
 
           const nameClass =
             activeTheme === "light-clean"
-              ? "text-sm font-black text-neutral-900"
+              ? `text-base font-black tracking-tight text-neutral-900 ${
+                  activeLayout === "vertical" ? "min-w-[78px]" : ""
+                }`
               : activeTheme === "neon-arcade"
-                ? "text-sm font-black text-fuchsia-100 drop-shadow-[0_0_6px_rgba(232,121,249,0.55)]"
+                ? `text-base font-black tracking-tight text-fuchsia-100 drop-shadow-[0_0_8px_rgba(232,121,249,0.65)] ${
+                    activeLayout === "vertical" ? "min-w-[78px]" : ""
+                  }`
                 : activeTheme === "minimal-pill"
-                  ? "text-xs font-extrabold text-white"
-                  : "text-sm font-black text-white";
+                  ? `text-sm font-black tracking-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${
+                      activeLayout === "vertical" ? "min-w-[72px]" : ""
+                    }`
+                  : `text-base font-black tracking-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${
+                      activeLayout === "vertical" ? "min-w-[78px]" : ""
+                    }`;
 
           return (
             <div key={m.id} className={cardClass}>
               <span className={nameClass}>{m.name}</span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 {visibleKeys.map((k) => {
                   const meta = STATUS_META[k];
                   const val = counts[k];
@@ -169,10 +205,10 @@ function PlayerStatusOverlayContent() {
                     return (
                       <span
                         key={`${m.id}-${k}`}
-                        className="inline-flex items-center gap-1 rounded-full border bg-neutral-900 px-2 py-0.5 text-xs font-extrabold tabular-nums text-white"
+                        className="inline-flex items-center gap-1.5 rounded-full border-2 bg-neutral-900 px-3 py-1 text-sm font-black tabular-nums text-white"
                         style={{ borderColor: meta.accent, color: meta.accent }}
                       >
-                        <span>{meta.emoji}</span>
+                        <span className="text-base leading-none">{meta.emoji}</span>
                         <span>{val}</span>
                       </span>
                     );
@@ -181,14 +217,14 @@ function PlayerStatusOverlayContent() {
                   return (
                     <span
                       key={`${m.id}-${k}`}
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-extrabold tabular-nums ${
+                      className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1 text-sm font-black tabular-nums ${
                         activeTheme === "neon-arcade"
-                          ? "bg-fuchsia-950/60 text-white shadow-[0_0_10px_rgba(255,255,255,0.12)]"
-                          : "bg-black/60 text-white"
+                          ? "bg-fuchsia-950/85 text-white shadow-[0_0_12px_rgba(255,255,255,0.16)]"
+                          : "bg-black/80 text-white"
                       }`}
-                      style={{ borderColor: `${meta.accent}99`, color: meta.accent }}
+                      style={{ borderColor: meta.accent, color: meta.accent }}
                     >
-                      <span>{meta.emoji}</span>
+                      <span className="text-base leading-none">{meta.emoji}</span>
                       <span>{val}</span>
                     </span>
                   );

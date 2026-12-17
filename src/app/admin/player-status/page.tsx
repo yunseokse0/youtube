@@ -5,14 +5,21 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSSEConnection } from "@/lib/sse-client";
 import {
+  PLAYER_STATUS_LAYOUTS,
   PLAYER_STATUS_THEMES,
   STATUS_KEYS,
   STATUS_META,
   createDefaultInputPolicy,
+  normalizePlayerStatusLayout,
   normalizePlayerStatusState,
   normalizePlayerStatusTheme,
 } from "@/lib/player-status";
-import type { PlayerStatusOverlayTheme, PlayerStatusState, StatusKey } from "@/types";
+import type {
+  PlayerStatusOverlayLayout,
+  PlayerStatusOverlayTheme,
+  PlayerStatusState,
+  StatusKey,
+} from "@/types";
 
 type SimpleMember = { id: string; name: string };
 
@@ -205,6 +212,15 @@ function AdminPlayerStatusContent() {
     void postAction({ action: "admin:setTheme", theme }, `오버레이 테마: ${label}`);
   };
 
+  const selectLayout = (layout: PlayerStatusOverlayLayout) => {
+    setPlayerStatus((prev) => ({
+      ...prev,
+      layout,
+    }));
+    const label = PLAYER_STATUS_LAYOUTS.find((l) => l.id === layout)?.label ?? layout;
+    void postAction({ action: "admin:setLayout", layout }, `오버레이 배치: ${label}`);
+  };
+
   const handleResetAll = () => {
     if (!confirm("모든 플레이어의 화장실/먹어/먹지마/흡연 횟수를 0으로 초기화할까요?")) return;
     void postAction({ action: "admin:resetAll" }, "전체 0으로 초기화");
@@ -220,6 +236,7 @@ function AdminPlayerStatusContent() {
   };
 
   const currentTheme = normalizePlayerStatusTheme(playerStatus.theme);
+  const currentLayout = normalizePlayerStatusLayout(playerStatus.layout);
   const playerPagePath = `/player?u=${encodeURIComponent(userId || "finalent")}`;
   const overlayPath = `/overlay/player-status?u=${encodeURIComponent(userId || "finalent")}&host=obs`;
 
@@ -398,6 +415,36 @@ function AdminPlayerStatusContent() {
                 </button>
               );
             })}
+          </div>
+          <div className="pt-2 border-t border-white/10 space-y-2">
+            <div className="text-xs font-bold text-neutral-300">📐 오버레이 배치 방향</div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {PLAYER_STATUS_LAYOUTS.map((l) => {
+                const active = currentLayout === l.id;
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => selectLayout(l.id)}
+                    className={`rounded-lg border p-2.5 text-left transition cursor-pointer ${
+                      active
+                        ? "border-sky-400/70 bg-sky-500/15 text-sky-100 shadow-[0_0_16px_rgba(56,189,248,0.18)]"
+                        : "border-white/10 bg-neutral-950/70 hover:bg-neutral-800/70 text-neutral-200"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-extrabold">{l.label}</span>
+                      {active && (
+                        <span className="rounded bg-sky-400 px-1.5 py-0.5 text-[10px] font-black text-black">
+                          사용중
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 text-[11px] text-neutral-400 leading-snug">{l.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </section>
 

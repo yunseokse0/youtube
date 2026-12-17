@@ -1,10 +1,29 @@
 import type {
   AppState,
   InputPolicy,
+  PlayerStatusOverlayLayout,
   PlayerStatusOverlayTheme,
   PlayerStatusState,
   StatusKey,
 } from "@/types";
+
+export const PLAYER_STATUS_LAYOUTS: readonly {
+  id: PlayerStatusOverlayLayout;
+  label: string;
+  desc: string;
+}[] = [
+  { id: "vertical", label: "세로 일렬", desc: "한 줄씩 세로 정렬 · 좌/우 사이드 배치 추천" },
+  { id: "horizontal", label: "가로 나열", desc: "상/하단 가로 줄바꿈 배치" },
+  { id: "grid", label: "격자 카드", desc: "2~3열 카드형 배치" },
+] as const;
+
+export function isValidPlayerStatusLayout(raw: unknown): raw is PlayerStatusOverlayLayout {
+  return raw === "vertical" || raw === "horizontal" || raw === "grid";
+}
+
+export function normalizePlayerStatusLayout(raw: unknown): PlayerStatusOverlayLayout {
+  return isValidPlayerStatusLayout(raw) ? raw : "vertical";
+}
 
 export const PLAYER_STATUS_THEMES: readonly {
   id: PlayerStatusOverlayTheme;
@@ -70,9 +89,9 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
   const defaultPolicy = createDefaultInputPolicy();
   const defaultVisible = createDefaultInputPolicy();
   if (!raw || typeof raw !== "object") {
-    return { policy: defaultPolicy, visible: defaultVisible, counts: {}, theme: "dark-glass" };
+    return { policy: defaultPolicy, visible: defaultVisible, counts: {}, theme: "dark-glass", layout: "vertical" };
   }
-  const obj = raw as { policy?: unknown; visible?: unknown; counts?: unknown; theme?: unknown };
+  const obj = raw as { policy?: unknown; visible?: unknown; counts?: unknown; theme?: unknown; layout?: unknown };
   const rawPolicy = obj.policy && typeof obj.policy === "object" ? (obj.policy as Record<string, unknown>) : {};
   const policy: InputPolicy = {
     restroom: rawPolicy.restroom !== false,
@@ -102,7 +121,13 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
       };
     }
   }
-  return { policy, visible, counts, theme: normalizePlayerStatusTheme(obj.theme) };
+  return {
+    policy,
+    visible,
+    counts,
+    theme: normalizePlayerStatusTheme(obj.theme),
+    layout: normalizePlayerStatusLayout(obj.layout),
+  };
 }
 
 export function getPlayerStatusCounts(
@@ -136,6 +161,7 @@ export function applyPlayerStatusAdd(
     policy: { ...cur.policy },
     visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
+    layout: cur.layout,
     counts: {
       ...cur.counts,
       [pid]: {
@@ -178,6 +204,7 @@ export function applyPlayerStatusSub(
     policy: { ...cur.policy },
     visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
+    layout: cur.layout,
     counts: {
       ...cur.counts,
       [pid]: {
@@ -210,6 +237,7 @@ export function applyAdminStatusPolicy(
     },
     visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
+    layout: cur.layout,
     counts: { ...cur.counts },
   };
   return {
@@ -236,6 +264,7 @@ export function applyAdminStatusVisible(
       [key]: Boolean(visible),
     },
     theme: cur.theme,
+    layout: cur.layout,
     counts: { ...cur.counts },
   };
   return {
@@ -270,6 +299,7 @@ export function applyAdminAdjustCount(
     policy: { ...cur.policy },
     visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
+    layout: cur.layout,
     counts: {
       ...cur.counts,
       [pid]: {
@@ -299,6 +329,29 @@ export function applyAdminStatusTheme(
     visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     counts: { ...cur.counts },
     theme: normalizePlayerStatusTheme(theme),
+    layout: cur.layout,
+  };
+  return {
+    playerStatus: nextPlayerStatus,
+    state: {
+      ...state,
+      playerStatus: nextPlayerStatus,
+      updatedAt: Date.now(),
+    },
+  };
+}
+
+export function applyAdminStatusLayout(
+  state: AppState,
+  layout: PlayerStatusOverlayLayout
+): { state: AppState; playerStatus: PlayerStatusState } {
+  const cur = normalizePlayerStatusState(state.playerStatus);
+  const nextPlayerStatus: PlayerStatusState = {
+    policy: { ...cur.policy },
+    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
+    counts: { ...cur.counts },
+    theme: cur.theme,
+    layout: normalizePlayerStatusLayout(layout),
   };
   return {
     playerStatus: nextPlayerStatus,
@@ -319,6 +372,7 @@ export function resetAllPlayerStatusCounts(state: AppState): {
     policy: { ...cur.policy },
     visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
+    layout: cur.layout,
     counts: {},
   };
   return {

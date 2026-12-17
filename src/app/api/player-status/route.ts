@@ -10,11 +10,13 @@ import { runExclusivePerUser } from "@/lib/per-user-mutex";
 import { publishSseEvent } from "@/lib/sse-clients-hub";
 import {
   applyAdminAdjustCount,
+  applyAdminStatusLayout,
   applyAdminStatusPolicy,
   applyAdminStatusTheme,
   applyAdminStatusVisible,
   applyPlayerStatusAdd,
   applyPlayerStatusSub,
+  isValidPlayerStatusLayout,
   isValidPlayerStatusTheme,
   isValidStatusKey,
   normalizePlayerStatusState,
@@ -59,6 +61,7 @@ export async function POST(req: NextRequest) {
     delta?: number;
     value?: number;
     theme?: string;
+    layout?: string;
   } | null;
 
   if (!body || typeof body !== "object") {
@@ -139,6 +142,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, error: "invalid_theme" }, { status: 400 });
       }
       const res = applyAdminStatusTheme(state, body.theme);
+      nextState = res.state;
+      nextPlayerStatus = res.playerStatus;
+    } else if (action === "admin:setLayout") {
+      if (!isValidPlayerStatusLayout(body.layout)) {
+        return NextResponse.json({ ok: false, error: "invalid_layout" }, { status: 400 });
+      }
+      const res = applyAdminStatusLayout(state, body.layout);
       nextState = res.state;
       nextPlayerStatus = res.playerStatus;
     } else if (action === "admin:resetAll") {
