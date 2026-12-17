@@ -166,6 +166,7 @@ describe("/api/player-status sync & concurrency", () => {
       eat: 1,
       noEat: 0,
       smoke: 0,
+      noSmoke: 0,
     });
     expect(memoryState.playerStatus?.counts.m2.eat).toBe(1);
     expect(memoryState.playerStatus?.counts.m3.noEat).toBe(1);

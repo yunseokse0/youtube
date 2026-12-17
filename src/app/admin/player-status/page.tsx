@@ -11,6 +11,7 @@ import {
   STATUS_KEYS,
   STATUS_META,
   createDefaultInputPolicy,
+  createEmptyStatusCounts,
   normalizePlayerStatusLayout,
   normalizePlayerStatusState,
   normalizePlayerStatusStyle,
@@ -179,6 +180,7 @@ function AdminPlayerStatusContent() {
         eat: prev.visible?.eat !== false,
         noEat: prev.visible?.noEat !== false,
         smoke: prev.visible?.smoke !== false,
+        noSmoke: prev.visible?.noSmoke !== false,
         [key]: nextVisible,
       },
     }));
@@ -190,7 +192,7 @@ function AdminPlayerStatusContent() {
 
   const adjustCount = (playerId: string, key: StatusKey, opts: { delta?: number; value?: number }) => {
     setPlayerStatus((prev) => {
-      const row = prev.counts[playerId] ?? { restroom: 0, eat: 0, noEat: 0, smoke: 0 };
+      const row = prev.counts[playerId] ?? createEmptyStatusCounts();
       const nextVal =
         typeof opts.value === "number"
           ? Math.max(0, Math.floor(opts.value))
@@ -236,7 +238,7 @@ function AdminPlayerStatusContent() {
   };
 
   const handleResetAll = () => {
-    if (!confirm("모든 플레이어의 화장실/먹어/먹지마/흡연 횟수를 0으로 초기화할까요?")) return;
+    if (!confirm("모든 플레이어의 화장실/먹어/먹지마/흡연/금연 횟수를 0으로 초기화할까요?")) return;
     void postAction({ action: "admin:resetAll" }, "전체 0으로 초기화");
   };
 
@@ -261,7 +263,7 @@ function AdminPlayerStatusContent() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
           <div>
             <h1 className="text-xl font-bold text-white">
-              🎮 플레이어 상태 제어 (화장실 · 먹어 · 먹지마 · 흡연)
+              🎮 플레이어 상태 제어 (화장실 · 먹어 · 먹지마 · 흡연 · 금연)
             </h1>
             <p className="text-xs text-neutral-400 mt-1">
               항목별 입력 허용/잠금 전환 및 플레이어별 숫자 보정(-/+/직접입력) · 실시간 동기화
@@ -345,7 +347,7 @@ function AdminPlayerStatusContent() {
               전체 카운트 0 초기화
             </button>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {STATUS_KEYS.map((key) => {
               const meta = STATUS_META[key];
               const enabled = playerStatus.policy[key];
@@ -603,24 +605,19 @@ function AdminPlayerStatusContent() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-neutral-400">
+                  <td colSpan={7} className="px-4 py-8 text-center text-neutral-400">
                     불러오는 중…
                   </td>
                 </tr>
               ) : members.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-neutral-400">
+                  <td colSpan={7} className="px-4 py-8 text-center text-neutral-400">
                     등록된 멤버가 없습니다.
                   </td>
                 </tr>
               ) : (
                 members.map((m) => {
-                  const counts = playerStatus.counts[m.id] ?? {
-                    restroom: 0,
-                    eat: 0,
-                    noEat: 0,
-                    smoke: 0,
-                  };
+                  const counts = playerStatus.counts[m.id] ?? createEmptyStatusCounts();
                   const personalUrl = `${playerPagePath}&m=${encodeURIComponent(m.id)}`;
                   return (
                     <tr key={m.id} className="border-b border-white/5 hover:bg-white/[0.02]">

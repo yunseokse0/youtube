@@ -7,6 +7,7 @@ import {
   STATUS_KEYS,
   STATUS_META,
   createDefaultInputPolicy,
+  createEmptyStatusCounts,
   getPlayerStatusCounts,
   normalizePlayerStatusState,
 } from "@/lib/player-status";
@@ -133,7 +134,7 @@ function PlayerInputContent() {
 
     // 낙관적 업데이트
     setPlayerStatus((prev) => {
-      const row = prev.counts[selectedId] ?? { restroom: 0, eat: 0, noEat: 0, smoke: 0 };
+      const row = prev.counts[selectedId] ?? createEmptyStatusCounts();
       return {
         ...prev,
         counts: {

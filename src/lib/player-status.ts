@@ -99,7 +99,13 @@ export function normalizePlayerStatusTheme(raw: unknown): PlayerStatusOverlayThe
   return isValidPlayerStatusTheme(raw) ? raw : "dark-glass";
 }
 
-export const STATUS_KEYS: readonly StatusKey[] = ["restroom", "eat", "noEat", "smoke"] as const;
+export const STATUS_KEYS: readonly StatusKey[] = [
+  "restroom",
+  "eat",
+  "noEat",
+  "smoke",
+  "noSmoke",
+] as const;
 
 export const STATUS_META: Record<
   StatusKey,
@@ -109,6 +115,7 @@ export const STATUS_META: Record<
   eat: { key: "eat", label: "먹어", emoji: "🍚", accent: "#4ade80" },
   noEat: { key: "noEat", label: "먹지마", emoji: "🚫", accent: "#fb7185" },
   smoke: { key: "smoke", label: "흡연", emoji: "🚬", accent: "#fbbf24" },
+  noSmoke: { key: "noSmoke", label: "금연", emoji: "🚭", accent: "#a78bfa" },
 };
 
 export function createDefaultInputPolicy(): InputPolicy {
@@ -117,6 +124,7 @@ export function createDefaultInputPolicy(): InputPolicy {
     eat: true,
     noEat: true,
     smoke: true,
+    noSmoke: true,
   };
 }
 
@@ -126,11 +134,18 @@ export function createEmptyStatusCounts(): Record<StatusKey, number> {
     eat: 0,
     noEat: 0,
     smoke: 0,
+    noSmoke: 0,
   };
 }
 
 export function isValidStatusKey(raw: unknown): raw is StatusKey {
-  return raw === "restroom" || raw === "eat" || raw === "noEat" || raw === "smoke";
+  return (
+    raw === "restroom" ||
+    raw === "eat" ||
+    raw === "noEat" ||
+    raw === "smoke" ||
+    raw === "noSmoke"
+  );
 }
 
 export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
@@ -153,6 +168,7 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
     eat: rawPolicy.eat !== false,
     noEat: rawPolicy.noEat !== false,
     smoke: rawPolicy.smoke !== false,
+    noSmoke: rawPolicy.noSmoke !== false,
   };
   const rawVisible = obj.visible && typeof obj.visible === "object" ? (obj.visible as Record<string, unknown>) : {};
   const visible: InputPolicy = {
@@ -160,6 +176,7 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
     eat: rawVisible.eat !== false,
     noEat: rawVisible.noEat !== false,
     smoke: rawVisible.smoke !== false,
+    noSmoke: rawVisible.noSmoke !== false,
   };
 
   const counts: Record<string, Record<StatusKey, number>> = {};
@@ -173,6 +190,7 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
         eat: Math.max(0, Math.floor(Number(r.eat) || 0)),
         noEat: Math.max(0, Math.floor(Number(r.noEat) || 0)),
         smoke: Math.max(0, Math.floor(Number(r.smoke) || 0)),
+        noSmoke: Math.max(0, Math.floor(Number(r.noSmoke) || 0)),
       };
     }
   }

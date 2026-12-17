@@ -23,13 +23,14 @@ function makeState(): AppState {
 }
 
 describe("player-status", () => {
-  it("normalizes defaults with all 4 keys enabled and empty counts", () => {
+  it("normalizes defaults with all 5 keys enabled and empty counts", () => {
     const norm = normalizePlayerStatusState(undefined);
     expect(norm.policy).toEqual({
       restroom: true,
       eat: true,
       noEat: true,
       smoke: true,
+      noSmoke: true,
     });
     expect(norm.counts).toEqual({});
   });

@@ -838,7 +838,7 @@ export type YoutubeClientSettings = {
   videoUrl?: string;
 };
 
-export type StatusKey = "restroom" | "eat" | "noEat" | "smoke";
+export type StatusKey = "restroom" | "eat" | "noEat" | "smoke" | "noSmoke";
 
 export type InputPolicy = Record<StatusKey, boolean>;
 
