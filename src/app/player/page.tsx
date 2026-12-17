@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSSEConnection } from "@/lib/sse-client";
 import {
@@ -107,14 +107,14 @@ function PlayerInputContent() {
   const isCoolingDown = cooldownUntil > Date.now();
   const myCounts = getPlayerStatusCounts(playerStatus, selectedId);
   const selectedMember = members.find((m) => m.id === selectedId);
-  const visibleKeys = useMemo(
-    () => STATUS_KEYS.filter((k) => playerStatus.visible?.[k] !== false),
-    [playerStatus.visible]
-  );
 
   const handleDelta = async (key: StatusKey, delta: 1 | -1) => {
     if (!selectedId) {
       setFeedback("플레이어를 먼저 선택해 주세요.");
+      return;
+    }
+    if (playerStatus.visible?.[key] === false) {
+      setFeedback("현재 사용하지 않는 항목입니다.");
       return;
     }
     if (!playerStatus.policy[key]) {
@@ -217,78 +217,79 @@ function PlayerInputContent() {
           )}
         </div>
 
-        {visibleKeys.length === 0 ? (
-          <div className="rounded-2xl border border-white/10 bg-neutral-900/70 p-8 text-center text-sm text-neutral-400">
-            현재 활성화된 상태 항목이 없습니다.
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3">
-            {visibleKeys.map((key) => {
-              const meta = STATUS_META[key];
-              const allowed = playerStatus.policy[key];
-              const count = myCounts[key] ?? 0;
-              const disabledAdd = !allowed || !selectedId || isCoolingDown;
-              const disabledSub = disabledAdd || count <= 0;
-              return (
-                <div
-                  key={key}
-                  className={`relative flex flex-col items-center justify-between gap-3 rounded-2xl border p-4 transition ${
-                    !allowed
+        <div className="grid grid-cols-2 gap-3">
+          {STATUS_KEYS.map((key) => {
+            const meta = STATUS_META[key];
+            const isUsed = playerStatus.visible?.[key] !== false;
+            const allowed = isUsed && playerStatus.policy[key];
+            const count = myCounts[key] ?? 0;
+            const disabledAdd = !allowed || !selectedId || isCoolingDown;
+            const disabledSub = disabledAdd || count <= 0;
+            return (
+              <div
+                key={key}
+                className={`relative flex flex-col items-center justify-between gap-3 rounded-2xl border p-4 transition ${
+                  !isUsed
+                    ? "border-white/10 bg-neutral-950/60 text-neutral-600 opacity-55"
+                    : !allowed
                       ? "border-rose-500/30 bg-neutral-900/40 text-neutral-500"
                       : "border-white/20 bg-neutral-900 text-white shadow-lg"
-                  }`}
-                  style={
-                    allowed
-                      ? { boxShadow: `0 4px 20px ${meta.accent}22`, borderColor: `${meta.accent}66` }
-                      : undefined
-                  }
-                >
-                  {!allowed && (
-                    <span className="absolute top-2 right-2 rounded bg-rose-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                      🔒 잠금
-                    </span>
-                  )}
-                  <div className="flex flex-col items-center gap-1 pt-1">
-                    <span className="text-4xl">{meta.emoji}</span>
-                    <span className="text-base font-extrabold">{meta.label}</span>
-                    <span
-                      className="rounded-full bg-black/50 px-3 py-0.5 text-sm font-black tabular-nums"
-                      style={{ color: allowed ? meta.accent : "#737373" }}
-                    >
-                      {count}회
-                    </span>
-                  </div>
-                  <div className="grid w-full grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      disabled={disabledSub}
-                      onClick={() => void handleDelta(key, -1)}
-                      className={`rounded-xl border py-2 text-sm font-black transition active:scale-[0.97] ${
-                        disabledSub
-                          ? "border-white/10 bg-neutral-950/60 text-neutral-600 cursor-not-allowed"
-                          : "border-white/20 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 cursor-pointer"
-                      }`}
-                    >
-                      -1
-                    </button>
-                    <button
-                      type="button"
-                      disabled={disabledAdd}
-                      onClick={() => void handleDelta(key, 1)}
-                      className={`rounded-xl border py-2 text-sm font-black transition active:scale-[0.97] ${
-                        disabledAdd
-                          ? "border-white/10 bg-neutral-950/60 text-neutral-600 cursor-not-allowed"
-                          : "border-emerald-400/50 bg-emerald-600/85 hover:bg-emerald-500 text-white cursor-pointer"
-                      }`}
-                    >
-                      +1
-                    </button>
-                  </div>
+                }`}
+                style={
+                  allowed
+                    ? { boxShadow: `0 4px 20px ${meta.accent}22`, borderColor: `${meta.accent}66` }
+                    : undefined
+                }
+              >
+                {!isUsed ? (
+                  <span className="absolute top-2 right-2 rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] font-bold text-neutral-400">
+                    사용 안함
+                  </span>
+                ) : !allowed ? (
+                  <span className="absolute top-2 right-2 rounded bg-rose-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    🔒 잠금
+                  </span>
+                ) : null}
+                <div className="flex flex-col items-center gap-1 pt-1">
+                  <span className="text-4xl">{meta.emoji}</span>
+                  <span className="text-base font-extrabold">{meta.label}</span>
+                  <span
+                    className="rounded-full bg-black/50 px-3 py-0.5 text-sm font-black tabular-nums"
+                    style={{ color: allowed ? meta.accent : "#737373" }}
+                  >
+                    {count}회
+                  </span>
                 </div>
-              );
-            })}
-          </div>
-        )}
+                <div className="grid w-full grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={disabledSub}
+                    onClick={() => void handleDelta(key, -1)}
+                    className={`rounded-xl border py-2 text-sm font-black transition active:scale-[0.97] ${
+                      disabledSub
+                        ? "border-white/10 bg-neutral-950/60 text-neutral-600 cursor-not-allowed"
+                        : "border-white/20 bg-neutral-800 hover:bg-neutral-700 text-neutral-100 cursor-pointer"
+                    }`}
+                  >
+                    -1
+                  </button>
+                  <button
+                    type="button"
+                    disabled={disabledAdd}
+                    onClick={() => void handleDelta(key, 1)}
+                    className={`rounded-xl border py-2 text-sm font-black transition active:scale-[0.97] ${
+                      disabledAdd
+                        ? "border-white/10 bg-neutral-950/60 text-neutral-600 cursor-not-allowed"
+                        : "border-emerald-400/50 bg-emerald-600/85 hover:bg-emerald-500 text-white cursor-pointer"
+                    }`}
+                  >
+                    +1
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
 
         <div className="min-h-[24px] text-center text-xs font-semibold text-emerald-300">
           {isCoolingDown ? "잠시 대기 중… (연타 방지)" : feedback}

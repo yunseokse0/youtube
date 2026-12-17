@@ -124,6 +124,9 @@ export function applyPlayerStatusAdd(
   if (!hasMember) return { ok: false, error: "존재하지 않는 플레이어입니다." };
 
   const cur = normalizePlayerStatusState(state.playerStatus);
+  if (cur.visible?.[key] === false) {
+    return { ok: false, error: "현재 사용하지 않는 항목입니다." };
+  }
   if (!cur.policy[key]) {
     return { ok: false, error: "현재 입력이 제한된 항목입니다." };
   }
@@ -163,6 +166,9 @@ export function applyPlayerStatusSub(
   if (!hasMember) return { ok: false, error: "존재하지 않는 플레이어입니다." };
 
   const cur = normalizePlayerStatusState(state.playerStatus);
+  if (cur.visible?.[key] === false) {
+    return { ok: false, error: "현재 사용하지 않는 항목입니다." };
+  }
   if (!cur.policy[key]) {
     return { ok: false, error: "현재 입력이 제한된 항목입니다." };
   }

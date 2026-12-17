@@ -107,6 +107,11 @@ describe("/api/player-status sync & concurrency", () => {
     );
     expect((await visRes.json()).playerStatus.visible.smoke).toBe(false);
 
+    const hiddenAddRes = await POST(
+      makePostReq({ action: "player:add", userId: "zakiexcel", playerId: "m1", key: "smoke" })
+    );
+    expect(hiddenAddRes.status).toBe(403);
+
     // 4b. Player decrements count with player:sub (clamped at 0)
     const subRes = await POST(
       makePostReq({ action: "player:sub", userId: "zakiexcel", playerId: "m1", key: "eat" })
