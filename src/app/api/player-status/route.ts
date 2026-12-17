@@ -12,6 +12,7 @@ import {
   applyAdminAdjustCount,
   applyAdminStatusLayout,
   applyAdminStatusPolicy,
+  applyAdminStatusStyle,
   applyAdminStatusTheme,
   applyAdminStatusVisible,
   applyPlayerStatusAdd,
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest) {
     value?: number;
     theme?: string;
     layout?: string;
+    style?: Record<string, unknown>;
   } | null;
 
   if (!body || typeof body !== "object") {
@@ -149,6 +151,13 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: false, error: "invalid_layout" }, { status: 400 });
       }
       const res = applyAdminStatusLayout(state, body.layout);
+      nextState = res.state;
+      nextPlayerStatus = res.playerStatus;
+    } else if (action === "admin:setStyle") {
+      const res = applyAdminStatusStyle(
+        state,
+        body.style && typeof body.style === "object" ? body.style : {}
+      );
       nextState = res.state;
       nextPlayerStatus = res.playerStatus;
     } else if (action === "admin:resetAll") {

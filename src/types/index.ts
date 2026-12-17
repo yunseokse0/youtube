@@ -851,12 +851,22 @@ export type PlayerStatusOverlayTheme =
 
 export type PlayerStatusOverlayLayout = "vertical" | "horizontal" | "grid";
 
+export type PlayerStatusOverlayStyle = {
+  fontSize?: number;
+  textColor?: string;
+  outlineWidth?: number;
+  outlineColor?: string;
+  borderWidth?: number;
+  borderColor?: string;
+};
+
 export type PlayerStatusState = {
   policy: InputPolicy;
   visible?: InputPolicy;
   counts: Record<string, Record<StatusKey, number>>;
   theme?: PlayerStatusOverlayTheme;
   layout?: PlayerStatusOverlayLayout;
+  style?: PlayerStatusOverlayStyle;
 };
 
 export type AppState = {

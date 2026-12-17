@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSSEConnection } from "@/lib/sse-client";
 import {
+  DEFAULT_PLAYER_STATUS_STYLE,
   PLAYER_STATUS_LAYOUTS,
   PLAYER_STATUS_THEMES,
   STATUS_KEYS,
@@ -12,10 +13,12 @@ import {
   createDefaultInputPolicy,
   normalizePlayerStatusLayout,
   normalizePlayerStatusState,
+  normalizePlayerStatusStyle,
   normalizePlayerStatusTheme,
 } from "@/lib/player-status";
 import type {
   PlayerStatusOverlayLayout,
+  PlayerStatusOverlayStyle,
   PlayerStatusOverlayTheme,
   PlayerStatusState,
   StatusKey,
@@ -221,6 +224,17 @@ function AdminPlayerStatusContent() {
     void postAction({ action: "admin:setLayout", layout }, `오버레이 배치: ${label}`);
   };
 
+  const updateStyle = (patch: Partial<PlayerStatusOverlayStyle>, label?: string) => {
+    setPlayerStatus((prev) => ({
+      ...prev,
+      style: normalizePlayerStatusStyle({
+        ...(prev.style ?? DEFAULT_PLAYER_STATUS_STYLE),
+        ...patch,
+      }),
+    }));
+    void postAction({ action: "admin:setStyle", style: patch }, label);
+  };
+
   const handleResetAll = () => {
     if (!confirm("모든 플레이어의 화장실/먹어/먹지마/흡연 횟수를 0으로 초기화할까요?")) return;
     void postAction({ action: "admin:resetAll" }, "전체 0으로 초기화");
@@ -237,6 +251,7 @@ function AdminPlayerStatusContent() {
 
   const currentTheme = normalizePlayerStatusTheme(playerStatus.theme);
   const currentLayout = normalizePlayerStatusLayout(playerStatus.layout);
+  const currentStyle = normalizePlayerStatusStyle(playerStatus.style);
   const playerPagePath = `/player?u=${encodeURIComponent(userId || "finalent")}`;
   const overlayPath = `/overlay/player-status?u=${encodeURIComponent(userId || "finalent")}&host=obs`;
 
@@ -444,6 +459,121 @@ function AdminPlayerStatusContent() {
                   </button>
                 );
               })}
+            </div>
+          </div>
+          <div className="pt-3 border-t border-white/10 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-neutral-300">
+                ✨ 텍스트 크기 · 컬러 · 외곽선 (UI 크기 유동 연동)
+              </div>
+              <button
+                type="button"
+                onClick={() => updateStyle({ ...DEFAULT_PLAYER_STATUS_STYLE }, "스타일 기본값 초기화")}
+                className="rounded border border-white/15 bg-neutral-800 hover:bg-neutral-700 px-2 py-0.5 text-[11px] text-neutral-300 cursor-pointer"
+              >
+                스타일 초기화
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <div className="rounded-lg border border-white/10 bg-neutral-950/60 p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-neutral-300 font-semibold">글자 · UI 크기</span>
+                  <span className="font-mono font-bold text-sky-300">{currentStyle.fontSize}px</span>
+                </div>
+                <input
+                  type="range"
+                  min={12}
+                  max={48}
+                  step={1}
+                  value={currentStyle.fontSize}
+                  onChange={(e) => updateStyle({ fontSize: Number(e.target.value) })}
+                  className="w-full accent-sky-400 cursor-pointer"
+                />
+              </div>
+
+              <div className="rounded-lg border border-white/10 bg-neutral-950/60 p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-neutral-300 font-semibold">텍스트 색상</span>
+                  <button
+                    type="button"
+                    onClick={() => updateStyle({ textColor: "" }, "텍스트 색상: 테마 기본")}
+                    className="text-[10px] text-neutral-400 hover:text-white underline cursor-pointer"
+                  >
+                    테마 기본
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={currentStyle.textColor || "#ffffff"}
+                    onChange={(e) => updateStyle({ textColor: e.target.value })}
+                    className="h-7 w-12 rounded border border-white/15 bg-transparent cursor-pointer"
+                  />
+                  <span className="font-mono text-[11px] text-neutral-300">
+                    {currentStyle.textColor || "테마 기본값"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-white/10 bg-neutral-950/60 p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-neutral-300 font-semibold">텍스트 외곽선</span>
+                  <span className="font-mono font-bold text-amber-300">{currentStyle.outlineWidth}px</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="range"
+                    min={0}
+                    max={6}
+                    step={0.5}
+                    value={currentStyle.outlineWidth}
+                    onChange={(e) => updateStyle({ outlineWidth: Number(e.target.value) })}
+                    className="flex-1 accent-amber-400 cursor-pointer"
+                  />
+                  <input
+                    type="color"
+                    value={currentStyle.outlineColor || "#000000"}
+                    onChange={(e) => updateStyle({ outlineColor: e.target.value })}
+                    className="h-7 w-10 rounded border border-white/15 bg-transparent cursor-pointer"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-white/10 bg-neutral-950/60 p-2.5 space-y-1.5 sm:col-span-2 lg:col-span-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-neutral-300 font-semibold">카드 테두리 두께 · 색상</span>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono font-bold text-emerald-300">{currentStyle.borderWidth}px</span>
+                    <button
+                      type="button"
+                      onClick={() => updateStyle({ borderColor: "" }, "테두리 색상: 테마 기본")}
+                      className="text-[10px] text-neutral-400 hover:text-white underline cursor-pointer"
+                    >
+                      테두리 색상 기본
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="range"
+                    min={0}
+                    max={6}
+                    step={1}
+                    value={currentStyle.borderWidth}
+                    onChange={(e) => updateStyle({ borderWidth: Number(e.target.value) })}
+                    className="flex-1 accent-emerald-400 cursor-pointer"
+                  />
+                  <input
+                    type="color"
+                    value={currentStyle.borderColor || "#38bdf8"}
+                    onChange={(e) => updateStyle({ borderColor: e.target.value })}
+                    className="h-7 w-10 rounded border border-white/15 bg-transparent cursor-pointer"
+                  />
+                  <span className="font-mono text-[11px] text-neutral-400">
+                    {currentStyle.borderColor || "테마 기본"}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </section>

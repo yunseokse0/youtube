@@ -2,10 +2,58 @@ import type {
   AppState,
   InputPolicy,
   PlayerStatusOverlayLayout,
+  PlayerStatusOverlayStyle,
   PlayerStatusOverlayTheme,
   PlayerStatusState,
   StatusKey,
 } from "@/types";
+
+export const DEFAULT_PLAYER_STATUS_STYLE: Required<PlayerStatusOverlayStyle> = {
+  fontSize: 18,
+  textColor: "",
+  outlineWidth: 2,
+  outlineColor: "#000000",
+  borderWidth: 2,
+  borderColor: "",
+};
+
+function sanitizeHexColor(raw: unknown, fallback: string): string {
+  const s = String(raw || "").trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(s) || /^#[0-9a-fA-F]{3}$/.test(s)) return s;
+  return fallback;
+}
+
+export function normalizePlayerStatusStyle(
+  raw: unknown
+): Required<PlayerStatusOverlayStyle> {
+  if (!raw || typeof raw !== "object") {
+    return { ...DEFAULT_PLAYER_STATUS_STYLE };
+  }
+  const obj = raw as Record<string, unknown>;
+  const fontSizeNum = Number(obj.fontSize);
+  const fontSize = Number.isFinite(fontSizeNum)
+    ? Math.max(12, Math.min(48, Math.round(fontSizeNum)))
+    : DEFAULT_PLAYER_STATUS_STYLE.fontSize;
+
+  const outlineNum = Number(obj.outlineWidth);
+  const outlineWidth = Number.isFinite(outlineNum)
+    ? Math.max(0, Math.min(6, Math.round(outlineNum * 2) / 2))
+    : DEFAULT_PLAYER_STATUS_STYLE.outlineWidth;
+
+  const borderNum = Number(obj.borderWidth);
+  const borderWidth = Number.isFinite(borderNum)
+    ? Math.max(0, Math.min(6, Math.round(borderNum)))
+    : DEFAULT_PLAYER_STATUS_STYLE.borderWidth;
+
+  return {
+    fontSize,
+    textColor: sanitizeHexColor(obj.textColor, ""),
+    outlineWidth,
+    outlineColor: sanitizeHexColor(obj.outlineColor, DEFAULT_PLAYER_STATUS_STYLE.outlineColor),
+    borderWidth,
+    borderColor: sanitizeHexColor(obj.borderColor, ""),
+  };
+}
 
 export const PLAYER_STATUS_LAYOUTS: readonly {
   id: PlayerStatusOverlayLayout;
@@ -91,7 +139,14 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
   if (!raw || typeof raw !== "object") {
     return { policy: defaultPolicy, visible: defaultVisible, counts: {}, theme: "dark-glass", layout: "vertical" };
   }
-  const obj = raw as { policy?: unknown; visible?: unknown; counts?: unknown; theme?: unknown; layout?: unknown };
+  const obj = raw as {
+    policy?: unknown;
+    visible?: unknown;
+    counts?: unknown;
+    theme?: unknown;
+    layout?: unknown;
+    style?: unknown;
+  };
   const rawPolicy = obj.policy && typeof obj.policy === "object" ? (obj.policy as Record<string, unknown>) : {};
   const policy: InputPolicy = {
     restroom: rawPolicy.restroom !== false,
@@ -127,6 +182,7 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
     counts,
     theme: normalizePlayerStatusTheme(obj.theme),
     layout: normalizePlayerStatusLayout(obj.layout),
+    style: normalizePlayerStatusStyle(obj.style),
   };
 }
 
@@ -162,6 +218,7 @@ export function applyPlayerStatusAdd(
     visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
     layout: cur.layout,
+    style: cur.style,
     counts: {
       ...cur.counts,
       [pid]: {
@@ -205,6 +262,7 @@ export function applyPlayerStatusSub(
     visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
     layout: cur.layout,
+    style: cur.style,
     counts: {
       ...cur.counts,
       [pid]: {
@@ -238,6 +296,7 @@ export function applyAdminStatusPolicy(
     visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
     layout: cur.layout,
+    style: cur.style,
     counts: { ...cur.counts },
   };
   return {
@@ -265,6 +324,7 @@ export function applyAdminStatusVisible(
     },
     theme: cur.theme,
     layout: cur.layout,
+    style: cur.style,
     counts: { ...cur.counts },
   };
   return {
@@ -300,6 +360,7 @@ export function applyAdminAdjustCount(
     visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
     layout: cur.layout,
+    style: cur.style,
     counts: {
       ...cur.counts,
       [pid]: {
@@ -330,6 +391,7 @@ export function applyAdminStatusTheme(
     counts: { ...cur.counts },
     theme: normalizePlayerStatusTheme(theme),
     layout: cur.layout,
+    style: cur.style,
   };
   return {
     playerStatus: nextPlayerStatus,
@@ -352,6 +414,34 @@ export function applyAdminStatusLayout(
     counts: { ...cur.counts },
     theme: cur.theme,
     layout: normalizePlayerStatusLayout(layout),
+    style: cur.style,
+  };
+  return {
+    playerStatus: nextPlayerStatus,
+    state: {
+      ...state,
+      playerStatus: nextPlayerStatus,
+      updatedAt: Date.now(),
+    },
+  };
+}
+
+export function applyAdminStatusStyle(
+  state: AppState,
+  stylePatch: PlayerStatusOverlayStyle
+): { state: AppState; playerStatus: PlayerStatusState } {
+  const cur = normalizePlayerStatusState(state.playerStatus);
+  const merged = normalizePlayerStatusStyle({
+    ...(cur.style ?? DEFAULT_PLAYER_STATUS_STYLE),
+    ...(stylePatch || {}),
+  });
+  const nextPlayerStatus: PlayerStatusState = {
+    policy: { ...cur.policy },
+    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
+    counts: { ...cur.counts },
+    theme: cur.theme,
+    layout: cur.layout,
+    style: merged,
   };
   return {
     playerStatus: nextPlayerStatus,
@@ -373,6 +463,7 @@ export function resetAllPlayerStatusCounts(state: AppState): {
     visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
     theme: cur.theme,
     layout: cur.layout,
+    style: cur.style,
     counts: {},
   };
   return {
