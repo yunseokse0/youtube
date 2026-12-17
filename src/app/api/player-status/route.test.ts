@@ -115,7 +115,11 @@ describe("/api/player-status sync & concurrency", () => {
     expect(picked.playerStatus?.theme).toBe("neon-arcade");
 
     // 7. Unrelated POST /api/state save preserves playerStatus when omitted
-    const preserved = mergePartialState(memoryState, { updatedAt: Date.now() } as Partial<AppState>);
+    const preserved = mergePartialState(
+      memoryState,
+      { updatedAt: Date.now() } as Partial<AppState>,
+      "zakiexcel"
+    );
     expect(preserved.playerStatus?.counts.m2.eat).toBe(3);
     expect(preserved.playerStatus?.theme).toBe("neon-arcade");
 

@@ -3,7 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useSSEConnection } from "@/hooks/useSSEConnection";
+import { useSSEConnection } from "@/lib/sse-client";
 import {
   PLAYER_STATUS_THEMES,
   STATUS_KEYS,

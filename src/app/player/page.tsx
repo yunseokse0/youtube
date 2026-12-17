@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useSSEConnection } from "@/hooks/useSSEConnection";
+import { useSSEConnection } from "@/lib/sse-client";
 import {
   STATUS_KEYS,
   STATUS_META,
