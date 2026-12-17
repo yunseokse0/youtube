@@ -35,6 +35,8 @@ export type AdminNavSubItem = {
   icon?: string;
   /** 있으면 섹션 스크롤 대신 이 경로로 이동 */
   href?: string;
+  /** true이면 현재 창을 교체하지 않고 새 창(새 탭)으로 열기 */
+  openInNewTab?: boolean;
 };
 
 export type AdminNavItem = {
@@ -95,7 +97,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
       { subKey: "dr-contrib", label: "기여도 기록부", targetId: "contribution-management", icon: "📓" },
       { subKey: "dr-formula", label: "기여도 계산식", targetId: "contribution-formula", icon: "🧮" },
       { subKey: "dr-restroom", label: "화장실 기록부", targetId: "restroom-management", icon: "🚻" },
-      { subKey: "dr-player-status", label: "상태 제어 (화장실·먹어·흡연·금연)", targetId: "player-status-page", href: "/admin/player-status", icon: "🎮" },
+      { subKey: "dr-player-status", label: "상태 제어 (화장실·먹어·흡연·금연)", targetId: "player-status-page", href: "/admin/player-status", openInNewTab: true, icon: "🎮" },
       { subKey: "dr-list", label: "후원자 리스트", targetId: "donor-list", icon: "🧾" },
       { subKey: "dr-logs", label: "기여도 로그", targetId: "contribution-logs", icon: "📜" },
       { subKey: "dr-cumulative", label: "후원자별 누적 합계", targetId: "donor-cumulative-totals", icon: "💹" },

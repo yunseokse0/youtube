@@ -3906,7 +3906,11 @@ function AdminPageInner() {
         uid && !sub.href.includes("u=")
           ? `${sub.href}${sub.href.includes("?") ? "&" : "?"}u=${encodeURIComponent(uid)}`
           : sub.href;
-      window.location.assign(url);
+      if (sub.openInNewTab) {
+        window.open(url, "_blank", "noopener,noreferrer");
+      } else {
+        window.location.assign(url);
+      }
       return;
     }
     if (sub.targetId === "sig-sales-inventory") {
