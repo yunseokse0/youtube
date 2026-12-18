@@ -243,9 +243,12 @@
             <div class="setup-row">
                 <label>게임 모드:</label>
                 <select id="modeSelect" onchange="onModeChange()">
-                    <option value="team">팀전 (2~3팀)</option>
-                    <option value="individual" selected>개인전 (2~6인)</option>
+                    <option value="team">팀전 (2팀~)</option>
+                    <option value="individual" selected>개인전 (인원 제한 해제)</option>
                 </select>
+                <label for="targetCountInput">최대 인원:</label>
+                <input type="number" id="targetCountInput" min="2" max="100" value="4" style="width:76px;" onchange="applyTargetMemberCount()" onkeydown="if(event.key==='Enter'){event.preventDefault();applyTargetMemberCount();}">
+                <button type="button" class="btn-add" onclick="applyTargetMemberCount()">인원 자동 생성</button>
                 <span id="rosterCountHint" style="color:#aaa;">4명</span>
                 <label>1인당</label>
                 <span id="equalHint" style="color:#00ff88;font-size:16px;font-weight:800;">100cm</span>
@@ -416,15 +419,24 @@
             el.textContent = text;
             el.style.color = ok === false ? '#ff6688' : ok ? '#00ff88' : '#888';
         }
-        const defaultColors = ['#ff007f', '#00f3ff', '#ffdf00', '#b700ff', '#00ff88', '#ff6b00'];
+        const defaultColors = [
+            '#ff007f', '#00f3ff', '#ffdf00', '#b700ff', '#00ff88', '#ff6b00',
+            '#ff4d6d', '#38bdf8', '#a3e635', '#f472b6', '#c084fc', '#2dd4bf',
+            '#fb923c', '#facc15', '#818cf8', '#34d399', '#fb7185', '#22d3ee',
+            '#e879f9', '#4ade80'
+        ];
         const defaultNames = ['박자키', '갓정은', '왓컴퍼니', '꽃돼지', '멤버5', '멤버6'];
         function maxRosterSize() {
-            return state && state.mode === 'team' ? 3 : 6;
+            return 100;
         }
         function nextFreeId(used) {
             const taken = new Set((used || []).map((id) => String(id)));
             for (let i = 0; i < 26; i += 1) {
                 const id = String.fromCharCode(65 + i);
+                if (!taken.has(id)) return id;
+            }
+            for (let i = 27; i <= 100; i += 1) {
+                const id = `M${i}`;
                 if (!taken.has(id)) return id;
             }
             return null;
@@ -516,6 +528,10 @@
             const mode = team ? '팀' : '명';
             if (equal) equal.textContent = `${formatCm(each)}cm`;
             if (countHint) countHint.textContent = `${n}${mode} · 1/${n}`;
+            const targetInput = document.getElementById('targetCountInput');
+            if (targetInput && document.activeElement !== targetInput) {
+                targetInput.value = String(n);
+            }
             document.querySelectorAll('button.btn-add').forEach((btn) => {
                 if (String(btn.getAttribute('onclick') || '').includes('addMember')) {
                     btn.textContent = team ? '+ 팀 추가' : '+ 멤버 추가';
@@ -567,17 +583,52 @@
             renderControls();
             pushPreviewState();
         }
+        function applyTargetMemberCount() {
+            ensureLiveState();
+            const input = document.getElementById('targetCountInput');
+            const raw = Number(input?.value);
+            const max = maxRosterSize();
+            const target = Number.isFinite(raw) ? Math.max(2, Math.min(max, Math.floor(raw))) : rosterCount();
+            if (input) input.value = String(target);
+            let used = uniqueMemberIds();
+            while (used.length < target) {
+                const id = nextFreeId(used);
+                if (!id) break;
+                const idx = used.length;
+                state.members[id] = {
+                    name: state.mode === 'team' ? `팀 ${idx + 1}` : (defaultNames[idx] || `멤버${idx + 1}`),
+                    color: defaultColors[idx] || defaultColors[idx % defaultColors.length] || '#888888',
+                    cm: 0,
+                };
+                if (!state.activeOrder.includes(id)) state.activeOrder.push(id);
+                used = uniqueMemberIds();
+            }
+            while (used.length > target) {
+                const seated = Array.isArray(state.activeOrder) ? state.activeOrder : [];
+                const extras = used.filter((id) => !seated.includes(id));
+                const id = extras[extras.length - 1] || seated[seated.length - 1];
+                if (!id) break;
+                delete state.members[id];
+                state.activeOrder = seated.filter((x) => x !== id);
+                used = uniqueMemberIds();
+            }
+            applyEqualToState();
+            saveState();
+            renderRosterSetup();
+            renderControls();
+            pushPreviewState();
+        }
         function addMember() {
             ensureLiveState();
             const max = maxRosterSize();
             const used = uniqueMemberIds();
             if (used.length >= max) {
-                alert(max === 3 ? '팀전은 최대 3팀입니다.' : '개인전은 최대 6명입니다.');
+                alert(`최대 ${max}명까지 추가할 수 있습니다.`);
                 return;
             }
             const id = nextFreeId(used);
             if (!id) {
-                alert(max === 3 ? '팀전은 최대 3팀입니다.' : '개인전은 최대 6명입니다.');
+                alert(`최대 ${max}명까지 추가할 수 있습니다.`);
                 return;
             }
             const idx = used.length;

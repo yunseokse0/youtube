@@ -65,7 +65,6 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
       { subKey: "db-nansa-board", label: "난사데이 엑셀표", targetId: "nansa-day-board-page", href: "/admin/nansa-day", icon: "📊" },
       { subKey: "db-ticker", label: "하단 전광판", targetId: "block-ticker-settings", icon: "📢" },
       { subKey: "db-sync", label: "후원 동기화 · 시그 대전", targetId: "block-donation-sync-sig-match", icon: "⚔️" },
-      { subKey: "db-meal", label: "식사 대전 관리", targetId: "block-meal-match", icon: "🍚" },
       { subKey: "db-timer", label: "타이머 제어", targetId: "timer-control-section", icon: "⏱️" },
     ],
   },

@@ -39,7 +39,7 @@
   }
 
   function uniqueMemberIds(state) {
-    return Object.keys((state && state.members) || {}).filter((id) => /^[A-Z]$/.test(id));
+    return Object.keys((state && state.members) || {}).filter((id) => /^(?:[A-Z]|M\d{1,3})$/.test(id));
   }
 
   function isSeated(state, id) {

@@ -81,7 +81,7 @@ function sanitizeState(raw: unknown): ShangliuState | null {
     : {};
   const members: Record<string, ShangliuMember> = {};
   for (const [id, row] of Object.entries(membersIn)) {
-    if (!/^[A-Z]$/.test(id) || !row || typeof row !== "object") continue;
+    if (!/^(?:[A-Z]|M\d{1,3})$/.test(id) || !row || typeof row !== "object") continue;
     const m = row as Record<string, unknown>;
     members[id] = {
       name: String(m.name || id).slice(0, 40),
@@ -90,7 +90,7 @@ function sanitizeState(raw: unknown): ShangliuState | null {
     };
   }
   const ids = Object.keys(members).sort();
-  if (ids.length < 2 || ids.length > 6) return null;
+  if (ids.length < 2 || ids.length > 100) return null;
   const orderRaw = Array.isArray(o.activeOrder) ? o.activeOrder.map((x) => String(x)) : ids;
   const activeOrder = orderRaw.filter((id, i, arr) => members[id] && arr.indexOf(id) === i);
   const stealSeqRaw = Number(o.stealSeq);
