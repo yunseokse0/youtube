@@ -396,46 +396,13 @@ export function mergePartialState(
   }
   if (
     "timerDisplayStyles" in patch &&
+    !("timerDisplayStylesUpdatedAt" in patch) &&
     hasCustomTimerDisplayStyles(base.timerDisplayStyles) &&
     isDefaultLikeTimerDisplayStyle(
       (patch.timerDisplayStyles as AppState["timerDisplayStyles"] | undefined)?.general
     )
   ) {
-    const patchGeneral = (patch.timerDisplayStyles as AppState["timerDisplayStyles"] | undefined)
-      ?.general;
-    const baseGeneral = base.timerDisplayStyles?.general;
-    if (patchGeneral && baseGeneral) {
-      next.timerDisplayStyles = {
-        ...base.timerDisplayStyles!,
-        general: {
-          ...baseGeneral,
-          ...(patchGeneral.outlineWidth !== undefined
-            ? { outlineWidth: patchGeneral.outlineWidth }
-            : {}),
-          ...(patchGeneral.outlineColor !== undefined
-            ? { outlineColor: patchGeneral.outlineColor }
-            : {}),
-          ...(patchGeneral.showHours !== undefined ? { showHours: patchGeneral.showHours } : {}),
-          ...(patchGeneral.fontFamily !== undefined ? { fontFamily: patchGeneral.fontFamily } : {}),
-          ...(patchGeneral.scalePercent !== undefined
-            ? { scalePercent: patchGeneral.scalePercent }
-            : {}),
-          ...(patchGeneral.design !== undefined
-            ? { design: patchGeneral.design }
-            : {}),
-          ...(patchGeneral.fontColor !== undefined
-            ? { fontColor: patchGeneral.fontColor }
-            : {}),
-          ...(patchGeneral.bgColor !== undefined ? { bgColor: patchGeneral.bgColor } : {}),
-          ...(patchGeneral.borderColor !== undefined
-            ? { borderColor: patchGeneral.borderColor }
-            : {}),
-          ...(patchGeneral.bgOpacity !== undefined ? { bgOpacity: patchGeneral.bgOpacity } : {}),
-        },
-      };
-    } else {
-      next.timerDisplayStyles = base.timerDisplayStyles;
-    }
+    next.timerDisplayStyles = base.timerDisplayStyles;
     logger.warn("timerDisplayStyles default wipe blocked", { userId });
   }
   if (!("donorRankingsPresets" in patch)) next.donorRankingsPresets = base.donorRankingsPresets;

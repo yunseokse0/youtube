@@ -2948,34 +2948,7 @@ export function mergeServerSaveApiBodies(prevJson: string, nextJson: string): st
       hasCustomTimerDisplayStyles(prevTimerStyles) &&
       (!nextTimerStyles || isDefaultLikeTimerDisplayStyle(nextTimerStyles.general))
     ) {
-      if (nextTimerStyles?.general && prevTimerStyles?.general) {
-        merged.timerDisplayStyles = {
-          ...prevTimerStyles,
-          general: {
-            ...prevTimerStyles.general,
-            ...(nextTimerStyles.general.design !== undefined
-              ? { design: normalizeTimerDesign(nextTimerStyles.general.design) }
-              : {}),
-            ...(nextTimerStyles.general.outlineWidth !== undefined
-              ? { outlineWidth: nextTimerStyles.general.outlineWidth }
-              : {}),
-            ...(nextTimerStyles.general.outlineColor !== undefined
-              ? { outlineColor: nextTimerStyles.general.outlineColor }
-              : {}),
-            ...(nextTimerStyles.general.showHours !== undefined
-              ? { showHours: nextTimerStyles.general.showHours }
-              : {}),
-            ...(nextTimerStyles.general.fontFamily !== undefined
-              ? { fontFamily: nextTimerStyles.general.fontFamily }
-              : {}),
-            ...(nextTimerStyles.general.scalePercent !== undefined
-              ? { scalePercent: nextTimerStyles.general.scalePercent }
-              : {}),
-          },
-        };
-      } else {
-        merged.timerDisplayStyles = prevTimerStyles;
-      }
+      merged.timerDisplayStyles = prevTimerStyles;
     } else if (
       !("timerDisplayStyles" in next) &&
       hasCustomTimerDisplayStyles(prevTimerStyles)
