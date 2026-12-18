@@ -4760,6 +4760,7 @@ function AdminPageInner() {
                 timerDisplayStyles: {
                   general: {
                     showHours: Boolean(presetWithTimer.timerShowHours),
+                    design: normalizeTimerDesign(presetWithTimer.timerDesign || "pill"),
                     fontFamily: normalizeTimerFontFamily(presetWithTimer.timerFontFamily || "mono"),
                     fontColor: String(presetWithTimer.timerFontColor || ""),
                     bgColor: String(presetWithTimer.timerBgColor || ""),
@@ -6591,6 +6592,7 @@ function AdminPageInner() {
     setState((prev: AppState) => {
       const settingsPatch = { currentPresetId: id };
       const timerColorTouched =
+        mergedPatch.timerDesign !== undefined ||
         mergedPatch.timerFontFamily !== undefined ||
         mergedPatch.timerFontColor !== undefined ||
         mergedPatch.timerBgColor !== undefined ||
@@ -6608,6 +6610,10 @@ function AdminPageInner() {
                 mergedPatch.timerShowHours !== undefined
                   ? Boolean(mergedPatch.timerShowHours)
                   : Boolean(prevTimer?.showHours),
+              design:
+                mergedPatch.timerDesign !== undefined
+                  ? normalizeTimerDesign(mergedPatch.timerDesign)
+                  : normalizeTimerDesign(prevTimer?.design),
               fontFamily:
                 mergedPatch.timerFontFamily !== undefined
                   ? normalizeTimerFontFamily(mergedPatch.timerFontFamily)
@@ -14610,10 +14616,16 @@ function AdminPageInner() {
               <button
                 type="button"
                 className="px-3 py-2 rounded-[10px] text-sm font-semibold whitespace-nowrap shrink-0 text-cyan-200 bg-[#071923] border border-cyan-500/35 hover:bg-[#0d2a3a] transition flex items-center gap-1.5"
-                onClick={() => setRestroomPopupOpen(true)}
-                title="화장실 기록부 팝업을 열어 1클릭 추가·차감·삭제합니다"
+                onClick={() => {
+                  const uid = overlayUserId || user?.id;
+                  const url = uid
+                    ? `/admin/player-status?u=${encodeURIComponent(uid)}`
+                    : "/admin/player-status";
+                  window.open(url, "_blank", "noopener,noreferrer");
+                }}
+                title="상태 제어 (화장실·먹어·흡연·금연) 전용 페이지를 새 창으로 엽니다"
               >
-                <span>🚻</span> 화장실 관리
+                <span>🎮</span> 상태 제어
               </button>
               <button
                 type="button"
