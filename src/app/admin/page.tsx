@@ -4736,24 +4736,29 @@ function AdminPageInner() {
           lastAppliedRemoteUpdatedAtRef.current = stateUpdatedAtRef.current;
           let toApply: AppState = apiState;
           if (!hasCustomTimerDisplayStyles(toApply.timerDisplayStyles)) {
-            const presetWithTimer = (
-              Array.isArray(toApply.overlayPresets) ? (toApply.overlayPresets as OverlayPreset[]) : []
-            ).find(
-              (p) =>
-                p?.showTimer &&
-                (String(p.timerFontColor || "").trim() ||
-                  String(p.timerBgColor || "").trim() ||
-                  String(p.timerBorderColor || "").trim() ||
-                  String(p.timerBgOpacity || "").trim() === "0" ||
-                  isHiddenTimerDisplayStyle({
-                    bgColor: String(p.timerBgColor || ""),
-                    borderColor: String(p.timerBorderColor || ""),
-                    bgOpacity: Math.max(
-                      0,
-                      Math.min(100, parseInt(String(p.timerBgOpacity || "40"), 10) || 40)
-                    ),
-                  }))
-            );
+            const presetsArr = Array.isArray(toApply.overlayPresets)
+              ? (toApply.overlayPresets as OverlayPreset[])
+              : [];
+            const presetWithTimer =
+              presetsArr.find(
+                (p) =>
+                  p?.showTimer &&
+                  (String(p.timerFontColor || "").trim() ||
+                    String(p.timerBgColor || "").trim() ||
+                    String(p.timerBorderColor || "").trim() ||
+                    String(p.timerBgOpacity || "").trim() === "0" ||
+                    isHiddenTimerDisplayStyle({
+                      bgColor: String(p.timerBgColor || ""),
+                      borderColor: String(p.timerBorderColor || ""),
+                      bgOpacity: Math.max(
+                        0,
+                        Math.min(100, parseInt(String(p.timerBgOpacity || "40"), 10) || 40)
+                      ),
+                    }))
+              ) ||
+              presetsArr.find(
+                (p) => p?.timerDesign && normalizeTimerDesign(p.timerDesign) !== "pill"
+              );
             if (presetWithTimer) {
               toApply = {
                 ...toApply,
@@ -11389,6 +11394,10 @@ function AdminPageInner() {
         timerDisplayStyles,
         overlayPresets: nextPresets,
       };
+      const immediateSave =
+        patch.design !== undefined ||
+        patch.fontFamily !== undefined ||
+        patch.showHours !== undefined;
       if (timerStyleSaveTimerRef.current) clearTimeout(timerStyleSaveTimerRef.current);
       timerStyleSaveTimerRef.current = setTimeout(() => {
         timerStyleSaveTimerRef.current = null;
@@ -11411,7 +11420,7 @@ function AdminPageInner() {
             pendingUnsyncedRef.current = false;
           }
         });
-      }, 100);
+      }, immediateSave ? 0 : 100);
       return next;
     });
   };
