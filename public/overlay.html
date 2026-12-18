@@ -330,6 +330,17 @@
             color: #fff;
             opacity: 1;
         }
+        .legend-item.is-empty {
+            opacity: 0.72;
+            border-color: rgba(255, 255, 255, 0.28);
+        }
+        .legend-cm.legend-empty {
+            font-family: 'Pretendard', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            color: #fca5a5;
+            text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+        }
     </style>
     <script>
         (function () {
@@ -375,19 +386,28 @@
             const frag = document.createDocumentFragment();
             (order || []).forEach((id) => {
                 const m = roster && roster[id];
-                if (!m || (Number(m.cm) || 0) <= 0) return;
+                if (!m) return;
+                const cm = Math.max(0, Number(m.cm) || 0);
+                const isEmpty = cm <= 0;
                 const color = m.color || '#888888';
                 const item = document.createElement('div');
-                item.className = 'legend-item';
+                item.className = isEmpty ? 'legend-item is-empty' : 'legend-item';
                 item.style.setProperty('--neon-color', color);
-                item.innerHTML =
-                    '<span class="legend-swatch" aria-hidden="true"></span>' +
-                    '<span class="legend-name"></span>' +
-                    '<span class="legend-cm"><span class="val"></span><span class="unit">cm</span></span>';
+                if (isEmpty) {
+                    item.innerHTML =
+                        '<span class="legend-swatch" aria-hidden="true"></span>' +
+                        '<span class="legend-name"></span>' +
+                        '<span class="legend-cm legend-empty">영토 없음</span>';
+                } else {
+                    item.innerHTML =
+                        '<span class="legend-swatch" aria-hidden="true"></span>' +
+                        '<span class="legend-name"></span>' +
+                        '<span class="legend-cm"><span class="val"></span><span class="unit">cm</span></span>';
+                    const valNode = item.querySelector('.legend-cm .val');
+                    if (valNode) valNode.textContent = formatCm(cm);
+                }
                 const nameNode = item.querySelector('.legend-name');
                 if (nameNode) nameNode.textContent = m.name || id;
-                const valNode = item.querySelector('.legend-cm .val');
-                if (valNode) valNode.textContent = formatCm(Math.max(0, Number(m.cm) || 0));
                 frag.appendChild(item);
             });
             legendEl.replaceChildren(frag);
@@ -683,7 +703,11 @@
             lastRoster = cmNow;
             lastMembers = roster;
             lastOrder = order;
-            renderLegend(order, roster);
+            const legendOrder = [
+                ...(Array.isArray(activeOrder) ? activeOrder : []).filter((id) => roster[id]),
+                ...Object.keys(roster).filter((id) => !(Array.isArray(activeOrder) ? activeOrder : []).includes(id)),
+            ];
+            renderLegend(legendOrder, roster);
         }
 
         window.addEventListener("storage", fetchGameState);
