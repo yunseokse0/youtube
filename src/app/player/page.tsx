@@ -300,7 +300,7 @@ function PlayerInputContent() {
                     className="rounded-full bg-black/50 px-3 py-0.5 text-sm font-black tabular-nums"
                     style={{ color: allowed ? meta.accent : "#737373" }}
                   >
-                    {customMax !== null ? `${count} / ${customMax}회` : `${count}회 · 무제한`}
+                    {customMax !== null ? `${count} / ${customMax}회` : `${count}회`}
                   </span>
                 </div>
                 <div className="grid w-full grid-cols-2 gap-2">
