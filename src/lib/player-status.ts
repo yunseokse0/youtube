@@ -118,6 +118,55 @@ export const STATUS_META: Record<
   noSmoke: { key: "noSmoke", label: "금연", emoji: "🚭", accent: "#a78bfa" },
 };
 
+export const MAX_PLAYER_STATUS_COUNT = 999;
+
+export function createDefaultMaxCounts(): Record<StatusKey, number> {
+  return {
+    restroom: 0,
+    eat: 0,
+    noEat: 0,
+    smoke: 0,
+    noSmoke: 0,
+  };
+}
+
+export function getPlayerStatusMaxCount(
+  ps: PlayerStatusState | null | undefined,
+  key: StatusKey
+): number {
+  const raw = Number(ps?.maxCounts?.[key] ?? 0);
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  return Math.min(MAX_PLAYER_STATUS_COUNT, Math.floor(raw));
+}
+
+export function getEffectivePlayerStatusLimit(
+  ps: PlayerStatusState | null | undefined,
+  key: StatusKey
+): number {
+  const max = getPlayerStatusMaxCount(ps, key);
+  return max > 0 ? max : MAX_PLAYER_STATUS_COUNT;
+}
+
+function clampCount(val: number, limit: number): number {
+  if (!Number.isFinite(val)) return 0;
+  return Math.max(0, Math.min(limit, Math.floor(val)));
+}
+
+function buildNextPlayerStatusState(
+  cur: PlayerStatusState,
+  patch: Partial<PlayerStatusState>
+): PlayerStatusState {
+  return {
+    policy: patch.policy ?? { ...cur.policy },
+    visible: patch.visible ?? (cur.visible ? { ...cur.visible } : createDefaultInputPolicy()),
+    maxCounts: patch.maxCounts ?? (cur.maxCounts ? { ...cur.maxCounts } : createDefaultMaxCounts()),
+    counts: patch.counts ?? { ...cur.counts },
+    theme: patch.theme ?? cur.theme,
+    layout: patch.layout ?? cur.layout,
+    style: patch.style ?? cur.style,
+  };
+}
+
 export function createDefaultInputPolicy(): InputPolicy {
   return {
     restroom: true,
@@ -151,12 +200,21 @@ export function isValidStatusKey(raw: unknown): raw is StatusKey {
 export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
   const defaultPolicy = createDefaultInputPolicy();
   const defaultVisible = createDefaultInputPolicy();
+  const defaultMaxCounts = createDefaultMaxCounts();
   if (!raw || typeof raw !== "object") {
-    return { policy: defaultPolicy, visible: defaultVisible, counts: {}, theme: "dark-glass", layout: "vertical" };
+    return {
+      policy: defaultPolicy,
+      visible: defaultVisible,
+      maxCounts: defaultMaxCounts,
+      counts: {},
+      theme: "dark-glass",
+      layout: "vertical",
+    };
   }
   const obj = raw as {
     policy?: unknown;
     visible?: unknown;
+    maxCounts?: unknown;
     counts?: unknown;
     theme?: unknown;
     layout?: unknown;
@@ -178,6 +236,14 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
     smoke: rawVisible.smoke !== false,
     noSmoke: rawVisible.noSmoke !== false,
   };
+  const rawMax = obj.maxCounts && typeof obj.maxCounts === "object" ? (obj.maxCounts as Record<string, unknown>) : {};
+  const maxCounts: Record<StatusKey, number> = {
+    restroom: clampCount(Number(rawMax.restroom) || 0, MAX_PLAYER_STATUS_COUNT),
+    eat: clampCount(Number(rawMax.eat) || 0, MAX_PLAYER_STATUS_COUNT),
+    noEat: clampCount(Number(rawMax.noEat) || 0, MAX_PLAYER_STATUS_COUNT),
+    smoke: clampCount(Number(rawMax.smoke) || 0, MAX_PLAYER_STATUS_COUNT),
+    noSmoke: clampCount(Number(rawMax.noSmoke) || 0, MAX_PLAYER_STATUS_COUNT),
+  };
 
   const counts: Record<string, Record<StatusKey, number>> = {};
   if (obj.counts && typeof obj.counts === "object") {
@@ -186,17 +252,18 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
       if (!pid || !row || typeof row !== "object") continue;
       const r = row as Record<string, unknown>;
       counts[pid] = {
-        restroom: Math.max(0, Math.floor(Number(r.restroom) || 0)),
-        eat: Math.max(0, Math.floor(Number(r.eat) || 0)),
-        noEat: Math.max(0, Math.floor(Number(r.noEat) || 0)),
-        smoke: Math.max(0, Math.floor(Number(r.smoke) || 0)),
-        noSmoke: Math.max(0, Math.floor(Number(r.noSmoke) || 0)),
+        restroom: clampCount(Number(r.restroom) || 0, maxCounts.restroom || MAX_PLAYER_STATUS_COUNT),
+        eat: clampCount(Number(r.eat) || 0, maxCounts.eat || MAX_PLAYER_STATUS_COUNT),
+        noEat: clampCount(Number(r.noEat) || 0, maxCounts.noEat || MAX_PLAYER_STATUS_COUNT),
+        smoke: clampCount(Number(r.smoke) || 0, maxCounts.smoke || MAX_PLAYER_STATUS_COUNT),
+        noSmoke: clampCount(Number(r.noSmoke) || 0, maxCounts.noSmoke || MAX_PLAYER_STATUS_COUNT),
       };
     }
   }
   return {
     policy,
     visible,
+    maxCounts,
     counts,
     theme: normalizePlayerStatusTheme(obj.theme),
     layout: normalizePlayerStatusLayout(obj.layout),
@@ -231,12 +298,19 @@ export function applyPlayerStatusAdd(
   }
 
   const prevCounts = cur.counts[pid] ?? createEmptyStatusCounts();
-  const nextPlayerStatus: PlayerStatusState = {
-    policy: { ...cur.policy },
-    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
-    theme: cur.theme,
-    layout: cur.layout,
-    style: cur.style,
+  const customMax = getPlayerStatusMaxCount(cur, key);
+  const effectiveLimit = customMax > 0 ? customMax : MAX_PLAYER_STATUS_COUNT;
+  if (prevCounts[key] >= effectiveLimit) {
+    return {
+      ok: false,
+      error:
+        customMax > 0
+          ? `최대 ${customMax}회까지만 입력할 수 있습니다.`
+          : `최대 ${MAX_PLAYER_STATUS_COUNT}회까지만 입력할 수 있습니다.`,
+    };
+  }
+
+  const nextPlayerStatus = buildNextPlayerStatusState(cur, {
     counts: {
       ...cur.counts,
       [pid]: {
@@ -244,7 +318,7 @@ export function applyPlayerStatusAdd(
         [key]: prevCounts[key] + 1,
       },
     },
-  };
+  });
   return {
     ok: true,
     playerStatus: nextPlayerStatus,
@@ -275,12 +349,7 @@ export function applyPlayerStatusSub(
   }
 
   const prevCounts = cur.counts[pid] ?? createEmptyStatusCounts();
-  const nextPlayerStatus: PlayerStatusState = {
-    policy: { ...cur.policy },
-    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
-    theme: cur.theme,
-    layout: cur.layout,
-    style: cur.style,
+  const nextPlayerStatus = buildNextPlayerStatusState(cur, {
     counts: {
       ...cur.counts,
       [pid]: {
@@ -288,7 +357,7 @@ export function applyPlayerStatusSub(
         [key]: Math.max(0, prevCounts[key] - 1),
       },
     },
-  };
+  });
   return {
     ok: true,
     playerStatus: nextPlayerStatus,
@@ -306,17 +375,12 @@ export function applyAdminStatusPolicy(
   enabled: boolean
 ): { state: AppState; playerStatus: PlayerStatusState } {
   const cur = normalizePlayerStatusState(state.playerStatus);
-  const nextPlayerStatus: PlayerStatusState = {
+  const nextPlayerStatus = buildNextPlayerStatusState(cur, {
     policy: {
       ...cur.policy,
       [key]: Boolean(enabled),
     },
-    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
-    theme: cur.theme,
-    layout: cur.layout,
-    style: cur.style,
-    counts: { ...cur.counts },
-  };
+  });
   return {
     playerStatus: nextPlayerStatus,
     state: {
@@ -334,17 +398,12 @@ export function applyAdminStatusVisible(
 ): { state: AppState; playerStatus: PlayerStatusState } {
   const cur = normalizePlayerStatusState(state.playerStatus);
   const baseVisible = cur.visible ? { ...cur.visible } : createDefaultInputPolicy();
-  const nextPlayerStatus: PlayerStatusState = {
-    policy: { ...cur.policy },
+  const nextPlayerStatus = buildNextPlayerStatusState(cur, {
     visible: {
       ...baseVisible,
       [key]: Boolean(visible),
     },
-    theme: cur.theme,
-    layout: cur.layout,
-    style: cur.style,
-    counts: { ...cur.counts },
-  };
+  });
   return {
     playerStatus: nextPlayerStatus,
     state: {
@@ -366,19 +425,15 @@ export function applyAdminAdjustCount(
   const cur = normalizePlayerStatusState(state.playerStatus);
   const prevCounts = cur.counts[pid] ?? createEmptyStatusCounts();
 
+  const limit = getEffectivePlayerStatusLimit(cur, key);
   let nextVal = prevCounts[key];
   if (typeof opts.value === "number" && Number.isFinite(opts.value)) {
-    nextVal = Math.max(0, Math.floor(opts.value));
+    nextVal = clampCount(opts.value, limit);
   } else if (typeof opts.delta === "number" && Number.isFinite(opts.delta)) {
-    nextVal = Math.max(0, Math.floor(prevCounts[key] + opts.delta));
+    nextVal = clampCount(prevCounts[key] + opts.delta, limit);
   }
 
-  const nextPlayerStatus: PlayerStatusState = {
-    policy: { ...cur.policy },
-    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
-    theme: cur.theme,
-    layout: cur.layout,
-    style: cur.style,
+  const nextPlayerStatus = buildNextPlayerStatusState(cur, {
     counts: {
       ...cur.counts,
       [pid]: {
@@ -386,7 +441,7 @@ export function applyAdminAdjustCount(
         [key]: nextVal,
       },
     },
-  };
+  });
   return {
     ok: true,
     playerStatus: nextPlayerStatus,
@@ -403,14 +458,9 @@ export function applyAdminStatusTheme(
   theme: PlayerStatusOverlayTheme
 ): { state: AppState; playerStatus: PlayerStatusState } {
   const cur = normalizePlayerStatusState(state.playerStatus);
-  const nextPlayerStatus: PlayerStatusState = {
-    policy: { ...cur.policy },
-    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
-    counts: { ...cur.counts },
+  const nextPlayerStatus = buildNextPlayerStatusState(cur, {
     theme: normalizePlayerStatusTheme(theme),
-    layout: cur.layout,
-    style: cur.style,
-  };
+  });
   return {
     playerStatus: nextPlayerStatus,
     state: {
@@ -426,14 +476,9 @@ export function applyAdminStatusLayout(
   layout: PlayerStatusOverlayLayout
 ): { state: AppState; playerStatus: PlayerStatusState } {
   const cur = normalizePlayerStatusState(state.playerStatus);
-  const nextPlayerStatus: PlayerStatusState = {
-    policy: { ...cur.policy },
-    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
-    counts: { ...cur.counts },
-    theme: cur.theme,
+  const nextPlayerStatus = buildNextPlayerStatusState(cur, {
     layout: normalizePlayerStatusLayout(layout),
-    style: cur.style,
-  };
+  });
   return {
     playerStatus: nextPlayerStatus,
     state: {
@@ -453,14 +498,41 @@ export function applyAdminStatusStyle(
     ...(cur.style ?? DEFAULT_PLAYER_STATUS_STYLE),
     ...(stylePatch || {}),
   });
-  const nextPlayerStatus: PlayerStatusState = {
-    policy: { ...cur.policy },
-    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
-    counts: { ...cur.counts },
-    theme: cur.theme,
-    layout: cur.layout,
-    style: merged,
+  const nextPlayerStatus = buildNextPlayerStatusState(cur, { style: merged });
+  return {
+    playerStatus: nextPlayerStatus,
+    state: {
+      ...state,
+      playerStatus: nextPlayerStatus,
+      updatedAt: Date.now(),
+    },
   };
+}
+
+export function applyAdminStatusMaxCount(
+  state: AppState,
+  key: StatusKey,
+  maxCount: number
+): { state: AppState; playerStatus: PlayerStatusState } {
+  const cur = normalizePlayerStatusState(state.playerStatus);
+  const normalizedMax = clampCount(maxCount, MAX_PLAYER_STATUS_COUNT);
+  const baseMax = cur.maxCounts ? { ...cur.maxCounts } : createDefaultMaxCounts();
+  const nextMaxCounts = {
+    ...baseMax,
+    [key]: normalizedMax,
+  };
+  const nextCounts: Record<string, Record<StatusKey, number>> = { ...cur.counts };
+  if (normalizedMax > 0) {
+    for (const [pid, row] of Object.entries(nextCounts)) {
+      if (row && row[key] > normalizedMax) {
+        nextCounts[pid] = { ...row, [key]: normalizedMax };
+      }
+    }
+  }
+  const nextPlayerStatus = buildNextPlayerStatusState(cur, {
+    maxCounts: nextMaxCounts,
+    counts: nextCounts,
+  });
   return {
     playerStatus: nextPlayerStatus,
     state: {
@@ -476,14 +548,7 @@ export function resetAllPlayerStatusCounts(state: AppState): {
   playerStatus: PlayerStatusState;
 } {
   const cur = normalizePlayerStatusState(state.playerStatus);
-  const nextPlayerStatus: PlayerStatusState = {
-    policy: { ...cur.policy },
-    visible: cur.visible ? { ...cur.visible } : createDefaultInputPolicy(),
-    theme: cur.theme,
-    layout: cur.layout,
-    style: cur.style,
-    counts: {},
-  };
+  const nextPlayerStatus = buildNextPlayerStatusState(cur, { counts: {} });
   return {
     playerStatus: nextPlayerStatus,
     state: {

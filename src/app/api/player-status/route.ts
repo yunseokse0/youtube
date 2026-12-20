@@ -11,6 +11,7 @@ import { publishSseEvent } from "@/lib/sse-clients-hub";
 import {
   applyAdminAdjustCount,
   applyAdminStatusLayout,
+  applyAdminStatusMaxCount,
   applyAdminStatusPolicy,
   applyAdminStatusStyle,
   applyAdminStatusTheme,
@@ -61,6 +62,7 @@ export async function POST(req: NextRequest) {
     visible?: boolean;
     delta?: number;
     value?: number;
+    maxCount?: number;
     theme?: string;
     layout?: string;
     style?: Record<string, unknown>;
@@ -98,7 +100,16 @@ export async function POST(req: NextRequest) {
       }
       const res = applyPlayerStatusAdd(state, String(body.playerId || ""), body.key);
       if (!res.ok) {
-        return NextResponse.json({ ok: false, message: res.error, error: res.error }, { status: 403 });
+        return NextResponse.json(
+          {
+            ok: false,
+            message: res.error,
+            error: res.error,
+            playerStatus: nextPlayerStatus,
+            updatedAt: Number(state.updatedAt || 0),
+          },
+          { status: 403 }
+        );
       }
       nextState = res.state;
       nextPlayerStatus = res.playerStatus;
@@ -108,7 +119,16 @@ export async function POST(req: NextRequest) {
       }
       const res = applyPlayerStatusSub(state, String(body.playerId || ""), body.key);
       if (!res.ok) {
-        return NextResponse.json({ ok: false, message: res.error, error: res.error }, { status: 403 });
+        return NextResponse.json(
+          {
+            ok: false,
+            message: res.error,
+            error: res.error,
+            playerStatus: nextPlayerStatus,
+            updatedAt: Number(state.updatedAt || 0),
+          },
+          { status: 403 }
+        );
       }
       nextState = res.state;
       nextPlayerStatus = res.playerStatus;
@@ -158,6 +178,13 @@ export async function POST(req: NextRequest) {
         state,
         body.style && typeof body.style === "object" ? body.style : {}
       );
+      nextState = res.state;
+      nextPlayerStatus = res.playerStatus;
+    } else if (action === "admin:setMaxCount") {
+      if (!isValidStatusKey(body.key)) {
+        return NextResponse.json({ ok: false, error: "invalid_status_key" }, { status: 400 });
+      }
+      const res = applyAdminStatusMaxCount(state, body.key, Number(body.maxCount ?? 0));
       nextState = res.state;
       nextPlayerStatus = res.playerStatus;
     } else if (action === "admin:resetAll") {

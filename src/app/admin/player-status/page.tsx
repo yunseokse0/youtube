@@ -1,17 +1,20 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSSEConnection } from "@/lib/sse-client";
 import {
   DEFAULT_PLAYER_STATUS_STYLE,
+  MAX_PLAYER_STATUS_COUNT,
   PLAYER_STATUS_LAYOUTS,
   PLAYER_STATUS_THEMES,
   STATUS_KEYS,
   STATUS_META,
   createDefaultInputPolicy,
   createEmptyStatusCounts,
+  getEffectivePlayerStatusLimit,
+  getPlayerStatusMaxCount,
   normalizePlayerStatusLayout,
   normalizePlayerStatusState,
   normalizePlayerStatusStyle,
@@ -29,9 +32,13 @@ type SimpleMember = { id: string; name: string };
 
 function CountInputCell({
   value,
+  max = MAX_PLAYER_STATUS_COUNT,
+  className,
   onCommit,
 }: {
   value: number;
+  max?: number;
+  className?: string;
   onCommit: (nextVal: number) => void;
 }) {
   const [draft, setDraft] = useState<string>(String(value));
@@ -45,7 +52,7 @@ function CountInputCell({
 
   const commit = () => {
     setEditing(false);
-    const parsed = Math.max(0, Math.floor(Number(draft) || 0));
+    const parsed = Math.max(0, Math.min(max, Math.floor(Number(draft) || 0)));
     setDraft(String(parsed));
     if (parsed !== value) {
       onCommit(parsed);
@@ -56,6 +63,7 @@ function CountInputCell({
     <input
       type="number"
       min={0}
+      max={max}
       value={editing ? draft : String(value)}
       onFocus={() => {
         setEditing(true);
@@ -68,7 +76,10 @@ function CountInputCell({
           e.currentTarget.blur();
         }
       }}
-      className="h-7 w-12 rounded border border-white/15 bg-neutral-950 text-center font-bold tabular-nums text-white"
+      className={
+        className ||
+        "h-7 w-12 rounded border border-white/15 bg-neutral-950 text-center font-bold tabular-nums text-white"
+      }
     />
   );
 }
@@ -84,6 +95,14 @@ function AdminPlayerStatusContent() {
   const [loading, setLoading] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>("");
+  const lastUpdatedAtRef = useRef<number>(0);
+
+  const applyIncomingStatus = useCallback((rawStatus: unknown, incomingAt?: number) => {
+    const ts = Number(incomingAt || 0);
+    if (ts > 0 && ts < lastUpdatedAtRef.current) return;
+    if (ts > 0) lastUpdatedAtRef.current = ts;
+    setPlayerStatus(normalizePlayerStatusState(rawStatus));
+  }, []);
 
   useEffect(() => {
     const fromQuery = (sp.get("u") || "").trim();
@@ -109,7 +128,7 @@ function AdminPlayerStatusContent() {
       const data = await res.json();
       if (data?.ok) {
         setMembers(Array.isArray(data.members) ? data.members : []);
-        setPlayerStatus(normalizePlayerStatusState(data.playerStatus));
+        applyIncomingStatus(data.playerStatus, data.updatedAt);
       }
     } catch {
       // ignore transient network errors
@@ -128,11 +147,16 @@ function AdminPlayerStatusContent() {
   }, [fetchState]);
 
   useSSEConnection((incoming: unknown) => {
-    const ev = incoming as { type?: string; userId?: string; playerStatus?: unknown } | null;
+    const ev = incoming as {
+      type?: string;
+      userId?: string;
+      playerStatus?: unknown;
+      updatedAt?: number;
+    } | null;
     if (!ev) return;
     if (ev.userId && userId && String(ev.userId) !== String(userId)) return;
     if (ev.type === "player_status_updated" && ev.playerStatus) {
-      setPlayerStatus(normalizePlayerStatusState(ev.playerStatus));
+      applyIncomingStatus(ev.playerStatus, ev.updatedAt);
     } else if (ev.type === "state_updated") {
       void fetchState();
     }
@@ -149,7 +173,7 @@ function AdminPlayerStatusContent() {
       });
       const data = await res.json().catch(() => null);
       if (data?.ok && data.playerStatus) {
-        setPlayerStatus(normalizePlayerStatusState(data.playerStatus));
+        applyIncomingStatus(data.playerStatus, data.updatedAt);
         if (label) setStatusMsg(`${label} 반영됨`);
       } else {
         setStatusMsg(data?.error ? `오류: ${data.error}` : "저장 실패");
@@ -193,10 +217,11 @@ function AdminPlayerStatusContent() {
   const adjustCount = (playerId: string, key: StatusKey, opts: { delta?: number; value?: number }) => {
     setPlayerStatus((prev) => {
       const row = prev.counts[playerId] ?? createEmptyStatusCounts();
+      const limit = getEffectivePlayerStatusLimit(prev, key);
       const nextVal =
         typeof opts.value === "number"
-          ? Math.max(0, Math.floor(opts.value))
-          : Math.max(0, Math.floor(row[key] + (opts.delta ?? 0)));
+          ? Math.max(0, Math.min(limit, Math.floor(opts.value)))
+          : Math.max(0, Math.min(limit, Math.floor(row[key] + (opts.delta ?? 0))));
       return {
         ...prev,
         counts: {
@@ -206,6 +231,25 @@ function AdminPlayerStatusContent() {
       };
     });
     void postAction({ action: "admin:adjustCount", playerId, key, ...opts });
+  };
+
+  const setMaxCount = (key: StatusKey, maxCount: number) => {
+    const clamped = Math.max(0, Math.min(MAX_PLAYER_STATUS_COUNT, Math.floor(maxCount || 0)));
+    setPlayerStatus((prev) => ({
+      ...prev,
+      maxCounts: {
+        restroom: prev.maxCounts?.restroom ?? 0,
+        eat: prev.maxCounts?.eat ?? 0,
+        noEat: prev.maxCounts?.noEat ?? 0,
+        smoke: prev.maxCounts?.smoke ?? 0,
+        noSmoke: prev.maxCounts?.noSmoke ?? 0,
+        [key]: clamped,
+      },
+    }));
+    void postAction(
+      { action: "admin:setMaxCount", key, maxCount: clamped },
+      `${STATUS_META[key].label} 최대값: ${clamped > 0 ? `${clamped}회` : "무제한"}`
+    );
   };
 
   const selectTheme = (theme: PlayerStatusOverlayTheme) => {
@@ -390,6 +434,15 @@ function AdminPlayerStatusContent() {
                   >
                     {enabled ? "입력 허용" : "🔒 잠금"}
                   </button>
+                  <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-white/10 text-[11px]">
+                    <span className="text-neutral-400">최대(0=무제한)</span>
+                    <CountInputCell
+                      value={getPlayerStatusMaxCount(playerStatus, key)}
+                      max={MAX_PLAYER_STATUS_COUNT}
+                      className="h-6 w-14 rounded border border-white/15 bg-neutral-950 text-center text-xs font-bold tabular-nums text-amber-200"
+                      onCommit={(nextMax) => setMaxCount(key, nextMax)}
+                    />
+                  </div>
                 </div>
               );
             })}
@@ -588,9 +641,15 @@ function AdminPlayerStatusContent() {
                 <th className="px-3 py-2.5 text-left">플레이어</th>
                 {STATUS_KEYS.map((key) => {
                   const isVisible = playerStatus.visible?.[key] !== false;
+                  const maxCap = getPlayerStatusMaxCount(playerStatus, key);
                   return (
                     <th key={`th-${key}`} className="px-3 py-2.5 text-center">
                       <span>{STATUS_META[key].emoji} {STATUS_META[key].label}</span>
+                      {maxCap > 0 && (
+                        <span className="ml-1 rounded bg-amber-500/20 px-1 py-0.5 text-[10px] text-amber-200">
+                          최대 {maxCap}
+                        </span>
+                      )}
                       {!isVisible && (
                         <span className="ml-1 rounded bg-neutral-700 px-1 py-0.5 text-[10px] text-neutral-300">
                           가림
@@ -634,6 +693,7 @@ function AdminPlayerStatusContent() {
                             </button>
                             <CountInputCell
                               value={counts[key]}
+                              max={getEffectivePlayerStatusLimit(playerStatus, key)}
                               onCommit={(nextVal) => adjustCount(m.id, key, { value: nextVal })}
                             />
                             <button

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { AppState } from "@/types";
 import {
+  MAX_PLAYER_STATUS_COUNT,
   applyAdminAdjustCount,
+  applyAdminStatusMaxCount,
   applyAdminStatusPolicy,
   applyAdminStatusTheme,
   applyPlayerStatusAdd,
@@ -92,5 +94,36 @@ describe("player-status", () => {
 
     const reset = resetAllPlayerStatusCounts(state);
     expect(reset.playerStatus.theme).toBe("neon-arcade");
+  });
+
+  it("enforces per-item maxCounts and hard MAX_PLAYER_STATUS_COUNT cap", () => {
+    let state = makeState();
+    // Set restroom max to 2
+    state = applyAdminStatusMaxCount(state, "restroom", 2).state;
+    expect(state.playerStatus?.maxCounts?.restroom).toBe(2);
+
+    const r1 = applyPlayerStatusAdd(state, "m1", "restroom");
+    expect(r1.ok).toBe(true);
+    if (!r1.ok) return;
+    const r2 = applyPlayerStatusAdd(r1.state, "m1", "restroom");
+    expect(r2.ok).toBe(true);
+    if (!r2.ok) return;
+
+    // 3rd add rejected at max
+    const r3 = applyPlayerStatusAdd(r2.state, "m1", "restroom");
+    expect(r3.ok).toBe(false);
+    if (!r3.ok) expect(r3.error).toContain("최대 2회");
+
+    // Admin adjust also clamps to max 2
+    const adj = applyAdminAdjustCount(r2.state, "m1", "restroom", { value: 50 });
+    expect(adj.ok).toBe(true);
+    if (adj.ok) expect(getPlayerStatusCounts(adj.playerStatus, "m1").restroom).toBe(2);
+
+    // Unlimited item still clamps at hard cap MAX_PLAYER_STATUS_COUNT (999)
+    const adjHard = applyAdminAdjustCount(r2.state, "m1", "eat", { value: 50000 });
+    expect(adjHard.ok).toBe(true);
+    if (adjHard.ok) {
+      expect(getPlayerStatusCounts(adjHard.playerStatus, "m1").eat).toBe(MAX_PLAYER_STATUS_COUNT);
+    }
   });
 });

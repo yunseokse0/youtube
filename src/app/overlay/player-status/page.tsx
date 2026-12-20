@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useOverlayRemoteState } from "@/hooks/useOverlayRemoteState";
 import { getOverlayUserIdFromSearchParams } from "@/lib/overlay-params";
@@ -9,6 +9,7 @@ import {
   STATUS_KEYS,
   STATUS_META,
   getPlayerStatusCounts,
+  getPlayerStatusMaxCount,
   isValidPlayerStatusLayout,
   isValidPlayerStatusTheme,
   normalizePlayerStatusLayout,
@@ -37,6 +38,14 @@ function PlayerStatusOverlayContent() {
   });
 
   const [livePlayerStatus, setLivePlayerStatus] = useState<PlayerStatusState | null>(null);
+  const lastUpdatedAtRef = useRef<number>(0);
+
+  const applyIncomingStatus = useCallback((rawStatus: unknown, incomingAt?: number) => {
+    const ts = Number(incomingAt || 0);
+    if (ts > 0 && ts < lastUpdatedAtRef.current) return;
+    if (ts > 0) lastUpdatedAtRef.current = ts;
+    setLivePlayerStatus(normalizePlayerStatusState(rawStatus));
+  }, []);
 
   const fetchLatestStatus = useCallback(async () => {
     if (!userId) return;
@@ -46,12 +55,12 @@ function PlayerStatusOverlayContent() {
       });
       const data = await res.json().catch(() => null);
       if (data?.ok && data.playerStatus) {
-        setLivePlayerStatus(normalizePlayerStatusState(data.playerStatus));
+        applyIncomingStatus(data.playerStatus, data.updatedAt);
       }
     } catch {
       // ignore transient error
     }
-  }, [userId]);
+  }, [userId, applyIncomingStatus]);
 
   useEffect(() => {
     void fetchLatestStatus();
@@ -62,11 +71,16 @@ function PlayerStatusOverlayContent() {
   }, [fetchLatestStatus]);
 
   useSSEConnection((incoming: unknown) => {
-    const ev = incoming as { type?: string; userId?: string; playerStatus?: unknown } | null;
+    const ev = incoming as {
+      type?: string;
+      userId?: string;
+      playerStatus?: unknown;
+      updatedAt?: number;
+    } | null;
     if (!ev) return;
     if (ev.userId && userId && String(ev.userId) !== String(userId)) return;
     if (ev.type === "player_status_updated" && ev.playerStatus) {
-      setLivePlayerStatus(normalizePlayerStatusState(ev.playerStatus));
+      applyIncomingStatus(ev.playerStatus, ev.updatedAt);
     } else if (ev.type === "state_updated") {
       void fetchLatestStatus();
     }
@@ -187,6 +201,7 @@ function PlayerStatusOverlayContent() {
                   {visibleKeys.map((k) => {
                     const meta = STATUS_META[k];
                     const val = counts[k];
+                    const maxCap = getPlayerStatusMaxCount(playerStatus, k);
                     return (
                       <div
                         key={`${m.id}-${k}`}
@@ -232,7 +247,7 @@ function PlayerStatusOverlayContent() {
                             ...textOutlineStyle,
                           }}
                         >
-                          {val}
+                          {maxCap > 0 ? `${val}/${maxCap}` : val}
                         </span>
                       </div>
                     );
@@ -293,6 +308,7 @@ function PlayerStatusOverlayContent() {
                 {visibleKeys.map((k) => {
                   const meta = STATUS_META[k];
                   const val = counts[k];
+                  const maxCap = getPlayerStatusMaxCount(playerStatus, k);
 
                   return (
                     <span
@@ -319,7 +335,7 @@ function PlayerStatusOverlayContent() {
                       <span style={{ fontSize: `${Math.max(14, Math.round(fontSize * 0.95))}px`, lineHeight: 1 }}>
                         {meta.emoji}
                       </span>
-                      <span>{val}</span>
+                      <span>{maxCap > 0 ? `${val}/${maxCap}` : val}</span>
                     </span>
                   );
                 })}

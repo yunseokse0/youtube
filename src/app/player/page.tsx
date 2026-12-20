@@ -8,7 +8,9 @@ import {
   STATUS_META,
   createDefaultInputPolicy,
   createEmptyStatusCounts,
+  getEffectivePlayerStatusLimit,
   getPlayerStatusCounts,
+  getPlayerStatusMaxCount,
   normalizePlayerStatusState,
 } from "@/lib/player-status";
 import type { PlayerStatusState, StatusKey } from "@/types";
@@ -35,6 +37,15 @@ function PlayerInputContent() {
   const [cooldownUntil, setCooldownUntil] = useState<number>(0);
   const [feedback, setFeedback] = useState<string>("");
   const lastTapAtRef = useRef<number>(0);
+  const inFlightRef = useRef<boolean>(false);
+  const lastUpdatedAtRef = useRef<number>(0);
+
+  const applyIncomingStatus = useCallback((rawStatus: unknown, incomingAt?: number) => {
+    const ts = Number(incomingAt || 0);
+    if (ts > 0 && ts < lastUpdatedAtRef.current) return;
+    if (ts > 0) lastUpdatedAtRef.current = ts;
+    setPlayerStatus(normalizePlayerStatusState(rawStatus));
+  }, []);
 
   useEffect(() => {
     if (queryUserId) {
@@ -60,7 +71,7 @@ function PlayerInputContent() {
       if (data?.ok) {
         const list = Array.isArray(data.members) ? (data.members as SimpleMember[]) : [];
         setMembers(list);
-        setPlayerStatus(normalizePlayerStatusState(data.playerStatus));
+        applyIncomingStatus(data.playerStatus, data.updatedAt);
         const savedId =
           typeof window !== "undefined"
             ? window.localStorage.getItem(`player_status_selected_${userId}`) || ""
@@ -89,11 +100,16 @@ function PlayerInputContent() {
   }, [fetchState]);
 
   useSSEConnection((incoming: unknown) => {
-    const ev = incoming as { type?: string; userId?: string; playerStatus?: unknown } | null;
+    const ev = incoming as {
+      type?: string;
+      userId?: string;
+      playerStatus?: unknown;
+      updatedAt?: number;
+    } | null;
     if (!ev) return;
     if (ev.userId && String(ev.userId) !== String(userId)) return;
     if (ev.type === "player_status_updated" && ev.playerStatus) {
-      setPlayerStatus(normalizePlayerStatusState(ev.playerStatus));
+      applyIncomingStatus(ev.playerStatus, ev.updatedAt);
     } else if (ev.type === "state_updated") {
       void fetchState();
     }
@@ -125,21 +141,33 @@ function PlayerInputContent() {
     if (delta === -1 && (myCounts[key] ?? 0) <= 0) {
       return;
     }
-    const now = Date.now();
-    if (now - lastTapAtRef.current < CLICK_COOLDOWN_MS) {
+    const effectiveLimit = getEffectivePlayerStatusLimit(playerStatus, key);
+    if (delta === 1 && (myCounts[key] ?? 0) >= effectiveLimit) {
+      const customMax = getPlayerStatusMaxCount(playerStatus, key);
+      setFeedback(
+        customMax > 0
+          ? `최대 ${customMax}회까지만 입력할 수 있습니다.`
+          : `최대 ${effectiveLimit}회까지만 입력할 수 있습니다.`
+      );
       return;
     }
+    const now = Date.now();
+    if (inFlightRef.current || now - lastTapAtRef.current < CLICK_COOLDOWN_MS) {
+      return;
+    }
+    inFlightRef.current = true;
     lastTapAtRef.current = now;
     setCooldownUntil(now + CLICK_COOLDOWN_MS);
 
     // 낙관적 업데이트
     setPlayerStatus((prev) => {
       const row = prev.counts[selectedId] ?? createEmptyStatusCounts();
+      const limit = getEffectivePlayerStatusLimit(prev, key);
       return {
         ...prev,
         counts: {
           ...prev.counts,
-          [selectedId]: { ...row, [key]: Math.max(0, row[key] + delta) },
+          [selectedId]: { ...row, [key]: Math.max(0, Math.min(limit, row[key] + delta)) },
         },
       };
     });
@@ -158,17 +186,23 @@ function PlayerInputContent() {
       });
       const data = await res.json().catch(() => null);
       if (data?.ok && data.playerStatus) {
-        setPlayerStatus(normalizePlayerStatusState(data.playerStatus));
+        applyIncomingStatus(data.playerStatus, data.updatedAt);
         setFeedback(
           `${STATUS_META[key].emoji} ${STATUS_META[key].label} ${delta === 1 ? "+1" : "-1"} 반영됨!`
         );
       } else {
         setFeedback(data?.message || data?.error || "입력 실패");
-        void fetchState();
+        if (data?.playerStatus) {
+          applyIncomingStatus(data.playerStatus, data.updatedAt);
+        } else {
+          void fetchState();
+        }
       }
     } catch {
       setFeedback("네트워크 오류 — 다시 시도해 주세요.");
       void fetchState();
+    } finally {
+      inFlightRef.current = false;
     }
   };
 
@@ -224,8 +258,12 @@ function PlayerInputContent() {
             const isUsed = playerStatus.visible?.[key] !== false;
             const allowed = isUsed && playerStatus.policy[key];
             const count = myCounts[key] ?? 0;
-            const disabledAdd = !allowed || !selectedId || isCoolingDown;
-            const disabledSub = disabledAdd || count <= 0;
+            const customMax = getPlayerStatusMaxCount(playerStatus, key);
+            const effectiveLimit = getEffectivePlayerStatusLimit(playerStatus, key);
+            const isAtMax = count >= effectiveLimit;
+            const disabledBase = !allowed || !selectedId || isCoolingDown;
+            const disabledAdd = disabledBase || isAtMax;
+            const disabledSub = disabledBase || count <= 0;
             return (
               <div
                 key={key}
@@ -250,6 +288,10 @@ function PlayerInputContent() {
                   <span className="absolute top-2 right-2 rounded bg-rose-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
                     🔒 잠금
                   </span>
+                ) : isAtMax ? (
+                  <span className="absolute top-2 right-2 rounded bg-amber-500/90 px-1.5 py-0.5 text-[10px] font-black text-black">
+                    MAX
+                  </span>
                 ) : null}
                 <div className="flex flex-col items-center gap-1 pt-1">
                   <span className="text-4xl">{meta.emoji}</span>
@@ -258,7 +300,7 @@ function PlayerInputContent() {
                     className="rounded-full bg-black/50 px-3 py-0.5 text-sm font-black tabular-nums"
                     style={{ color: allowed ? meta.accent : "#737373" }}
                   >
-                    {count}회
+                    {customMax > 0 ? `${count} / ${customMax}회` : `${count}회`}
                   </span>
                 </div>
                 <div className="grid w-full grid-cols-2 gap-2">

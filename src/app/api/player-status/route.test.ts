@@ -175,4 +175,25 @@ describe("/api/player-status sync & concurrency", () => {
     const sseStatusEvents = publishedEvents.filter((e) => e.type === "player_status_updated");
     expect(sseStatusEvents.length).toBe(5);
   });
+
+  it("enforces maxCounts under concurrent player:add burst without exceeding cap", async () => {
+    const maxRes = await POST(
+      makePostReq({ action: "admin:setMaxCount", key: "restroom", maxCount: 2 })
+    );
+    expect(maxRes.status).toBe(200);
+
+    const burst = await Promise.all([
+      POST(makePostReq({ action: "player:add", userId: "zakiexcel", playerId: "m1", key: "restroom" })),
+      POST(makePostReq({ action: "player:add", userId: "zakiexcel", playerId: "m1", key: "restroom" })),
+      POST(makePostReq({ action: "player:add", userId: "zakiexcel", playerId: "m1", key: "restroom" })),
+      POST(makePostReq({ action: "player:add", userId: "zakiexcel", playerId: "m1", key: "restroom" })),
+      POST(makePostReq({ action: "player:add", userId: "zakiexcel", playerId: "m1", key: "restroom" })),
+    ]);
+
+    const okCount = burst.filter((r) => r.status === 200).length;
+    const blockedCount = burst.filter((r) => r.status === 403).length;
+    expect(okCount).toBe(2);
+    expect(blockedCount).toBe(3);
+    expect(memoryState.playerStatus?.counts.m1.restroom).toBe(2);
+  });
 });
