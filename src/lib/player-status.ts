@@ -120,23 +120,19 @@ export const STATUS_META: Record<
 
 export const MAX_PLAYER_STATUS_COUNT = 999;
 
-export function createDefaultMaxCounts(): Record<StatusKey, number> {
-  return {
-    restroom: 0,
-    eat: 0,
-    noEat: 0,
-    smoke: 0,
-    noSmoke: 0,
-  };
+export function createDefaultMaxCounts(): Partial<Record<StatusKey, number | null>> {
+  return {};
 }
 
 export function getPlayerStatusMaxCount(
   ps: PlayerStatusState | null | undefined,
   key: StatusKey
-): number {
-  const raw = Number(ps?.maxCounts?.[key] ?? 0);
-  if (!Number.isFinite(raw) || raw <= 0) return 0;
-  return Math.min(MAX_PLAYER_STATUS_COUNT, Math.floor(raw));
+): number | null {
+  const raw = ps?.maxCounts?.[key];
+  if (raw === undefined || raw === null) return null;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return Math.min(MAX_PLAYER_STATUS_COUNT, Math.floor(num));
 }
 
 export function getEffectivePlayerStatusLimit(
@@ -144,7 +140,7 @@ export function getEffectivePlayerStatusLimit(
   key: StatusKey
 ): number {
   const max = getPlayerStatusMaxCount(ps, key);
-  return max > 0 ? max : MAX_PLAYER_STATUS_COUNT;
+  return max === null ? MAX_PLAYER_STATUS_COUNT : max;
 }
 
 function clampCount(val: number, limit: number): number {
@@ -237,13 +233,15 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
     noSmoke: rawVisible.noSmoke !== false,
   };
   const rawMax = obj.maxCounts && typeof obj.maxCounts === "object" ? (obj.maxCounts as Record<string, unknown>) : {};
-  const maxCounts: Record<StatusKey, number> = {
-    restroom: clampCount(Number(rawMax.restroom) || 0, MAX_PLAYER_STATUS_COUNT),
-    eat: clampCount(Number(rawMax.eat) || 0, MAX_PLAYER_STATUS_COUNT),
-    noEat: clampCount(Number(rawMax.noEat) || 0, MAX_PLAYER_STATUS_COUNT),
-    smoke: clampCount(Number(rawMax.smoke) || 0, MAX_PLAYER_STATUS_COUNT),
-    noSmoke: clampCount(Number(rawMax.noSmoke) || 0, MAX_PLAYER_STATUS_COUNT),
-  };
+  const maxCounts: Partial<Record<StatusKey, number | null>> = {};
+  for (const k of STATUS_KEYS) {
+    const v = rawMax[k];
+    if (v === undefined || v === null || v === "") continue;
+    const n = Number(v);
+    if (Number.isFinite(n) && n >= 0) {
+      maxCounts[k] = clampCount(n, MAX_PLAYER_STATUS_COUNT);
+    }
+  }
 
   const counts: Record<string, Record<StatusKey, number>> = {};
   if (obj.counts && typeof obj.counts === "object") {
@@ -252,11 +250,11 @@ export function normalizePlayerStatusState(raw: unknown): PlayerStatusState {
       if (!pid || !row || typeof row !== "object") continue;
       const r = row as Record<string, unknown>;
       counts[pid] = {
-        restroom: clampCount(Number(r.restroom) || 0, maxCounts.restroom || MAX_PLAYER_STATUS_COUNT),
-        eat: clampCount(Number(r.eat) || 0, maxCounts.eat || MAX_PLAYER_STATUS_COUNT),
-        noEat: clampCount(Number(r.noEat) || 0, maxCounts.noEat || MAX_PLAYER_STATUS_COUNT),
-        smoke: clampCount(Number(r.smoke) || 0, maxCounts.smoke || MAX_PLAYER_STATUS_COUNT),
-        noSmoke: clampCount(Number(r.noSmoke) || 0, maxCounts.noSmoke || MAX_PLAYER_STATUS_COUNT),
+        restroom: clampCount(Number(r.restroom) || 0, maxCounts.restroom ?? MAX_PLAYER_STATUS_COUNT),
+        eat: clampCount(Number(r.eat) || 0, maxCounts.eat ?? MAX_PLAYER_STATUS_COUNT),
+        noEat: clampCount(Number(r.noEat) || 0, maxCounts.noEat ?? MAX_PLAYER_STATUS_COUNT),
+        smoke: clampCount(Number(r.smoke) || 0, maxCounts.smoke ?? MAX_PLAYER_STATUS_COUNT),
+        noSmoke: clampCount(Number(r.noSmoke) || 0, maxCounts.noSmoke ?? MAX_PLAYER_STATUS_COUNT),
       };
     }
   }
@@ -299,12 +297,12 @@ export function applyPlayerStatusAdd(
 
   const prevCounts = cur.counts[pid] ?? createEmptyStatusCounts();
   const customMax = getPlayerStatusMaxCount(cur, key);
-  const effectiveLimit = customMax > 0 ? customMax : MAX_PLAYER_STATUS_COUNT;
+  const effectiveLimit = customMax === null ? MAX_PLAYER_STATUS_COUNT : customMax;
   if (prevCounts[key] >= effectiveLimit) {
     return {
       ok: false,
       error:
-        customMax > 0
+        customMax !== null
           ? `최대 ${customMax}회까지만 입력할 수 있습니다.`
           : `최대 ${MAX_PLAYER_STATUS_COUNT}회까지만 입력할 수 있습니다.`,
     };
@@ -512,23 +510,26 @@ export function applyAdminStatusStyle(
 export function applyAdminStatusMaxCount(
   state: AppState,
   key: StatusKey,
-  maxCount: number
+  maxCount: number | null | undefined
 ): { state: AppState; playerStatus: PlayerStatusState } {
   const cur = normalizePlayerStatusState(state.playerStatus);
-  const normalizedMax = clampCount(maxCount, MAX_PLAYER_STATUS_COUNT);
-  const baseMax = cur.maxCounts ? { ...cur.maxCounts } : createDefaultMaxCounts();
-  const nextMaxCounts = {
-    ...baseMax,
-    [key]: normalizedMax,
+  const nextMaxCounts: Partial<Record<StatusKey, number | null>> = {
+    ...(cur.maxCounts ?? {}),
   };
   const nextCounts: Record<string, Record<StatusKey, number>> = { ...cur.counts };
-  if (normalizedMax > 0) {
+
+  if (maxCount === null || maxCount === undefined || !Number.isFinite(Number(maxCount))) {
+    delete nextMaxCounts[key];
+  } else {
+    const normalizedMax = clampCount(Number(maxCount), MAX_PLAYER_STATUS_COUNT);
+    nextMaxCounts[key] = normalizedMax;
     for (const [pid, row] of Object.entries(nextCounts)) {
       if (row && row[key] > normalizedMax) {
         nextCounts[pid] = { ...row, [key]: normalizedMax };
       }
     }
   }
+
   const nextPlayerStatus = buildNextPlayerStatusState(cur, {
     maxCounts: nextMaxCounts,
     counts: nextCounts,

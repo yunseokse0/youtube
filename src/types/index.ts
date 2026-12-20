@@ -863,8 +863,8 @@ export type PlayerStatusOverlayStyle = {
 export type PlayerStatusState = {
   policy: InputPolicy;
   visible?: InputPolicy;
-  /** 항목별 최대 횟수 제한 (0 또는 미지정 = 무제한, 최대 999) */
-  maxCounts?: Record<StatusKey, number>;
+  /** 항목별 최대 횟수 제한 (미지정/null = 무제한, 0~999 = 해당 횟수 제한) */
+  maxCounts?: Partial<Record<StatusKey, number | null>>;
   counts: Record<string, Record<StatusKey, number>>;
   theme?: PlayerStatusOverlayTheme;
   layout?: PlayerStatusOverlayLayout;

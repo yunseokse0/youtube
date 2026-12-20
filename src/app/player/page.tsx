@@ -145,7 +145,7 @@ function PlayerInputContent() {
     if (delta === 1 && (myCounts[key] ?? 0) >= effectiveLimit) {
       const customMax = getPlayerStatusMaxCount(playerStatus, key);
       setFeedback(
-        customMax > 0
+        customMax !== null
           ? `최대 ${customMax}회까지만 입력할 수 있습니다.`
           : `최대 ${effectiveLimit}회까지만 입력할 수 있습니다.`
       );
@@ -300,7 +300,7 @@ function PlayerInputContent() {
                     className="rounded-full bg-black/50 px-3 py-0.5 text-sm font-black tabular-nums"
                     style={{ color: allowed ? meta.accent : "#737373" }}
                   >
-                    {customMax > 0 ? `${count} / ${customMax}회` : `${count}회`}
+                    {customMax !== null ? `${count} / ${customMax}회` : `${count}회`}
                   </span>
                 </div>
                 <div className="grid w-full grid-cols-2 gap-2">

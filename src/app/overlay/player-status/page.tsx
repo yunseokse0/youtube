@@ -247,7 +247,7 @@ function PlayerStatusOverlayContent() {
                             ...textOutlineStyle,
                           }}
                         >
-                          {maxCap > 0 ? `${val}/${maxCap}` : val}
+                          {maxCap !== null ? `${val}/${maxCap}` : val}
                         </span>
                       </div>
                     );
@@ -335,7 +335,7 @@ function PlayerStatusOverlayContent() {
                       <span style={{ fontSize: `${Math.max(14, Math.round(fontSize * 0.95))}px`, lineHeight: 1 }}>
                         {meta.emoji}
                       </span>
-                      <span>{maxCap > 0 ? `${val}/${maxCap}` : val}</span>
+                      <span>{maxCap !== null ? `${val}/${maxCap}` : val}</span>
                     </span>
                   );
                 })}

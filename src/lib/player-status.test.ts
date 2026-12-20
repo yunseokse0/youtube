@@ -125,5 +125,18 @@ describe("player-status", () => {
     if (adjHard.ok) {
       expect(getPlayerStatusCounts(adjHard.playerStatus, "m1").eat).toBe(MAX_PLAYER_STATUS_COUNT);
     }
+
+    // Setting maxCount = 0 caps at 0 (not unlimited) and clamps existing counts to 0
+    const zeroMaxState = applyAdminStatusMaxCount(r2.state, "restroom", 0).state;
+    expect(zeroMaxState.playerStatus?.maxCounts?.restroom).toBe(0);
+    expect(getPlayerStatusCounts(zeroMaxState.playerStatus, "m1").restroom).toBe(0);
+    const addAtZero = applyPlayerStatusAdd(zeroMaxState, "m1", "restroom");
+    expect(addAtZero.ok).toBe(false);
+    if (!addAtZero.ok) expect(addAtZero.error).toContain("최대 0회");
+
+    // Setting maxCount = null restores unlimited
+    const unlimState = applyAdminStatusMaxCount(zeroMaxState, "restroom", null).state;
+    expect(unlimState.playerStatus?.maxCounts?.restroom).toBeUndefined();
+    expect(applyPlayerStatusAdd(unlimState, "m1", "restroom").ok).toBe(true);
   });
 });

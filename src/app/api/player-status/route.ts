@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
     visible?: boolean;
     delta?: number;
     value?: number;
-    maxCount?: number;
+    maxCount?: number | null | string;
     theme?: string;
     layout?: string;
     style?: Record<string, unknown>;
@@ -184,7 +184,11 @@ export async function POST(req: NextRequest) {
       if (!isValidStatusKey(body.key)) {
         return NextResponse.json({ ok: false, error: "invalid_status_key" }, { status: 400 });
       }
-      const res = applyAdminStatusMaxCount(state, body.key, Number(body.maxCount ?? 0));
+      const nextMax =
+        body.maxCount === null || body.maxCount === undefined || body.maxCount === ""
+          ? null
+          : Number(body.maxCount);
+      const res = applyAdminStatusMaxCount(state, body.key, nextMax);
       nextState = res.state;
       nextPlayerStatus = res.playerStatus;
     } else if (action === "admin:resetAll") {
