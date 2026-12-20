@@ -84,15 +84,14 @@ function CountInputCell({
   );
 }
 
-function MaxLimitInput({
+function MaxLimitControl({
   value,
   onCommit,
 }: {
   value: number | null;
   onCommit: (nextMax: number | null) => void;
 }) {
-  const display = value === null ? "" : String(value);
-  const [draft, setDraft] = useState<string>(display);
+  const [draft, setDraft] = useState<string>(value === null ? "" : String(value));
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
@@ -101,12 +100,11 @@ function MaxLimitInput({
     }
   }, [value, editing]);
 
-  const commit = () => {
+  const commitNumber = () => {
     setEditing(false);
     const trimmed = draft.trim();
     if (trimmed === "") {
-      setDraft("");
-      if (value !== null) onCommit(null);
+      setDraft(value === null ? "0" : String(value));
       return;
     }
     const parsed = Math.max(0, Math.min(MAX_PLAYER_STATUS_COUNT, Math.floor(Number(trimmed) || 0)));
@@ -116,37 +114,52 @@ function MaxLimitInput({
     }
   };
 
+  if (value === null) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <span className="rounded bg-sky-500/20 border border-sky-400/40 px-2 py-0.5 text-[11px] font-bold text-sky-200">
+          무제한
+        </span>
+        <button
+          type="button"
+          onClick={() => onCommit(3)}
+          className="rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 px-1.5 py-0.5 text-[10px] text-neutral-300 cursor-pointer"
+          title="최대 횟수 제한 설정"
+        >
+          제한
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-center gap-1">
       <input
         type="number"
         min={0}
         max={MAX_PLAYER_STATUS_COUNT}
-        placeholder="무제한"
-        value={editing ? draft : display}
+        value={editing ? draft : String(value)}
         onFocus={() => {
           setEditing(true);
-          setDraft(display);
+          setDraft(String(value));
         }}
         onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
+        onBlur={commitNumber}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.currentTarget.blur();
           }
         }}
-        className="h-6 w-14 rounded border border-white/15 bg-neutral-950 text-center text-xs font-bold tabular-nums text-amber-200 placeholder:text-[10px] placeholder:text-neutral-500"
+        className="h-6 w-12 rounded border border-amber-400/40 bg-neutral-950 text-center text-xs font-bold tabular-nums text-amber-200"
       />
-      {value !== null && (
-        <button
-          type="button"
-          onClick={() => onCommit(null)}
-          title="무제한으로 해제"
-          className="rounded bg-neutral-800 hover:bg-neutral-700 px-1.5 py-0.5 text-[10px] text-neutral-300 cursor-pointer"
-        >
-          해제
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => onCommit(null)}
+        title="무제한으로 전환"
+        className="rounded bg-sky-900/70 hover:bg-sky-800 border border-sky-400/30 px-1.5 py-0.5 text-[10px] font-semibold text-sky-200 cursor-pointer"
+      >
+        무제한
+      </button>
     </div>
   );
 }
@@ -504,8 +517,8 @@ function AdminPlayerStatusContent() {
                     {enabled ? "입력 허용" : "🔒 잠금"}
                   </button>
                   <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-white/10 text-[11px]">
-                    <span className="text-neutral-400">최대(비움=무제한)</span>
-                    <MaxLimitInput
+                    <span className="text-neutral-400">최대 횟수</span>
+                    <MaxLimitControl
                       value={getPlayerStatusMaxCount(playerStatus, key)}
                       onCommit={(nextMax) => setMaxCount(key, nextMax)}
                     />
@@ -712,9 +725,13 @@ function AdminPlayerStatusContent() {
                   return (
                     <th key={`th-${key}`} className="px-3 py-2.5 text-center">
                       <span>{STATUS_META[key].emoji} {STATUS_META[key].label}</span>
-                      {maxCap !== null && (
+                      {maxCap !== null ? (
                         <span className="ml-1 rounded bg-amber-500/20 px-1 py-0.5 text-[10px] text-amber-200">
                           최대 {maxCap}
+                        </span>
+                      ) : (
+                        <span className="ml-1 rounded bg-sky-500/15 px-1 py-0.5 text-[10px] text-sky-300">
+                          무제한
                         </span>
                       )}
                       {!isVisible && (
