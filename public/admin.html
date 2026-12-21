@@ -925,15 +925,17 @@
                 return;
             }
             if (!state.members[id]) return;
-            const amount = fromTenths(Math.min(toTenths(boardTotal()), toTenths(raw)));
-            const actual = shiftMemberCm(id, toTenths(amount) - toTenths(state.members[id].cm));
-            if (!actual) {
-                alert("바꿀 수 있는 땅이 없습니다.");
-                return;
+            const exactCm = fromTenths(Math.min(toTenths(1_000_000), toTenths(raw)));
+            setMemberCmVal(id, exactCm);
+            checkElimination();
+            const seatedSum = ShangliuBoard.seatedSumCm(state);
+            if (seatedSum > 0) {
+                state.boardTotalCm = seatedSum;
+                const totalInput = document.getElementById('boardTotalInput');
+                if (totalInput) totalInput.value = String(formatCm(seatedSum));
             }
             document.getElementById(`setcm-${id}`).value = "";
             pushGrantLog('set', id, state.members[id].cm, `${state.members[id].name} ${formatCm(state.members[id].cm)}cm로 지정`);
-            checkElimination();
             saveState();
             renderControls();
         }
