@@ -1343,6 +1343,39 @@ describe("updateDonorMessageInAppState", () => {
     const next = updateDonorMessageInAppState(state, "d1", "익원 감사");
     expect(next?.donors?.[0]?.message).toBe("익원 감사");
     expect(next?.members[0]?.toon).toBe(5000);
+    expect(Number(next?.donors?.[0]?.donorMessageEditAt || 0)).toBeGreaterThan(0);
+  });
+
+  it("propagates edited or cleared message over stale local row in mergeDonorRowFields (multi-PC sync)", () => {
+    const baseTime = 1_700_000_000_000;
+    const pcBLocalRow = {
+      id: "d1",
+      name: "익명",
+      amount: 5000,
+      memberId: "m1",
+      at: baseTime,
+      target: "toon" as const,
+      message: "기존 메시지",
+    };
+    const pcAState = updateDonorMessageInAppState(
+      { ...defaultState(), donors: [pcBLocalRow] },
+      "d1",
+      "수정된 메시지"
+    )!;
+    const pcAEditedRow = pcAState.donors![0]!;
+
+    // PC B receives PC A's edit via mergeDonorRowFields(incoming, existing)
+    const syncedOnPcB = mergeDonorRowFields(pcAEditedRow, pcBLocalRow);
+    expect(syncedOnPcB.message).toBe("수정된 메시지");
+
+    // Clearing message on PC A also clears it on PC B
+    const olderSyncedOnPcB = {
+      ...syncedOnPcB,
+      donorMessageEditAt: Number(syncedOnPcB.donorMessageEditAt) - 100,
+    };
+    const pcAClearedState = updateDonorMessageInAppState(pcAState, "d1", "")!;
+    const clearedOnPcB = mergeDonorRowFields(pcAClearedState.donors![0]!, olderSyncedOnPcB);
+    expect(clearedOnPcB.message).toBeUndefined();
   });
 });
 

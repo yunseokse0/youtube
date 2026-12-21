@@ -69,6 +69,8 @@ export type Donor = {
   donorNameEditAt?: number;
   /** 후원자명 수정 주체 = "user" (관리자 직접 수정) 또는 미지정(자동 유입) */
   donorNameLastEditedBy?: "user";
+  /** 후원 메시지를 유저가 직접 수정한 타임스탬프(ms). 타 PC/타 브라우저 동기화시 최신 수정본 판별 */
+  donorMessageEditAt?: number;
   /** ✅ 2026-09-11 Hotfix P0: 원본 소스 후원자명 (name 은 displayName 에 의해 덮어씌워질 수 있으므로 원본 보존용) */
   donorName?: string;
   /** ✅ 2026-09-11 Hotfix P0: 익명 랜덤명 등 최종 표시용 displayName — name 필드 우선순위 조정용 */

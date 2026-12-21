@@ -746,9 +746,9 @@ export function updateDonorMessageInAppState(
     if (d.id !== id) return d;
     if (!trimmed) {
       const { message: _drop, ...rest } = d;
-      return rest as Donor;
+      return { ...rest, donorMessageEditAt: now } as Donor;
     }
-    return { ...d, message: trimmed };
+    return { ...d, message: trimmed, donorMessageEditAt: now };
   });
   return {
     ...currentState,

@@ -211,7 +211,7 @@ export function mergeDonorRowFields<T extends MergeableDonor>(
     "memberId", "teamId", "battleId", "battleTeamId",
     "bankAccountBank", "bankAccountHolder", "bankAccountNumber",
     "settlementLabel", "groupSplitSourceId",
-    "donorNameEditAt", "donorNameLastEditedBy",
+    "donorNameEditAt", "donorNameLastEditedBy", "donorMessageEditAt",
     /** ✅ 2026-09-08 Hotfix XX-amount: amount · contributionPoints 는 ⑥-4 FALLBACK_PRIMARY_FIELDS 에서 의도적으로 제외.
      *  amount 는 아래 블록에서 "ID가 다른 2 donor 를 병합할 때만 합산, ID가 같으면 (같은 이벤트 재동기화) fallback 값을 유지"
      *  라는 별도의 명시적인 정책을 사용하기 때문.
@@ -284,7 +284,29 @@ export function mergeDonorRowFields<T extends MergeableDonor>(
 
   const fallbackMsg = String(fbAny?.message || fbAny?.memo || "").trim();
   const prefMsg = String(pfAny?.message || pfAny?.memo || "").trim();
-  const mergedMsg = fallbackMsg || prefMsg || undefined;
+  const pfMsgEditAt = Number(pfAny?.donorMessageEditAt || 0);
+  const fbMsgEditAt = Number(fbAny?.donorMessageEditAt || 0);
+  const hasExplicitMsgEdit = pfMsgEditAt > 0 || fbMsgEditAt > 0;
+  let mergedMsg: string | undefined;
+  let mergedMsgEditAt: number | undefined;
+  if (hasExplicitMsgEdit) {
+    if (pfMsgEditAt > fbMsgEditAt) {
+      mergedMsg = prefMsg || undefined;
+      mergedMsgEditAt = pfMsgEditAt;
+    } else if (fbMsgEditAt > pfMsgEditAt) {
+      mergedMsg = fallbackMsg || undefined;
+      mergedMsgEditAt = fbMsgEditAt;
+    } else {
+      mergedMsg = prefMsg || fallbackMsg || undefined;
+      mergedMsgEditAt = pfMsgEditAt;
+    }
+    if (!mergedMsg) {
+      delete baseLocked.message;
+      delete baseLocked.memo;
+    }
+  } else {
+    mergedMsg = fallbackMsg || prefMsg || undefined;
+  }
 
   /**
    * ✅ 2026-09-07 Fix ⑫-b: 사용자가 직접 수정한 이름은 무조건 우선 (절대 새 fetch 원본 이름으로 덮어씌우지 않음!)
@@ -311,6 +333,7 @@ export function mergeDonorRowFields<T extends MergeableDonor>(
     ...(mergedNameFinal ? { name: mergedNameFinal, donorName: mergedNameFinal } : (mergedName ? { name: mergedName } : {})),
     ...(mergedTarget ? { target: mergedTarget } : {}),
     ...(mergedMsg ? { message: mergedMsg } : {}),
+    ...(mergedMsgEditAt ? { donorMessageEditAt: mergedMsgEditAt } : {}),
   };
   /**
    * ✅ 2026-09-13 영토 자리이동 (hsPushDir) Bug Fix: 우선순위 재정렬
