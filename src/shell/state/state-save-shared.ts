@@ -175,6 +175,7 @@ export function mergePartialState(
     clearSigSoldOutStamp?: boolean;
     clearSigInventory?: boolean;
     membersAuthoritative?: boolean;
+    memberPositionsAuthoritative?: boolean;
     overlayPresetsAuthoritative?: boolean;
   },
   userId: string
@@ -268,6 +269,8 @@ export function mergePartialState(
   if ("memberPositions" in patch) {
     const patchPositions = patch.memberPositions as AppState["memberPositions"];
     const basePositions = base.memberPositions;
+    const positionsAuthoritative =
+      (patch as { memberPositionsAuthoritative?: boolean }).memberPositionsAuthoritative === true;
     const patchHasKeys =
       patchPositions &&
       typeof patchPositions === "object" &&
@@ -278,7 +281,16 @@ export function mergePartialState(
       typeof basePositions === "object" &&
       !Array.isArray(basePositions) &&
       Object.keys(basePositions).length > 0;
-    if (!patchSettlementReset && !patchHasKeys && baseHasKeys) {
+    if (positionsAuthoritative) {
+      const cleaned: Record<string, string> = {};
+      if (patchPositions && typeof patchPositions === "object" && !Array.isArray(patchPositions)) {
+        for (const [k, v] of Object.entries(patchPositions)) {
+          const trimmed = String(v ?? "").trim();
+          if (trimmed) cleaned[k] = trimmed;
+        }
+      }
+      next.memberPositions = cleaned;
+    } else if (!patchSettlementReset && !patchHasKeys && baseHasKeys) {
       next.memberPositions = basePositions;
       logger.warn("memberPositions empty wipe blocked", { userId });
     } else {

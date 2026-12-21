@@ -2565,6 +2565,8 @@ function AdminPageInner() {
       persistToastLabel?: string;
       /** 멤버 카드 편집(운영비·이름·목표·화장실) — 서버가 이 멤버 값을 우선 */
       memberFieldsAuthoritative?: boolean;
+      /** 직급(대표 해제·개별 직급 삭제 포함)을 서버 기존값 병합 없이 정본으로 반영 */
+      memberPositionsAuthoritative?: boolean;
       /** donorsReplace 저장에서 이 탭이 실제로 지운 후원 ID */
       removedDonorIds?: string[];
       /** 시그 대전 팀 배정 전체 해제·마지막 팀원 해제 등 빈 sigMatchPools 의도적 저장 */
@@ -2672,6 +2674,7 @@ function AdminPageInner() {
           saveStateAsync(s, overlayUserId, {
             omitDonationFields: true,
             ...(resolvedOpts.membersAuthoritative ? { membersAuthoritative: true as const } : {}),
+            ...(resolvedOpts.memberPositionsAuthoritative ? { memberPositionsAuthoritative: true as const } : {}),
           }).then((r) => {
             if (resolvedOpts?.persistToastLabel) {
               showServerPersistToast(resolvedOpts.persistToastLabel, {
@@ -7665,7 +7668,11 @@ function AdminPageInner() {
         if (actualName) delete nextMap[actualName];
       }
       const next: AppState = { ...prev, memberPositions: nextMap };
-      persistState(next, { omitDonationFields: true, membersAuthoritative: true });
+      persistState(next, {
+        omitDonationFields: true,
+        membersAuthoritative: true,
+        memberPositionsAuthoritative: true,
+      });
       return next;
     });
   };
@@ -7788,8 +7795,8 @@ function AdminPageInner() {
     setState((prev: AppState) => {
       const nextMap = { ...(prev.memberPositions || {}) };
       for (const m of prev.members) {
-        if (nextMap[m.id] === "대표") nextMap[m.id] = "";
-        if (m.name && nextMap[m.name] === "대표") nextMap[m.name] = "";
+        if (nextMap[m.id] === "대표") delete nextMap[m.id];
+        if (m.name && nextMap[m.name] === "대표") delete nextMap[m.name];
       }
       if (memberId) {
         const targetMember = prev.members.find((m) => m.id === memberId || m.name === memberId);
@@ -7799,7 +7806,11 @@ function AdminPageInner() {
         if (actualName) nextMap[actualName] = "대표";
       }
       const next: AppState = { ...prev, memberPositions: nextMap };
-      persistState(next, { omitDonationFields: true, membersAuthoritative: true });
+      persistState(next, {
+        omitDonationFields: true,
+        membersAuthoritative: true,
+        memberPositionsAuthoritative: true,
+      });
       return next;
     });
   };

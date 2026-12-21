@@ -2703,6 +2703,8 @@ export type SaveStateAsyncOptions = {
   overlayPresetsAuthoritative?: boolean;
   /** 시그 대전 팀 배정 전체 해제·마지막 팀원 해제 등 빈 sigMatchPools 의도적 저장 */
   sigMatchPoolsAuthoritative?: boolean;
+  /** 직급(대표 해제·개별 직급 삭제 포함)을 서버 기존값 병합 없이 정본으로 반영 */
+  memberPositionsAuthoritative?: boolean;
 };
 
 export type SaveStateAsyncResult = {
@@ -2841,6 +2843,11 @@ export function mergeServerSaveApiBodies(prevJson: string, nextJson: string): st
       const nextMembersAuth = next.membersAuthoritative === true;
       if (prevMembersAuth || nextMembersAuth) {
         merged.membersAuthoritative = true;
+      }
+      if (prev.memberPositionsAuthoritative === true || next.memberPositionsAuthoritative === true) {
+        merged.memberPositionsAuthoritative = true;
+      }
+      if (prevMembersAuth || nextMembersAuth) {
         const prevMembers = Array.isArray(prev.members) ? (prev.members as Member[]) : null;
         const nextMembers = Array.isArray(next.members) ? (next.members as Member[]) : null;
         if (prevMembersAuth && !nextMembersAuth && prevMembers) {
@@ -3350,6 +3357,7 @@ export function appStatePayloadForApi(
     ...(options?.membersAuthoritative ? { membersAuthoritative: true as const } : {}),
     ...(options?.overlayPresetsAuthoritative ? { overlayPresetsAuthoritative: true as const } : {}),
     ...(options?.sigMatchPoolsAuthoritative ? { sigMatchPoolsAuthoritative: true as const } : {}),
+    ...(options?.memberPositionsAuthoritative ? { memberPositionsAuthoritative: true as const } : {}),
   };
   let payload = omitPlaceholderMembersFromApiPayload({ ...base, ...flags });
   /** 상류사회 설정-only — 후원·멤버 금액 필드를 API 에 실지 않음 (OFF·일시정지 회귀 방지) */
