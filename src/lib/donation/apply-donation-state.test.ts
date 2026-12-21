@@ -1377,6 +1377,39 @@ describe("updateDonorMessageInAppState", () => {
     const clearedOnPcB = mergeDonorRowFields(pcAClearedState.donors![0]!, olderSyncedOnPcB);
     expect(clearedOnPcB.message).toBeUndefined();
   });
+  it("propagates reassigned memberId and multiplied contributionPoints across PCs via mergeDonorRowFields", () => {
+    const baseTime = 1_700_000_000_000;
+    const pcBState = {
+      ...defaultState(),
+      members: [
+        { id: "m1", name: "진아", account: 0, toon: 10_000, contribution: 20_000 },
+        { id: "m2", name: "수린", account: 0, toon: 0, contribution: 0 },
+      ],
+      donors: [
+        {
+          id: "d1",
+          name: "후원자",
+          amount: 10_000,
+          contributionPoints: 20_000,
+          rouletteContributionMultiplier: 2,
+          memberId: "m1",
+          at: baseTime,
+          target: "toon" as const,
+        },
+      ],
+    };
+    const pcAState = reassignDonorMemberInAppState(pcBState, "d1", "m2")!;
+    expect(pcAState.donors![0]!.memberId).toBe("m2");
+    expect(Number(pcAState.donors![0]!.memberIdEditAt || 0)).toBeGreaterThan(0);
+
+    // PC B merges incoming PC A row over its stale local row, then syncs member totals
+    const mergedRowOnPcB = mergeDonorRowFields(pcAState.donors![0]!, pcBState.donors![0]!);
+    expect(mergedRowOnPcB.memberId).toBe("m2");
+    const syncedOnPcB = syncMemberTotalsFromDonors({ ...pcBState, donors: [mergedRowOnPcB] });
+    expect(syncedOnPcB.members.find((m) => m.id === "m1")?.contribution).toBe(0);
+    expect(syncedOnPcB.members.find((m) => m.id === "m2")?.contribution).toBe(20_000);
+    expect(syncedOnPcB.members.find((m) => m.id === "m2")?.toon).toBe(10_000);
+  });
 });
 
 describe("contribution formula (apply-from-now)", () => {

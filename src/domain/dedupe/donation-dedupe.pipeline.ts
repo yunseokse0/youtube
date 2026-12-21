@@ -211,7 +211,7 @@ export function mergeDonorRowFields<T extends MergeableDonor>(
     "memberId", "teamId", "battleId", "battleTeamId",
     "bankAccountBank", "bankAccountHolder", "bankAccountNumber",
     "settlementLabel", "groupSplitSourceId",
-    "donorNameEditAt", "donorNameLastEditedBy", "donorMessageEditAt",
+    "donorNameEditAt", "donorNameLastEditedBy", "donorMessageEditAt", "memberIdEditAt",
     /** ✅ 2026-09-08 Hotfix XX-amount: amount · contributionPoints 는 ⑥-4 FALLBACK_PRIMARY_FIELDS 에서 의도적으로 제외.
      *  amount 는 아래 블록에서 "ID가 다른 2 donor 를 병합할 때만 합산, ID가 같으면 (같은 이벤트 재동기화) fallback 값을 유지"
      *  라는 별도의 명시적인 정책을 사용하기 때문.
@@ -327,6 +327,17 @@ export function mergeDonorRowFields<T extends MergeableDonor>(
     : (prefEdited && prefEditedName)
       ? prefEditedName
       : mergedName;
+
+  const pfMemberEditAt = Number(pfAny?.memberIdEditAt || 0);
+  const fbMemberEditAt = Number(fbAny?.memberIdEditAt || 0);
+  if (pfMemberEditAt > fbMemberEditAt && pfAny?.memberId) {
+    baseLocked.memberId = pfAny.memberId;
+    baseLocked.memberIdEditAt = pfMemberEditAt;
+    if (pfAny?.memberAutoAssigned === false) baseLocked.memberAutoAssigned = false;
+  } else if (fbMemberEditAt > pfMemberEditAt && fbAny?.memberId) {
+    baseLocked.memberId = fbAny.memberId;
+    baseLocked.memberIdEditAt = fbMemberEditAt;
+  }
 
   const baseMerge: any = {
     ...baseLocked,

@@ -683,6 +683,7 @@ export function reassignDonorMemberInAppState(
         ...d,
         memberId: targetMemberId,
         memberAutoAssigned: false,
+        memberIdEditAt: now,
         ...(linkedQueueIds.size > 0 && !d.claimedZubzubQueueId
           ? { claimedZubzubQueueId: [...linkedQueueIds][0] }
           : {}),
@@ -697,7 +698,7 @@ export function reassignDonorMemberInAppState(
           (donor.claimedZubzubQueueId && d.zubzubQueueId === donor.claimedZubzubQueueId)
         )))
     ) {
-      return { ...d, memberId: targetMemberId };
+      return { ...d, memberId: targetMemberId, memberIdEditAt: now };
     }
     return d;
   });
