@@ -41,13 +41,14 @@
             background: #1e1628;
             border: 1px solid rgba(255,255,255,0.12);
             border-radius: 12px;
-            overflow: hidden;
-            height: 300px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            height: 380px;
             position: relative;
         }
         .preview-wrap iframe {
             width: 1080px;
-            height: 400px;
+            height: 520px;
             border: 0;
             transform: scale(0.78);
             transform-origin: top left;
@@ -619,7 +620,6 @@
             pushPreviewState();
         }
         function updateLegendSettings() {
-            ensureLiveState();
             const layoutEl = document.getElementById('legendLayoutSelect');
             const scaleEl = document.getElementById('legendScaleInput');
             const scaleLabel = document.getElementById('legendScaleLabel');
@@ -629,10 +629,14 @@
             const scaleRaw = Number(scaleEl?.value);
             const scaleVal = Number.isFinite(scaleRaw) ? Math.max(50, Math.min(200, Math.round(scaleRaw))) : 100;
             const followVal = followEl ? Boolean(followEl.checked) : true;
+            ensureLiveState();
             state.legendLayout = layoutVal;
             state.legendScale = scaleVal;
             state.legendFollowSeat = followVal;
+            if (layoutEl) layoutEl.value = layoutVal;
+            if (scaleEl) scaleEl.value = String(scaleVal);
             if (scaleLabel) scaleLabel.textContent = `${scaleVal}%`;
+            if (followEl) followEl.checked = followVal;
             saveState();
             pushPreviewState();
         }

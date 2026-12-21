@@ -7788,8 +7788,8 @@ function AdminPageInner() {
     setState((prev: AppState) => {
       const nextMap = { ...(prev.memberPositions || {}) };
       for (const m of prev.members) {
-        if (nextMap[m.id] === "대표") delete nextMap[m.id];
-        if (m.name && nextMap[m.name] === "대표") delete nextMap[m.name];
+        if (nextMap[m.id] === "대표") nextMap[m.id] = "";
+        if (m.name && nextMap[m.name] === "대표") nextMap[m.name] = "";
       }
       if (memberId) {
         const targetMember = prev.members.find((m) => m.id === memberId || m.name === memberId);

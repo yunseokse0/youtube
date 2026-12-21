@@ -281,10 +281,19 @@ export function mergePartialState(
     if (!patchSettlementReset && !patchHasKeys && baseHasKeys) {
       next.memberPositions = basePositions;
       logger.warn("memberPositions empty wipe blocked", { userId });
-    } else if (patchHasKeys && baseHasKeys) {
-      next.memberPositions = { ...basePositions, ...patchPositions };
     } else {
-      next.memberPositions = patchPositions;
+      const rawMerged =
+        patchHasKeys && baseHasKeys
+          ? { ...basePositions, ...patchPositions }
+          : patchPositions;
+      const cleaned: Record<string, string> = {};
+      if (rawMerged && typeof rawMerged === "object" && !Array.isArray(rawMerged)) {
+        for (const [k, v] of Object.entries(rawMerged)) {
+          const trimmed = String(v ?? "").trim();
+          if (trimmed) cleaned[k] = trimmed;
+        }
+      }
+      next.memberPositions = cleaned;
     }
   } else {
     next.memberPositions = base.memberPositions;

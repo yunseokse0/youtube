@@ -569,7 +569,7 @@ export function sortMembersForRanking(
     if (operatingIds.has(row.id)) return false;
     if (fixedIds.has(row.id)) return true;
     const pos = (row.position || "").trim();
-    if (pos.includes("실장")) return true;
+    if (mode === "fixed" && pos.includes("실장")) return true;
     if (mode === "fixed" && pos && rows.some((r) => !r.isRepresentative && !operatingIds.has(r.id) && !r.position)) {
       return true;
     }
