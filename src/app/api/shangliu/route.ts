@@ -6,6 +6,7 @@ import { getUserIdFromRequest } from "@/app/api/_shared/user-id";
 import { upstashGetJson, upstashSetJsonWithPipeline } from "@/app/api/_shared/upstash";
 
 type StealFxId = "slide";
+type LegendLayoutId = "horizontal" | "vertical" | "grid2" | "grid3" | "compact";
 type GrantLogItem = {
   t: number;
   kind: string;
@@ -23,12 +24,33 @@ type ShangliuState = {
   stealSeq: number;
   stealDemo: boolean;
   boardTotalCm: number;
+  legendScale: number;
+  legendLayout: LegendLayoutId;
+  legendFollowSeat: boolean;
   grantLog: GrantLogItem[];
   updatedAt: number;
 };
 
 function sanitizeStealFx(_value: unknown): StealFxId {
   return "slide";
+}
+
+function sanitizeLegendLayout(value: unknown): LegendLayoutId {
+  if (
+    value === "vertical" ||
+    value === "grid2" ||
+    value === "grid3" ||
+    value === "compact"
+  ) {
+    return value;
+  }
+  return "horizontal";
+}
+
+function clampLegendScale(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 100;
+  return Math.max(50, Math.min(200, Math.round(n)));
 }
 
 /** 후원 AppState와 분리된 영토 전용 키 */
@@ -107,6 +129,9 @@ function sanitizeState(raw: unknown): ShangliuState | null {
     stealSeq: Number.isFinite(stealSeqRaw) ? Math.max(0, Math.min(1_000_000_000, Math.floor(stealSeqRaw))) : 0,
     stealDemo: o.stealDemo === true,
     boardTotalCm,
+    legendScale: clampLegendScale(o.legendScale),
+    legendLayout: sanitizeLegendLayout(o.legendLayout),
+    legendFollowSeat: o.legendFollowSeat !== false,
     grantLog: sanitizeGrantLog(o.grantLog),
     updatedAt: Date.now(),
   };
@@ -133,6 +158,9 @@ function createDefaultShangliuState(): ShangliuState {
     stealSeq: 0,
     stealDemo: false,
     boardTotalCm: 400,
+    legendScale: 100,
+    legendLayout: "horizontal",
+    legendFollowSeat: true,
     grantLog: [],
     updatedAt: Date.now(),
   };

@@ -206,6 +206,28 @@
         </div>
 
         <div class="panel">
+            <h3>범례 설정 (모양 · 크기 · 자리 연동)</h3>
+            <div class="setup-row" style="gap: 14px; flex-wrap: wrap;">
+                <label for="legendLayoutSelect">모양:</label>
+                <select id="legendLayoutSelect" onchange="updateLegendSettings()">
+                    <option value="horizontal">가로 알약형 (기본)</option>
+                    <option value="vertical">세로 목록형</option>
+                    <option value="grid2">2열 카드형</option>
+                    <option value="grid3">3열 카드형</option>
+                    <option value="compact">콤팩트 배지형</option>
+                </select>
+                <label for="legendScaleInput">크기:</label>
+                <input type="range" id="legendScaleInput" min="50" max="200" step="5" value="100" style="width: 150px;" oninput="updateLegendSettings()">
+                <span id="legendScaleLabel" style="color:#00ff88; font-weight:800; min-width:44px;">100%</span>
+                <button type="button" class="btn-expand" onclick="resetLegendScale()">100%</button>
+                <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:#ddd;">
+                    <input type="checkbox" id="legendFollowSeatCheck" checked onchange="updateLegendSettings()" style="width:16px; height:16px;">
+                    <span>자리 위치에 따라 범례 순서 변경 (OFF 시 고정 순서)</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="panel">
             <h3>총 영토</h3>
             <div class="setup-row">
                 <label>보드 전체</label>
@@ -482,10 +504,23 @@
             if (state.stealDemo !== true) state.stealDemo = false;
             if (!Array.isArray(state.grantLog)) state.grantLog = [];
             state.boardTotalCm = boardTotal();
+            const allowedLayouts = ['horizontal', 'vertical', 'grid2', 'grid3', 'compact'];
+            state.legendLayout = allowedLayouts.includes(state.legendLayout) ? state.legendLayout : 'horizontal';
+            const scaleNum = Number(state.legendScale);
+            state.legendScale = Number.isFinite(scaleNum) ? Math.max(50, Math.min(200, Math.round(scaleNum))) : 100;
+            state.legendFollowSeat = state.legendFollowSeat !== false;
             state.activeOrder = seatIds();
             const totalInput = document.getElementById('boardTotalInput');
             if (totalInput) totalInput.value = String(state.boardTotalCm || 400);
             if (modeEl) modeEl.value = state.mode;
+            const layoutEl = document.getElementById('legendLayoutSelect');
+            if (layoutEl) layoutEl.value = state.legendLayout;
+            const scaleEl = document.getElementById('legendScaleInput');
+            if (scaleEl) scaleEl.value = String(state.legendScale);
+            const scaleLabel = document.getElementById('legendScaleLabel');
+            if (scaleLabel) scaleLabel.textContent = `${state.legendScale}%`;
+            const followEl = document.getElementById('legendFollowSeatCheck');
+            if (followEl) followEl.checked = state.legendFollowSeat;
         }
         function clampBoardTotal(n) {
             const v = Number(n);
@@ -582,6 +617,29 @@
             renderRosterSetup();
             renderControls();
             pushPreviewState();
+        }
+        function updateLegendSettings() {
+            ensureLiveState();
+            const layoutEl = document.getElementById('legendLayoutSelect');
+            const scaleEl = document.getElementById('legendScaleInput');
+            const scaleLabel = document.getElementById('legendScaleLabel');
+            const followEl = document.getElementById('legendFollowSeatCheck');
+            const allowedLayouts = ['horizontal', 'vertical', 'grid2', 'grid3', 'compact'];
+            const layoutVal = layoutEl && allowedLayouts.includes(layoutEl.value) ? layoutEl.value : 'horizontal';
+            const scaleRaw = Number(scaleEl?.value);
+            const scaleVal = Number.isFinite(scaleRaw) ? Math.max(50, Math.min(200, Math.round(scaleRaw))) : 100;
+            const followVal = followEl ? Boolean(followEl.checked) : true;
+            state.legendLayout = layoutVal;
+            state.legendScale = scaleVal;
+            state.legendFollowSeat = followVal;
+            if (scaleLabel) scaleLabel.textContent = `${scaleVal}%`;
+            saveState();
+            pushPreviewState();
+        }
+        function resetLegendScale() {
+            const scaleEl = document.getElementById('legendScaleInput');
+            if (scaleEl) scaleEl.value = '100';
+            updateLegendSettings();
         }
         function applyTargetMemberCount() {
             ensureLiveState();

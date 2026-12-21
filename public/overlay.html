@@ -277,6 +277,69 @@
             gap: 10px 12px;
             padding: 6px 8px 2px;
             pointer-events: none;
+            transform-origin: top center;
+        }
+        .territory-legend.layout-vertical {
+            flex-direction: column;
+            flex-wrap: nowrap;
+            align-items: stretch;
+            max-width: 440px;
+            width: 100%;
+            margin: 0 auto;
+            gap: 6px;
+        }
+        .territory-legend.layout-vertical .legend-item {
+            width: 100%;
+            justify-content: flex-start;
+            border-radius: 12px;
+            padding: 7px 14px;
+        }
+        .territory-legend.layout-vertical .legend-name {
+            flex: 1;
+            max-width: none;
+        }
+        .territory-legend.layout-grid2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px 10px;
+            width: 100%;
+            max-width: 760px;
+            margin: 0 auto;
+        }
+        .territory-legend.layout-grid3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px 10px;
+            width: 100%;
+        }
+        .territory-legend.layout-grid2 .legend-item,
+        .territory-legend.layout-grid3 .legend-item {
+            width: 100%;
+            border-radius: 12px;
+            justify-content: flex-start;
+        }
+        .territory-legend.layout-grid2 .legend-name,
+        .territory-legend.layout-grid3 .legend-name {
+            flex: 1;
+            max-width: none;
+        }
+        .territory-legend.layout-compact {
+            gap: 6px 8px;
+        }
+        .territory-legend.layout-compact .legend-item {
+            gap: 5px;
+            padding: 3px 9px;
+            font-size: 13px;
+        }
+        .territory-legend.layout-compact .legend-swatch {
+            width: 10px;
+            height: 10px;
+        }
+        .territory-legend.layout-compact .legend-cm {
+            font-size: 13px;
+        }
+        .territory-legend.layout-compact .legend-cm .unit {
+            font-size: 11px;
         }
         .legend-item {
             display: inline-flex;
@@ -381,8 +444,13 @@
             const s = (Math.max(0, Number(n) || 0)).toFixed(1);
             return s.endsWith('.0') ? s.slice(0, -2) : s;
         }
-        function renderLegend(order, roster) {
+        function renderLegend(order, roster, data) {
             if (!legendEl) return;
+            const layoutRaw = String(data && data.legendLayout || 'horizontal');
+            const layout = ['vertical', 'grid2', 'grid3', 'compact'].includes(layoutRaw) ? layoutRaw : 'horizontal';
+            const scalePct = Math.max(50, Math.min(200, Number(data && data.legendScale) || 100));
+            legendEl.className = `territory-legend layout-${layout}`;
+            legendEl.style.transform = scalePct === 100 ? '' : `scale(${scalePct / 100})`;
             const frag = document.createDocumentFragment();
             (order || []).forEach((id) => {
                 const m = roster && roster[id];
@@ -703,11 +771,17 @@
             lastRoster = cmNow;
             lastMembers = roster;
             lastOrder = order;
-            const legendOrder = [
-                ...(Array.isArray(activeOrder) ? activeOrder : []).filter((id) => roster[id]),
-                ...Object.keys(roster).filter((id) => !(Array.isArray(activeOrder) ? activeOrder : []).includes(id)),
-            ];
-            renderLegend(legendOrder, roster);
+            const followSeat = data.legendFollowSeat !== false;
+            const legendOrder = followSeat
+                ? [
+                      ...(Array.isArray(activeOrder) ? activeOrder : []).filter((id) => roster[id]),
+                      ...Object.keys(roster).filter((id) => !(Array.isArray(activeOrder) ? activeOrder : []).includes(id)),
+                  ]
+                : Object.keys(roster).sort((a, b) => {
+                      const rank = (id) => (/^[A-Z]$/.test(id) ? id.charCodeAt(0) : 100 + (parseInt(id.slice(1), 10) || 0));
+                      return rank(a) - rank(b);
+                  });
+            renderLegend(legendOrder, roster, data);
         }
 
         window.addEventListener("storage", fetchGameState);
