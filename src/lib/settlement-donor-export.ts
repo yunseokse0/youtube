@@ -240,6 +240,7 @@ export function buildDonorMessageFallbackMaps(
 export function resolveDonorMessageFromMaps(d: Donor, maps: DonorMessageFallbackMaps): string {
   const base = String(d.message || "").trim();
   if (base) return base;
+  if (d.message === "" || Number(d.donorMessageEditAt || 0) > 0) return "";
   const id = String(d.id || "").trim();
   if (id && maps.byId.has(id)) return maps.byId.get(id)!;
   const name = String(d.name || "무명").replace(/\s+/g, "") || "무명";

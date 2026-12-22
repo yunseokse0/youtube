@@ -262,6 +262,41 @@ describe("resolveDonorMessageFromMaps", () => {
     };
     expect(resolveDonorMessageFromMaps(accountEmpty, maps)).toBe("계좌메모");
   });
+
+  it("keeps explicitly cleared message empty instead of restoring from dailyLog/reference", () => {
+    const maps = buildDonorMessageFallbackMaps(undefined, [
+      {
+        id: "toon-cleared",
+        name: "여zl",
+        amount: 15_100,
+        memberId: "m1",
+        at: 1_700_000_000_000,
+        target: "toon",
+        message: "유하 개구리 벗어라",
+      },
+    ]);
+    const clearedByEmptyStr: Donor = {
+      id: "toon-cleared",
+      name: "여zl",
+      amount: 15_100,
+      memberId: "m1",
+      at: 1_700_000_000_000,
+      target: "toon",
+      message: "",
+    };
+    expect(resolveDonorMessageFromMaps(clearedByEmptyStr, maps)).toBe("");
+
+    const clearedByEditAt: Donor = {
+      id: "toon-cleared",
+      name: "여zl",
+      amount: 15_100,
+      memberId: "m1",
+      at: 1_700_000_000_000,
+      target: "toon",
+      donorMessageEditAt: 1_700_000_100_000,
+    };
+    expect(resolveDonorMessageFromMaps(clearedByEditAt, maps)).toBe("");
+  });
 });
 
 describe("recordToMemberDonorsCsv", () => {

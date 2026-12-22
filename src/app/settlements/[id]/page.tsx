@@ -1676,6 +1676,7 @@ export default function SettlementDetailPage() {
                                         live.message ??
                                         ""
                                     ).trim(),
+                                    donorMessageEditAt: Date.now(),
                                   })
                                 }
                               />
