@@ -249,8 +249,6 @@ export function resolveDonorMessageFromMaps(d: Donor, maps: DonorMessageFallback
   const target = donorMessageFallbackTargetKey(d.target);
   const keyNaa = `${name}\0${amount}\0${at}\0${target}`;
   if (maps.byNameAmountAt.has(keyNaa)) return maps.byNameAmountAt.get(keyNaa)!;
-  const keyNa = `${name}\0${amount}\0${target}`;
-  if (maps.byNameAmount.has(keyNa)) return maps.byNameAmount.get(keyNa)!;
   return "";
 }
 

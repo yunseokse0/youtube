@@ -240,7 +240,7 @@ describe("resolveDonorMessageFromMaps", () => {
     expect(resolveDonorMessageFromMaps(accountEmpty, maps)).toBe("");
   });
 
-  it("still restores empty message from same-target name+amount reference", () => {
+  it("restores empty message only from same-target name+amount+timestamp reference, not different-time donations", () => {
     const maps = buildDonorMessageFallbackMaps(undefined, [
       {
         id: "acc-ref",
@@ -251,16 +251,36 @@ describe("resolveDonorMessageFromMaps", () => {
         target: "account",
         message: "계좌메모",
       },
+      {
+        id: "toon-earlier",
+        name: "여zl",
+        amount: 15_100,
+        memberId: "m2",
+        at: 1_700_000_000_000,
+        target: "toon",
+        message: "유하 개구리 벗어라",
+      },
     ]);
-    const accountEmpty: Donor = {
+    const sameTimeEmpty: Donor = {
       id: "acc-other",
       name: "박승우",
       amount: 14_100,
       memberId: "m1",
-      at: 1_700_000_100_000,
+      at: 1_700_000_000_000,
       target: "account",
     };
-    expect(resolveDonorMessageFromMaps(accountEmpty, maps)).toBe("계좌메모");
+    expect(resolveDonorMessageFromMaps(sameTimeEmpty, maps)).toBe("계좌메모");
+
+    // 14 minutes later, same donor & amount with NO message must stay empty
+    const laterEmpty: Donor = {
+      id: "toon-later",
+      name: "여zl",
+      amount: 15_100,
+      memberId: "m2",
+      at: 1_700_000_855_000,
+      target: "toon",
+    };
+    expect(resolveDonorMessageFromMaps(laterEmpty, maps)).toBe("");
   });
 
   it("keeps explicitly cleared message empty instead of restoring from dailyLog/reference", () => {
