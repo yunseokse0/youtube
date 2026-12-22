@@ -912,7 +912,11 @@ export function recomputeSettlementFromDonors(
         memberId: String(d.memberId || "").trim(),
         at: ms > 0 ? ms : record.createdAt,
         target: d.target === "toon" ? "toon" : "account",
-        ...(message ? { message } : { message: undefined }),
+        ...(message
+          ? { message }
+          : d.message === "" || Number(d.donorMessageEditAt || 0) > 0
+            ? { message: "" }
+            : { message: undefined }),
       };
     }),
   };
