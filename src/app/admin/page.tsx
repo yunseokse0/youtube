@@ -19466,12 +19466,16 @@ function AdminPageInner() {
                     }`}
                     onClick={() => {
                       const cur = state.pongdangShowContributionExcluded !== false;
-                      const next = !cur;
-                      persistState((prev) => ({
-                        ...prev,
-                        pongdangShowContributionExcluded: next,
-                        updatedAt: Date.now(),
-                      }));
+                      const nextVal = !cur;
+                      setState((prev: AppState) => {
+                        const nextState: AppState = {
+                          ...prev,
+                          pongdangShowContributionExcluded: nextVal,
+                          updatedAt: Date.now(),
+                        };
+                        persistState(nextState, { omitDonationFields: true });
+                        return nextState;
+                      });
                       setGlobalPreviewBump((n) => n + 1);
                     }}
                     title="기여도 표시 제외 멤버(대표 등)의 퐁당퐁당 엑셀표 기여도 표시 여부를 토글합니다."
@@ -19490,11 +19494,15 @@ function AdminPageInner() {
                       onBlur={(e) => {
                         const nextLabel = e.target.value.trim();
                         if (nextLabel === String(state.pongdangContributionHeaderLabel || "").trim()) return;
-                        persistState((prev) => ({
-                          ...prev,
-                          pongdangContributionHeaderLabel: nextLabel || undefined,
-                          updatedAt: Date.now(),
-                        }));
+                        setState((prev: AppState) => {
+                          const nextState: AppState = {
+                            ...prev,
+                            pongdangContributionHeaderLabel: nextLabel,
+                            updatedAt: Date.now(),
+                          };
+                          persistState(nextState, { omitDonationFields: true });
+                          return nextState;
+                        });
                         setGlobalPreviewBump((n) => n + 1);
                       }}
                       onKeyDown={(e) => {

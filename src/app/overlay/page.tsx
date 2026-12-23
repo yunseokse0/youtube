@@ -3066,7 +3066,7 @@ function OverlayInner() {
   const hasRestoredStandardContribution = restoredContributionMemberIds.size > 0;
   const toonHeaderLabel = resolvePresetLabel("toonHeaderLabel", "투네");
   const contributionHeaderLabel = (() => {
-    if (isPongdangTable || isPongdangContributionMode) {
+    if (isPongdangTable) {
       const fromUrl = (rawSp.get("pongdangHeader") || "").trim();
       if (fromUrl) return fromUrl;
       const fromState = String((s as AppState | null)?.pongdangContributionHeaderLabel || "").trim();
