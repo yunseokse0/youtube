@@ -1337,10 +1337,20 @@ function normalizeMember(m: Member): Member {
 /** memberPositions 병합: 빈 객체({})가 존재하는 직급 맵을 덮어써 날리는 현상 방지 */
 export function mergeMemberPositions(
   primary?: Record<string, string> | null,
-  fallback?: Record<string, string> | null
+  fallback?: Record<string, string> | null,
+  opts?: {
+    primaryUpdatedAt?: number;
+    fallbackUpdatedAt?: number;
+    primaryAuthoritative?: boolean;
+  }
 ): Record<string, string> {
   const p = primary && typeof primary === "object" && !Array.isArray(primary) ? primary : {};
   const f = fallback && typeof fallback === "object" && !Array.isArray(fallback) ? fallback : {};
+  if (opts?.primaryAuthoritative) return { ...p };
+  const pAt = Number(opts?.primaryUpdatedAt || 0);
+  const fAt = Number(opts?.fallbackUpdatedAt || 0);
+  if (pAt > 0 && pAt > fAt) return { ...p };
+  if (fAt > 0 && fAt > pAt) return { ...f };
   const pKeys = Object.keys(p);
   const fKeys = Object.keys(f);
   if (pKeys.length === 0) return { ...f };
@@ -3739,7 +3749,10 @@ export async function saveStateAsync(
         ...guarded,
         members: local.members,
         donors: normalizeDonorsArray(local.donors),
-        memberPositions: mergeMemberPositions(local.memberPositions, guarded.memberPositions),
+        memberPositions: mergeMemberPositions(local.memberPositions, guarded.memberPositions, {
+          primaryUpdatedAt: local.memberPositionsUpdatedAt,
+          fallbackUpdatedAt: guarded.memberPositionsUpdatedAt,
+        }),
         settlementResetAt: local.settlementResetAt ?? guarded.settlementResetAt,
       };
       if (normalizeDonorsArray(guarded.donors).length > 0) {
@@ -3760,9 +3773,17 @@ export async function saveStateAsync(
         ...guarded,
         members: preferLocalDonations ? local.members : guarded.members,
         donors: preferLocalDonations ? localDonorsForOmit : nextDonors,
-        memberPositions: preferLocalDonations
-          ? mergeMemberPositions(local.memberPositions, guarded.memberPositions)
-          : mergeMemberPositions(guarded.memberPositions, local.memberPositions),
+        memberPositions: saveOpts?.memberPositionsAuthoritative
+          ? { ...(guarded.memberPositions || {}) }
+          : preferLocalDonations
+            ? mergeMemberPositions(local.memberPositions, guarded.memberPositions, {
+                primaryUpdatedAt: local.memberPositionsUpdatedAt,
+                fallbackUpdatedAt: guarded.memberPositionsUpdatedAt,
+              })
+            : mergeMemberPositions(guarded.memberPositions, local.memberPositions, {
+                primaryUpdatedAt: guarded.memberPositionsUpdatedAt,
+                fallbackUpdatedAt: local.memberPositionsUpdatedAt,
+              }),
         settlementResetAt:
           Math.max(guardedResetAt, localResetAt) ||
           local.settlementResetAt ||

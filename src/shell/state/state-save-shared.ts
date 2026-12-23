@@ -290,6 +290,9 @@ export function mergePartialState(
         }
       }
       next.memberPositions = cleaned;
+      next.memberPositionsUpdatedAt =
+        Number((patch as { memberPositionsUpdatedAt?: unknown }).memberPositionsUpdatedAt || 0) ||
+        Date.now();
     } else if (!patchSettlementReset && !patchHasKeys && baseHasKeys) {
       next.memberPositions = basePositions;
       logger.warn("memberPositions empty wipe blocked", { userId });
@@ -306,6 +309,9 @@ export function mergePartialState(
         }
       }
       next.memberPositions = cleaned;
+      next.memberPositionsUpdatedAt =
+        Number((patch as { memberPositionsUpdatedAt?: unknown }).memberPositionsUpdatedAt || 0) ||
+        Date.now();
     }
   } else {
     next.memberPositions = base.memberPositions;
@@ -510,6 +516,9 @@ export function mergePartialState(
   }
   if (!("sigMatch" in patch)) next.sigMatch = base.sigMatch;
   if (!("playerStatus" in patch)) next.playerStatus = base.playerStatus;
+  if (!("pongdangContributionHeaderLabel" in patch)) {
+    next.pongdangContributionHeaderLabel = base.pongdangContributionHeaderLabel;
+  }
   if (!("sigMatchSettings" in patch)) {
     next.sigMatchSettings = base.sigMatchSettings;
   } else if (patch.sigMatchSettings && typeof patch.sigMatchSettings === "object") {

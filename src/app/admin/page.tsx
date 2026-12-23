@@ -5513,7 +5513,15 @@ function AdminPageInner() {
           members: Array.isArray(remote.members) && remote.members.length > 0
             ? remote.members
             : themeMerged.merged.members,
-          memberPositions: mergeMemberPositions(remote.memberPositions, themeMerged.merged.memberPositions),
+          memberPositions: mergeMemberPositions(remote.memberPositions, themeMerged.merged.memberPositions, {
+            primaryUpdatedAt: remote.memberPositionsUpdatedAt,
+            fallbackUpdatedAt: themeMerged.merged.memberPositionsUpdatedAt,
+          }),
+          memberPositionsUpdatedAt:
+            Math.max(
+              Number(remote.memberPositionsUpdatedAt || 0),
+              Number(themeMerged.merged.memberPositionsUpdatedAt || 0)
+            ) || undefined,
           settlementResetAt:
             remote.settlementResetAt ?? themeMerged.merged.settlementResetAt,
           updatedAt: remoteUpdatedAt,
@@ -5829,7 +5837,15 @@ function AdminPageInner() {
           settlementResetAt: remoteResetAt,
           donors: normalizeDonorsArray(remote.donors),
           members: remote.members,
-          memberPositions: mergeMemberPositions(remote.memberPositions, toApply.memberPositions),
+          memberPositions: mergeMemberPositions(remote.memberPositions, toApply.memberPositions, {
+            primaryUpdatedAt: remote.memberPositionsUpdatedAt,
+            fallbackUpdatedAt: toApply.memberPositionsUpdatedAt,
+          }),
+          memberPositionsUpdatedAt:
+            Math.max(
+              Number(remote.memberPositionsUpdatedAt || 0),
+              Number(toApply.memberPositionsUpdatedAt || 0)
+            ) || undefined,
         };
         toApply = syncMemberTotalsFromDonors(toApply);
         didPreserve = false;
@@ -5872,7 +5888,15 @@ function AdminPageInner() {
                 Array.isArray(remote.members) && remote.members.length > 0
                   ? remote.members
                   : toApply.members,
-              memberPositions: mergeMemberPositions(remote.memberPositions, toApply.memberPositions),
+              memberPositions: mergeMemberPositions(remote.memberPositions, toApply.memberPositions, {
+                primaryUpdatedAt: remote.memberPositionsUpdatedAt,
+                fallbackUpdatedAt: toApply.memberPositionsUpdatedAt,
+              }),
+              memberPositionsUpdatedAt:
+                Math.max(
+                  Number(remote.memberPositionsUpdatedAt || 0),
+                  Number(toApply.memberPositionsUpdatedAt || 0)
+                ) || undefined,
               updatedAt: Math.max(Number(toApply.updatedAt || 0), remoteUpdatedAt),
             });
           } else {
@@ -7668,7 +7692,11 @@ function AdminPageInner() {
         delete nextMap[actualId];
         if (actualName) delete nextMap[actualName];
       }
-      const next: AppState = { ...prev, memberPositions: nextMap };
+      const next: AppState = {
+        ...prev,
+        memberPositions: nextMap,
+        memberPositionsUpdatedAt: Date.now(),
+      };
       persistState(next, {
         omitDonationFields: true,
         membersAuthoritative: true,
@@ -7806,7 +7834,11 @@ function AdminPageInner() {
         nextMap[actualId] = "대표";
         if (actualName) nextMap[actualName] = "대표";
       }
-      const next: AppState = { ...prev, memberPositions: nextMap };
+      const next: AppState = {
+        ...prev,
+        memberPositions: nextMap,
+        memberPositionsUpdatedAt: Date.now(),
+      };
       persistState(next, {
         omitDonationFields: true,
         membersAuthoritative: true,
@@ -19444,8 +19476,34 @@ function AdminPageInner() {
                     }}
                     title="기여도 표시 제외 멤버(대표 등)의 퐁당퐁당 엑셀표 기여도 표시 여부를 토글합니다."
                   >
-                    <span>{state.pongdangShowContributionExcluded !== false ? "✓ 퐁당에서 기여도 표시 (기본)" : "퐁당에서도 기여도 제외(-)"}</span>
+                    <span>{state.pongdangShowContributionExcluded !== false ? "✓ 퐁당에 대표 포함 · 순위변동 적용 (기본)" : "퐁당에서 대표·제외멤버(-) 제외"}</span>
                   </button>
+                  <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/30 px-2.5 py-1 text-xs">
+                    <span className="text-neutral-300 font-semibold whitespace-nowrap">기여도 열 텍스트</span>
+                    <input
+                      type="text"
+                      maxLength={16}
+                      key={`pd-header-${state.pongdangContributionHeaderLabel || ""}`}
+                      defaultValue={state.pongdangContributionHeaderLabel || ""}
+                      placeholder="기여도 (기본)"
+                      className="w-28 rounded border border-white/15 bg-neutral-950 px-2 py-0.5 text-xs text-white placeholder:text-neutral-500"
+                      onBlur={(e) => {
+                        const nextLabel = e.target.value.trim();
+                        if (nextLabel === String(state.pongdangContributionHeaderLabel || "").trim()) return;
+                        persistState((prev) => ({
+                          ...prev,
+                          pongdangContributionHeaderLabel: nextLabel || undefined,
+                          updatedAt: Date.now(),
+                        }));
+                        setGlobalPreviewBump((n) => n + 1);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                          e.currentTarget.blur();
+                        }
+                      }}
+                    />
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg border border-white/10 bg-black/30 text-xs">

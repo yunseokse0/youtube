@@ -3066,6 +3066,12 @@ function OverlayInner() {
   const hasRestoredStandardContribution = restoredContributionMemberIds.size > 0;
   const toonHeaderLabel = resolvePresetLabel("toonHeaderLabel", "투네");
   const contributionHeaderLabel = (() => {
+    if (isPongdangTable || isPongdangContributionMode) {
+      const fromUrl = (rawSp.get("pongdangHeader") || "").trim();
+      if (fromUrl) return fromUrl;
+      const fromState = String((s as AppState | null)?.pongdangContributionHeaderLabel || "").trim();
+      if (fromState) return fromState;
+    }
     const resolved = resolvePresetLabel("contributionHeaderLabel", "기여도");
     if (resolved === "기여도" || resolved === "누적기여도") {
       return "기여도";

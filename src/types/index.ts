@@ -452,6 +452,8 @@ export type DonationTableColumnsOptions = {
   contributionExcludedMemberIds?: string[] | string;
   /** 퐁당퐁당 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시 여부 (기본 true: 퐁당에서는 기여도 표시) */
   pongdangShowContributionExcluded?: boolean;
+  /** 퐁당퐁당 엑셀표의 '기여도' 열 커스텀 헤더 텍스트 (미지정 시 '기여도') */
+  pongdangContributionHeaderLabel?: string;
   /** 일반(비-퐁당) 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시·책정 여부 (기본 false: '-' 대체) */
   normalShowContributionExcluded?: boolean;
   /** 대표만 상단 고정하고 실장 등 기타 고정 직급은 순위 산정에 포함할지 여부 (기본 false: 대표·실장 모두 고정) */
@@ -880,6 +882,8 @@ export type AppState = {
   members: Member[];
   /** 멤버 직급(직급은 멤버 엔티티와 분리 저장) */
   memberPositions: Record<string, string>;
+  /** 직급(대표 포함) 최종 수정/삭제 타임스탬프(ms) */
+  memberPositionsUpdatedAt?: number;
   /** 직급 표시 방식: 멤버 고정(fixed) / 순위 연동(rankLinked) */
   memberPositionMode: "fixed" | "rankLinked";
   /**
@@ -958,6 +962,8 @@ export type AppState = {
   pongdangIncludeZubzub?: boolean;
   /** 퐁당퐁당 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시 여부 (기본 true: 퐁당에서는 기여도 표시) */
   pongdangShowContributionExcluded?: boolean;
+  /** 퐁당퐁당 엑셀표의 '기여도' 열 커스텀 헤더 텍스트 (미지정 시 '기여도') */
+  pongdangContributionHeaderLabel?: string;
   /** 일반(비-퐁당) 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시·책정 여부 (기본 false: '-' 대체) */
   normalShowContributionExcluded?: boolean;
   /** 대표만 상단 고정하고 실장 등 기타 고정 직급은 순위 산정에 포함할지 여부 (기본 false: 대표·실장 모두 고정) */
