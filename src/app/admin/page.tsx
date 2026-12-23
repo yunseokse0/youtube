@@ -7,6 +7,7 @@ import { createPortal, flushSync } from "react-dom";
 import MemberRow from "@/components/MemberRow";
 import DonationTableOptionCheckboxes from "@/components/admin/DonationTableOptionCheckboxes";
 import { InfoTooltip } from "@/components/admin/InfoTooltip";
+import { ClockOverlayUrlCard } from "@/components/admin/ClockOverlayUrlCard";
 import {
   MemberRankChangeFxPresetPanel,
   MemberRankChangeFxPresetPanelHeader,
@@ -18454,6 +18455,7 @@ function AdminPageInner() {
                     <p className="text-xs text-neutral-400">
                       일반 타이머(generalTimer)와 대전 타이머(matchTimer)는 분리되어 있습니다. 여기서는 일반 타이머만 ±분·일시정지·글꼴·오버레이 ON/OFF를 조정합니다. 시그·식사 대전 타이머는 각 대전 패널의 「대전 오버레이 타이머」에서 제어하세요.
                     </p>
+                <ClockOverlayUrlCard />
                 {([{ key: "generalTimer", flag: "general" as const, label: "일반 타이머" }] as const).map((timerDef) => {
                   const timer = state[timerDef.key];
                   const timerStyle = state.timerDisplayStyles?.[timerDef.flag] || {
