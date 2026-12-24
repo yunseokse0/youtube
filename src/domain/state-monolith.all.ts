@@ -3415,6 +3415,9 @@ export function appStatePayloadForApi(
         updatedAt: next.updatedAt,
         members: next.members,
         memberPositions: next.memberPositions,
+        ...(next.memberPositionsUpdatedAt
+          ? { memberPositionsUpdatedAt: next.memberPositionsUpdatedAt }
+          : {}),
         memberPositionMode: next.memberPositionMode,
         rankPositionLabels: next.rankPositionLabels,
         rankCustomCells: next.rankCustomCells,

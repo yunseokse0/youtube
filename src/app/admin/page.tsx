@@ -7692,10 +7692,12 @@ function AdminPageInner() {
         delete nextMap[actualId];
         if (actualName) delete nextMap[actualName];
       }
+      const now = Date.now();
       const next: AppState = {
         ...prev,
         memberPositions: nextMap,
-        memberPositionsUpdatedAt: Date.now(),
+        memberPositionsUpdatedAt: now,
+        updatedAt: now,
       };
       persistState(next, {
         omitDonationFields: true,
@@ -7823,9 +7825,8 @@ function AdminPageInner() {
   const updateRepresentativeMember = (memberId: string) => {
     setState((prev: AppState) => {
       const nextMap = { ...(prev.memberPositions || {}) };
-      for (const m of prev.members) {
-        if (nextMap[m.id] === "대표") delete nextMap[m.id];
-        if (m.name && nextMap[m.name] === "대표") delete nextMap[m.name];
+      for (const [k, v] of Object.entries(nextMap)) {
+        if (String(v || "").trim() === "대표") delete nextMap[k];
       }
       if (memberId) {
         const targetMember = prev.members.find((m) => m.id === memberId || m.name === memberId);
@@ -7834,10 +7835,12 @@ function AdminPageInner() {
         nextMap[actualId] = "대표";
         if (actualName) nextMap[actualName] = "대표";
       }
+      const now = Date.now();
       const next: AppState = {
         ...prev,
         memberPositions: nextMap,
-        memberPositionsUpdatedAt: Date.now(),
+        memberPositionsUpdatedAt: now,
+        updatedAt: now,
       };
       persistState(next, {
         omitDonationFields: true,
