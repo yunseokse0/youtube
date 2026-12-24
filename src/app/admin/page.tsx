@@ -4301,9 +4301,17 @@ function AdminPageInner() {
           ...incoming,
           members: local.members,
           memberPositions: normalizeMemberPositions(
-            mergeMemberPositions(local.memberPositions, incoming.memberPositions),
+            mergeMemberPositions(local.memberPositions, incoming.memberPositions, {
+              primaryUpdatedAt: local.memberPositionsUpdatedAt,
+              fallbackUpdatedAt: incoming.memberPositionsUpdatedAt,
+            }),
             local.members
           ),
+          memberPositionsUpdatedAt:
+            Math.max(
+              Number(local.memberPositionsUpdatedAt || 0),
+              Number(incoming.memberPositionsUpdatedAt || 0)
+            ) || undefined,
           rankPositionLabels: local.rankPositionLabels ?? incoming.rankPositionLabels,
           updatedAt: Math.max(incoming.updatedAt || 0, local.updatedAt || 0) || Date.now(),
         }
@@ -7712,6 +7720,7 @@ function AdminPageInner() {
     setState((prev: AppState) => {
       /** 순위 연동 → 멤버 고정: 현재 순위 직급을 멤버에 저장(다음화용) */
       if (mode === "fixed" && prev.memberPositionMode === "rankLinked") {
+        const now = Date.now();
         const next: AppState = {
           ...prev,
           memberPositionMode: "fixed",
@@ -7721,8 +7730,14 @@ function AdminPageInner() {
             prev.rankPositionLabels,
             { rankingMetric: prev.memberRankingMetric }
           ),
+          memberPositionsUpdatedAt: now,
+          updatedAt: now,
         };
-        persistState(next, { omitDonationFields: true, membersAuthoritative: true });
+        persistState(next, {
+          omitDonationFields: true,
+          membersAuthoritative: true,
+          memberPositionsAuthoritative: true,
+        });
         return next;
       }
       const next: AppState = {
@@ -7890,7 +7905,9 @@ function AdminPageInner() {
   const updateRankPositionLabel = (index: number, value: string) => {
     setState((prev: AppState) => {
       const rep = (prev.members || []).find((m) => {
-        const pos = String(prev.memberPositions?.[m.id] || "").trim();
+        const pos = String(
+          prev.memberPositions?.[m.id] || (m.name ? prev.memberPositions?.[m.name] : "") || ""
+        ).trim();
         if (pos === "대표") return true;
         if (pos.includes("부대표")) return false;
         return pos.includes("대표");
@@ -7904,8 +7921,10 @@ function AdminPageInner() {
       if (rep) nonDyn.add(rep.id);
       for (const m of prev.members || []) {
         if (nonDyn.has(m.id)) continue;
-        if (fixedSet.has(m.id)) {
-          const customPos = String(prev.memberPositions?.[m.id] || "").trim();
+        if (fixedSet.has(m.id) || (m.name && fixedSet.has(m.name))) {
+          const customPos = String(
+            prev.memberPositions?.[m.id] || (m.name ? prev.memberPositions?.[m.name] : "") || ""
+          ).trim();
           if (customPos) nonDyn.add(m.id);
         }
       }
@@ -15736,7 +15755,11 @@ function AdminPageInner() {
 
                     {(() => {
                       const rep = (state.members || []).find((m) => {
-                        const pos = String(state.memberPositions?.[m.id] || "").trim();
+                        const pos = String(
+                          state.memberPositions?.[m.id] ||
+                            (m.name ? state.memberPositions?.[m.name] : "") ||
+                            ""
+                        ).trim();
                         if (pos === "대표") return true;
                         if (pos.includes("부대표")) return false;
                         return pos.includes("대표");
@@ -15750,11 +15773,16 @@ function AdminPageInner() {
                       if (rep) nonDyn.add(rep.id);
                       for (const m of state.members || []) {
                         if (nonDyn.has(m.id)) continue;
-                        if (fixedSet.has(m.id)) {
-                          const customPos = String(state.memberPositions?.[m.id] || "").trim();
+                        if (fixedSet.has(m.id) || (m.name && fixedSet.has(m.name))) {
+                          const customPos = String(
+                            state.memberPositions?.[m.id] ||
+                              (m.name ? state.memberPositions?.[m.name] : "") ||
+                              ""
+                          ).trim();
                           if (customPos) nonDyn.add(m.id);
                         }
                       }
+                      const fixedOnlyCount = nonDyn.size - (rep ? 1 : 0);
                       const dynCount = Math.max(0, (state.members || []).length - nonDyn.size);
                       const rawLabels = state.rankPositionLabels || [];
                       const hasLegacy = Boolean(
@@ -15772,7 +15800,9 @@ function AdminPageInner() {
                             </span>
                             {nonDyn.size > 0 && (
                               <span className="text-[11px] text-indigo-300 font-medium">
-                                📌 {nonDyn.size}명 고정 제외됨 (대표 1{nonDyn.size > 1 ? ` · 직급고정 ${nonDyn.size - 1}` : ""})
+                                📌 {nonDyn.size}명 고정 제외됨 (
+                                {rep ? `대표 1${fixedOnlyCount > 0 ? ` · 직급고정 ${fixedOnlyCount}` : ""}` : `직급고정 ${fixedOnlyCount}`}
+                                )
                               </span>
                             )}
                           </div>

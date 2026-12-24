@@ -755,5 +755,20 @@ describe("member sync helpers", () => {
     const roleMap = buildRankLinkedMemberPositions(saved.members, saved.memberPositions, ["황족", ""]);
     expect(roleMap).toEqual({ m2: "황족" });
     expect(roleMap.m1).toBeUndefined();
+
+    // Clearing the last fixedPositionMemberIds with membersAuthoritative=true is allowed
+    const withFixed = {
+      ...saved,
+      fixedPositionMemberIds: ["m2"],
+    } as AppState;
+    const clearedFixed = mergePartialState(
+      withFixed,
+      {
+        fixedPositionMemberIds: [],
+        membersAuthoritative: true,
+      },
+      "zakiexcel"
+    );
+    expect(clearedFixed.fixedPositionMemberIds).toEqual([]);
   });
 });

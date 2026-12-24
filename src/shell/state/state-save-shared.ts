@@ -324,7 +324,7 @@ export function mergePartialState(
   if ("fixedPositionMemberIds" in patch) {
     const patchFixed = Array.isArray(patch.fixedPositionMemberIds) ? patch.fixedPositionMemberIds : [];
     const baseFixed = Array.isArray(base.fixedPositionMemberIds) ? base.fixedPositionMemberIds : [];
-    if (!patchSettlementReset && patchFixed.length === 0 && baseFixed.length > 0) {
+    if (!patchSettlementReset && !membersAuthoritative && patchFixed.length === 0 && baseFixed.length > 0) {
       next.fixedPositionMemberIds = baseFixed;
       logger.warn("fixedPositionMemberIds empty wipe blocked", { userId });
     } else {
