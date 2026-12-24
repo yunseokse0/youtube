@@ -2784,8 +2784,27 @@ function AdminPageInner() {
 
   const persistObsTextRegistry = useCallback(
     (registry: ReturnType<typeof readObsTextRegistryFromState>) => {
-      setState((prev) => mergeObsTextRegistryIntoState(prev, registry));
-      void saveObsTextRegistryAsync(registry, user?.id);
+      const now = Date.now();
+      lastLocalPersistAtRef.current = now;
+      stateUpdatedAtRef.current = Math.max(stateUpdatedAtRef.current, now);
+      pendingUnsyncedRef.current = true;
+      setState((prev) => {
+        const next = mergeObsTextRegistryIntoState(prev, registry);
+        stateRef.current = next;
+        return next;
+      });
+      void saveObsTextRegistryAsync(registry, user?.id).then((r) => {
+        if (r.ok && lastLocalPersistAtRef.current <= now) {
+          if (typeof r.serverUpdatedAt === "number" && Number.isFinite(r.serverUpdatedAt)) {
+            stateUpdatedAtRef.current = Math.max(stateUpdatedAtRef.current, r.serverUpdatedAt);
+            lastAppliedRemoteUpdatedAtRef.current = Math.max(
+              lastAppliedRemoteUpdatedAtRef.current,
+              r.serverUpdatedAt
+            );
+          }
+          pendingUnsyncedRef.current = false;
+        }
+      });
     },
     [user?.id]
   );

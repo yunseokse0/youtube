@@ -568,15 +568,28 @@ function cloneObsTextConfig(config: ObsTextOverlayConfig): ObsTextOverlayConfig 
   return normalizeObsTextOverlay(JSON.parse(JSON.stringify(config)) as unknown);
 }
 
+function nextObsTextRevision(registry: ObsTextOverlayRegistry): number {
+  const maxRev = Math.max(
+    0,
+    ...registry.instances.map((i) => (Number.isFinite(Number(i.config.revision)) ? Number(i.config.revision) : 0))
+  );
+  return Math.max(Date.now(), maxRev + 1);
+}
+
 /** 레지스트리에 인스턴스 추가 (최대 24) */
 export function appendObsTextInstance(
   registry: ObsTextOverlayRegistry,
   name?: string
 ): { registry: ObsTextOverlayRegistry; instance: ObsTextOverlayInstance } | null {
   if (registry.instances.length >= MAX_OBS_TEXT_INSTANCES) return null;
-  const instance = createObsTextInstance(
+  const rev = nextObsTextRevision(registry);
+  const base = createObsTextInstance(
     name?.trim() || `텍스트 ${registry.instances.length + 1}`
   );
+  const instance: ObsTextOverlayInstance = {
+    ...base,
+    config: { ...base.config, revision: rev },
+  };
   return {
     registry: { version: 2, instances: [...registry.instances, instance] },
     instance,
@@ -591,10 +604,11 @@ export function duplicateObsTextInstance(
   if (registry.instances.length >= MAX_OBS_TEXT_INSTANCES) return null;
   const src = registry.instances.find((i) => i.id === sourceId);
   if (!src) return null;
+  const rev = nextObsTextRevision(registry);
   const instance: ObsTextOverlayInstance = {
     id: newObsTextInstanceId(),
     name: `${src.name} 복사`.slice(0, 40),
-    config: cloneObsTextConfig(src.config),
+    config: { ...cloneObsTextConfig(src.config), revision: rev },
   };
   return {
     registry: { version: 2, instances: [...registry.instances, instance] },
@@ -608,9 +622,13 @@ export function removeObsTextInstance(
   id: string
 ): ObsTextOverlayRegistry | null {
   if (registry.instances.length <= 1) return null;
+  const rev = nextObsTextRevision(registry);
   const instances = registry.instances.filter((i) => i.id !== id);
   if (instances.length === registry.instances.length) return null;
-  return { version: 2, instances };
+  const bumped = instances.map((inst, idx) =>
+    idx === 0 ? { ...inst, config: { ...inst.config, revision: rev } } : inst
+  );
+  return { version: 2, instances: bumped };
 }
 
 export function renameObsTextInstance(
@@ -618,10 +636,13 @@ export function renameObsTextInstance(
   id: string,
   name: string
 ): ObsTextOverlayRegistry {
+  const rev = nextObsTextRevision(registry);
   return {
     version: 2,
     instances: registry.instances.map((i) =>
-      i.id === id ? { ...i, name: name.trim() || i.name } : i
+      i.id === id
+        ? { ...i, name: name.trim() || i.name, config: { ...i.config, revision: rev } }
+        : i
     ),
   };
 }
