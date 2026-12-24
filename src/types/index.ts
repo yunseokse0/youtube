@@ -960,6 +960,8 @@ export type AppState = {
   pongdangExcludedMemberIds?: string[];
   /** 퐁당퐁당 엑셀표에 줍줍 기여도 반영 여부 (활성화 시 퐁당퐁당 엑셀표 및 순위 집계에 줍줍 기여도 합산) */
   pongdangIncludeZubzub?: boolean;
+  /** 퐁당퐁당 엑셀표·관리창에 일반 계좌/투네 후원(777샷/랜덤시그 제외)도 포함할지 여부 */
+  pongdangIncludeNormalDonations?: boolean;
   /** 퐁당퐁당 엑셀표에서 기여도 제외 멤버(대표 등)의 기여도 표시 여부 (기본 true: 퐁당에서는 기여도 표시) */
   pongdangShowContributionExcluded?: boolean;
   /** 퐁당퐁당 엑셀표의 '기여도' 열 커스텀 헤더 텍스트 (미지정 시 '기여도') */

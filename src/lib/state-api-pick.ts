@@ -202,6 +202,7 @@ function overlayCoreFields(
     pongdangManualContributions: state.pongdangManualContributions || {},
     pongdangExcludedMemberIds: state.pongdangExcludedMemberIds || [],
     pongdangIncludeZubzub: state.pongdangIncludeZubzub,
+    pongdangIncludeNormalDonations: state.pongdangIncludeNormalDonations,
     pongdangShowContributionExcluded: state.pongdangShowContributionExcluded,
     pongdangContributionHeaderLabel: state.pongdangContributionHeaderLabel,
     normalShowContributionExcluded: state.normalShowContributionExcluded,

@@ -47,6 +47,7 @@ export function collectPongdangPopupAutoContributionByMember(
       ? Boolean(state.pongdangIncludeZubzub)
       : Boolean(state.zubzubSettings?.applyContributionToPongdang);
   const applyDoubleToPongdang = state.zubzubSettings?.applyDoubleContributionToPongdang !== false;
+  const includeNormalDonations = Boolean(state.pongdangIncludeNormalDonations);
   const rawLogs =
     state.contributionLogs ||
     (state as { zubzubContributionLogs?: typeof state.contributionLogs }).zubzubContributionLogs ||
@@ -106,6 +107,8 @@ export function collectPongdangPopupAutoContributionByMember(
       value = Math.floor(Math.abs(contributionPoints));
     } else if (contributionPoints !== 0 && hasSigInMessage && !isRandomOr777Shot) {
       value = Math.floor(Math.abs(contributionPoints));
+    } else if (includeNormalDonations && !isRandomOr777Shot && (contributionPoints !== 0 || amount !== 0)) {
+      value = Math.floor(Math.abs(contributionPoints !== 0 ? contributionPoints : amount));
     }
 
     if (value > 0) {

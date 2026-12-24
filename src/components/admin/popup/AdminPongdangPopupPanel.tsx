@@ -73,6 +73,8 @@ export default function AdminPongdangPopupPanel() {
       ? Boolean(state.pongdangIncludeZubzub)
       : Boolean(state?.zubzubSettings?.applyContributionToPongdang);
 
+  const includeNormalDonations = Boolean(state?.pongdangIncludeNormalDonations);
+
   // 퐁당퐁당 엑셀표 및 백오피스에서 제외된 멤버 ID 집합
   const excludedMemberIdsSet = useMemo(() => {
     const ids = new Set<string>();
@@ -292,11 +294,19 @@ export default function AdminPongdangPopupPanel() {
       const amt = Math.floor(Math.abs(parseOverlayContributionNumber(d.amount)));
       const isCredit = Boolean(d.isSigCredit || d.isZubzubBonus);
       const hasSigInMessage = typeof d.message === "string" && (d.message.includes("시그") || d.message.includes("777"));
+      const isSigContribution =
+        sigPrice > 0 ||
+        (isCredit && cp > 0) ||
+        (cp > 0 && !isDay777ShotAmount(amt) && cp !== amt) ||
+        (cp > 0 && hasSigInMessage);
       let val = 0;
       if (sigPrice > 0) val = sigPrice;
       else if (isCredit && cp > 0) val = cp;
       else if (cp > 0 && !isDay777ShotAmount(amt) && cp !== amt) val = cp;
       else if (cp > 0 && hasSigInMessage) val = cp;
+      else if (includeNormalDonations && !d.isRandomSig && !isDay777ShotAmount(amt) && (cp > 0 || amt > 0)) {
+        val = cp > 0 ? cp : amt;
+      }
 
       if (val > 0) {
         const randomReason = d.actualSigName
@@ -304,6 +314,9 @@ export default function AdminPongdangPopupPanel() {
           : d.message
             ? `랜덤시그 (${d.message})`
             : "랜덤시그";
+        const normalReason = d.message
+          ? `일반 후원 (${d.message})`
+          : `일반 후원 (${d.target === "toon" ? "투네" : "계좌"})`;
         list.push({
           key: `donor_${d.id}`,
           sourceType: "auto_sig",
@@ -319,7 +332,9 @@ export default function AdminPongdangPopupPanel() {
             ? (d.message || "🎁 대표 시그 줍줍 보너스")
             : d.isRandomSig
               ? randomReason
-              : (d.message ? `777 시그 후원 (${d.message})` : "777데이 룰렛·시그 당첨"),
+              : isSigContribution
+                ? (d.message ? `777 시그 후원 (${d.message})` : "777데이 룰렛·시그 당첨")
+                : normalReason,
           target: d.target || "account",
           isAutoAssigned,
         });
@@ -717,6 +732,25 @@ export default function AdminPongdangPopupPanel() {
     );
   }, [state, includeZubzubBonus, setState, persistDonorsReplace, stateRef]);
 
+  const toggleNormalDonations = useCallback(async () => {
+    if (!state) return;
+    const nextVal = !includeNormalDonations;
+    const nextState: AppState = {
+      ...state,
+      pongdangIncludeNormalDonations: nextVal,
+      updatedAt: Date.now(),
+    };
+    setState(nextState);
+    stateRef.current = nextState;
+    await persistDonorsReplace(nextState);
+    showAppToast(
+      nextVal
+        ? "일반 계좌/투네 후원도 퐁당퐁당 기여도·내역에 포함합니다."
+        : "일반 후원을 제외하고 시그/777데이 기여도만 집계합니다.",
+      { variant: nextVal ? "success" : "info" }
+    );
+  }, [state, includeNormalDonations, setState, persistDonorsReplace, stateRef]);
+
   const [pongdangFromAtInput, setPongdangFromAtInput] = useState<string>("");
 
   useEffect(() => {
@@ -886,6 +920,18 @@ export default function AdminPongdangPopupPanel() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                includeNormalDonations
+                  ? "bg-sky-600 hover:bg-sky-500 text-white shadow shadow-sky-950/40"
+                  : "bg-neutral-800 hover:bg-neutral-700 text-neutral-300 border border-white/10"
+              }`}
+              onClick={toggleNormalDonations}
+              title="활성화 시 시그가 아닌 일반 계좌/투네 후원도 퐁당퐁당 기여도와 내역에 합산합니다."
+            >
+              {includeNormalDonations ? "✓ 💳 일반 후원 포함" : "💳 일반 후원 제외 (시그만)"}
+            </button>
             <button
               type="button"
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AppState, Donor } from "@/types";
+import { collectDay777SigContributionByMember } from "@/lib/overlay-donation-aggregate";
 import { collectPongdangPopupAutoContributionByMember } from "./pongdang-popup-contribution";
 
 function makeState(donors: Donor[]): AppState {
@@ -67,5 +68,21 @@ describe("collectPongdangPopupAutoContributionByMember", () => {
     } as unknown as AppState;
 
     expect(collectPongdangPopupAutoContributionByMember(state).get("m1")).toBe(30000);
+  });
+
+  it("includes normal account/toon donations when pongdangIncludeNormalDonations is true while excluding 777 shots", () => {
+    const state = {
+      pongdangResetAt: 0,
+      pongdangIncludeNormalDonations: true,
+      contributionLogs: [],
+      donors: [
+        { id: "normal1", memberId: "m1", amount: 10000, contributionPoints: 10000, target: "account", message: "1313", at: 100 },
+        { id: "normal2", memberId: "m1", amount: 10000, contributionPoints: 5000, target: "toon", message: "응원", at: 101 },
+        { id: "shot777", memberId: "m1", amount: 77700, contributionPoints: 77700, target: "toon", isRandomSig: true, at: 102 },
+      ],
+    } as unknown as AppState;
+
+    expect(collectPongdangPopupAutoContributionByMember(state).get("m1")).toBe(15000);
+    expect(collectDay777SigContributionByMember(state).get("m1")).toBe(15000);
   });
 });

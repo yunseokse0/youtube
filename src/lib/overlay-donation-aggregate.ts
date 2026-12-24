@@ -323,6 +323,7 @@ export function collectDay777SigContributionByMember(
       : state?.zubzubSettings?.applyContributionToPongdang !== false;
   /** 퐁당퐁당 기여도에도 줍줍 2배 보너스를 적용할지 — 옵션(기본 true, false면 1배만 적용) */
   const applyDoubleToPongdang = state?.zubzubSettings?.applyDoubleContributionToPongdang !== false;
+  const includeNormalDonations = Boolean(state?.pongdangIncludeNormalDonations);
   const rawLogsForKeys = state?.contributionLogs || state?.zubzubContributionLogs || [];
   const zubzubLogKeys = new Set(
     rawLogsForKeys
@@ -369,6 +370,10 @@ export function collectDay777SigContributionByMember(
       byMember.set(mid, (byMember.get(mid) || 0) + mult * cp);
     } else if (cp > 0 && hasSigInMessage && !isRandomOr777Shot) {
       byMember.set(mid, (byMember.get(mid) || 0) + mult * cp);
+    } else if (includeNormalDonations && !isRandomOr777Shot && (cp > 0 || amt > 0)) {
+      // 일반 후원 포함 옵션 ON 시: 일반 계좌/투네 후원도 퐁당퐁당 기여도에 포함 (777샷/랜덤시그 제외)
+      const normalVal = cp > 0 ? cp : amt;
+      byMember.set(mid, (byMember.get(mid) || 0) + mult * normalVal);
     } else if (isMinus && amt > 0) {
       // 일반 후원 건도 pongdangMinus가 true면 음수로 차감
       byMember.set(mid, (byMember.get(mid) || 0) - amt);
