@@ -534,7 +534,8 @@ export function reassignDonorMemberInAppState(
   if (!donor && !zubzubLog) return null;
 
   const prevMemberId = String(donor ? donor.memberId : zubzubLog?.memberId || "").trim();
-  if (prevMemberId === targetMemberId) return null;
+  const isConfirmingAutoAssigned = Boolean(donor?.memberAutoAssigned);
+  if (prevMemberId === targetMemberId && !isConfirmingAutoAssigned) return null;
 
   const amount = donor ? Math.max(0, Math.round(Number(donor.amount) || 0)) : 0;
   const donorSigPrice = donor
@@ -556,7 +557,7 @@ export function reassignDonorMemberInAppState(
         )
       )
     : 0;
-  if (donor && syncMode === "mealBattle" && mealReassignValue > 0 && !isDonorExcludedFromDonationTotals(donor)) {
+  if (donor && syncMode === "mealBattle" && mealReassignValue > 0 && !isDonorExcludedFromDonationTotals(donor) && prevMemberId !== targetMemberId) {
     if (prevMemberId) {
       mealParticipants = applyMealBattleDonationToParticipants(
         mealParticipants,

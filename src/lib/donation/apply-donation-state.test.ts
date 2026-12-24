@@ -1640,4 +1640,31 @@ describe("contribution formula (apply-from-now)", () => {
     if (!rDup.ok) return;
     expect(rDup.state.donors?.[0]?.memberId).toBe("m_rep");
   });
+
+  it("confirms an auto-assigned donor to the same provisionally assigned member (e.g. 자키) and clears memberAutoAssigned", () => {
+    const base = {
+      ...defaultState(),
+      members: [
+        { id: "m_rep", name: "자키", account: 0, toon: 35_000, contribution: 35_000 },
+        { id: "m1", name: "진아", account: 0, toon: 0, contribution: 0 },
+      ],
+      donors: [
+        {
+          id: "d_auto",
+          name: "마에스트라",
+          amount: 35_000,
+          memberId: "m_rep",
+          memberAutoAssigned: true,
+          sigPrice: 35_000,
+          at: Date.now(),
+          target: "toon" as const,
+        },
+      ],
+    };
+
+    const next = reassignDonorMemberInAppState(base, "d_auto", "m_rep");
+    expect(next).not.toBeNull();
+    expect(next?.donors?.[0]?.memberId).toBe("m_rep");
+    expect(next?.donors?.[0]?.memberAutoAssigned).toBe(false);
+  });
 });
