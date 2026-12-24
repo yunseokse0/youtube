@@ -890,7 +890,8 @@ export default function AdminPongdangPopupPanel() {
       accountMismatch={accountMismatch}
       loading={!authReady || !state}
     >
-      <div className="space-y-4 max-w-7xl mx-auto pb-12">
+      <div className="md:h-full md:overflow-y-auto md:pr-1">
+        <div className="space-y-4 max-w-7xl mx-auto pb-12">
         {/* 상단 퀵 컨트롤 바 */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-amber-500/30 bg-[#160d05]/90 backdrop-blur shadow-lg shadow-amber-950/20">
           <div className="flex items-center gap-2.5">
@@ -1542,6 +1543,7 @@ export default function AdminPongdangPopupPanel() {
             </table>
           </div>
         </div>
+      </div>
       </div>
     </AdminPopupShell>
   );
