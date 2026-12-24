@@ -154,6 +154,7 @@ export default function SettlementDetailPage() {
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const donorEditDirtyRef = useRef(false);
+  const donorSaveSeqRef = useRef(0);
   /** 비율 UI 편집 중 — 폴링 setRecords 가 개별 비율 ON 토글을 다시 OFF로 덮지 않게 */
   const ratioUiDirtyRef = useRef(false);
   useEffect(() => {
@@ -500,20 +501,29 @@ export default function SettlementDetailPage() {
 
   const persistDonorAdjustments = (nextDonors: Donor[]) => {
     if (!records || !user || !record) return;
+    const seq = ++donorSaveSeqRef.current;
     setDonorEditBusy(true);
     donorEditDirtyRef.current = true;
     setEditingDonors(nextDonors);
-    const next = updateSettlementRecordDonors(records, id, nextDonors);
-    setRecords(next);
-    saveSettlementRecords(next, user.id);
-    /** replace — createdAt 동일 merge 시 멤버 재배정이 덮이지 않게 */
-    void saveSettlementRecordsToApi(next, user.id, { replace: true })
+    let updatedRecord: SettlementRecord | null = null;
+    setRecords((prev) => {
+      const base = prev || records;
+      const next = updateSettlementRecordDonors(base, id, nextDonors);
+      updatedRecord = next.find((r) => r.id === id) || null;
+      saveSettlementRecords(next, user.id);
+      return next;
+    });
+    const toSync = updatedRecord ? [updatedRecord] : updateSettlementRecordDonors(records, id, nextDonors).filter((r) => r.id === id);
+    void saveSettlementRecordsToApi(toSync, user.id)
       .then((ok) => {
+        if (seq !== donorSaveSeqRef.current) return;
         setDonorEditMsg(ok ? "후원 조정 저장됨 · 정산 금액 재계산" : "로컬만 저장됨(서버 동기화 실패)");
         window.setTimeout(() => setDonorEditMsg(null), 2500);
         if (ok) donorEditDirtyRef.current = false;
       })
-      .finally(() => setDonorEditBusy(false));
+      .finally(() => {
+        if (seq === donorSaveSeqRef.current) setDonorEditBusy(false);
+      });
   };
 
   const patchEditableDonor = (donorId: string, patch: Partial<Donor>) => {
@@ -1530,7 +1540,6 @@ export default function SettlementDetailPage() {
                 onClick={() => addEditableDonor(true)}
                 disabled={
                   !record ||
-                  donorEditBusy ||
                   !record.members.some((m) => isTreasurySettlementMember(m, record.memberPositionsAtSettlement))
                 }
                 title="국고 멤버에 후원 행 추가"
@@ -1541,7 +1550,7 @@ export default function SettlementDetailPage() {
                 type="button"
                 className="px-3 py-1.5 rounded bg-neutral-700 hover:bg-neutral-600 text-sm disabled:opacity-50"
                 onClick={() => addEditableDonor(false)}
-                disabled={!record || donorEditBusy}
+                disabled={!record}
               >
                 후원 행 추가
               </button>
@@ -1641,7 +1650,6 @@ export default function SettlementDetailPage() {
                               <input
                                 className="w-full min-w-[7rem] px-2 py-1 rounded bg-neutral-800 border border-white/10"
                                 value={live.name}
-                                disabled={donorEditBusy}
                                 onChange={(e) =>
                                   patchEditableDonor(d.id, {
                                     name: e.target.value,
@@ -1662,7 +1670,6 @@ export default function SettlementDetailPage() {
                                 className="w-full min-w-[12rem] max-w-[28rem] px-2 py-1 rounded bg-neutral-800 border border-white/10 text-neutral-200"
                                 value={String(live.message ?? "")}
                                 placeholder="(메시지 없음)"
-                                disabled={donorEditBusy}
                                 title={String(live.message || "") || "(메시지 없음)"}
                                 onChange={(e) =>
                                   patchEditableDonor(d.id, {
@@ -1688,7 +1695,6 @@ export default function SettlementDetailPage() {
                                 step={1000}
                                 className="w-28 px-2 py-1 rounded bg-neutral-800 border border-white/10 text-right tabular-nums"
                                 value={live.amount}
-                                disabled={donorEditBusy}
                                 onChange={(e) =>
                                   patchEditableDonor(d.id, {
                                     amount: Math.max(0, Math.round(Number(e.target.value) || 0)),
@@ -1713,7 +1719,6 @@ export default function SettlementDetailPage() {
                               <select
                                 className="px-2 py-1 rounded bg-neutral-800 border border-white/10"
                                 value={live.target === "toon" ? "toon" : "account"}
-                                disabled={donorEditBusy}
                                 onChange={(e) =>
                                   commitEditableDonor(d.id, {
                                     target: e.target.value as DonorTarget,
@@ -1734,7 +1739,6 @@ export default function SettlementDetailPage() {
                                     ? live.memberId
                                     : record.members[0]?.memberId || ""
                                 }
-                                disabled={donorEditBusy}
                                 onChange={(e) => {
                                   const memberId = e.target.value.trim();
                                   if (!memberId || memberId === live.memberId) return;
@@ -1754,7 +1758,6 @@ export default function SettlementDetailPage() {
                               <button
                                 type="button"
                                 className="px-2 py-1 rounded bg-red-950 hover:bg-red-900 border border-red-500/30 text-xs disabled:opacity-50"
-                                disabled={donorEditBusy}
                                 onClick={() => removeEditableDonor(d.id)}
                               >
                                 삭제

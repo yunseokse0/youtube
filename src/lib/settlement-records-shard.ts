@@ -111,7 +111,9 @@ export function mergeSettlementRecordLists(
       const id = String(r?.id || "").trim();
       if (!id) continue;
       const prev = byId.get(id);
-      if (!prev || (r.createdAt || 0) >= (prev.createdAt || 0)) {
+      const rAt = Number(r.updatedAt || r.createdAt || 0);
+      const prevAt = prev ? Number(prev.updatedAt || prev.createdAt || 0) : -1;
+      if (!prev || rAt >= prevAt) {
         byId.set(id, r);
       }
     }

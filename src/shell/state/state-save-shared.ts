@@ -424,13 +424,10 @@ export function mergePartialState(
   if (
     "timerDisplayStyles" in patch &&
     !("timerDisplayStylesUpdatedAt" in patch) &&
-    hasCustomTimerDisplayStyles(base.timerDisplayStyles) &&
-    isDefaultLikeTimerDisplayStyle(
-      (patch.timerDisplayStyles as AppState["timerDisplayStyles"] | undefined)?.general
-    )
+    hasCustomTimerDisplayStyles(base.timerDisplayStyles)
   ) {
     next.timerDisplayStyles = base.timerDisplayStyles;
-    logger.warn("timerDisplayStyles default wipe blocked", { userId });
+    logger.warn("timerDisplayStyles stale overwrite blocked", { userId });
   }
   if (!("donorRankingsPresets" in patch)) next.donorRankingsPresets = base.donorRankingsPresets;
   if (!("donorRankingsPresetId" in patch)) next.donorRankingsPresetId = base.donorRankingsPresetId;

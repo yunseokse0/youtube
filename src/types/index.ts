@@ -122,6 +122,10 @@ export type ZubZubQueueItem = {
   claimedByMemberId?: string;
   claimedDonationId?: string;
   createdAt: number;
+  /** 마지막 수정 시각(정산 내역 후원 수정·옵션 변경 시 갱신) */
+  updatedAt?: number;
+  /** true면 정산 내역에서 후원을 직접 수정함 (빈 배열 []이어도 dailyLog/원금으로 되살리지 않음) */
+  donorsAdjusted?: boolean;
   claimedAt?: number;
 };
 
@@ -1241,6 +1245,10 @@ export type SettlementRecord = {
   id: string;
   title: string;
   createdAt: number;
+  /** 마지막 수정 시각(정산 내역 후원 수정·옵션 변경 시 갱신) */
+  updatedAt?: number;
+  /** true면 정산 내역에서 후원을 직접 수정함 (빈 배열 []이어도 dailyLog/원금으로 되살리지 않음) */
+  donorsAdjusted?: boolean;
   accountRatio: number;
   toonRatio: number;
   /** 기존 필드명 유지(실제 의미는 taxRate) */
@@ -1275,6 +1283,10 @@ export type SettlementDeleteLog = {
   recordId: string;
   title: string;
   createdAt: number;
+  /** 마지막 수정 시각(정산 내역 후원 수정·옵션 변경 시 갱신) */
+  updatedAt?: number;
+  /** true면 정산 내역에서 후원을 직접 수정함 (빈 배열 []이어도 dailyLog/원금으로 되살리지 않음) */
+  donorsAdjusted?: boolean;
   deletedAt: number;
   totalNet: number;
   reason?: string;

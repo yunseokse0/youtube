@@ -263,7 +263,9 @@ export function resolveSettlementDonors(
     (d) => !isDonorExcludedFromDonationTotals(d)
   );
   let donors: Donor[];
-  if (fromRecord.length > 0) {
+  if (record.donorsAdjusted === true && Array.isArray(record.donors)) {
+    donors = fromRecord;
+  } else if (fromRecord.length > 0) {
     donors = fromRecord;
   } else if (!dailyLog) {
     donors = [];
@@ -322,6 +324,9 @@ export function seedSettlementDonorsForEdit(
         ...(message ? { message } : {}),
       };
     });
+  }
+  if (record.donorsAdjusted === true && Array.isArray(record.donors) && existing.length === 0) {
+    return [];
   }
   const out: Donor[] = [];
   for (const m of record.members || []) {

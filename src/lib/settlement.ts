@@ -136,8 +136,8 @@ export function mergeSettlementRecords(local: SettlementRecord[], remote: Settle
       byId.set(id, r);
       continue;
     }
-    const prevAt = Number(prev.createdAt || 0);
-    const nextAt = Number(r.createdAt || 0);
+    const prevAt = Number(prev.updatedAt || prev.createdAt || 0);
+    const nextAt = Number(r.updatedAt || r.createdAt || 0);
     if (nextAt >= prevAt) byId.set(id, r);
   }
   return normalizeSettlementRecords(Array.from(byId.values()));
@@ -895,6 +895,8 @@ export function recomputeSettlementFromDonors(
     ...body,
     members,
     memberPositionsAtSettlement: positions,
+    updatedAt: Math.max(Date.now(), Number(record.updatedAt || 0) + 1),
+    donorsAdjusted: true,
     ...(typeof record.saveRoundContribution === "boolean"
       ? { saveRoundContribution: record.saveRoundContribution }
       : {}),
