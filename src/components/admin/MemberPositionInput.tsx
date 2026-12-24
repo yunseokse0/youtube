@@ -33,27 +33,43 @@ export default function MemberPositionInput({
   }, [savedValue]);
 
   return (
-    <label className="grid grid-cols-[120px_1fr] items-center gap-2 rounded border border-white/10 bg-black/20 px-2 py-1.5">
+    <div className="grid grid-cols-[120px_1fr] items-center gap-2 rounded border border-white/10 bg-black/20 px-2 py-1.5">
       <span className="truncate text-sm text-neutral-300">{memberName}</span>
-      <input
-        className="w-full rounded bg-neutral-900/80 border border-white/10 px-2 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-        placeholder={placeholder}
-        value={draft}
-        disabled={disabled}
-        onFocus={() => {
-          focusedRef.current = true;
-        }}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-        }}
-        onBlur={() => {
-          focusedRef.current = false;
-          const cleaned = draft.trim();
-          setDraft(cleaned);
-          if (cleaned !== savedValue) onCommit(memberId, cleaned);
-        }}
-      />
-    </label>
+      <div className="flex items-center gap-1.5 min-w-0">
+        <input
+          className="w-full min-w-0 rounded bg-neutral-900/80 border border-white/10 px-2 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+          placeholder={placeholder}
+          value={draft}
+          disabled={disabled}
+          onFocus={() => {
+            focusedRef.current = true;
+          }}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          }}
+          onBlur={() => {
+            focusedRef.current = false;
+            const cleaned = draft.trim();
+            setDraft(cleaned);
+            if (cleaned !== savedValue) onCommit(memberId, cleaned);
+          }}
+        />
+        {!disabled && (draft.trim() || savedValue.trim()) ? (
+          <button
+            type="button"
+            className="shrink-0 px-2 py-1.5 rounded bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-rose-200 text-xs font-semibold transition cursor-pointer"
+            onClick={() => {
+              focusedRef.current = false;
+              setDraft("");
+              if (savedValue) onCommit(memberId, "");
+            }}
+            title={`${memberName} 직급 제거`}
+          >
+            제거
+          </button>
+        ) : null}
+      </div>
+    </div>
   );
 }

@@ -7716,6 +7716,29 @@ function AdminPageInner() {
     });
   };
 
+  const resetAllMemberPositions = () => {
+    if (!window.confirm("설정된 모든 멤버 직급, 순위별 직급 라벨 및 직급 고정을 초기화할까요?")) return;
+    setState((prev: AppState) => {
+      const now = Date.now();
+      const emptyRankLabels = Array.from({ length: (prev.members || []).length }, () => "");
+      const next: AppState = {
+        ...prev,
+        memberPositions: {},
+        fixedPositionMemberIds: [],
+        rankPositionLabels: emptyRankLabels,
+        memberPositionsUpdatedAt: now,
+        updatedAt: now,
+      };
+      persistState(next, {
+        omitDonationFields: true,
+        membersAuthoritative: true,
+        memberPositionsAuthoritative: true,
+      });
+      return next;
+    });
+    showAppToast("설정된 직급을 모두 초기화했습니다.", { variant: "info" });
+  };
+
   const updateMemberPositionMode = (mode: AppState["memberPositionMode"]) => {
     setState((prev: AppState) => {
       /** 순위 연동 → 멤버 고정: 현재 순위 직급을 멤버에 저장(다음화용) */
@@ -15218,7 +15241,7 @@ function AdminPageInner() {
                         : "멤버 고정 직급: 각 멤버에게 설정된 직급이 유지됩니다 (대표 직급 멤버는 항상 최상단 고정)."
                     } />
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       className={`px-2 py-1 rounded text-xs ${state.memberPositionMode !== "rankLinked" ? "bg-emerald-700 hover:bg-emerald-600" : "bg-neutral-700 hover:bg-neutral-600"}`}
@@ -15232,6 +15255,14 @@ function AdminPageInner() {
                       onClick={() => updateMemberPositionMode("rankLinked")}
                     >
                       순위 연동 직급
+                    </button>
+                    <button
+                      type="button"
+                      className="ml-auto px-2.5 py-1 rounded text-xs font-semibold bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-rose-200 transition cursor-pointer"
+                      onClick={resetAllMemberPositions}
+                      title="모든 멤버의 직급, 순위별 직급 라벨, 직급 고정을 빈 상태로 초기화합니다."
+                    >
+                      직급 전체 초기화
                     </button>
                   </div>
                 </div>
