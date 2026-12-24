@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
 import {
   buildDefaultMembersCount,
   defaultState,
@@ -22,6 +23,9 @@ import {
   wouldShrinkDonationData,
 } from "@/lib/state";
 import { DEFAULT_SIG_INVENTORY } from "@/lib/constants";
+import { mergeMemberPositions } from "@/domain/state-monolith.all";
+import { mergePartialState } from "@/shell/state/state-save-shared";
+import { buildRankLinkedMemberPositions, sortMembersForRanking } from "@/lib/utils";
 import type { AppState, Member } from "@/types";
 
 describe("member sync helpers", () => {
@@ -700,5 +704,56 @@ describe("member sync helpers", () => {
       members?: Member[];
     };
     expect(merged.members?.map((m) => m.name)).toEqual(["사기", "수시", "시수"]);
+  });
+
+  it("does not resurrect deleted 대표 position in mergeMemberPositions or mergePartialState", () => {
+    const oldPos = { m1: "대표", m2: "황족" };
+    const afterDelete = { m2: "황족" };
+
+    // Newer timestamp or authoritative flag keeps m1 deleted
+    expect(
+      mergeMemberPositions(afterDelete, oldPos, {
+        primaryUpdatedAt: 2000,
+        fallbackUpdatedAt: 1000,
+      })
+    ).toEqual({ m2: "황족" });
+    expect(
+      mergeMemberPositions({}, oldPos, { primaryAuthoritative: true })
+    ).toEqual({});
+
+    // Server mergePartialState with memberPositionsAuthoritative clears 대표
+    const base = {
+      ...defaultState(),
+      members: [
+        { id: "m1", name: "자키", account: 0, toon: 0, contribution: 1000 },
+        { id: "m2", name: "진아", account: 0, toon: 0, contribution: 5000 },
+      ],
+      memberPositions: { m1: "대표", m2: "황족" },
+      memberPositionsUpdatedAt: 1000,
+    } as AppState;
+    const saved = mergePartialState(
+      base,
+      {
+        memberPositions: { m2: "황족" },
+        memberPositionsUpdatedAt: 2000,
+        memberPositionsAuthoritative: true,
+      },
+      "zakiexcel"
+    );
+    expect(saved.memberPositions).toEqual({ m2: "황족" });
+    expect(saved.memberPositionsUpdatedAt).toBe(2000);
+
+    // When 대표 is unassigned, 자키 is not pinned at top and ranks normally by contribution
+    const ranked = sortMembersForRanking(saved.members, saved.memberPositions, {
+      mode: "rankLinked",
+      rankPositionLabels: ["황족", ""],
+    });
+    expect(ranked.map((r) => r.id)).toEqual(["m2", "m1"]);
+    expect(ranked.every((r) => !r.isRepresentative)).toBe(true);
+
+    // Deleted rank position ("") stays empty in rankLinked role map instead of falling back to "대표"
+    const roleMap = buildRankLinkedMemberPositions(saved.members, saved.memberPositions, ["황족", ""]);
+    expect(roleMap).toEqual({ m2: "황족" });
+    expect(roleMap.m1).toBeUndefined();
   });
 });
