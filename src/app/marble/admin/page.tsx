@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
+import { DEFAULT_BOARD, GOLDEN_KEY_CARDS, INITIAL_GAME_STATE } from "@/data/defaultBoard";
 import { DEFAULT_SIG_RULES } from "@/lib/marble-engine";
 import {
   applyPhaseResult,
@@ -274,10 +274,15 @@ export default function MarbleAdminPage() {
               }
               const landedTile = prev.board[tileIdx];
               const dur = landedTile?.defaultTimerSec ?? 30;
+              const drawnKey =
+                landedTile?.type === "GOLDEN_KEY"
+                  ? GOLDEN_KEY_CARDS[Math.floor(Math.random() * GOLDEN_KEY_CARDS.length)]
+                  : null;
               return stampState(prev, {
                 crew: nextCrew,
                 phase: "CARD_POPUP",
                 activeTileIndex: tileIdx,
+                goldenKeyCard: drawnKey,
                 timerSeconds: dur,
                 timerDurationSeconds: dur,
                 timerRunning: false,
@@ -305,6 +310,10 @@ export default function MarbleAdminPage() {
         );
         const tile = prev.board[tileId];
         const dur = tile?.defaultTimerSec ?? 30;
+        const drawnKey =
+          tile?.type === "GOLDEN_KEY"
+            ? GOLDEN_KEY_CARDS[Math.floor(Math.random() * GOLDEN_KEY_CARDS.length)]
+            : null;
         return stampState(prev, {
           crew: nextCrew,
           movingPath: [tileId],
@@ -312,6 +321,7 @@ export default function MarbleAdminPage() {
             ? {
                 phase: "CARD_POPUP",
                 activeTileIndex: tileId,
+                goldenKeyCard: drawnKey,
                 timerSeconds: dur,
                 timerDurationSeconds: dur,
                 timerRunning: false,

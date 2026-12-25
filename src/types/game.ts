@@ -31,6 +31,12 @@ export type OverlayPhase =
 
 export type ResultType = "CLEAR" | "FAIL" | "DEFENSE";
 
+export interface GoldenKeyCard {
+  badge: string;
+  title: string;
+  description: string;
+}
+
 export interface GameState {
   board: BoardTile[]; // 20 tiles (0..19)
   crew: CrewMember[];
@@ -40,6 +46,7 @@ export interface GameState {
   diceMode?: "NORMAL" | "GOLDEN";
   movingPath: number[]; // tile IDs along the active move path
   activeTileIndex: number | null;
+  goldenKeyCard?: GoldenKeyCard | null;
   timerSeconds: number;
   timerDurationSeconds: number;
   timerRunning: boolean;

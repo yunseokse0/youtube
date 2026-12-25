@@ -1,4 +1,4 @@
-import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
+import { DEFAULT_BOARD, GOLDEN_KEY_CARDS, INITIAL_GAME_STATE } from "@/data/defaultBoard";
 import {
   applyPhaseResult,
   computeMovePath,
@@ -169,11 +169,17 @@ export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
         if (!isLast) {
           store.gameState = stampState(cur, { crew: nextCrew });
         } else {
-          const dur = cur.board[tileIdx]?.defaultTimerSec ?? 30;
+          const landedTile = cur.board[tileIdx];
+          const dur = landedTile?.defaultTimerSec ?? 30;
+          const drawnKey =
+            landedTile?.type === "GOLDEN_KEY"
+              ? GOLDEN_KEY_CARDS[Math.floor(Math.random() * GOLDEN_KEY_CARDS.length)]
+              : null;
           store.gameState = stampState(cur, {
             crew: nextCrew,
             phase: "CARD_POPUP",
             activeTileIndex: tileIdx,
+            goldenKeyCard: drawnKey,
             timerSeconds: dur,
             timerDurationSeconds: dur,
             timerRunning: false,

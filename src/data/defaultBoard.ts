@@ -1,4 +1,37 @@
-import type { BoardTile, CrewMember, GameState } from "@/types/game";
+import type { BoardTile, CrewMember, GameState, GoldenKeyCard } from "@/types/game";
+
+export const GOLDEN_KEY_CARDS: GoldenKeyCard[] = [
+  {
+    badge: "ANGEL SHIELD",
+    title: "천사 방어권 1회",
+    description: "다음 벌칙이나 미션 실패 시 1회 무료 방어권을 획득합니다!",
+  },
+  {
+    badge: "FREE PASS",
+    title: "즉시 벌칙 면제권",
+    description: "현재 턴 또는 다음 벌칙 1회를 조건 없이 패스합니다.",
+  },
+  {
+    badge: "SWAP",
+    title: "지정 멤버 위치 교환",
+    description: "원하는 다른 크루원 1명과 현재 보드판 위치를 서로 바꿉니다!",
+  },
+  {
+    badge: "DOUBLE DICE",
+    title: "다음 턴 황금 주사위",
+    description: "다음 차례에 무조건 4~6이 나오는 황금 주사위 찬스를 얻습니다!",
+  },
+  {
+    badge: "ESCAPE",
+    title: "무인도 무료 탈출권",
+    description: "무인도에 갇혀도 시그 없이 즉시 탈출할 수 있는 티켓입니다.",
+  },
+  {
+    badge: "BONUS",
+    title: "시청자 소통 보너스 타임",
+    description: "15초간 카메라 단독 원샷 멘트 & 리액션 보너스 타임!",
+  },
+];
 
 export const DEFAULT_BOARD: BoardTile[] = [
   {
@@ -20,11 +53,11 @@ export const DEFAULT_BOARD: BoardTile[] = [
   },
   {
     id: 2,
-    title: "물 500ml 원샷",
+    title: "손등 딱밤 1대",
     type: "PENALTY",
-    description: "제한 시간 내에 생수 500ml 깔끔하게 마시기.",
+    description: "MC 또는 옆 크루원에게 손등 딱밤 1대 깔끔하게 맞기.",
     defenseSig: "방어 시그 150개",
-    defaultTimerSec: 45,
+    defaultTimerSec: 20,
   },
   {
     id: 3,
@@ -54,11 +87,11 @@ export const DEFAULT_BOARD: BoardTile[] = [
   },
   {
     id: 6,
-    title: "스쿼트 20회",
+    title: "코끼리코 5바퀴",
     type: "PENALTY",
-    description: "정자세로 스쿼트 20회 완수하기.",
+    description: "제자리에서 코끼리코 5바퀴 돌고 카메라 정면 포즈 잡기.",
     defenseSig: "방어 시그 150개",
-    defaultTimerSec: 45,
+    defaultTimerSec: 30,
   },
   {
     id: 7,
@@ -70,12 +103,12 @@ export const DEFAULT_BOARD: BoardTile[] = [
   },
   {
     id: 8,
-    title: "레몬 한입",
+    title: "볼 꼬집고 애교 사과",
     imageUrl: "/images/sigs/from-drive/EDM.gif",
     type: "PENALTY",
-    description: "표정 변화 없이 레몬 한 조각 먹기 도전.",
+    description: "양볼 꼬집은 채로 카메라 보며 10초 애교 사과 멘트하기.",
     defenseSig: "방어 시그 180개",
-    defaultTimerSec: 30,
+    defaultTimerSec: 20,
   },
   {
     id: 9,
@@ -105,11 +138,11 @@ export const DEFAULT_BOARD: BoardTile[] = [
   },
   {
     id: 12,
-    title: "매운 소스 한 스푼",
+    title: "엉덩이 이름쓰기",
     type: "PENALTY",
-    description: "특제 매운 소스 시식 후 30초간 물 마시지 않고 버티기.",
+    description: "카메라 앞에서 본인 이름 3글자 엉덩이로 힘차게 쓰기.",
     defenseSig: "방어 시그 220개",
-    defaultTimerSec: 30,
+    defaultTimerSec: 25,
   },
   {
     id: 13,
@@ -139,11 +172,11 @@ export const DEFAULT_BOARD: BoardTile[] = [
   },
   {
     id: 16,
-    title: "플랭크 30초",
+    title: "15초 얼음 챌린지",
     type: "PENALTY",
-    description: "바닥에서 30초간 정자세 플랭크 버티기.",
+    description: "15초 동안 웃거나 움직이지 않고 카메라 정면 무표정 유지!",
     defenseSig: "방어 시그 150개",
-    defaultTimerSec: 30,
+    defaultTimerSec: 15,
   },
   {
     id: 17,
@@ -164,11 +197,11 @@ export const DEFAULT_BOARD: BoardTile[] = [
   },
   {
     id: 19,
-    title: "파이널 보스 벌칙",
+    title: "MC 지정 즉석 벌칙",
     type: "PENALTY",
-    description: "출발지 직전 고비! PD가 지정하는 고강도 스페셜 벌칙 수행.",
+    description: "출발지 직전 고비! MC가 정하는 즉석 리액션 벌칙 1회 수행.",
     defenseSig: "방어 시그 350개",
-    defaultTimerSec: 60,
+    defaultTimerSec: 30,
   },
 ];
 

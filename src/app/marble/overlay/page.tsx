@@ -366,30 +366,33 @@ export default function MarbleOverlayPage() {
 
             {/* 칸 본문 */}
             {isSide ? (
-              <div className="flex-1 flex flex-col items-center justify-start pt-3 px-1.5 text-center gap-2">
+              <div className="flex-1 flex flex-col items-center justify-start pt-2.5 px-1.5 text-center gap-1.5">
                 {tile.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={tile.imageUrl}
                     alt={tile.title}
-                    className="w-16 h-16 rounded-xl object-cover border border-white/25 shadow-md"
+                    className="w-12 h-12 rounded-xl object-cover border border-white/30 shadow-md"
                   />
                 ) : (
                   <div
-                    className={`w-14 h-14 rounded-xl border flex items-center justify-center shadow-inner ${meta.iconBg}`}
+                    className={`w-12 h-12 rounded-xl border flex items-center justify-center shadow-inner ${meta.iconBg}`}
                   >
-                    <TileIcon tile={tile} type={tile.type} className="w-9 h-9" />
+                    <TileIcon tile={tile} type={tile.type} className="w-8 h-8" />
                   </div>
                 )}
-                <div className="text-[13px] font-bold leading-snug text-white line-clamp-2 break-keep">
+                <div
+                  className="text-[14px] font-extrabold leading-snug text-white line-clamp-2 break-keep"
+                  style={{ textShadow: "0 1px 4px rgba(0, 0, 0, 0.9)" }}
+                >
                   {tile.shortTitle || tile.title}
                 </div>
                 {tile.type === "GOLDEN_KEY" ? (
-                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-400/15 text-amber-200 border border-amber-400/30">
+                  <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-400/20 text-amber-200 border border-amber-400/40">
                     CHANCE
                   </span>
                 ) : tile.defenseSig && tile.defenseSig !== "없음 (안전 칸)" ? (
-                  <span className="text-[10px] text-white/50 truncate max-w-full">
+                  <span className="text-[10px] font-semibold text-white/75 truncate max-w-full">
                     {tile.defenseSig}
                   </span>
                 ) : null}
@@ -401,7 +404,7 @@ export default function MarbleOverlayPage() {
                   <img
                     src={tile.imageUrl}
                     alt={tile.title}
-                    className="w-8 h-8 rounded-lg object-cover border border-white/25 shrink-0 shadow"
+                    className="w-8 h-8 rounded-lg object-cover border border-white/30 shrink-0 shadow"
                   />
                 ) : (
                   <div
@@ -410,7 +413,10 @@ export default function MarbleOverlayPage() {
                     <TileIcon tile={tile} type={tile.type} className="w-5 h-5" />
                   </div>
                 )}
-                <div className="text-[14px] font-bold leading-tight text-white truncate">
+                <div
+                  className="text-[15px] font-extrabold leading-tight text-white truncate"
+                  style={{ textShadow: "0 1px 4px rgba(0, 0, 0, 0.9)" }}
+                >
                   {tile.title}
                 </div>
               </div>
@@ -560,18 +566,37 @@ export default function MarbleOverlayPage() {
         {gameState.phase === "CARD_POPUP" && activeTile && (
           <motion.div
             key={`card-${activeTile.id}`}
-            initial={{ opacity: 0, scale: 0.9, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
+            initial={{
+              opacity: 0,
+              scale: 0.85,
+              rotateY: activeTile.type === "GOLDEN_KEY" ? 180 : 0,
+              y: 16,
+            }}
+            animate={{ opacity: 1, scale: 1, rotateY: 0, y: 0 }}
             exit={{ opacity: 0, scale: 0.92, y: -20 }}
-            transition={{ type: "spring", stiffness: 260, damping: 22 }}
+            transition={{
+              type: "spring",
+              stiffness: activeTile.type === "GOLDEN_KEY" ? 170 : 260,
+              damping: activeTile.type === "GOLDEN_KEY" ? 18 : 22,
+            }}
+            style={{ perspective: "1200px" }}
             className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none"
           >
             <div
               className="w-full max-w-[720px] mx-6 rounded-2xl p-7 backdrop-blur-md"
               style={{
-                background: "rgba(15, 18, 25, 0.82)",
-                border: "1px solid rgba(255, 255, 255, 0.14)",
-                boxShadow: "0 24px 60px rgba(0, 0, 0, 0.55)",
+                background:
+                  activeTile.type === "GOLDEN_KEY"
+                    ? "linear-gradient(155deg, rgba(46, 33, 10, 0.94), rgba(14, 15, 22, 0.94))"
+                    : "rgba(10, 13, 20, 0.92)",
+                border:
+                  activeTile.type === "GOLDEN_KEY"
+                    ? "1.5px solid rgba(251, 191, 36, 0.55)"
+                    : "1px solid rgba(255, 255, 255, 0.18)",
+                boxShadow:
+                  activeTile.type === "GOLDEN_KEY"
+                    ? "0 24px 64px rgba(0, 0, 0, 0.65), 0 0 42px rgba(251, 191, 36, 0.22)"
+                    : "0 24px 60px rgba(0, 0, 0, 0.6)",
               }}
             >
               <div className="flex items-center justify-between gap-3">
@@ -615,15 +640,32 @@ export default function MarbleOverlayPage() {
                   <img
                     src={activeTile.imageUrl}
                     alt={activeTile.title}
-                    className="w-20 h-20 rounded-xl object-cover border border-white/20 shrink-0 shadow-lg"
+                    className="w-24 h-24 rounded-xl object-cover border border-white/25 shrink-0 shadow-lg"
                   />
-                ) : null}
+                ) : (
+                  <div
+                    className={`w-20 h-20 rounded-xl border shrink-0 flex items-center justify-center ${
+                      TILE_TYPE_META[activeTile.type].iconBg
+                    }`}
+                  >
+                    <TileIcon tile={activeTile} type={activeTile.type} className="w-12 h-12" />
+                  </div>
+                )}
                 <div className="min-w-0">
-                  <h2 className="text-3xl font-bold tracking-tight text-white">
-                    {activeTile.title}
+                  {activeTile.type === "GOLDEN_KEY" && gameState.goldenKeyCard ? (
+                    <div className="mb-1.5 inline-block px-2 py-0.5 rounded text-[11px] font-extrabold tracking-wider bg-amber-400/20 text-amber-200 border border-amber-400/40">
+                      🔑 {gameState.goldenKeyCard.badge} 카드 오픈!
+                    </div>
+                  ) : null}
+                  <h2 className="text-3xl font-extrabold tracking-tight text-white">
+                    {activeTile.type === "GOLDEN_KEY" && gameState.goldenKeyCard
+                      ? gameState.goldenKeyCard.title
+                      : activeTile.title}
                   </h2>
-                  <p className="mt-2 text-base leading-relaxed text-white/75">
-                    {activeTile.description}
+                  <p className="mt-2 text-lg leading-relaxed text-white/95 font-medium">
+                    {activeTile.type === "GOLDEN_KEY" && gameState.goldenKeyCard
+                      ? gameState.goldenKeyCard.description
+                      : activeTile.description}
                   </p>
                 </div>
               </div>

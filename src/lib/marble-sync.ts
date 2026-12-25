@@ -166,6 +166,7 @@ export function resetPhaseToIdle(state: GameState, advanceTurn = false): GameSta
     diceValue: null,
     movingPath: [],
     activeTileIndex: null,
+    goldenKeyCard: null,
     resultType: null,
     timerRunning: false,
     timerLastTickAt: null,
