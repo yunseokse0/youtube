@@ -1,6 +1,7 @@
 import type { BoardTile, CrewMember, GameState, GoldenKeyCard } from "@/types/game";
 
 export const GOLDEN_KEY_CARDS: GoldenKeyCard[] = [
+  // 1. 방어 / 면제 / 버프 계열 (1~8)
   {
     badge: "ANGEL SHIELD",
     title: "천사 방어권 1회",
@@ -10,11 +11,6 @@ export const GOLDEN_KEY_CARDS: GoldenKeyCard[] = [
     badge: "FREE PASS",
     title: "즉시 벌칙 면제권",
     description: "현재 턴 또는 다음 벌칙 1회를 조건 없이 패스합니다.",
-  },
-  {
-    badge: "SWAP",
-    title: "지정 멤버 위치 교환",
-    description: "원하는 다른 크루원 1명과 현재 보드판 위치를 서로 바꿉니다!",
   },
   {
     badge: "DOUBLE DICE",
@@ -27,9 +23,150 @@ export const GOLDEN_KEY_CARDS: GoldenKeyCard[] = [
     description: "무인도에 갇혀도 시그 없이 즉시 탈출할 수 있는 티켓입니다.",
   },
   {
+    badge: "HALF SHIELD",
+    title: "방어 시그 50% 할인권",
+    description: "이번 또는 다음 1회에 한해 방어 시그 요구 개수가 절반으로 줄어듭니다!",
+  },
+  {
+    badge: "RETRY",
+    title: "주사위 다시 굴리기",
+    description: "방금 나온 칸이 마음에 들지 않으면 주사위를 1회 다시 굴릴 수 있습니다.",
+  },
+  {
+    badge: "TEAM SHIELD",
+    title: "원하는 1명 방어 선물",
+    description: "다른 크루원 1명에게 1회용 벌칙 방어권을 선물할 수 있습니다.",
+  },
+  {
+    badge: "IMMUNITY",
+    title: "지목 미션 1회 면역",
+    description: "다른 멤버가 나를 지목 미션 상대로 지목해도 1회 거절할 수 있습니다.",
+  },
+
+  // 2. 이동 / 위치 변경 계열 (9~16)
+  {
+    badge: "SWAP",
+    title: "지정 멤버 위치 교환",
+    description: "원하는 다른 크루원 1명과 현재 보드판 위치를 서로 바꿉니다!",
+  },
+  {
+    badge: "TELEPORT",
+    title: "원하는 칸 직행 워프",
+    description: "지금 즉시 보드판의 원하는 칸 1곳을 골라 이동합니다!",
+  },
+  {
+    badge: "GO START",
+    title: "출발지 즉시 복귀",
+    description: "안전지대인 #00 출발지로 즉시 이동하고 이번 턴 휴식!",
+  },
+  {
+    badge: "FORWARD +2",
+    title: "앞으로 2칸 점프",
+    description: "현재 위치에서 시계 방향으로 2칸 앞으로 이동합니다.",
+  },
+  {
+    badge: "BACK -2",
+    title: "뒤로 2칸 후진",
+    description: "현재 위치에서 반시계 방향으로 2칸 뒤로 이동합니다.",
+  },
+  {
+    badge: "BLACKHOLE",
+    title: "블랙홀 강제 소환",
+    description: "모두의 시선 집중! #10 블랙홀 워프 칸으로 즉시 이동합니다.",
+  },
+  {
+    badge: "ISLAND TRIP",
+    title: "무인도 1턴 휴양",
+    description: "#03 무인도로 이동! (단, 탈출권이 있으면 바로 면제)",
+  },
+  {
+    badge: "ALL SHUFFLE",
+    title: "전원 한 칸씩 전진",
+    description: "보드판 위의 모든 참여 크루원이 다 같이 1칸씩 앞으로 이동합니다!",
+  },
+
+  // 3. 스튜디오 즉석 미션 / 팬서비스 계열 (17~24)
+  {
     badge: "BONUS",
     title: "시청자 소통 보너스 타임",
     description: "15초간 카메라 단독 원샷 멘트 & 리액션 보너스 타임!",
+  },
+  {
+    badge: "ENDING FAIRY",
+    title: "10초 엔딩요정 원샷",
+    description: "음악에 맞춰 카메라 정면 응시 10초 엔딩요정 포즈 취하기!",
+  },
+  {
+    badge: "HEART COMBO",
+    title: "하트 5종 릴레이",
+    description: "손하트·볼하트·머리위하트 등 서로 다른 하트 5종 연속 발사!",
+  },
+  {
+    badge: "MORNING CALL",
+    title: "심쿵 모닝콜 멘트",
+    description: "시청자 닉네임 한 명을 호명하며 달콤한 모닝콜 10초 녹음 멘트!",
+  },
+  {
+    badge: "WINK SHOT",
+    title: "카메라 윙크 3연발",
+    description: "클로즈업 원샷 상태에서 좌·우·양쪽 윙크 3연발 성공하기!",
+  },
+  {
+    badge: "DANCE 10S",
+    title: "즉석 포인트 안무 10초",
+    description: "랜덤 재생되는 음악에 맞춰 즉석 10초 포인트 안무 선보이기!",
+  },
+  {
+    badge: "ACROSTIC",
+    title: "시청자 닉네임 삼행시",
+    description: "채팅창에서 가장 먼저 보인 시청자 닉네임으로 즉석 삼행시 짓기!",
+  },
+  {
+    badge: "PRAISE",
+    title: "옆 멤버 칭찬 3가지",
+    description: "가장 가까이 있는 크루원 눈을 보며 진심 칭찬 3가지 말해주기!",
+  },
+
+  // 4. 커플 / 지목 / 단체 이벤트 계열 (25~32)
+  {
+    badge: "DUO POSE",
+    title: "지목 1인과 커플 포즈",
+    description: "원하는 크루원 1명을 지목해 카메라 앞에서 5초간 커플 포즈!",
+  },
+  {
+    badge: "STARING DUEL",
+    title: "1:1 눈싸움 대결",
+    description: "지목한 크루원과 눈싸움! 먼저 깜빡이는 사람이 10초 애교 수행.",
+  },
+  {
+    badge: "RPS DUEL",
+    title: "MC와 가위바위보 단판",
+    description: "MC를 이기면 즉시 방어권 획득, 지면 손등 딱밤 1대!",
+  },
+  {
+    badge: "COPYCAT",
+    title: "10초 거울 모드",
+    description: "지목한 크루원 1명의 표정과 동작을 10초 동안 똑같이 따라하기!",
+  },
+  {
+    badge: "CHAT PICK",
+    title: "채팅창 소원 1개 들어주기",
+    description: "MC가 골라주는 건전한 채팅창 시청자 소원 1가지 즉석 수행!",
+  },
+  {
+    badge: "SILENT 20S",
+    title: "20초 묵언 리액션",
+    description: "20초 동안 말 한마디 없이 표정과 몸짓으로만 리액션하기!",
+  },
+  {
+    badge: "VOICE CHANGE",
+    title: "하이톤/저음 15초 토크",
+    description: "15초 동안 평소와 정반대 목소리 톤으로 자연스럽게 진행하기!",
+  },
+  {
+    badge: "JACKPOT",
+    title: "황금열쇠 대박 (방어권+점프)",
+    description: "축하합니다! 천사 방어권 1회 획득 + 앞으로 1칸 추가 전진!",
   },
 ];
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
+import { DEFAULT_BOARD, GOLDEN_KEY_CARDS, INITIAL_GAME_STATE } from "@/data/defaultBoard";
 import { fetchExternalSigs, MOCK_SIGS } from "@/lib/sigClient";
 import {
   consumeRollQueueItem,
@@ -151,5 +151,16 @@ describe("marble board & state sync helpers", () => {
     };
     const next = resetPhaseToIdle(withExcluded, true);
     expect(next.currentTurnIndex).toBe(2);
+  });
+
+  it("provides at least 30 distinct Golden Key cards with badge, title, and description", () => {
+    expect(GOLDEN_KEY_CARDS.length).toBeGreaterThanOrEqual(30);
+    const titles = new Set(GOLDEN_KEY_CARDS.map((c) => c.title));
+    expect(titles.size).toBe(GOLDEN_KEY_CARDS.length);
+    for (const card of GOLDEN_KEY_CARDS) {
+      expect(card.badge.trim().length).toBeGreaterThan(0);
+      expect(card.title.trim().length).toBeGreaterThan(0);
+      expect(card.description.trim().length).toBeGreaterThan(0);
+    }
   });
 });
