@@ -473,6 +473,15 @@ export default function MarbleOverlayPage() {
                 {member.name.replace(/\s+/g, "").slice(0, 3)}
               </span>
             )}
+            {(member.shields || 0) > 0 ? (
+              <span className="absolute -top-1.5 -right-1.5 px-1 rounded-full text-[9px] font-extrabold bg-emerald-500 text-emerald-950 shadow">
+                🛡{member.shields}
+              </span>
+            ) : (member.goldenDiceCount || 0) > 0 ? (
+              <span className="absolute -top-1.5 -right-1.5 px-1 rounded-full text-[9px] font-extrabold bg-amber-400 text-amber-950 shadow">
+                ✨{member.goldenDiceCount}
+              </span>
+            ) : null}
           </motion.div>
         );
       })}

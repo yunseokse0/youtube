@@ -157,6 +157,91 @@ export function getNextActiveTurnIndex(
   return (currentIndex + 1) % count;
 }
 
+export function applyGoldenKeyCardEffect(
+  state: GameState,
+  options?: { targetCrewId?: string }
+): GameState {
+  const card = state.goldenKeyCard;
+  const active = state.crew[state.currentTurnIndex] ?? state.crew[0];
+  if (!card?.effect || !active) return state;
+
+  const { kind, value = 1 } = card.effect;
+  let nextCrew = [...state.crew];
+  let nextActiveTile = state.activeTileIndex;
+
+  switch (kind) {
+    case "ADD_SHIELD":
+      nextCrew = nextCrew.map((c) =>
+        c.id === active.id ? { ...c, shields: (c.shields || 0) + value } : c
+      );
+      break;
+    case "ADD_GOLDEN_DICE":
+      nextCrew = nextCrew.map((c) =>
+        c.id === active.id
+          ? { ...c, goldenDiceCount: (c.goldenDiceCount || 0) + value }
+          : c
+      );
+      break;
+    case "ADD_ESCAPE":
+      nextCrew = nextCrew.map((c) =>
+        c.id === active.id
+          ? { ...c, escapeTickets: (c.escapeTickets || 0) + value }
+          : c
+      );
+      break;
+    case "MOVE_DELTA": {
+      const dest = normalizeTileIndex(active.position + value);
+      nextCrew = nextCrew.map((c) =>
+        c.id === active.id ? { ...c, position: dest } : c
+      );
+      nextActiveTile = dest;
+      break;
+    }
+    case "GOTO_TILE": {
+      const dest = normalizeTileIndex(value);
+      nextCrew = nextCrew.map((c) =>
+        c.id === active.id ? { ...c, position: dest } : c
+      );
+      nextActiveTile = dest;
+      break;
+    }
+    case "ALL_FORWARD":
+      nextCrew = nextCrew.map((c) =>
+        c.excluded ? c : { ...c, position: normalizeTileIndex(c.position + value) }
+      );
+      break;
+    case "SWAP_CREW": {
+      const targetId = options?.targetCrewId;
+      const target = nextCrew.find((c) => c.id === targetId && c.id !== active.id);
+      if (!target) return state;
+      const activePos = active.position;
+      const targetPos = target.position;
+      nextCrew = nextCrew.map((c) => {
+        if (c.id === active.id) return { ...c, position: targetPos };
+        if (c.id === target.id) return { ...c, position: activePos };
+        return c;
+      });
+      nextActiveTile = targetPos;
+      break;
+    }
+    case "JACKPOT": {
+      const dest = normalizeTileIndex(active.position + 1);
+      nextCrew = nextCrew.map((c) =>
+        c.id === active.id
+          ? { ...c, shields: (c.shields || 0) + 1, position: dest }
+          : c
+      );
+      nextActiveTile = dest;
+      break;
+    }
+  }
+
+  return stampState(state, {
+    crew: nextCrew,
+    activeTileIndex: nextActiveTile,
+  });
+}
+
 export function resetPhaseToIdle(state: GameState, advanceTurn = false): GameState {
   const nextTurn = advanceTurn
     ? getNextActiveTurnIndex(state.crew, state.currentTurnIndex)

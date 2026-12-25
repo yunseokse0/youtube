@@ -5,6 +5,7 @@ import Link from "next/link";
 import { DEFAULT_BOARD, GOLDEN_KEY_CARDS, INITIAL_GAME_STATE } from "@/data/defaultBoard";
 import { DEFAULT_SIG_RULES } from "@/lib/marble-engine";
 import {
+  applyGoldenKeyCardEffect,
   applyPhaseResult,
   computeMovePath,
   createBroadcastSyncAdapter,
@@ -56,6 +57,7 @@ export default function MarbleAdminPage() {
   const [sigLoading, setSigLoading] = useState(false);
   const [sigSearch, setSigSearch] = useState("");
   const [memberSyncLoading, setMemberSyncLoading] = useState(false);
+  const [swapTargetCrewId, setSwapTargetCrewId] = useState<string>("");
 
   const adapterRef = useRef<ReturnType<typeof createBroadcastSyncAdapter> | null>(null);
   const stateRef = useRef<GameState>(INITIAL_GAME_STATE);
@@ -835,6 +837,55 @@ export default function MarbleAdminPage() {
                   시그 방어
                 </button>
               </div>
+
+              {/* 황금열쇠 카드 효과 즉시 적용 바 */}
+              {gameState.phase === "CARD_POPUP" && gameState.goldenKeyCard ? (
+                <div className="mt-2 rounded-lg border border-amber-400/35 bg-amber-950/30 p-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-amber-200">
+                      🔑 {gameState.goldenKeyCard.title}
+                    </span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200">
+                      {gameState.goldenKeyCard.badge}
+                    </span>
+                  </div>
+                  {gameState.goldenKeyCard.effect ? (
+                    <div className="flex items-center gap-2">
+                      {gameState.goldenKeyCard.effect.kind === "SWAP_CREW" ? (
+                        <select
+                          className="flex-1 rounded bg-neutral-950 border border-white/15 px-2 py-1 text-xs text-white"
+                          value={swapTargetCrewId}
+                          onChange={(e) => setSwapTargetCrewId(e.target.value)}
+                        >
+                          <option value="">위치 교환할 크루 선택...</option>
+                          {participatingCrew
+                            .filter((c) => c.id !== activeCrew?.id)
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name} ({c.position}번 칸)
+                              </option>
+                            ))}
+                        </select>
+                      ) : null}
+                      <button
+                        type="button"
+                        disabled={
+                          gameState.goldenKeyCard.effect.kind === "SWAP_CREW" && !swapTargetCrewId
+                        }
+                        onClick={() => {
+                          commitState((prev) =>
+                            applyGoldenKeyCardEffect(prev, { targetCrewId: swapTargetCrewId })
+                          );
+                          showToast(`황금열쇠 효과 적용: ${gameState.goldenKeyCard?.title}`);
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white cursor-pointer"
+                      >
+                        ⚡ 효과 적용
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </section>
 
             {/* 크루원 관리 */}
@@ -881,8 +932,69 @@ export default function MarbleAdminPage() {
                         <span className="text-[11px] text-neutral-400 shrink-0">
                           {member.excluded ? "참여 제외" : `${member.position}번 칸`}
                         </span>
+                        {(member.shields || 0) > 0 ? (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-200">
+                            🛡️{member.shields}
+                          </span>
+                        ) : null}
+                        {(member.goldenDiceCount || 0) > 0 ? (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-200">
+                            ✨{member.goldenDiceCount}
+                          </span>
+                        ) : null}
+                        {(member.escapeTickets || 0) > 0 ? (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-200">
+                            🏝️{member.escapeTickets}
+                          </span>
+                        ) : null}
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
+                        {(member.shields || 0) > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              commitState((prev) =>
+                                stampState(prev, {
+                                  crew: prev.crew.map((c) =>
+                                    c.id === member.id
+                                      ? { ...c, shields: Math.max(0, (c.shields || 0) - 1) }
+                                      : c
+                                  ),
+                                })
+                              );
+                              showToast(`${member.name}님의 방어권을 1회 사용했습니다.`);
+                            }}
+                            className="px-1.5 py-1 rounded text-[10px] font-bold bg-emerald-700 hover:bg-emerald-600 text-white"
+                            title="보유 중인 방어권 1회 차감"
+                          >
+                            🛡️사용
+                          </button>
+                        ) : null}
+                        {(member.goldenDiceCount || 0) > 0 && !member.excluded ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              commitState((prev) =>
+                                stampState(prev, {
+                                  currentTurnIndex: idx,
+                                  crew: prev.crew.map((c) =>
+                                    c.id === member.id
+                                      ? {
+                                          ...c,
+                                          goldenDiceCount: Math.max(0, (c.goldenDiceCount || 0) - 1),
+                                        }
+                                      : c
+                                  ),
+                                })
+                              );
+                              handleRollDice(undefined, "GOLDEN");
+                            }}
+                            className="px-1.5 py-1 rounded text-[10px] font-bold bg-amber-600 hover:bg-amber-500 text-white"
+                            title="보유 중인 황금 주사위 즉시 굴리기"
+                          >
+                            ✨굴림
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => {

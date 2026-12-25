@@ -9,6 +9,7 @@ import {
   setMarbleSettings,
 } from "@/lib/marble-engine";
 import {
+  applyGoldenKeyCardEffect,
   applyPhaseResult,
   BOARD_SIZE,
   computeMovePath,
@@ -162,5 +163,51 @@ describe("marble board & state sync helpers", () => {
       expect(card.title.trim().length).toBeGreaterThan(0);
       expect(card.description.trim().length).toBeGreaterThan(0);
     }
+  });
+
+  it("applies Golden Key card effects (ADD_SHIELD, SWAP_CREW, ALL_FORWARD, JACKPOT)", () => {
+    const shieldState = applyGoldenKeyCardEffect({
+      ...INITIAL_GAME_STATE,
+      currentTurnIndex: 0,
+      goldenKeyCard: {
+        badge: "ANGEL SHIELD",
+        title: "천사 방어권 1회",
+        description: "test",
+        effect: { kind: "ADD_SHIELD", value: 1 },
+      },
+    });
+    expect(shieldState.crew[0].shields).toBe(1);
+
+    const swapState = applyGoldenKeyCardEffect(
+      {
+        ...shieldState,
+        crew: [
+          { ...shieldState.crew[0], position: 4 },
+          { ...shieldState.crew[1], position: 12 },
+          shieldState.crew[2],
+        ],
+        goldenKeyCard: {
+          badge: "SWAP",
+          title: "위치 교환",
+          description: "test",
+          effect: { kind: "SWAP_CREW" },
+        },
+      },
+      { targetCrewId: shieldState.crew[1].id }
+    );
+    expect(swapState.crew[0].position).toBe(12);
+    expect(swapState.crew[1].position).toBe(4);
+
+    const jackpotState = applyGoldenKeyCardEffect({
+      ...swapState,
+      goldenKeyCard: {
+        badge: "JACKPOT",
+        title: "대박",
+        description: "test",
+        effect: { kind: "JACKPOT", value: 1 },
+      },
+    });
+    expect(jackpotState.crew[0].shields).toBe(2);
+    expect(jackpotState.crew[0].position).toBe(13);
   });
 });

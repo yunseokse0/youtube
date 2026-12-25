@@ -6,21 +6,25 @@ export const GOLDEN_KEY_CARDS: GoldenKeyCard[] = [
     badge: "ANGEL SHIELD",
     title: "천사 방어권 1회",
     description: "다음 벌칙이나 미션 실패 시 1회 무료 방어권을 획득합니다!",
+    effect: { kind: "ADD_SHIELD", value: 1 },
   },
   {
     badge: "FREE PASS",
     title: "즉시 벌칙 면제권",
     description: "현재 턴 또는 다음 벌칙 1회를 조건 없이 패스합니다.",
+    effect: { kind: "ADD_SHIELD", value: 1 },
   },
   {
     badge: "DOUBLE DICE",
     title: "다음 턴 황금 주사위",
     description: "다음 차례에 무조건 4~6이 나오는 황금 주사위 찬스를 얻습니다!",
+    effect: { kind: "ADD_GOLDEN_DICE", value: 1 },
   },
   {
     badge: "ESCAPE",
     title: "무인도 무료 탈출권",
     description: "무인도에 갇혀도 시그 없이 즉시 탈출할 수 있는 티켓입니다.",
+    effect: { kind: "ADD_ESCAPE", value: 1 },
   },
   {
     badge: "HALF SHIELD",
@@ -48,6 +52,7 @@ export const GOLDEN_KEY_CARDS: GoldenKeyCard[] = [
     badge: "SWAP",
     title: "지정 멤버 위치 교환",
     description: "원하는 다른 크루원 1명과 현재 보드판 위치를 서로 바꿉니다!",
+    effect: { kind: "SWAP_CREW" },
   },
   {
     badge: "TELEPORT",
@@ -58,31 +63,37 @@ export const GOLDEN_KEY_CARDS: GoldenKeyCard[] = [
     badge: "GO START",
     title: "출발지 즉시 복귀",
     description: "안전지대인 #00 출발지로 즉시 이동하고 이번 턴 휴식!",
+    effect: { kind: "GOTO_TILE", value: 0 },
   },
   {
     badge: "FORWARD +2",
     title: "앞으로 2칸 점프",
     description: "현재 위치에서 시계 방향으로 2칸 앞으로 이동합니다.",
+    effect: { kind: "MOVE_DELTA", value: 2 },
   },
   {
     badge: "BACK -2",
     title: "뒤로 2칸 후진",
     description: "현재 위치에서 반시계 방향으로 2칸 뒤로 이동합니다.",
+    effect: { kind: "MOVE_DELTA", value: -2 },
   },
   {
     badge: "BLACKHOLE",
     title: "블랙홀 강제 소환",
     description: "모두의 시선 집중! #10 블랙홀 워프 칸으로 즉시 이동합니다.",
+    effect: { kind: "GOTO_TILE", value: 10 },
   },
   {
     badge: "ISLAND TRIP",
     title: "무인도 1턴 휴양",
     description: "#03 무인도로 이동! (단, 탈출권이 있으면 바로 면제)",
+    effect: { kind: "GOTO_TILE", value: 3 },
   },
   {
     badge: "ALL SHUFFLE",
     title: "전원 한 칸씩 전진",
     description: "보드판 위의 모든 참여 크루원이 다 같이 1칸씩 앞으로 이동합니다!",
+    effect: { kind: "ALL_FORWARD", value: 1 },
   },
 
   // 3. 스튜디오 즉석 미션 / 팬서비스 계열 (17~24)
@@ -167,6 +178,7 @@ export const GOLDEN_KEY_CARDS: GoldenKeyCard[] = [
     badge: "JACKPOT",
     title: "황금열쇠 대박 (방어권+점프)",
     description: "축하합니다! 천사 방어권 1회 획득 + 앞으로 1칸 추가 전진!",
+    effect: { kind: "JACKPOT", value: 1 },
   },
 ];
 

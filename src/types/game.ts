@@ -19,6 +19,9 @@ export interface CrewMember {
   color: string;
   position: number; // 0..19
   excluded?: boolean;
+  shields?: number;
+  goldenDiceCount?: number;
+  escapeTickets?: number;
 }
 
 export type OverlayPhase =
@@ -31,10 +34,24 @@ export type OverlayPhase =
 
 export type ResultType = "CLEAR" | "FAIL" | "DEFENSE";
 
+export type GoldenKeyEffectKind =
+  | "ADD_SHIELD"
+  | "ADD_GOLDEN_DICE"
+  | "ADD_ESCAPE"
+  | "MOVE_DELTA"
+  | "GOTO_TILE"
+  | "ALL_FORWARD"
+  | "SWAP_CREW"
+  | "JACKPOT";
+
 export interface GoldenKeyCard {
   badge: string;
   title: string;
   description: string;
+  effect?: {
+    kind: GoldenKeyEffectKind;
+    value?: number;
+  };
 }
 
 export interface GameState {
