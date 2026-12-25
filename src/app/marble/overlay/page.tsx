@@ -16,43 +16,133 @@ import { connectSync } from "@/lib/sync";
 import type { BoardTile, CrewMember, GameState, ResultType, TileType } from "@/types/game";
 import type { SigRule } from "@/types/webhook";
 
-const TILE_TYPE_META: Record<TileType, { label: string; accent: string; badgeBg: string }> = {
+const TILE_TYPE_META: Record<
+  TileType,
+  {
+    label: string;
+    accent: string;
+    badgeBg: string;
+    tintBg: string;
+    topBar: string;
+    iconBg: string;
+    iconText: string;
+  }
+> = {
   START: {
     label: "START",
-    accent: "rgba(52, 211, 153, 0.55)",
-    badgeBg: "bg-emerald-500/15 text-emerald-300 border-emerald-400/25",
+    accent: "rgba(52, 211, 153, 0.6)",
+    badgeBg: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
+    tintBg: "linear-gradient(160deg, rgba(16, 48, 38, 0.82) 0%, rgba(13, 18, 26, 0.82) 100%)",
+    topBar: "linear-gradient(90deg, rgba(52, 211, 153, 0.85), rgba(16, 185, 129, 0.15))",
+    iconBg: "bg-emerald-500/15 border-emerald-400/30",
+    iconText: "text-emerald-300",
   },
   MISSION: {
     label: "MISSION",
-    accent: "rgba(56, 189, 248, 0.55)",
-    badgeBg: "bg-sky-500/15 text-sky-300 border-sky-400/25",
+    accent: "rgba(56, 189, 248, 0.6)",
+    badgeBg: "bg-sky-500/15 text-sky-300 border-sky-400/30",
+    tintBg: "linear-gradient(160deg, rgba(16, 34, 54, 0.80) 0%, rgba(13, 18, 26, 0.80) 100%)",
+    topBar: "linear-gradient(90deg, rgba(56, 189, 248, 0.8), rgba(56, 189, 248, 0.1))",
+    iconBg: "bg-sky-500/15 border-sky-400/25",
+    iconText: "text-sky-300",
   },
   PENALTY: {
     label: "PENALTY",
-    accent: "rgba(251, 113, 133, 0.55)",
-    badgeBg: "bg-rose-500/15 text-rose-300 border-rose-400/25",
+    accent: "rgba(251, 113, 133, 0.6)",
+    badgeBg: "bg-rose-500/15 text-rose-300 border-rose-400/30",
+    tintBg: "linear-gradient(160deg, rgba(52, 18, 28, 0.80) 0%, rgba(15, 16, 24, 0.82) 100%)",
+    topBar: "linear-gradient(90deg, rgba(251, 113, 133, 0.85), rgba(244, 63, 94, 0.1))",
+    iconBg: "bg-rose-500/15 border-rose-400/25",
+    iconText: "text-rose-300",
   },
   GOLDEN_KEY: {
     label: "KEY",
-    accent: "rgba(251, 191, 36, 0.55)",
-    badgeBg: "bg-amber-500/15 text-amber-200 border-amber-400/25",
+    accent: "rgba(251, 191, 36, 0.65)",
+    badgeBg: "bg-amber-500/20 text-amber-200 border-amber-400/35",
+    tintBg: "linear-gradient(160deg, rgba(52, 38, 14, 0.82) 0%, rgba(16, 17, 24, 0.82) 100%)",
+    topBar: "linear-gradient(90deg, rgba(251, 191, 36, 0.9), rgba(245, 158, 11, 0.15))",
+    iconBg: "bg-amber-500/15 border-amber-400/35",
+    iconText: "text-amber-300",
   },
   ISLAND: {
     label: "ISLAND",
-    accent: "rgba(148, 163, 184, 0.55)",
-    badgeBg: "bg-slate-500/20 text-slate-200 border-slate-400/25",
+    accent: "rgba(148, 163, 184, 0.6)",
+    badgeBg: "bg-slate-400/15 text-slate-200 border-slate-300/30",
+    tintBg: "linear-gradient(160deg, rgba(30, 41, 59, 0.82) 0%, rgba(14, 17, 25, 0.82) 100%)",
+    topBar: "linear-gradient(90deg, rgba(148, 163, 184, 0.8), rgba(148, 163, 184, 0.15))",
+    iconBg: "bg-slate-400/15 border-slate-300/25",
+    iconText: "text-slate-200",
   },
   WARP: {
     label: "WARP",
-    accent: "rgba(167, 139, 250, 0.55)",
-    badgeBg: "bg-violet-500/15 text-violet-300 border-violet-400/25",
+    accent: "rgba(167, 139, 250, 0.65)",
+    badgeBg: "bg-violet-500/20 text-violet-200 border-violet-400/35",
+    tintBg: "linear-gradient(160deg, rgba(38, 22, 62, 0.82) 0%, rgba(15, 16, 25, 0.82) 100%)",
+    topBar: "linear-gradient(90deg, rgba(167, 139, 250, 0.9), rgba(139, 92, 246, 0.15))",
+    iconBg: "bg-violet-500/15 border-violet-400/35",
+    iconText: "text-violet-300",
   },
   TARGET_MISSION: {
     label: "TARGET",
-    accent: "rgba(244, 114, 182, 0.55)",
-    badgeBg: "bg-pink-500/15 text-pink-300 border-pink-400/25",
+    accent: "rgba(244, 114, 182, 0.65)",
+    badgeBg: "bg-pink-500/20 text-pink-200 border-pink-400/35",
+    tintBg: "linear-gradient(160deg, rgba(56, 20, 42, 0.82) 0%, rgba(15, 16, 25, 0.82) 100%)",
+    topBar: "linear-gradient(90deg, rgba(244, 114, 182, 0.9), rgba(236, 72, 153, 0.15))",
+    iconBg: "bg-pink-500/15 border-pink-400/35",
+    iconText: "text-pink-300",
   },
 };
+
+function TileIcon({ type, className = "w-4 h-4" }: { type: TileType; className?: string }) {
+  switch (type) {
+    case "START":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
+          <path d="M5 3v18M5 4h11l-2.5 4L16 12H5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "MISSION":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
+          <path d="M12 3l2.6 5.3 5.9.8-4.2 4.1 1 5.8L12 16.2 6.7 19l1-5.8L3.5 9.1l5.9-.8L12 3z" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "PENALTY":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
+          <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "GOLDEN_KEY":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
+          <circle cx="8" cy="15" r="4" />
+          <path d="M10.8 12.2L19 4m0 0h-4m4 0v4m-2.5-1.5L18 8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "ISLAND":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
+          <path d="M4 19h16M12 19V9m0 0c-2-3-6-3-7-1 2.5 0 4.5 1 7 1zm0 0c2-3 6-3 7-1-2.5 0-4.5 1-7 1z" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "WARP":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9M5.6 5.6A9 9 0 0 1 18.4 5.6" strokeLinecap="round" />
+        </svg>
+      );
+    case "TARGET_MISSION":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
+          <circle cx="12" cy="12" r="8" />
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" strokeLinecap="round" />
+        </svg>
+      );
+  }
+}
 
 const RESULT_META: Record<
   ResultType,
@@ -225,23 +315,38 @@ export default function MarbleOverlayPage() {
               width: `${rect.w}px`,
               height: `${rect.h}px`,
               background: isCurrentTile
-                ? "rgba(22, 28, 42, 0.88)"
-                : "rgba(15, 18, 25, 0.75)",
+                ? meta.tintBg
+                : rect.isCorner
+                ? meta.tintBg
+                : "rgba(15, 18, 25, 0.78)",
               border: isHighlighted
                 ? `1px solid ${meta.accent}`
                 : "1px solid rgba(255, 255, 255, 0.12)",
               boxShadow: isCurrentTile
-                ? `0 0 24px ${meta.accent}, inset 0 0 14px rgba(255, 255, 255, 0.06)`
+                ? `0 0 28px ${meta.accent}, inset 0 0 20px rgba(255, 255, 255, 0.08)`
                 : isHighlighted
-                ? `0 0 14px ${meta.accent}`
-                : "none",
+                ? `0 0 16px ${meta.accent}`
+                : "inset 0 1px 0 rgba(255, 255, 255, 0.05)",
             }}
-            className={`absolute backdrop-blur-md flex flex-col p-2 transition-all duration-300 ${
-              isSide ? "justify-start items-center text-center" : "justify-between"
+            className={`absolute backdrop-blur-md flex flex-col p-2.5 overflow-hidden transition-all duration-300 ${
+              isSide ? "justify-between items-center text-center" : "justify-between"
             }`}
           >
-            <div className={`flex items-center gap-1 ${isSide ? "w-full justify-between" : "justify-between"}`}>
-              <span className="text-[10px] font-medium tracking-wider text-white/40 tabular-nums">
+            {/* 상단 컬러 액센트 헤어라인 */}
+            <div
+              className="absolute top-0 left-0 right-0 h-[2px] opacity-85"
+              style={{ background: meta.topBar }}
+            />
+
+            {/* 코너 칸 은은한 워터마크 아이콘 */}
+            {rect.isCorner ? (
+              <div className={`absolute -right-2 -bottom-2 opacity-[0.09] pointer-events-none ${meta.iconText}`}>
+                <TileIcon type={tile.type} className="w-16 h-16" />
+              </div>
+            ) : null}
+
+            <div className="flex items-center justify-between gap-1 w-full">
+              <span className="text-[10px] font-semibold tracking-wider text-white/45 tabular-nums">
                 {String(tile.id).padStart(2, "0")}
               </span>
               <span
@@ -251,18 +356,54 @@ export default function MarbleOverlayPage() {
               </span>
             </div>
 
-            <div className={isSide ? "mt-3 w-full px-1" : "my-auto"}>
-              <div
-                className={`font-semibold leading-snug text-white/95 ${
-                  isSide ? "text-sm line-clamp-2 break-keep" : rect.isCorner ? "text-sm text-center" : "text-sm truncate"
-                }`}
-              >
-                {isSide && tile.shortTitle ? tile.shortTitle : tile.title}
+            {isSide ? (
+              <div className="flex flex-col items-center gap-2 my-auto px-1">
+                <div
+                  className={`w-9 h-9 rounded-xl border flex items-center justify-center ${meta.iconBg} ${meta.iconText}`}
+                >
+                  <TileIcon type={tile.type} className="w-4 h-4" />
+                </div>
+                <div className="text-[13px] font-semibold leading-snug text-white/95 line-clamp-2 break-keep">
+                  {tile.shortTitle || tile.title}
+                </div>
+                {tile.defenseSig && tile.defenseSig !== "없음 (안전 칸)" ? (
+                  <span className="text-[10px] text-white/45 truncate max-w-full">
+                    {tile.defenseSig}
+                  </span>
+                ) : null}
               </div>
-            </div>
+            ) : (
+              <div className="my-auto flex items-center gap-2.5 px-0.5">
+                <div
+                  className={`w-8 h-8 rounded-lg border shrink-0 flex items-center justify-center ${meta.iconBg} ${meta.iconText}`}
+                >
+                  <TileIcon type={tile.type} className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[14px] font-semibold leading-tight text-white/95 truncate">
+                    {tile.title}
+                  </div>
+                  <div className="text-[10px] text-white/45 truncate mt-0.5">
+                    {tile.defenseSig || TILE_TYPE_META[tile.type].label}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         );
       })}
+
+      {/* 중앙 세이프존 미세 내측 프레임 (100% 투명 유지) */}
+      <div
+        className="absolute pointer-events-none rounded-lg"
+        style={{
+          left: "120px",
+          right: "120px",
+          top: `${safeTop + 120}px`,
+          bottom: `${safeBottom + 120}px`,
+          border: "1px solid rgba(255, 255, 255, 0.06)",
+        }}
+      />
 
       {/* 크루원 원형 프로필 토큰 */}
       {gameState.crew.map((member) => {
