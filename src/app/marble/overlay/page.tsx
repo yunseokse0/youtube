@@ -373,18 +373,15 @@ export default function MarbleOverlayPage() {
                 ) : null}
               </div>
             ) : (
-              <div className="my-auto flex items-center gap-2.5 px-0.5">
+              <div className="mt-1 flex items-center gap-2 px-0.5">
                 <div
-                  className={`w-8 h-8 rounded-lg border shrink-0 flex items-center justify-center ${meta.iconBg} ${meta.iconText}`}
+                  className={`w-7 h-7 rounded-lg border shrink-0 flex items-center justify-center ${meta.iconBg} ${meta.iconText}`}
                 >
-                  <TileIcon type={tile.type} className="w-4 h-4" />
+                  <TileIcon type={tile.type} className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-[14px] font-semibold leading-tight text-white/95 truncate">
                     {tile.title}
-                  </div>
-                  <div className="text-[10px] text-white/45 truncate mt-0.5">
-                    {tile.defenseSig || TILE_TYPE_META[tile.type].label}
                   </div>
                 </div>
               </div>
