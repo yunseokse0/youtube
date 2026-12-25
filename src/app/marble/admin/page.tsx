@@ -535,7 +535,7 @@ export default function MarbleAdminPage() {
         </header>
 
         {toast ? (
-          <div className="rounded-lg border border-sky-400/30 bg-sky-950/60 px-3 py-2 text-xs text-sky-200">
+          <div className="fixed top-4 right-4 z-50 rounded-lg border border-sky-400/40 bg-sky-950/95 px-3.5 py-2 text-xs text-sky-100 shadow-lg backdrop-blur">
             {toast}
           </div>
         ) : null}
@@ -671,14 +671,16 @@ export default function MarbleAdminPage() {
                 <button
                   type="button"
                   onClick={handleStartMissionDock}
-                  className="py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer"
+                  disabled={gameState.phase !== "CARD_POPUP"}
+                  className="py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white transition cursor-pointer"
                 >
                   미션 시작 (상단 도킹)
                 </button>
                 <button
                   type="button"
                   onClick={handleToggleTimer}
-                  className={`py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                  disabled={gameState.phase !== "ACTIVE_DOCKED"}
+                  className={`py-2 rounded-lg text-xs font-bold border disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer ${
                     gameState.timerRunning
                       ? "bg-amber-600 hover:bg-amber-500 border-amber-400/30 text-white"
                       : "bg-neutral-800 hover:bg-neutral-700 border-white/10 text-neutral-200"
@@ -689,14 +691,16 @@ export default function MarbleAdminPage() {
                 <button
                   type="button"
                   onClick={handleResetTimer}
-                  className="py-2 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 transition cursor-pointer"
+                  disabled={gameState.phase !== "CARD_POPUP" && gameState.phase !== "ACTIVE_DOCKED"}
+                  className="py-2 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 disabled:cursor-not-allowed border border-white/10 transition cursor-pointer"
                 >
                   타이머 초기화
                 </button>
                 <button
                   type="button"
                   onClick={handleForceClose}
-                  className="py-2 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-300 transition cursor-pointer"
+                  disabled={gameState.phase === "IDLE"}
+                  className="py-2 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 disabled:opacity-40 disabled:cursor-not-allowed border border-white/10 text-neutral-300 transition cursor-pointer"
                 >
                   강제 닫기 (IDLE)
                 </button>
@@ -706,21 +710,24 @@ export default function MarbleAdminPage() {
                 <button
                   type="button"
                   onClick={() => handleResult("CLEAR")}
-                  className="py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white transition cursor-pointer"
+                  disabled={gameState.phase !== "CARD_POPUP" && gameState.phase !== "ACTIVE_DOCKED"}
+                  className="py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white transition cursor-pointer"
                 >
                   성공 (CLEAR)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleResult("FAIL")}
-                  className="py-2 rounded-lg text-xs font-bold bg-rose-700 hover:bg-rose-600 text-white transition cursor-pointer"
+                  disabled={gameState.phase !== "CARD_POPUP" && gameState.phase !== "ACTIVE_DOCKED"}
+                  className="py-2 rounded-lg text-xs font-bold bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white transition cursor-pointer"
                 >
                   실패 (FAIL)
                 </button>
                 <button
                   type="button"
                   onClick={() => handleResult("DEFENSE")}
-                  className="py-2 rounded-lg text-xs font-bold bg-amber-700 hover:bg-amber-600 text-white transition cursor-pointer"
+                  disabled={gameState.phase !== "CARD_POPUP" && gameState.phase !== "ACTIVE_DOCKED"}
+                  className="py-2 rounded-lg text-xs font-bold bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white transition cursor-pointer"
                 >
                   시그 방어
                 </button>

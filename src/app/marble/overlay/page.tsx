@@ -94,11 +94,11 @@ function getTokenCoordinates(
       y: rect.y + rect.h - tokenSize - 8,
     };
   }
-  const cols = rect.edge === "LEFT" || rect.edge === "RIGHT" ? Math.min(slotCount, 2) : Math.min(slotCount, 3);
+  const cols = rect.edge === "LEFT" || rect.edge === "RIGHT" ? Math.min(slotCount, 2) : Math.min(slotCount, 4);
   const col = slotIndex % cols;
   const row = Math.floor(slotIndex / cols);
-  const spacingX = 28;
-  const spacingY = 28;
+  const spacingX = 38;
+  const spacingY = 38;
   const offsetX = (col - (cols - 1) / 2) * spacingX;
   const baseY = rect.y + rect.h - tokenSize - 8;
   return {
@@ -302,10 +302,10 @@ export default function MarbleOverlayPage() {
               />
             ) : (
               <span
-                className="text-xs font-bold tracking-tight text-white"
+                className="text-[10px] font-bold tracking-tight text-white leading-none"
                 style={{ color: member.color }}
               >
-                {member.name.slice(0, 2)}
+                {member.name.replace(/\s+/g, "").slice(0, 3)}
               </span>
             )}
           </motion.div>
@@ -356,7 +356,7 @@ export default function MarbleOverlayPage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
-            className="absolute left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+            className="absolute left-0 right-0 flex justify-center z-30 pointer-events-none"
             style={{ top: `${safeTop + 132}px` }}
           >
             <div
@@ -462,7 +462,7 @@ export default function MarbleOverlayPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ type: "spring", stiffness: 280, damping: 24 }}
-            className="absolute left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+            className="absolute left-0 right-0 flex justify-center z-30 pointer-events-none"
             style={{ top: `${safeTop + 132}px` }}
           >
             <div
