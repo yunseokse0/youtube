@@ -74,6 +74,13 @@ export default function MarbleAdminPage() {
     timersRef.current.push(id);
   }, []);
 
+  const commitState = useCallback((updater: (prev: GameState) => GameState) => {
+    const next = updater(stateRef.current);
+    stateRef.current = next;
+    setGameState(next);
+    void pushGameState(next);
+  }, []);
+
   const syncBroadcastMembers = useCallback(async () => {
     setMemberSyncLoading(true);
     try {
@@ -159,13 +166,6 @@ export default function MarbleAdminPage() {
     },
     [showToast]
   );
-
-  const commitState = useCallback((updater: (prev: GameState) => GameState) => {
-    const next = updater(stateRef.current);
-    stateRef.current = next;
-    setGameState(next);
-    void pushGameState(next);
-  }, []);
 
   useEffect(() => {
     const adapter = createBroadcastSyncAdapter();
