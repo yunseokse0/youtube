@@ -21,74 +21,82 @@ const TILE_TYPE_META: Record<
   {
     label: string;
     accent: string;
+    headerBg: string;
+    headerText: string;
     badgeBg: string;
     tintBg: string;
-    topBar: string;
     iconBg: string;
     iconText: string;
   }
 > = {
   START: {
     label: "START",
-    accent: "rgba(52, 211, 153, 0.6)",
-    badgeBg: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
-    tintBg: "linear-gradient(160deg, rgba(16, 48, 38, 0.82) 0%, rgba(13, 18, 26, 0.82) 100%)",
-    topBar: "linear-gradient(90deg, rgba(52, 211, 153, 0.85), rgba(16, 185, 129, 0.15))",
-    iconBg: "bg-emerald-500/15 border-emerald-400/30",
+    accent: "rgba(16, 185, 129, 0.7)",
+    headerBg: "linear-gradient(135deg, rgba(16, 185, 129, 0.92), rgba(5, 150, 105, 0.85))",
+    headerText: "text-emerald-950",
+    badgeBg: "bg-emerald-500/20 text-emerald-200 border-emerald-400/35",
+    tintBg: "linear-gradient(180deg, rgba(14, 42, 34, 0.88) 0%, rgba(12, 16, 24, 0.86) 100%)",
+    iconBg: "bg-emerald-500/20 border-emerald-400/40",
     iconText: "text-emerald-300",
   },
   MISSION: {
     label: "MISSION",
-    accent: "rgba(56, 189, 248, 0.6)",
-    badgeBg: "bg-sky-500/15 text-sky-300 border-sky-400/30",
-    tintBg: "linear-gradient(160deg, rgba(16, 34, 54, 0.80) 0%, rgba(13, 18, 26, 0.80) 100%)",
-    topBar: "linear-gradient(90deg, rgba(56, 189, 248, 0.8), rgba(56, 189, 248, 0.1))",
-    iconBg: "bg-sky-500/15 border-sky-400/25",
+    accent: "rgba(56, 189, 248, 0.65)",
+    headerBg: "linear-gradient(135deg, rgba(56, 189, 248, 0.9), rgba(14, 165, 233, 0.82))",
+    headerText: "text-sky-950",
+    badgeBg: "bg-sky-500/20 text-sky-200 border-sky-400/35",
+    tintBg: "linear-gradient(180deg, rgba(15, 29, 48, 0.86) 0%, rgba(12, 16, 24, 0.84) 100%)",
+    iconBg: "bg-sky-500/15 border-sky-400/30",
     iconText: "text-sky-300",
   },
   PENALTY: {
     label: "PENALTY",
-    accent: "rgba(251, 113, 133, 0.6)",
-    badgeBg: "bg-rose-500/15 text-rose-300 border-rose-400/30",
-    tintBg: "linear-gradient(160deg, rgba(52, 18, 28, 0.80) 0%, rgba(15, 16, 24, 0.82) 100%)",
-    topBar: "linear-gradient(90deg, rgba(251, 113, 133, 0.85), rgba(244, 63, 94, 0.1))",
-    iconBg: "bg-rose-500/15 border-rose-400/25",
+    accent: "rgba(244, 63, 94, 0.65)",
+    headerBg: "linear-gradient(135deg, rgba(251, 113, 133, 0.92), rgba(225, 29, 72, 0.85))",
+    headerText: "text-rose-950",
+    badgeBg: "bg-rose-500/20 text-rose-200 border-rose-400/35",
+    tintBg: "linear-gradient(180deg, rgba(46, 17, 27, 0.86) 0%, rgba(13, 15, 24, 0.85) 100%)",
+    iconBg: "bg-rose-500/15 border-rose-400/30",
     iconText: "text-rose-300",
   },
   GOLDEN_KEY: {
-    label: "KEY",
-    accent: "rgba(251, 191, 36, 0.65)",
-    badgeBg: "bg-amber-500/20 text-amber-200 border-amber-400/35",
-    tintBg: "linear-gradient(160deg, rgba(52, 38, 14, 0.82) 0%, rgba(16, 17, 24, 0.82) 100%)",
-    topBar: "linear-gradient(90deg, rgba(251, 191, 36, 0.9), rgba(245, 158, 11, 0.15))",
-    iconBg: "bg-amber-500/15 border-amber-400/35",
+    label: "GOLDEN KEY",
+    accent: "rgba(251, 191, 36, 0.75)",
+    headerBg: "linear-gradient(135deg, rgba(251, 191, 36, 0.95), rgba(217, 119, 6, 0.88))",
+    headerText: "text-amber-950",
+    badgeBg: "bg-amber-500/20 text-amber-200 border-amber-400/40",
+    tintBg: "linear-gradient(180deg, rgba(54, 38, 12, 0.9) 0%, rgba(18, 16, 22, 0.86) 100%)",
+    iconBg: "bg-amber-400/20 border-amber-300/45",
     iconText: "text-amber-300",
   },
   ISLAND: {
-    label: "ISLAND",
-    accent: "rgba(148, 163, 184, 0.6)",
-    badgeBg: "bg-slate-400/15 text-slate-200 border-slate-300/30",
-    tintBg: "linear-gradient(160deg, rgba(30, 41, 59, 0.82) 0%, rgba(14, 17, 25, 0.82) 100%)",
-    topBar: "linear-gradient(90deg, rgba(148, 163, 184, 0.8), rgba(148, 163, 184, 0.15))",
-    iconBg: "bg-slate-400/15 border-slate-300/25",
+    label: "무인도",
+    accent: "rgba(100, 116, 139, 0.7)",
+    headerBg: "linear-gradient(135deg, rgba(148, 163, 184, 0.88), rgba(71, 85, 105, 0.88))",
+    headerText: "text-slate-950",
+    badgeBg: "bg-slate-400/20 text-slate-200 border-slate-300/35",
+    tintBg: "linear-gradient(180deg, rgba(26, 36, 52, 0.88) 0%, rgba(13, 16, 24, 0.86) 100%)",
+    iconBg: "bg-slate-400/15 border-slate-300/30",
     iconText: "text-slate-200",
   },
   WARP: {
     label: "WARP",
-    accent: "rgba(167, 139, 250, 0.65)",
+    accent: "rgba(167, 139, 250, 0.7)",
+    headerBg: "linear-gradient(135deg, rgba(167, 139, 250, 0.92), rgba(124, 58, 237, 0.85))",
+    headerText: "text-violet-950",
     badgeBg: "bg-violet-500/20 text-violet-200 border-violet-400/35",
-    tintBg: "linear-gradient(160deg, rgba(38, 22, 62, 0.82) 0%, rgba(15, 16, 25, 0.82) 100%)",
-    topBar: "linear-gradient(90deg, rgba(167, 139, 250, 0.9), rgba(139, 92, 246, 0.15))",
-    iconBg: "bg-violet-500/15 border-violet-400/35",
+    tintBg: "linear-gradient(180deg, rgba(35, 20, 58, 0.88) 0%, rgba(13, 15, 24, 0.86) 100%)",
+    iconBg: "bg-violet-500/20 border-violet-400/40",
     iconText: "text-violet-300",
   },
   TARGET_MISSION: {
     label: "TARGET",
-    accent: "rgba(244, 114, 182, 0.65)",
+    accent: "rgba(244, 114, 182, 0.7)",
+    headerBg: "linear-gradient(135deg, rgba(244, 114, 182, 0.92), rgba(219, 39, 119, 0.85))",
+    headerText: "text-pink-950",
     badgeBg: "bg-pink-500/20 text-pink-200 border-pink-400/35",
-    tintBg: "linear-gradient(160deg, rgba(56, 20, 42, 0.82) 0%, rgba(15, 16, 25, 0.82) 100%)",
-    topBar: "linear-gradient(90deg, rgba(244, 114, 182, 0.9), rgba(236, 72, 153, 0.15))",
-    iconBg: "bg-pink-500/15 border-pink-400/35",
+    tintBg: "linear-gradient(180deg, rgba(50, 18, 38, 0.88) 0%, rgba(13, 15, 24, 0.86) 100%)",
+    iconBg: "bg-pink-500/20 border-pink-400/40",
     iconText: "text-pink-300",
   },
 };
@@ -297,7 +305,7 @@ export default function MarbleOverlayPage() {
       className="relative w-[1080px] h-[1920px] overflow-hidden select-none font-sans"
       style={{ background: "transparent" }}
     >
-      {/* 20칸 세로 액자형 보드 외곽 (상4 · 우6 · 하4 · 좌6) */}
+      {/* 20칸 부루마불 클래식 컬러 헤더 밴드 + 다크 글래스 보드 외곽 (상4 · 우6 · 하4 · 좌6) */}
       {tileRects.map((rect) => {
         const tile = gameState.board[rect.id];
         if (!tile) return null;
@@ -305,84 +313,81 @@ export default function MarbleOverlayPage() {
         const isHighlighted = highlightedTileIds.has(tile.id);
         const isCurrentTile = activeCrew?.position === tile.id;
         const isSide = rect.edge === "LEFT" || rect.edge === "RIGHT";
+        const gap = 3;
 
         return (
           <div
             key={tile.id}
             style={{
-              left: `${rect.x}px`,
-              top: `${rect.y}px`,
-              width: `${rect.w}px`,
-              height: `${rect.h}px`,
-              background: isCurrentTile
+              left: `${rect.x + gap}px`,
+              top: `${rect.y + gap}px`,
+              width: `${rect.w - gap * 2}px`,
+              height: `${rect.h - gap * 2}px`,
+              background: isCurrentTile || rect.isCorner || tile.type === "GOLDEN_KEY"
                 ? meta.tintBg
-                : rect.isCorner
-                ? meta.tintBg
-                : "rgba(15, 18, 25, 0.78)",
+                : "rgba(15, 18, 26, 0.82)",
               border: isHighlighted
-                ? `1px solid ${meta.accent}`
-                : "1px solid rgba(255, 255, 255, 0.12)",
+                ? `1.5px solid ${meta.accent}`
+                : "1px solid rgba(255, 255, 255, 0.14)",
               boxShadow: isCurrentTile
-                ? `0 0 28px ${meta.accent}, inset 0 0 20px rgba(255, 255, 255, 0.08)`
+                ? `0 0 26px ${meta.accent}, inset 0 0 18px rgba(255, 255, 255, 0.1)`
                 : isHighlighted
-                ? `0 0 16px ${meta.accent}`
-                : "inset 0 1px 0 rgba(255, 255, 255, 0.05)",
+                ? `0 0 14px ${meta.accent}`
+                : "0 4px 14px rgba(0, 0, 0, 0.35)",
             }}
-            className={`absolute backdrop-blur-md flex flex-col p-2.5 overflow-hidden transition-all duration-300 ${
-              isSide ? "justify-between items-center text-center" : "justify-start gap-1.5"
-            }`}
+            className="absolute rounded-lg backdrop-blur-md flex flex-col overflow-hidden transition-all duration-300"
           >
-            {/* 상단 컬러 액센트 헤어라인 */}
+            {/* 부루마불 고유 컬러 헤더 밴드 (땅/칸 상단 띠) */}
             <div
-              className="absolute top-0 left-0 right-0 h-[2px] opacity-85"
-              style={{ background: meta.topBar }}
-            />
-
-            {/* 코너 칸 은은한 워터마크 아이콘 */}
-            {rect.isCorner ? (
-              <div className={`absolute -right-2 -bottom-2 opacity-[0.09] pointer-events-none ${meta.iconText}`}>
-                <TileIcon type={tile.type} className="w-16 h-16" />
+              className="h-6 px-2 flex items-center justify-between shrink-0"
+              style={{ background: meta.headerBg }}
+            >
+              <div className={`flex items-center gap-1 font-extrabold text-[10px] tracking-wider ${meta.headerText}`}>
+                <TileIcon type={tile.type} className="w-3 h-3" />
+                <span>{meta.label}</span>
               </div>
-            ) : null}
-
-            <div className="flex items-center justify-between gap-1 w-full">
-              <span className="text-[10px] font-semibold tracking-wider text-white/45 tabular-nums">
-                {String(tile.id).padStart(2, "0")}
-              </span>
-              <span
-                className={`px-1.5 py-0.5 rounded text-[9px] font-semibold tracking-wide border ${meta.badgeBg}`}
-              >
-                {meta.label}
+              <span className={`text-[10px] font-bold tabular-nums opacity-75 ${meta.headerText}`}>
+                #{String(tile.id).padStart(2, "0")}
               </span>
             </div>
 
+            {/* 코너 칸 은은한 워터마크 아이콘 */}
+            {rect.isCorner ? (
+              <div className={`absolute right-1 bottom-1 opacity-[0.12] pointer-events-none ${meta.iconText}`}>
+                <TileIcon type={tile.type} className="w-12 h-12" />
+              </div>
+            ) : null}
+
+            {/* 칸 본문 */}
             {isSide ? (
-              <div className="flex flex-col items-center gap-2 my-auto px-1">
+              <div className="flex-1 flex flex-col items-center justify-start pt-4 px-1.5 text-center gap-2">
                 <div
-                  className={`w-9 h-9 rounded-xl border flex items-center justify-center ${meta.iconBg} ${meta.iconText}`}
+                  className={`w-10 h-10 rounded-full border flex items-center justify-center shadow-inner ${meta.iconBg} ${meta.iconText}`}
                 >
-                  <TileIcon type={tile.type} className="w-4 h-4" />
+                  <TileIcon type={tile.type} className="w-5 h-5" />
                 </div>
-                <div className="text-[13px] font-semibold leading-snug text-white/95 line-clamp-2 break-keep">
+                <div className="text-[13px] font-bold leading-snug text-white line-clamp-2 break-keep">
                   {tile.shortTitle || tile.title}
                 </div>
-                {tile.defenseSig && tile.defenseSig !== "없음 (안전 칸)" ? (
-                  <span className="text-[10px] text-white/45 truncate max-w-full">
+                {tile.type === "GOLDEN_KEY" ? (
+                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-400/15 text-amber-200 border border-amber-400/30">
+                    CHANCE
+                  </span>
+                ) : tile.defenseSig && tile.defenseSig !== "없음 (안전 칸)" ? (
+                  <span className="text-[10px] text-white/50 truncate max-w-full">
                     {tile.defenseSig}
                   </span>
                 ) : null}
               </div>
             ) : (
-              <div className="mt-1 flex items-center gap-2 px-0.5">
-                <div
-                  className={`w-7 h-7 rounded-lg border shrink-0 flex items-center justify-center ${meta.iconBg} ${meta.iconText}`}
-                >
-                  <TileIcon type={tile.type} className="w-3.5 h-3.5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[14px] font-semibold leading-tight text-white/95 truncate">
-                    {tile.title}
-                  </div>
+              <div className="px-2.5 pt-2 flex items-center gap-2">
+                {rect.isCorner ? (
+                  <span className={`text-xs font-extrabold ${meta.iconText}`}>
+                    {tile.id === 0 ? "➜" : tile.id === 3 ? "🏝" : tile.id === 10 ? "🌀" : "🎯"}
+                  </span>
+                ) : null}
+                <div className="text-[14px] font-bold leading-tight text-white truncate">
+                  {tile.title}
                 </div>
               </div>
             )}
@@ -390,15 +395,16 @@ export default function MarbleOverlayPage() {
         );
       })}
 
-      {/* 중앙 세이프존 미세 내측 프레임 (100% 투명 유지) */}
+      {/* 중앙 세이프존 내측 액자 베젤 (100% 투명 유지) */}
       <div
-        className="absolute pointer-events-none rounded-lg"
+        className="absolute pointer-events-none rounded-xl"
         style={{
           left: "120px",
           right: "120px",
           top: `${safeTop + 120}px`,
           bottom: `${safeBottom + 120}px`,
-          border: "1px solid rgba(255, 255, 255, 0.06)",
+          border: "1px solid rgba(255, 255, 255, 0.1)",
+          boxShadow: "inset 0 0 24px rgba(0, 0, 0, 0.35)",
         }}
       />
 
