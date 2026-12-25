@@ -594,13 +594,18 @@ export default function MarbleOverlayPage() {
                     {activeCrew?.name || "크루원"}
                   </span>
                 </div>
-                <span
-                  className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${
-                    TILE_TYPE_META[activeTile.type].badgeBg
-                  }`}
-                >
-                  {TILE_TYPE_META[activeTile.type].label}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 rounded-md text-xs font-bold tabular-nums bg-white/10 text-sky-200 border border-white/15">
+                    ⏱️ {formatTimer(effectiveTimerSeconds)}
+                  </span>
+                  <span
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${
+                      TILE_TYPE_META[activeTile.type].badgeBg
+                    }`}
+                  >
+                    {TILE_TYPE_META[activeTile.type].label}
+                  </span>
+                </div>
               </div>
 
               <div className="mt-5 flex items-center gap-4">
@@ -690,8 +695,14 @@ export default function MarbleOverlayPage() {
                     {activeTile.title}
                   </span>
                 </div>
-                <span className="text-base font-bold text-white/90 tabular-nums shrink-0">
-                  {formatTimer(effectiveTimerSeconds)}
+                <span
+                  className={`text-xl font-extrabold tabular-nums shrink-0 ${
+                    effectiveTimerSeconds <= 5 && gameState.timerRunning
+                      ? "text-rose-400 animate-pulse"
+                      : "text-sky-300"
+                  }`}
+                >
+                  ⏱️ {formatTimer(effectiveTimerSeconds)}
                 </span>
               </div>
               <div className="mt-2 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">

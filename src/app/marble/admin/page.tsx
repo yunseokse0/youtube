@@ -286,7 +286,16 @@ export default function MarbleAdminPage() {
           timerLastTickAt: null,
         });
       }
+      const tileIdx =
+        prev.activeTileIndex ??
+        prev.crew[prev.currentTurnIndex]?.position ??
+        0;
+      const dur = prev.timerDurationSeconds || prev.board[tileIdx]?.defaultTimerSec || 30;
       return stampState(prev, {
+        phase: prev.phase === "IDLE" || prev.phase === "CARD_POPUP" ? "ACTIVE_DOCKED" : prev.phase,
+        activeTileIndex: tileIdx,
+        timerDurationSeconds: dur,
+        timerSeconds: prev.timerSeconds > 0 ? prev.timerSeconds : dur,
         timerRunning: true,
         timerLastTickAt: now,
       });
@@ -694,8 +703,7 @@ export default function MarbleAdminPage() {
                 <button
                   type="button"
                   onClick={handleToggleTimer}
-                  disabled={gameState.phase !== "ACTIVE_DOCKED"}
-                  className={`py-2 rounded-lg text-xs font-bold border disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer ${
+                  className={`py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${
                     gameState.timerRunning
                       ? "bg-amber-600 hover:bg-amber-500 border-amber-400/30 text-white"
                       : "bg-neutral-800 hover:bg-neutral-700 border-white/10 text-neutral-200"
