@@ -329,7 +329,7 @@ export default function MarbleOverlayPage() {
                 : "inset 0 1px 0 rgba(255, 255, 255, 0.05)",
             }}
             className={`absolute backdrop-blur-md flex flex-col p-2.5 overflow-hidden transition-all duration-300 ${
-              isSide ? "justify-between items-center text-center" : "justify-between"
+              isSide ? "justify-between items-center text-center" : "justify-start gap-1.5"
             }`}
           >
             {/* 상단 컬러 액센트 헤어라인 */}
