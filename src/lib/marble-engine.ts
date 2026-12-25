@@ -1,4 +1,4 @@
-import { INITIAL_GAME_STATE } from "@/data/defaultBoard";
+import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
 import {
   applyPhaseResult,
   computeMovePath,
@@ -62,7 +62,13 @@ function clearServerTimers(store: MarbleHubStore) {
 export function getMarbleHubSnapshot(): MarbleHubSnapshot {
   const store = getStore();
   return {
-    gameState: store.gameState,
+    gameState: {
+      ...store.gameState,
+      board: store.gameState.board.map((t, idx) => ({
+        ...t,
+        imageUrl: t.imageUrl ?? DEFAULT_BOARD[idx]?.imageUrl,
+      })),
+    },
     rollQueue: [...store.rollQueue],
     autoTriggerEnabled: store.autoTriggerEnabled,
     sigRules: [...store.sigRules],

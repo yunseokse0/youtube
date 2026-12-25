@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Dice3D, MiniDiceIcon } from "@/components/marble/Dice3D";
-import { INITIAL_GAME_STATE } from "@/data/defaultBoard";
+import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
 import { useGameAudio } from "@/hooks/useGameAudio";
 import { DEFAULT_SIG_RULES } from "@/lib/marble-engine";
 import {
@@ -230,8 +230,15 @@ export default function MarbleOverlayPage() {
 
     const unsubscribe = connectSync({
       onStateSync: ({ gameState: next, sigRules: nextRules }) => {
+        const hydratedBoard = next.board.map((t, idx) => ({
+          ...t,
+          imageUrl: t.imageUrl ?? DEFAULT_BOARD[idx]?.imageUrl,
+        }));
+        const nextWithImages = { ...next, board: hydratedBoard };
         setGameState((prev) =>
-          next.revision >= prev.revision || next.updatedAt >= prev.updatedAt ? next : prev
+          nextWithImages.revision >= prev.revision || nextWithImages.updatedAt >= prev.updatedAt
+            ? nextWithImages
+            : prev
         );
         if (Array.isArray(nextRules) && nextRules.length > 0) {
           setSigRules(nextRules);
