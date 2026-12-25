@@ -8,6 +8,7 @@ import {
   applyPhaseResult,
   computeMovePath,
   createBroadcastSyncAdapter,
+  getNextActiveTurnIndex,
   resetPhaseToIdle,
   resolveEffectiveTimerSeconds,
   stampState,
@@ -96,8 +97,12 @@ export default function MarbleAdminPage() {
       }
       const data = (await res.json()) as {
         members?: Array<{ id: string; name: string; imageUrl?: string; avatarUrl?: string }>;
+        excludedMemberIds?: string[];
       };
       const rawMembers = Array.isArray(data?.members) ? data.members : [];
+      const excludedSet = new Set(
+        Array.isArray(data?.excludedMemberIds) ? data.excludedMemberIds : []
+      );
       const filtered = rawMembers.filter(
         (m) =>
           m &&
@@ -122,11 +127,13 @@ export default function MarbleAdminPage() {
               existing?.color ||
               CREW_COLOR_PRESETS[idx % CREW_COLOR_PRESETS.length],
             position: existing?.position ?? 0,
+            excluded: existing?.excluded ?? excludedSet.has(m.id),
           };
         });
+        const firstActiveIdx = Math.max(0, nextCrew.findIndex((c) => !c.excluded));
         return stampState(prev, {
           crew: nextCrew,
-          currentTurnIndex: 0,
+          currentTurnIndex: firstActiveIdx,
         });
       });
       showToast(`방송 멤버 ${filtered.length}명을 불러왔습니다.`);
@@ -207,7 +214,12 @@ export default function MarbleAdminPage() {
     return () => window.clearInterval(id);
   }, [gameState.timerRunning]);
 
-  const activeCrew = gameState.crew[gameState.currentTurnIndex] ?? gameState.crew[0] ?? null;
+  const activeCrew =
+    (gameState.crew[gameState.currentTurnIndex] &&
+    !gameState.crew[gameState.currentTurnIndex].excluded
+      ? gameState.crew[gameState.currentTurnIndex]
+      : gameState.crew.find((c) => !c.excluded)) ?? null;
+  const participatingCrew = gameState.crew.filter((c) => !c.excluded);
   const effectiveTargetCrewId =
     gameState.crew.some((c) => c.id === selectedCrewId)
       ? selectedCrewId
@@ -706,15 +718,15 @@ export default function MarbleAdminPage() {
                 <button
                   type="button"
                   onClick={() => handleRollDice()}
-                  disabled={gameState.crew.length === 0}
+                  disabled={participatingCrew.length === 0}
                   className="w-full py-2.5 rounded-lg text-sm font-bold bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white transition cursor-pointer"
                 >
-                  🎲 랜덤 주사위 ({activeCrew?.name || "크루 없음"})
+                  🎲 랜덤 주사위 ({activeCrew?.name || "참여 크루 없음"})
                 </button>
                 <button
                   type="button"
                   onClick={() => handleRollDice(undefined, "GOLDEN")}
-                  disabled={gameState.crew.length === 0}
+                  disabled={participatingCrew.length === 0}
                   className="w-full py-2.5 rounded-lg text-sm font-bold bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white transition cursor-pointer"
                 >
                   ✨ 황금 주사위 (4~6)
@@ -832,12 +844,14 @@ export default function MarbleAdminPage() {
 
               <div className="space-y-1.5">
                 {gameState.crew.map((member, idx) => {
-                  const isTurn = idx === gameState.currentTurnIndex;
+                  const isTurn = !member.excluded && activeCrew?.id === member.id;
                   return (
                     <div
                       key={member.id}
-                      className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 border ${
-                        isTurn
+                      className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 border transition ${
+                        member.excluded
+                          ? "border-rose-500/25 bg-rose-950/20 opacity-60"
+                          : isTurn
                           ? "border-sky-400/50 bg-sky-950/30"
                           : "border-white/10 bg-neutral-950/50"
                       }`}
@@ -847,19 +861,52 @@ export default function MarbleAdminPage() {
                           className="w-3 h-3 rounded-full shrink-0"
                           style={{ backgroundColor: member.color }}
                         />
-                        <span className="text-xs font-semibold truncate">{member.name}</span>
+                        <span
+                          className={`text-xs font-semibold truncate ${
+                            member.excluded ? "line-through text-neutral-400" : ""
+                          }`}
+                        >
+                          {member.name}
+                        </span>
                         <span className="text-[11px] text-neutral-400 shrink-0">
-                          {member.position}번 칸
+                          {member.excluded ? "참여 제외" : `${member.position}번 칸`}
                         </span>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
                           onClick={() => {
+                            commitState((prev) => {
+                              const nextCrew = prev.crew.map((c) =>
+                                c.id === member.id ? { ...c, excluded: !c.excluded } : c
+                              );
+                              const nextTurn =
+                                !member.excluded && prev.currentTurnIndex === idx
+                                  ? getNextActiveTurnIndex(nextCrew, idx)
+                                  : prev.currentTurnIndex;
+                              return stampState(prev, {
+                                crew: nextCrew,
+                                currentTurnIndex: nextTurn,
+                              });
+                            });
+                          }}
+                          className={`px-2 py-1 rounded text-[11px] font-semibold cursor-pointer ${
+                            member.excluded
+                              ? "bg-rose-950/80 hover:bg-rose-900 text-rose-200 border border-rose-500/30"
+                              : "bg-emerald-950/70 hover:bg-emerald-900 text-emerald-200 border border-emerald-500/30"
+                          }`}
+                          title={member.excluded ? "클릭 시 부루마불 참여로 복귀" : "클릭 시 부루마불 참여 제외"}
+                        >
+                          {member.excluded ? "제외됨" : "참여중"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(member.excluded)}
+                          onClick={() => {
                             commitState((prev) => stampState(prev, { currentTurnIndex: idx }));
                             setSelectedCrewId(member.id);
                           }}
-                          className={`px-2 py-1 rounded text-[11px] font-semibold ${
+                          className={`px-2 py-1 rounded text-[11px] font-semibold disabled:opacity-30 ${
                             isTurn
                               ? "bg-sky-600 text-white"
                               : "bg-neutral-800 hover:bg-neutral-700 text-neutral-300"

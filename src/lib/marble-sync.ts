@@ -144,9 +144,23 @@ export function applyPhaseResult(state: GameState, resultType: ResultType): Game
   });
 }
 
+export function getNextActiveTurnIndex(
+  crew: GameState["crew"],
+  currentIndex: number
+): number {
+  const count = crew.length;
+  if (count === 0) return 0;
+  for (let offset = 1; offset <= count; offset++) {
+    const idx = (currentIndex + offset) % count;
+    if (!crew[idx]?.excluded) return idx;
+  }
+  return (currentIndex + 1) % count;
+}
+
 export function resetPhaseToIdle(state: GameState, advanceTurn = false): GameState {
-  const crewCount = state.crew.length || 1;
-  const nextTurn = advanceTurn ? (state.currentTurnIndex + 1) % crewCount : state.currentTurnIndex;
+  const nextTurn = advanceTurn
+    ? getNextActiveTurnIndex(state.crew, state.currentTurnIndex)
+    : state.currentTurnIndex;
   return stampState(state, {
     phase: "IDLE",
     diceValue: null,

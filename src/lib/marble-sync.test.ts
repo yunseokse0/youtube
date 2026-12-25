@@ -138,4 +138,18 @@ describe("marble board & state sync helpers", () => {
     expect(res.sigs).toHaveLength(8);
     expect(res.sigs[0]).toMatchObject({ sigCode: MOCK_SIGS[0].sigCode });
   });
+
+  it("skips excluded crew members when advancing turn in resetPhaseToIdle", () => {
+    const withExcluded = {
+      ...INITIAL_GAME_STATE,
+      currentTurnIndex: 0,
+      crew: [
+        { ...INITIAL_GAME_STATE.crew[0], excluded: false },
+        { ...INITIAL_GAME_STATE.crew[1], excluded: true },
+        { ...INITIAL_GAME_STATE.crew[2], excluded: false },
+      ],
+    };
+    const next = resetPhaseToIdle(withExcluded, true);
+    expect(next.currentTurnIndex).toBe(2);
+  });
 });

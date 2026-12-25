@@ -18,6 +18,7 @@ export interface CrewMember {
   avatarUrl: string;
   color: string;
   position: number; // 0..19
+  excluded?: boolean;
 }
 
 export type OverlayPhase =

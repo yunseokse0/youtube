@@ -120,11 +120,13 @@ export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
   const store = getStore();
   const current = store.gameState;
   const targetIdx = item.targetPlayerId
-    ? current.crew.findIndex((c) => c.id === item.targetPlayerId)
-    : current.currentTurnIndex;
+    ? current.crew.findIndex((c) => c.id === item.targetPlayerId && !c.excluded)
+    : !current.crew[current.currentTurnIndex]?.excluded
+    ? current.currentTurnIndex
+    : current.crew.findIndex((c) => !c.excluded);
   const crewIdx = targetIdx >= 0 ? targetIdx : 0;
   const crew = current.crew[crewIdx];
-  if (!crew) return getMarbleHubSnapshot();
+  if (!crew || crew.excluded) return getMarbleHubSnapshot();
 
   clearServerTimers(store);
 

@@ -101,55 +101,46 @@ const TILE_TYPE_META: Record<
   },
 };
 
-function TileIcon({ type, className = "w-4 h-4" }: { type: TileType; className?: string }) {
-  switch (type) {
-    case "START":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
-          <path d="M5 3v18M5 4h11l-2.5 4L16 12H5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case "MISSION":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
-          <path d="M12 3l2.6 5.3 5.9.8-4.2 4.1 1 5.8L12 16.2 6.7 19l1-5.8L3.5 9.1l5.9-.8L12 3z" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case "PENALTY":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
-          <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case "GOLDEN_KEY":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
-          <circle cx="8" cy="15" r="4" />
-          <path d="M10.8 12.2L19 4m0 0h-4m4 0v4m-2.5-1.5L18 8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case "ISLAND":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
-          <path d="M4 19h16M12 19V9m0 0c-2-3-6-3-7-1 2.5 0 4.5 1 7 1zm0 0c2-3 6-3 7-1-2.5 0-4.5 1-7 1z" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case "WARP":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
-          <circle cx="12" cy="12" r="3" />
-          <path d="M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9M5.6 5.6A9 9 0 0 1 18.4 5.6" strokeLinecap="round" />
-        </svg>
-      );
-    case "TARGET_MISSION":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={className}>
-          <circle cx="12" cy="12" r="8" />
-          <circle cx="12" cy="12" r="3" />
-          <path d="M12 2v3M12 19v3M2 12h3M19 12h3" strokeLinecap="round" />
-        </svg>
-      );
-  }
+const TWEMOJI_BASE = "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72";
+
+const TILE_TYPE_FREE_IMAGE: Record<TileType, string> = {
+  START: `${TWEMOJI_BASE}/1f3c1.png`, // checkered flag
+  MISSION: `${TWEMOJI_BASE}/2b50.png`, // star
+  PENALTY: `${TWEMOJI_BASE}/1f525.png`, // fire
+  GOLDEN_KEY: `${TWEMOJI_BASE}/1f511.png`, // key
+  ISLAND: `${TWEMOJI_BASE}/1f3dd.png`, // desert island
+  WARP: `${TWEMOJI_BASE}/1f300.png`, // cyclone
+  TARGET_MISSION: `${TWEMOJI_BASE}/1f3af.png`, // bullseye target
+};
+
+function resolveTileFreeImageUrl(tile: BoardTile): string {
+  if (tile.imageUrl) return tile.imageUrl;
+  const title = String(tile.title || "");
+  if (title.includes("물")) return `${TWEMOJI_BASE}/1f4a7.png`;
+  if (title.includes("스쿼트") || title.includes("플랭크")) return `${TWEMOJI_BASE}/1f4aa.png`;
+  if (title.includes("눈싸움")) return `${TWEMOJI_BASE}/1f440.png`;
+  if (title.includes("매운") || title.includes("레몬")) return `${TWEMOJI_BASE}/1f336.png`;
+  if (title.includes("퀴즈")) return `${TWEMOJI_BASE}/1f9e0.png`;
+  if (title.includes("보스")) return `${TWEMOJI_BASE}/1f479.png`;
+  if (title.includes("노래")) return `${TWEMOJI_BASE}/1f3a4.png`;
+  if (title.includes("댄스")) return `${TWEMOJI_BASE}/1f483.png`;
+  return TILE_TYPE_FREE_IMAGE[tile.type];
+}
+
+function TileIcon({
+  tile,
+  type,
+  className = "w-4 h-4",
+}: {
+  tile?: BoardTile;
+  type: TileType;
+  className?: string;
+}) {
+  const src = tile ? resolveTileFreeImageUrl(tile) : TILE_TYPE_FREE_IMAGE[type];
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt={type} className={`${className} object-contain`} />
+  );
 }
 
 const RESULT_META: Record<
@@ -258,8 +249,16 @@ export default function MarbleOverlayPage() {
     return () => window.clearInterval(id);
   }, [gameState.phase, gameState.timerRunning]);
 
+  const participatingCrew = useMemo(
+    () => gameState.crew.filter((m) => !m.excluded),
+    [gameState.crew]
+  );
+
   const activeCrew: CrewMember | null =
-    gameState.crew[gameState.currentTurnIndex] ?? gameState.crew[0] ?? null;
+    (gameState.crew[gameState.currentTurnIndex] &&
+    !gameState.crew[gameState.currentTurnIndex].excluded
+      ? gameState.crew[gameState.currentTurnIndex]
+      : participatingCrew[0]) ?? null;
 
   const activeTile: BoardTile | null = useMemo(() => {
     const idx = gameState.activeTileIndex ?? activeCrew?.position ?? null;
@@ -282,10 +281,10 @@ export default function MarbleOverlayPage() {
     [safeTop, safeBottom]
   );
 
-  // Group crew by tile for non-overlapping token placement
+  // Group participating crew by tile for non-overlapping token placement
   const crewPlacements = useMemo(() => {
     const byTile = new Map<number, CrewMember[]>();
-    for (const member of gameState.crew) {
+    for (const member of participatingCrew) {
       const list = byTile.get(member.position) || [];
       list.push(member);
       byTile.set(member.position, list);
@@ -298,7 +297,7 @@ export default function MarbleOverlayPage() {
       });
     }
     return placements;
-  }, [gameState.crew, tileRects]);
+  }, [participatingCrew, tileRects]);
 
   const effectiveTimerSeconds = resolveEffectiveTimerSeconds(gameState, nowMs);
   useGameAudio(gameState, effectiveTimerSeconds);
@@ -377,9 +376,9 @@ export default function MarbleOverlayPage() {
                   />
                 ) : (
                   <div
-                    className={`w-12 h-12 rounded-xl border flex items-center justify-center shadow-inner ${meta.iconBg} ${meta.iconText}`}
+                    className={`w-14 h-14 rounded-xl border flex items-center justify-center shadow-inner ${meta.iconBg}`}
                   >
-                    <TileIcon type={tile.type} className="w-6 h-6" />
+                    <TileIcon tile={tile} type={tile.type} className="w-9 h-9" />
                   </div>
                 )}
                 <div className="text-[13px] font-bold leading-snug text-white line-clamp-2 break-keep">
@@ -404,11 +403,13 @@ export default function MarbleOverlayPage() {
                     alt={tile.title}
                     className="w-8 h-8 rounded-lg object-cover border border-white/25 shrink-0 shadow"
                   />
-                ) : rect.isCorner ? (
-                  <span className={`text-sm font-extrabold shrink-0 ${meta.iconText}`}>
-                    {tile.id === 0 ? "🚩" : tile.id === 3 ? "🏝️" : tile.id === 10 ? "🌀" : "🎯"}
-                  </span>
-                ) : null}
+                ) : (
+                  <div
+                    className={`w-8 h-8 rounded-lg border shrink-0 flex items-center justify-center ${meta.iconBg}`}
+                  >
+                    <TileIcon tile={tile} type={tile.type} className="w-5 h-5" />
+                  </div>
+                )}
                 <div className="text-[14px] font-bold leading-tight text-white truncate">
                   {tile.title}
                 </div>
@@ -431,8 +432,8 @@ export default function MarbleOverlayPage() {
         }}
       />
 
-      {/* 크루원 원형 프로필 토큰 */}
-      {gameState.crew.map((member) => {
+      {/* 크루원 원형 프로필 토큰 (참여 제외 멤버 숨김) */}
+      {participatingCrew.map((member) => {
         const pos = crewPlacements.get(member.id) ?? { x: 40, y: 40 };
         const isActive = activeCrew?.id === member.id;
         return (
