@@ -20,6 +20,7 @@ import {
   updateMarbleSettings,
 } from "@/lib/sync";
 import type { BoardTile, CrewMember, GameState, ResultType, TileType } from "@/types/game";
+import type { SigItem } from "@/types/sig";
 import type { QueuedRoll, SigRule } from "@/types/webhook";
 
 const CREW_COLOR_PRESETS = ["#38bdf8", "#f472b6", "#a78bfa", "#34d399", "#fbbf24", "#fb7185"];
@@ -48,6 +49,10 @@ export default function MarbleAdminPage() {
   const [rollQueue, setRollQueue] = useState<QueuedRoll[]>([]);
   const [autoTriggerEnabled, setAutoTriggerEnabled] = useState<boolean>(true);
   const [sigRules, setSigRules] = useState<SigRule[]>(DEFAULT_SIG_RULES);
+  const [sigs, setSigs] = useState<SigItem[]>([]);
+  const [sigSource, setSigSource] = useState<"external" | "mock">("mock");
+  const [sigLoading, setSigLoading] = useState(false);
+  const [sigSearch, setSigSearch] = useState("");
 
   const adapterRef = useRef<ReturnType<typeof createBroadcastSyncAdapter> | null>(null);
   const stateRef = useRef<GameState>(INITIAL_GAME_STATE);
@@ -67,6 +72,36 @@ export default function MarbleAdminPage() {
     timersRef.current.push(id);
   }, []);
 
+  const syncSigs = useCallback(
+    async (refresh = false) => {
+      setSigLoading(true);
+      try {
+        const res = await fetch(`/api/sigs${refresh ? "?refresh=true" : ""}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as {
+          sigs?: SigItem[];
+          source?: "external" | "mock";
+        };
+        if (Array.isArray(data.sigs)) setSigs(data.sigs);
+        if (data.source) setSigSource(data.source);
+        if (refresh) {
+          showToast(
+            `시그 리스트 동기화 완료 (${data.sigs?.length ?? 0}개 · ${
+              data.source === "external" ? "외부 API" : "로컬 목 데이터"
+            })`
+          );
+        }
+      } catch {
+        if (refresh) showToast("시그 리스트 동기화에 실패했습니다.");
+      } finally {
+        setSigLoading(false);
+      }
+    },
+    [showToast]
+  );
+
   const commitState = useCallback((updater: (prev: GameState) => GameState) => {
     const next = updater(stateRef.current);
     stateRef.current = next;
@@ -82,6 +117,7 @@ export default function MarbleAdminPage() {
     setGameState(initial);
     setSelectedCrewId(initial.crew[initial.currentTurnIndex]?.id || initial.crew[0]?.id || "");
     setHydrated(true);
+    void syncSigs(false);
 
     const unsubscribe = connectSync({
       onStateSync: (snap) => {
@@ -885,19 +921,68 @@ export default function MarbleAdminPage() {
                 </div>
               )}
 
-              <div className="pt-2 border-t border-white/10">
-                <div className="text-[11px] text-neutral-400 mb-1.5">시그 매핑 규칙 (변경 즉시 반영)</div>
+              <div className="pt-2 border-t border-white/10 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-neutral-200">시그 트리거 매핑</span>
+                    <span className="px-1.5 py-0.5 rounded text-[10px] bg-white/5 text-neutral-400 border border-white/10">
+                      {sigSource === "external" ? "외부 API" : "목 데이터"} ({sigs.length}개)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={sigLoading}
+                    onClick={() => void syncSigs(true)}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-950/70 hover:bg-sky-900 border border-sky-400/30 text-sky-200 disabled:opacity-50"
+                  >
+                    {sigLoading ? "동기화 중..." : "🔄 시그 리스트 동기화"}
+                  </button>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {sigRules.map((rule, idx) => (
                     <div
                       key={`${rule.action}-${idx}`}
-                      className="flex items-center gap-2 rounded-lg border border-white/10 bg-neutral-950/50 px-2.5 py-1.5"
+                      className="rounded-lg border border-white/10 bg-neutral-950/50 p-2 space-y-1.5"
                     >
-                      <span className="text-[11px] text-neutral-400 shrink-0 w-24 truncate">
-                        {rule.label}
-                      </span>
-                      <input
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-neutral-300">
+                          {rule.label} ({rule.action})
+                        </span>
+                        {rule.price ? (
+                          <span className="text-[10px] text-amber-300">{rule.price}개</span>
+                        ) : null}
+                      </div>
+                      <select
                         className="w-full rounded bg-neutral-900 border border-white/10 px-2 py-1 text-xs text-white"
+                        value={sigs.some((s) => s.sigCode === rule.sigCode) ? rule.sigCode : "__CUSTOM__"}
+                        onChange={(e) => {
+                          const code = e.target.value;
+                          if (code === "__CUSTOM__") return;
+                          const matched = sigs.find((s) => s.sigCode === code);
+                          if (!matched) return;
+                          const nextRules = sigRules.map((r, i) =>
+                            i === idx
+                              ? {
+                                  ...r,
+                                  sigCode: matched.sigCode,
+                                  label: matched.name,
+                                  price: matched.price,
+                                }
+                              : r
+                          );
+                          setSigRules(nextRules);
+                          void updateMarbleSettings({ sigRules: nextRules });
+                        }}
+                      >
+                        <option value="__CUSTOM__">직접 입력 ({rule.sigCode})</option>
+                        {sigs.map((s) => (
+                          <option key={s.id} value={s.sigCode}>
+                            {s.name} ({s.sigCode} · {s.price}개)
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        className="w-full rounded bg-neutral-900 border border-white/10 px-2 py-1 text-[11px] text-neutral-300"
                         value={rule.sigCode}
                         onChange={(e) => {
                           const nextRules = sigRules.map((r, i) =>
@@ -906,6 +991,7 @@ export default function MarbleAdminPage() {
                           setSigRules(nextRules);
                           void updateMarbleSettings({ sigRules: nextRules });
                         }}
+                        placeholder="시그 코드"
                       />
                     </div>
                   ))}
@@ -1038,13 +1124,73 @@ export default function MarbleAdminPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-white/10 bg-neutral-950/40 p-2.5">
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>시그 검색</span>
+                  <input
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                    placeholder="시그명 또는 코드 검색..."
+                    value={sigSearch}
+                    onChange={(e) => setSigSearch(e.target.value)}
+                  />
+                </label>
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>기존 시그 연결 (자동 채움)</span>
+                  <select
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                    value={editingTile.linkedSigId || ""}
+                    onChange={(e) => {
+                      const sigId = e.target.value;
+                      if (!sigId) {
+                        handleUpdateTile(editingTile.id, { linkedSigId: undefined });
+                        return;
+                      }
+                      const matched = sigs.find((s) => s.id === sigId);
+                      if (!matched) return;
+                      handleUpdateTile(editingTile.id, {
+                        linkedSigId: matched.id,
+                        title: matched.name,
+                        shortTitle: matched.name.slice(0, 12),
+                      });
+                    }}
+                  >
+                    <option value="">연결 안 함 (직접 입력)</option>
+                    {sigs
+                      .filter((s) => {
+                        const q = sigSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          s.name.toLowerCase().includes(q) ||
+                          s.sigCode.toLowerCase().includes(q)
+                        );
+                      })
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.sigCode} · {s.price}개)
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <label className="text-xs text-neutral-400 space-y-1">
                   <span>칸 제목</span>
                   <input
                     className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
                     value={editingTile.title}
                     onChange={(e) => handleUpdateTile(editingTile.id, { title: e.target.value })}
+                  />
+                </label>
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>세로 칸 짧은 제목</span>
+                  <input
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                    value={editingTile.shortTitle || ""}
+                    onChange={(e) =>
+                      handleUpdateTile(editingTile.id, { shortTitle: e.target.value })
+                    }
+                    placeholder="미입력 시 제목 사용"
                   />
                 </label>
                 <label className="text-xs text-neutral-400 space-y-1">

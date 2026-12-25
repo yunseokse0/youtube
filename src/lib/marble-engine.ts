@@ -9,10 +9,10 @@ import type { GameState } from "@/types/game";
 import type { DonationWebhookPayload, QueuedRoll, SigRule } from "@/types/webhook";
 
 export const DEFAULT_SIG_RULES: SigRule[] = [
-  { sigCode: "SIG_DICE", action: "ROLL_DICE", label: "일반 주사위" },
-  { sigCode: "SIG_GOLD", action: "GOLDEN_DICE", label: "황금 주사위" },
-  { sigCode: "SIG_1004", action: "DEFENSE", label: "미션 방어(면제)" },
-  { sigCode: "SIG_ESCAPE", action: "ESCAPE_ISLAND", label: "무인도 탈출" },
+  { sigCode: "SIG_DICE", action: "ROLL_DICE", label: "일반 주사위", price: 100 },
+  { sigCode: "SIG_GOLD", action: "GOLDEN_DICE", label: "황금 주사위", price: 300 },
+  { sigCode: "SIG_1004", action: "DEFENSE", label: "미션 방어(면제)", price: 1004 },
+  { sigCode: "SIG_ESCAPE", action: "ESCAPE_ISLAND", label: "무인도 탈출", price: 200 },
 ];
 
 export interface MarbleHubSnapshot {

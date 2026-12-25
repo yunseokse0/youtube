@@ -3,6 +3,8 @@ export type TileType = "START" | "MISSION" | "PENALTY" | "GOLDEN_KEY" | "ISLAND"
 export interface BoardTile {
   id: number; // 0..19
   title: string;
+  shortTitle?: string;
+  linkedSigId?: string;
   type: TileType;
   description: string;
   defenseSig?: string;

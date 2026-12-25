@@ -13,6 +13,7 @@ export interface SigRule {
   sigCode: string; // 매칭할 시그 코드
   action: TriggerAction;
   label: string; // 어드민 표시명 (예: "1004 방어 시그")
+  price?: number; // 방어/시그 개수
 }
 
 export interface QueuedRoll {

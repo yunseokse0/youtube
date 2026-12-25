@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
+import { fetchExternalSigs, MOCK_SIGS } from "@/lib/sigClient";
 import {
   consumeRollQueueItem,
   handleDonationWebhook,
@@ -129,5 +130,12 @@ describe("marble board & state sync helpers", () => {
     expect(activeDef.snapshot.gameState.timerRunning).toBe(false);
 
     resetMarbleHubForTests();
+  });
+
+  it("returns 8 mock sigs when SIG_API_BASE_URL is unset and supports refresh", async () => {
+    const res = await fetchExternalSigs({ refresh: true });
+    expect(res.source).toBe("mock");
+    expect(res.sigs).toHaveLength(8);
+    expect(res.sigs[0]).toMatchObject({ sigCode: MOCK_SIGS[0].sigCode });
   });
 });

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { INITIAL_GAME_STATE } from "@/data/defaultBoard";
 import { useGameAudio } from "@/hooks/useGameAudio";
+import { DEFAULT_SIG_RULES } from "@/lib/marble-engine";
 import {
   createBroadcastSyncAdapter,
   getVerticalBoardTileRects,
@@ -12,6 +13,7 @@ import {
 } from "@/lib/marble-sync";
 import { connectSync } from "@/lib/sync";
 import type { BoardTile, CrewMember, GameState, ResultType, TileType } from "@/types/game";
+import type { SigRule } from "@/types/webhook";
 
 const TILE_TYPE_META: Record<TileType, { label: string; accent: string; badgeBg: string }> = {
   START: {
@@ -114,6 +116,7 @@ function formatTimer(seconds: number): string {
 
 export default function MarbleOverlayPage() {
   const [gameState, setGameState] = useState<GameState>(INITIAL_GAME_STATE);
+  const [sigRules, setSigRules] = useState<SigRule[]>(DEFAULT_SIG_RULES);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [rollingFace, setRollingFace] = useState<number>(1);
 
@@ -128,10 +131,13 @@ export default function MarbleOverlayPage() {
     if (initial) setGameState(initial);
 
     const unsubscribe = connectSync({
-      onStateSync: ({ gameState: next }) => {
+      onStateSync: ({ gameState: next, sigRules: nextRules }) => {
         setGameState((prev) =>
           next.revision >= prev.revision || next.updatedAt >= prev.updatedAt ? next : prev
         );
+        if (Array.isArray(nextRules) && nextRules.length > 0) {
+          setSigRules(nextRules);
+        }
       },
     });
     return () => {
@@ -260,7 +266,7 @@ export default function MarbleOverlayPage() {
                   isSide ? "text-sm line-clamp-2 break-keep" : rect.isCorner ? "text-sm text-center" : "text-sm truncate"
                 }`}
               >
-                {tile.title}
+                {isSide && tile.shortTitle ? tile.shortTitle : tile.title}
               </div>
             </div>
           </div>
@@ -424,20 +430,27 @@ export default function MarbleOverlayPage() {
                 {activeTile.description}
               </p>
 
-              {activeTile.defenseSig ? (
-                <div
-                  className="mt-6 rounded-xl px-4 py-3 flex items-center justify-between"
-                  style={{
-                    background: "rgba(255, 255, 255, 0.05)",
-                    border: "1px solid rgba(255, 255, 255, 0.1)",
-                  }}
-                >
-                  <span className="text-xs font-medium text-white/55">방어 시그 안내</span>
-                  <span className="text-sm font-semibold text-amber-200">
-                    {activeTile.defenseSig}
-                  </span>
-                </div>
-              ) : null}
+              {(() => {
+                const defenseRule = sigRules.find((r) => r.action === "DEFENSE");
+                const defenseLabel = defenseRule
+                  ? `${defenseRule.label}${defenseRule.price ? ` (${defenseRule.price}개)` : ""}`
+                  : activeTile.defenseSig;
+                if (!defenseLabel) return null;
+                return (
+                  <div
+                    className="mt-6 rounded-xl px-4 py-3 flex items-center justify-between"
+                    style={{
+                      background: "rgba(255, 255, 255, 0.05)",
+                      border: "1px solid rgba(255, 255, 255, 0.1)",
+                    }}
+                  >
+                    <span className="text-xs font-medium text-white/55">방어 시그 조건</span>
+                    <span className="text-sm font-semibold text-amber-200">
+                      {defenseLabel}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
           </motion.div>
         )}
