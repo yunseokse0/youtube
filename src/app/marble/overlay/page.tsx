@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { Dice3D, MiniDiceIcon } from "@/components/marble/Dice3D";
 import { INITIAL_GAME_STATE } from "@/data/defaultBoard";
 import { useGameAudio } from "@/hooks/useGameAudio";
 import { DEFAULT_SIG_RULES } from "@/lib/marble-engine";
@@ -118,7 +119,6 @@ export default function MarbleOverlayPage() {
   const [gameState, setGameState] = useState<GameState>(INITIAL_GAME_STATE);
   const [sigRules, setSigRules] = useState<SigRule[]>(DEFAULT_SIG_RULES);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  const [rollingFace, setRollingFace] = useState<number>(1);
 
   useEffect(() => {
     document.documentElement.style.background = "transparent";
@@ -152,15 +152,6 @@ export default function MarbleOverlayPage() {
     const id = window.setInterval(() => setNowMs(Date.now()), 250);
     return () => window.clearInterval(id);
   }, [gameState.phase, gameState.timerRunning]);
-
-  // Animated dice tumble faces while ROLLING
-  useEffect(() => {
-    if (gameState.phase !== "ROLLING") return;
-    const id = window.setInterval(() => {
-      setRollingFace((prev) => (prev % 6) + 1);
-    }, 85);
-    return () => window.clearInterval(id);
-  }, [gameState.phase]);
 
   const activeCrew: CrewMember | null =
     gameState.crew[gameState.currentTurnIndex] ?? gameState.crew[0] ?? null;
@@ -324,28 +315,39 @@ export default function MarbleOverlayPage() {
             className="absolute inset-0 z-30 flex flex-col items-center justify-center pointer-events-none"
           >
             <div
-              className="rounded-2xl px-10 py-8 flex flex-col items-center gap-4 backdrop-blur-md"
+              className="rounded-2xl px-10 py-8 flex flex-col items-center gap-5 backdrop-blur-md"
               style={{
-                background: "rgba(15, 18, 25, 0.78)",
-                border: "1px solid rgba(255, 255, 255, 0.14)",
-                boxShadow: "0 20px 50px rgba(0, 0, 0, 0.5)",
+                background:
+                  gameState.diceMode === "GOLDEN"
+                    ? "rgba(28, 22, 10, 0.84)"
+                    : "rgba(15, 18, 25, 0.78)",
+                border:
+                  gameState.diceMode === "GOLDEN"
+                    ? "1px solid rgba(251, 191, 36, 0.35)"
+                    : "1px solid rgba(255, 255, 255, 0.14)",
+                boxShadow:
+                  gameState.diceMode === "GOLDEN"
+                    ? "0 20px 50px rgba(0, 0, 0, 0.55), 0 0 36px rgba(251, 191, 36, 0.18)"
+                    : "0 20px 50px rgba(0, 0, 0, 0.5)",
               }}
             >
-              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">
-                {activeCrew?.name || "CREW"} TURN
-              </span>
-              <motion.div
-                animate={{ rotate: [0, 90, 180, 270, 360], scale: [1, 1.08, 0.96, 1.05, 1] }}
-                transition={{ duration: 0.65, repeat: Infinity, ease: "easeInOut" }}
-                className="w-24 h-24 rounded-2xl flex items-center justify-center text-5xl font-bold text-white tabular-nums"
-                style={{
-                  background: "rgba(255, 255, 255, 0.08)",
-                  border: "1px solid rgba(255, 255, 255, 0.2)",
-                }}
+              <span
+                className={`text-xs font-semibold uppercase tracking-[0.2em] ${
+                  gameState.diceMode === "GOLDEN" ? "text-amber-300/85" : "text-white/60"
+                }`}
               >
-                {rollingFace}
-              </motion.div>
-              <span className="text-sm text-white/70">주사위 굴리는 중...</span>
+                {activeCrew?.name || "CREW"} ·{" "}
+                {gameState.diceMode === "GOLDEN" ? "GOLDEN DICE" : "TURN"}
+              </span>
+              <Dice3D
+                value={gameState.diceValue ?? 1}
+                isGolden={gameState.diceMode === "GOLDEN"}
+              />
+              <span className="text-sm text-white/75">
+                {gameState.diceMode === "GOLDEN"
+                  ? "황금 주사위 굴리는 중..."
+                  : "주사위 굴리는 중..."}
+              </span>
             </div>
           </motion.div>
         )}
@@ -363,13 +365,24 @@ export default function MarbleOverlayPage() {
               className="rounded-full px-5 py-2 flex items-center gap-3 backdrop-blur-md"
               style={{
                 background: "rgba(15, 18, 25, 0.78)",
-                border: "1px solid rgba(255, 255, 255, 0.14)",
+                border:
+                  gameState.diceMode === "GOLDEN"
+                    ? "1px solid rgba(251, 191, 36, 0.35)"
+                    : "1px solid rgba(255, 255, 255, 0.14)",
               }}
             >
+              <MiniDiceIcon
+                value={gameState.diceValue}
+                isGolden={gameState.diceMode === "GOLDEN"}
+              />
               <span className="text-xs font-semibold text-white/70">
                 {activeCrew?.name}
               </span>
-              <span className="text-sm font-bold text-sky-300 tabular-nums">
+              <span
+                className={`text-sm font-bold tabular-nums ${
+                  gameState.diceMode === "GOLDEN" ? "text-amber-300" : "text-sky-300"
+                }`}
+              >
                 주사위 {gameState.diceValue} 이동 중
               </span>
             </div>

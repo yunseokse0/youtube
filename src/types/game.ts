@@ -35,6 +35,7 @@ export interface GameState {
   currentTurnIndex: number;
   phase: OverlayPhase;
   diceValue: number | null;
+  diceMode?: "NORMAL" | "GOLDEN";
   movingPath: number[]; // tile IDs along the active move path
   activeTileIndex: number | null;
   timerSeconds: number;

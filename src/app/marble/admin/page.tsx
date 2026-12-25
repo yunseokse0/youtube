@@ -158,19 +158,24 @@ export default function MarbleAdminPage() {
   const effectiveTimerSeconds = resolveEffectiveTimerSeconds(gameState, nowMs);
 
   const handleRollDice = useCallback(
-    (forcedRoll?: number) => {
+    (forcedRoll?: number, mode: "NORMAL" | "GOLDEN" = "NORMAL") => {
       const current = stateRef.current;
       const crew = current.crew[current.currentTurnIndex] ?? current.crew[0];
       if (!crew) return;
       clearScheduledAnimations();
 
-      const rolled = forcedRoll ?? Math.floor(Math.random() * 6) + 1;
+      const rolled =
+        forcedRoll ??
+        (mode === "GOLDEN"
+          ? Math.floor(Math.random() * 3) + 4
+          : Math.floor(Math.random() * 6) + 1);
       const path = computeMovePath(crew.position, rolled);
 
       commitState((prev) =>
         stampState(prev, {
           phase: "ROLLING",
           diceValue: rolled,
+          diceMode: mode,
           movingPath: path,
           resultType: null,
           timerRunning: false,
@@ -630,14 +635,24 @@ export default function MarbleAdminPage() {
                 ) : null}
               </div>
 
-              <button
-                type="button"
-                onClick={() => handleRollDice()}
-                disabled={gameState.crew.length === 0}
-                className="w-full py-2.5 rounded-lg text-sm font-bold bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white transition cursor-pointer"
-              >
-                🎲 랜덤 주사위 굴리기 ({activeCrew?.name || "크루 없음"})
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleRollDice()}
+                  disabled={gameState.crew.length === 0}
+                  className="w-full py-2.5 rounded-lg text-sm font-bold bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white transition cursor-pointer"
+                >
+                  🎲 랜덤 주사위 ({activeCrew?.name || "크루 없음"})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRollDice(undefined, "GOLDEN")}
+                  disabled={gameState.crew.length === 0}
+                  className="w-full py-2.5 rounded-lg text-sm font-bold bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white transition cursor-pointer"
+                >
+                  ✨ 황금 주사위 (4~6)
+                </button>
+              </div>
 
               <div>
                 <div className="text-[11px] text-neutral-400 mb-1.5">연출용 강제 눈 지정 (1~6)</div>

@@ -133,6 +133,7 @@ export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
     currentTurnIndex: crewIdx,
     phase: "ROLLING",
     diceValue: rolled,
+    diceMode: item.action === "GOLDEN_DICE" ? "GOLDEN" : "NORMAL",
     movingPath: path,
     resultType: null,
     defenseDonorName: null,
