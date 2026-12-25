@@ -788,18 +788,33 @@ export default function MarbleOverlayPage() {
             style={{ top: `${safeTop + 132}px` }}
           >
             <div
-              className="w-[780px] h-[64px] rounded-xl px-4 flex flex-col justify-center backdrop-blur-md"
+              className={`w-auto min-w-[300px] max-w-[440px] rounded-2xl px-5 py-3 flex flex-col justify-center ${
+                isToonTheme ? "" : "backdrop-blur-md"
+              }`}
               style={{
-                background: "rgba(15, 18, 25, 0.78)",
-                border: "1px solid rgba(255, 255, 255, 0.12)",
-                boxShadow: "0 12px 30px rgba(0, 0, 0, 0.4)",
+                background: isToonTheme
+                  ? "#fffbeb"
+                  : isPastelTheme
+                  ? "rgba(255, 247, 252, 0.94)"
+                  : "rgba(12, 16, 24, 0.88)",
+                border: isToonTheme
+                  ? "2.5px solid #0f172a"
+                  : isRoyalTheme
+                  ? "1.5px solid rgba(251, 191, 36, 0.45)"
+                  : "1px solid rgba(255, 255, 255, 0.18)",
+                boxShadow: isToonTheme
+                  ? "4px 4px 0px #0f172a"
+                  : "0 14px 32px rgba(0, 0, 0, 0.55)",
               }}
             >
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center justify-between gap-5">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
-                    className="w-7 h-7 rounded-full border border-white/25 shrink-0 flex items-center justify-center text-[11px] font-bold bg-slate-900 overflow-hidden"
-                    style={{ color: activeCrew?.color || "#fff" }}
+                    className="w-8 h-8 rounded-full border-2 shrink-0 flex items-center justify-center text-[11px] font-extrabold bg-slate-900 overflow-hidden"
+                    style={{
+                      borderColor: activeCrew?.color || "#fff",
+                      color: activeCrew?.color || "#fff",
+                    }}
                   >
                     {activeCrew?.avatarUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -809,30 +824,51 @@ export default function MarbleOverlayPage() {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      activeCrew?.name.slice(0, 2)
+                      activeCrew?.name.replace(/\s+/g, "").slice(0, 3)
                     )}
                   </div>
-                  <span className="text-xs font-medium text-white/65 shrink-0">
-                    {activeCrew?.name}
-                  </span>
-                  <span className="text-white/25">·</span>
-                  <span className="text-sm font-semibold text-white truncate">
-                    {activeTile.title}
-                  </span>
+                  <div className="min-w-0">
+                    <div
+                      className={`text-[11px] font-bold truncate ${
+                        isLightCard ? "text-slate-600" : "text-white/65"
+                      }`}
+                    >
+                      {activeCrew?.name}
+                    </div>
+                    <div
+                      className={`text-sm font-extrabold truncate max-w-[190px] ${
+                        isLightCard ? "text-slate-900" : "text-white"
+                      }`}
+                    >
+                      {activeTile.title}
+                    </div>
+                  </div>
                 </div>
                 <span
-                  className={`text-xl font-extrabold tabular-nums shrink-0 ${
+                  className={`text-3xl font-black tracking-tight tabular-nums shrink-0 ${
                     effectiveTimerSeconds <= 5 && gameState.timerRunning
-                      ? "text-rose-400 animate-pulse"
+                      ? "text-rose-500 animate-pulse"
+                      : isLightCard
+                      ? "text-slate-900"
                       : "text-sky-300"
                   }`}
                 >
-                  ⏱️ {formatTimer(effectiveTimerSeconds)}
+                  {formatTimer(effectiveTimerSeconds)}
                 </span>
               </div>
-              <div className="mt-2 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+              <div
+                className={`mt-2 h-2 w-full rounded-full overflow-hidden ${
+                  isLightCard ? "bg-slate-200" : "bg-white/12"
+                }`}
+              >
                 <div
-                  className="h-full rounded-full bg-sky-400/80 transition-all duration-200"
+                  className={`h-full rounded-full transition-all duration-200 ${
+                    effectiveTimerSeconds <= 5 && gameState.timerRunning
+                      ? "bg-rose-500"
+                      : isToonTheme
+                      ? "bg-amber-400"
+                      : "bg-sky-400"
+                  }`}
                   style={{ width: `${timerPct}%` }}
                 />
               </div>
