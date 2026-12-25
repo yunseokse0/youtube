@@ -1,0 +1,537 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { INITIAL_GAME_STATE } from "@/data/defaultBoard";
+import { useGameAudio } from "@/hooks/useGameAudio";
+import {
+  createBroadcastSyncAdapter,
+  getVerticalBoardTileRects,
+  resolveEffectiveTimerSeconds,
+  type TileRect,
+} from "@/lib/marble-sync";
+import { connectSync } from "@/lib/sync";
+import type { BoardTile, CrewMember, GameState, ResultType, TileType } from "@/types/game";
+
+const TILE_TYPE_META: Record<TileType, { label: string; accent: string; badgeBg: string }> = {
+  START: {
+    label: "START",
+    accent: "rgba(52, 211, 153, 0.55)",
+    badgeBg: "bg-emerald-500/15 text-emerald-300 border-emerald-400/25",
+  },
+  MISSION: {
+    label: "MISSION",
+    accent: "rgba(56, 189, 248, 0.55)",
+    badgeBg: "bg-sky-500/15 text-sky-300 border-sky-400/25",
+  },
+  PENALTY: {
+    label: "PENALTY",
+    accent: "rgba(251, 113, 133, 0.55)",
+    badgeBg: "bg-rose-500/15 text-rose-300 border-rose-400/25",
+  },
+  GOLDEN_KEY: {
+    label: "KEY",
+    accent: "rgba(251, 191, 36, 0.55)",
+    badgeBg: "bg-amber-500/15 text-amber-200 border-amber-400/25",
+  },
+  ISLAND: {
+    label: "ISLAND",
+    accent: "rgba(148, 163, 184, 0.55)",
+    badgeBg: "bg-slate-500/20 text-slate-200 border-slate-400/25",
+  },
+  WARP: {
+    label: "WARP",
+    accent: "rgba(167, 139, 250, 0.55)",
+    badgeBg: "bg-violet-500/15 text-violet-300 border-violet-400/25",
+  },
+  TARGET_MISSION: {
+    label: "TARGET",
+    accent: "rgba(244, 114, 182, 0.55)",
+    badgeBg: "bg-pink-500/15 text-pink-300 border-pink-400/25",
+  },
+};
+
+const RESULT_META: Record<
+  ResultType,
+  { title: string; subtitle: string; border: string; text: string; bg: string }
+> = {
+  CLEAR: {
+    title: "CLEAR",
+    subtitle: "미션 성공",
+    border: "border-emerald-400/50",
+    text: "text-emerald-300",
+    bg: "bg-emerald-950/75",
+  },
+  FAIL: {
+    title: "FAIL",
+    subtitle: "미션 실패",
+    border: "border-rose-400/50",
+    text: "text-rose-300",
+    bg: "bg-rose-950/75",
+  },
+  DEFENSE: {
+    title: "DEFENSE",
+    subtitle: "시그 방어 완료",
+    border: "border-amber-400/50",
+    text: "text-amber-200",
+    bg: "bg-amber-950/75",
+  },
+};
+
+function getTokenCoordinates(
+  rect: TileRect,
+  slotIndex: number,
+  slotCount: number
+): { x: number; y: number } {
+  const tokenSize = 34;
+  const centerX = rect.x + rect.w / 2 - tokenSize / 2;
+  const centerY = rect.y + rect.h / 2 - tokenSize / 2;
+  if (slotCount <= 1) {
+    return {
+      x: centerX,
+      y: rect.y + rect.h - tokenSize - 8,
+    };
+  }
+  const cols = rect.edge === "LEFT" || rect.edge === "RIGHT" ? Math.min(slotCount, 2) : Math.min(slotCount, 3);
+  const col = slotIndex % cols;
+  const row = Math.floor(slotIndex / cols);
+  const spacingX = 28;
+  const spacingY = 28;
+  const offsetX = (col - (cols - 1) / 2) * spacingX;
+  const baseY = rect.y + rect.h - tokenSize - 8;
+  return {
+    x: centerX + offsetX,
+    y: baseY - row * spacingY,
+  };
+}
+
+function formatTimer(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const mm = String(Math.floor(s / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
+}
+
+export default function MarbleOverlayPage() {
+  const [gameState, setGameState] = useState<GameState>(INITIAL_GAME_STATE);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [rollingFace, setRollingFace] = useState<number>(1);
+
+  useEffect(() => {
+    document.documentElement.style.background = "transparent";
+    document.body.style.background = "transparent";
+    document.body.style.margin = "0";
+    document.body.style.overflow = "hidden";
+
+    const adapter = createBroadcastSyncAdapter();
+    const initial = adapter.loadInitial();
+    if (initial) setGameState(initial);
+
+    const unsubscribe = connectSync({
+      onStateSync: ({ gameState: next }) => {
+        setGameState((prev) =>
+          next.revision >= prev.revision || next.updatedAt >= prev.updatedAt ? next : prev
+        );
+      },
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  // Live timer tick for docked banner
+  useEffect(() => {
+    if (gameState.phase !== "ACTIVE_DOCKED" || !gameState.timerRunning) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [gameState.phase, gameState.timerRunning]);
+
+  // Animated dice tumble faces while ROLLING
+  useEffect(() => {
+    if (gameState.phase !== "ROLLING") return;
+    const id = window.setInterval(() => {
+      setRollingFace((prev) => (prev % 6) + 1);
+    }, 85);
+    return () => window.clearInterval(id);
+  }, [gameState.phase]);
+
+  const activeCrew: CrewMember | null =
+    gameState.crew[gameState.currentTurnIndex] ?? gameState.crew[0] ?? null;
+
+  const activeTile: BoardTile | null = useMemo(() => {
+    const idx = gameState.activeTileIndex ?? activeCrew?.position ?? null;
+    if (idx == null) return null;
+    return gameState.board[idx] ?? null;
+  }, [gameState.activeTileIndex, gameState.board, activeCrew]);
+
+  const highlightedTileIds = useMemo(() => {
+    const set = new Set<number>();
+    if (activeCrew) set.add(activeCrew.position);
+    for (const id of gameState.movingPath || []) set.add(id);
+    if (gameState.activeTileIndex != null) set.add(gameState.activeTileIndex);
+    return set;
+  }, [activeCrew, gameState.movingPath, gameState.activeTileIndex]);
+
+  const safeTop = Math.max(0, Number(gameState.safeMargin?.top || 0));
+  const safeBottom = Math.max(0, Number(gameState.safeMargin?.bottom || 0));
+  const tileRects = useMemo(
+    () => getVerticalBoardTileRects(safeTop, safeBottom),
+    [safeTop, safeBottom]
+  );
+
+  // Group crew by tile for non-overlapping token placement
+  const crewPlacements = useMemo(() => {
+    const byTile = new Map<number, CrewMember[]>();
+    for (const member of gameState.crew) {
+      const list = byTile.get(member.position) || [];
+      list.push(member);
+      byTile.set(member.position, list);
+    }
+    const placements = new Map<string, { x: number; y: number }>();
+    for (const [tileIdx, members] of byTile.entries()) {
+      const rect = tileRects[tileIdx] ?? tileRects[0];
+      members.forEach((m, idx) => {
+        placements.set(m.id, getTokenCoordinates(rect, idx, members.length));
+      });
+    }
+    return placements;
+  }, [gameState.crew, tileRects]);
+
+  const effectiveTimerSeconds = resolveEffectiveTimerSeconds(gameState, nowMs);
+  useGameAudio(gameState, effectiveTimerSeconds);
+  const timerPct =
+    gameState.timerDurationSeconds > 0
+      ? Math.max(0, Math.min(100, (effectiveTimerSeconds / gameState.timerDurationSeconds) * 100))
+      : 0;
+
+  return (
+    <div
+      className="relative w-[1080px] h-[1920px] overflow-hidden select-none font-sans"
+      style={{ background: "transparent" }}
+    >
+      {/* 20칸 세로 액자형 보드 외곽 (상4 · 우6 · 하4 · 좌6) */}
+      {tileRects.map((rect) => {
+        const tile = gameState.board[rect.id];
+        if (!tile) return null;
+        const meta = TILE_TYPE_META[tile.type];
+        const isHighlighted = highlightedTileIds.has(tile.id);
+        const isCurrentTile = activeCrew?.position === tile.id;
+        const isSide = rect.edge === "LEFT" || rect.edge === "RIGHT";
+
+        return (
+          <div
+            key={tile.id}
+            style={{
+              left: `${rect.x}px`,
+              top: `${rect.y}px`,
+              width: `${rect.w}px`,
+              height: `${rect.h}px`,
+              background: isCurrentTile
+                ? "rgba(22, 28, 42, 0.88)"
+                : "rgba(15, 18, 25, 0.75)",
+              border: isHighlighted
+                ? `1px solid ${meta.accent}`
+                : "1px solid rgba(255, 255, 255, 0.12)",
+              boxShadow: isCurrentTile
+                ? `0 0 24px ${meta.accent}, inset 0 0 14px rgba(255, 255, 255, 0.06)`
+                : isHighlighted
+                ? `0 0 14px ${meta.accent}`
+                : "none",
+            }}
+            className={`absolute backdrop-blur-md flex flex-col p-2 transition-all duration-300 ${
+              isSide ? "justify-start items-center text-center" : "justify-between"
+            }`}
+          >
+            <div className={`flex items-center gap-1 ${isSide ? "w-full justify-between" : "justify-between"}`}>
+              <span className="text-[10px] font-medium tracking-wider text-white/40 tabular-nums">
+                {String(tile.id).padStart(2, "0")}
+              </span>
+              <span
+                className={`px-1.5 py-0.5 rounded text-[9px] font-semibold tracking-wide border ${meta.badgeBg}`}
+              >
+                {meta.label}
+              </span>
+            </div>
+
+            <div className={isSide ? "mt-3 w-full px-1" : "my-auto"}>
+              <div
+                className={`font-semibold leading-snug text-white/95 ${
+                  isSide ? "text-sm line-clamp-2 break-keep" : rect.isCorner ? "text-sm text-center" : "text-sm truncate"
+                }`}
+              >
+                {tile.title}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+
+      {/* 크루원 원형 프로필 토큰 */}
+      {gameState.crew.map((member) => {
+        const pos = crewPlacements.get(member.id) ?? { x: 40, y: 40 };
+        const isActive = activeCrew?.id === member.id;
+        return (
+          <motion.div
+            key={member.id}
+            animate={{ x: pos.x, y: pos.y, scale: isActive ? 1.08 : 1 }}
+            transition={{ type: "spring", stiffness: 280, damping: 24 }}
+            style={{
+              left: 0,
+              top: 0,
+              borderColor: isActive ? "#ffffff" : member.color,
+              boxShadow: isActive
+                ? `0 0 16px ${member.color}`
+                : "0 4px 12px rgba(0, 0, 0, 0.45)",
+            }}
+            className="absolute z-20 w-9 h-9 rounded-full border-2 overflow-hidden flex items-center justify-center bg-slate-900/90"
+            title={member.name}
+          >
+            {member.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={member.avatarUrl}
+                alt={member.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <span
+                className="text-xs font-bold tracking-tight text-white"
+                style={{ color: member.color }}
+              >
+                {member.name.slice(0, 2)}
+              </span>
+            )}
+          </motion.div>
+        );
+      })}
+
+      {/* 중앙 연출 영역 (IDLE 및 ACTIVE_DOCKED 시 100% 비움) */}
+      <AnimatePresence mode="wait">
+        {gameState.phase === "ROLLING" && (
+          <motion.div
+            key="dice-rolling"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={{ duration: 0.2 }}
+            className="absolute inset-0 z-30 flex flex-col items-center justify-center pointer-events-none"
+          >
+            <div
+              className="rounded-2xl px-10 py-8 flex flex-col items-center gap-4 backdrop-blur-md"
+              style={{
+                background: "rgba(15, 18, 25, 0.78)",
+                border: "1px solid rgba(255, 255, 255, 0.14)",
+                boxShadow: "0 20px 50px rgba(0, 0, 0, 0.5)",
+              }}
+            >
+              <span className="text-xs font-semibold uppercase tracking-[0.2em] text-white/60">
+                {activeCrew?.name || "CREW"} TURN
+              </span>
+              <motion.div
+                animate={{ rotate: [0, 90, 180, 270, 360], scale: [1, 1.08, 0.96, 1.05, 1] }}
+                transition={{ duration: 0.65, repeat: Infinity, ease: "easeInOut" }}
+                className="w-24 h-24 rounded-2xl flex items-center justify-center text-5xl font-bold text-white tabular-nums"
+                style={{
+                  background: "rgba(255, 255, 255, 0.08)",
+                  border: "1px solid rgba(255, 255, 255, 0.2)",
+                }}
+              >
+                {rollingFace}
+              </motion.div>
+              <span className="text-sm text-white/70">주사위 굴리는 중...</span>
+            </div>
+          </motion.div>
+        )}
+
+        {gameState.phase === "MOVING" && gameState.diceValue != null && (
+          <motion.div
+            key="dice-moving"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            className="absolute left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+            style={{ top: `${safeTop + 132}px` }}
+          >
+            <div
+              className="rounded-full px-5 py-2 flex items-center gap-3 backdrop-blur-md"
+              style={{
+                background: "rgba(15, 18, 25, 0.78)",
+                border: "1px solid rgba(255, 255, 255, 0.14)",
+              }}
+            >
+              <span className="text-xs font-semibold text-white/70">
+                {activeCrew?.name}
+              </span>
+              <span className="text-sm font-bold text-sky-300 tabular-nums">
+                주사위 {gameState.diceValue} 이동 중
+              </span>
+            </div>
+          </motion.div>
+        )}
+
+        {gameState.phase === "CARD_POPUP" && activeTile && (
+          <motion.div
+            key={`card-${activeTile.id}`}
+            initial={{ opacity: 0, scale: 0.9, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.92, y: -20 }}
+            transition={{ type: "spring", stiffness: 260, damping: 22 }}
+            className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none"
+          >
+            <div
+              className="w-full max-w-[720px] mx-6 rounded-2xl p-7 backdrop-blur-md"
+              style={{
+                background: "rgba(15, 18, 25, 0.82)",
+                border: "1px solid rgba(255, 255, 255, 0.14)",
+                boxShadow: "0 24px 60px rgba(0, 0, 0, 0.55)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className="w-8 h-8 rounded-full border border-white/30 flex items-center justify-center text-xs font-bold bg-slate-900 overflow-hidden"
+                    style={{ color: activeCrew?.color || "#fff" }}
+                  >
+                    {activeCrew?.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={activeCrew.avatarUrl}
+                        alt={activeCrew.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      activeCrew?.name.slice(0, 2)
+                    )}
+                  </div>
+                  <span className="text-sm font-medium text-white/80">
+                    {activeCrew?.name || "크루원"}
+                  </span>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${
+                    TILE_TYPE_META[activeTile.type].badgeBg
+                  }`}
+                >
+                  {TILE_TYPE_META[activeTile.type].label}
+                </span>
+              </div>
+
+              <h2 className="mt-5 text-3xl font-bold tracking-tight text-white">
+                {activeTile.title}
+              </h2>
+              <p className="mt-3 text-base leading-relaxed text-white/75">
+                {activeTile.description}
+              </p>
+
+              {activeTile.defenseSig ? (
+                <div
+                  className="mt-6 rounded-xl px-4 py-3 flex items-center justify-between"
+                  style={{
+                    background: "rgba(255, 255, 255, 0.05)",
+                    border: "1px solid rgba(255, 255, 255, 0.1)",
+                  }}
+                >
+                  <span className="text-xs font-medium text-white/55">방어 시그 안내</span>
+                  <span className="text-sm font-semibold text-amber-200">
+                    {activeTile.defenseSig}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          </motion.div>
+        )}
+
+        {gameState.phase === "ACTIVE_DOCKED" && activeTile && (
+          <motion.div
+            key="docked-banner"
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ type: "spring", stiffness: 280, damping: 24 }}
+            className="absolute left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+            style={{ top: `${safeTop + 132}px` }}
+          >
+            <div
+              className="w-[780px] h-[64px] rounded-xl px-4 flex flex-col justify-center backdrop-blur-md"
+              style={{
+                background: "rgba(15, 18, 25, 0.78)",
+                border: "1px solid rgba(255, 255, 255, 0.12)",
+                boxShadow: "0 12px 30px rgba(0, 0, 0, 0.4)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div
+                    className="w-7 h-7 rounded-full border border-white/25 shrink-0 flex items-center justify-center text-[11px] font-bold bg-slate-900 overflow-hidden"
+                    style={{ color: activeCrew?.color || "#fff" }}
+                  >
+                    {activeCrew?.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={activeCrew.avatarUrl}
+                        alt={activeCrew.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      activeCrew?.name.slice(0, 2)
+                    )}
+                  </div>
+                  <span className="text-xs font-medium text-white/65 shrink-0">
+                    {activeCrew?.name}
+                  </span>
+                  <span className="text-white/25">·</span>
+                  <span className="text-sm font-semibold text-white truncate">
+                    {activeTile.title}
+                  </span>
+                </div>
+                <span className="text-base font-bold text-white/90 tabular-nums shrink-0">
+                  {formatTimer(effectiveTimerSeconds)}
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-sky-400/80 transition-all duration-200"
+                  style={{ width: `${timerPct}%` }}
+                />
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {gameState.phase === "RESULT" && gameState.resultType && (
+          <motion.div
+            key={`result-${gameState.resultType}`}
+            initial={{ opacity: 0, scale: 1.35, rotate: -6 }}
+            animate={{ opacity: 1, scale: 1, rotate: -3 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={{ type: "spring", stiffness: 320, damping: 20 }}
+            className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none"
+          >
+            <div
+              className={`rounded-2xl px-14 py-8 border-2 backdrop-blur-md text-center shadow-2xl ${
+                RESULT_META[gameState.resultType].bg
+              } ${RESULT_META[gameState.resultType].border}`}
+            >
+              <div
+                className={`text-6xl font-extrabold tracking-widest ${
+                  RESULT_META[gameState.resultType].text
+                }`}
+              >
+                {RESULT_META[gameState.resultType].title}
+              </div>
+              <div className="mt-2 text-base font-medium text-white/80">
+                {RESULT_META[gameState.resultType].subtitle}
+              </div>
+              {gameState.resultType === "DEFENSE" && gameState.defenseDonorName ? (
+                <div className="mt-2 text-lg font-bold text-amber-200">
+                  {gameState.defenseDonorName}님의 흑기사 방어 성공!
+                </div>
+              ) : null}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

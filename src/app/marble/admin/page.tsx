@@ -1,0 +1,1113 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
+import { DEFAULT_SIG_RULES } from "@/lib/marble-engine";
+import {
+  applyPhaseResult,
+  computeMovePath,
+  createBroadcastSyncAdapter,
+  resetPhaseToIdle,
+  resolveEffectiveTimerSeconds,
+  stampState,
+} from "@/lib/marble-sync";
+import {
+  connectSync,
+  consumeMarbleQueue,
+  pushGameState,
+  removeMarbleQueue,
+  updateMarbleSettings,
+} from "@/lib/sync";
+import type { BoardTile, CrewMember, GameState, ResultType, TileType } from "@/types/game";
+import type { QueuedRoll, SigRule } from "@/types/webhook";
+
+const CREW_COLOR_PRESETS = ["#38bdf8", "#f472b6", "#a78bfa", "#34d399", "#fbbf24", "#fb7185"];
+
+const TILE_TYPES: { value: TileType; label: string }[] = [
+  { value: "START", label: "출발지" },
+  { value: "MISSION", label: "미션" },
+  { value: "PENALTY", label: "벌칙" },
+  { value: "GOLDEN_KEY", label: "황금열쇠" },
+  { value: "ISLAND", label: "무인도" },
+  { value: "WARP", label: "블랙홀 워프" },
+  { value: "TARGET_MISSION", label: "지목 미션" },
+];
+
+export default function MarbleAdminPage() {
+  const [gameState, setGameState] = useState<GameState>(INITIAL_GAME_STATE);
+  const [hydrated, setHydrated] = useState(false);
+  const [newCrewName, setNewCrewName] = useState("");
+  const [newCrewAvatar, setNewCrewAvatar] = useState("");
+  const [newCrewColor, setNewCrewColor] = useState(CREW_COLOR_PRESETS[3]);
+  const [selectedCrewId, setSelectedCrewId] = useState<string>("");
+  const [openCardOnClick, setOpenCardOnClick] = useState(false);
+  const [editingTileId, setEditingTileId] = useState<number>(1);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [toast, setToast] = useState<string | null>(null);
+  const [rollQueue, setRollQueue] = useState<QueuedRoll[]>([]);
+  const [autoTriggerEnabled, setAutoTriggerEnabled] = useState<boolean>(true);
+  const [sigRules, setSigRules] = useState<SigRule[]>(DEFAULT_SIG_RULES);
+
+  const adapterRef = useRef<ReturnType<typeof createBroadcastSyncAdapter> | null>(null);
+  const stateRef = useRef<GameState>(INITIAL_GAME_STATE);
+  const timersRef = useRef<number[]>([]);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const clearScheduledAnimations = useCallback(() => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  }, []);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    const id = window.setTimeout(() => setToast(null), 2200);
+    timersRef.current.push(id);
+  }, []);
+
+  const commitState = useCallback((updater: (prev: GameState) => GameState) => {
+    const next = updater(stateRef.current);
+    stateRef.current = next;
+    setGameState(next);
+    void pushGameState(next);
+  }, []);
+
+  useEffect(() => {
+    const adapter = createBroadcastSyncAdapter();
+    adapterRef.current = adapter;
+    const initial = adapter.loadInitial() ?? INITIAL_GAME_STATE;
+    stateRef.current = initial;
+    setGameState(initial);
+    setSelectedCrewId(initial.crew[initial.currentTurnIndex]?.id || initial.crew[0]?.id || "");
+    setHydrated(true);
+
+    const unsubscribe = connectSync({
+      onStateSync: (snap) => {
+        if (snap.gameState && snap.gameState.revision > stateRef.current.revision) {
+          stateRef.current = snap.gameState;
+          setGameState(snap.gameState);
+        }
+        if (Array.isArray(snap.rollQueue)) setRollQueue(snap.rollQueue);
+        if (typeof snap.autoTriggerEnabled === "boolean") {
+          setAutoTriggerEnabled(snap.autoTriggerEnabled);
+        }
+        if (Array.isArray(snap.sigRules) && snap.sigRules.length > 0) {
+          setSigRules(snap.sigRules);
+        }
+      },
+      onQueueUpdate: (q) => setRollQueue(q),
+    });
+
+    return () => {
+      unsubscribe();
+      clearScheduledAnimations();
+    };
+  }, [clearScheduledAnimations]);
+
+  useEffect(() => {
+    if (!gameState.timerRunning) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [gameState.timerRunning]);
+
+  const activeCrew = gameState.crew[gameState.currentTurnIndex] ?? gameState.crew[0] ?? null;
+  const effectiveTargetCrewId =
+    gameState.crew.some((c) => c.id === selectedCrewId)
+      ? selectedCrewId
+      : activeCrew?.id || "";
+
+  const effectiveTimerSeconds = resolveEffectiveTimerSeconds(gameState, nowMs);
+
+  const handleRollDice = useCallback(
+    (forcedRoll?: number) => {
+      const current = stateRef.current;
+      const crew = current.crew[current.currentTurnIndex] ?? current.crew[0];
+      if (!crew) return;
+      clearScheduledAnimations();
+
+      const rolled = forcedRoll ?? Math.floor(Math.random() * 6) + 1;
+      const path = computeMovePath(crew.position, rolled);
+
+      commitState((prev) =>
+        stampState(prev, {
+          phase: "ROLLING",
+          diceValue: rolled,
+          movingPath: path,
+          resultType: null,
+          timerRunning: false,
+          timerLastTickAt: null,
+        })
+      );
+
+      // ROLLING -> MOVING step-by-step -> CARD_POPUP
+      const rollDurationMs = 750;
+      const stepDurationMs = 300;
+
+      const startMoveId = window.setTimeout(() => {
+        commitState((prev) => stampState(prev, { phase: "MOVING" }));
+
+        path.forEach((tileIdx, stepIdx) => {
+          const stepId = window.setTimeout(() => {
+            commitState((prev) => {
+              const target = prev.crew[prev.currentTurnIndex] ?? prev.crew[0];
+              if (!target) return prev;
+              const nextCrew = prev.crew.map((c) =>
+                c.id === target.id ? { ...c, position: tileIdx } : c
+              );
+              const isLast = stepIdx === path.length - 1;
+              if (!isLast) {
+                return stampState(prev, { crew: nextCrew });
+              }
+              const landedTile = prev.board[tileIdx];
+              const dur = landedTile?.defaultTimerSec ?? 30;
+              return stampState(prev, {
+                crew: nextCrew,
+                phase: "CARD_POPUP",
+                activeTileIndex: tileIdx,
+                timerSeconds: dur,
+                timerDurationSeconds: dur,
+                timerRunning: false,
+                timerLastTickAt: null,
+              });
+            });
+          }, (stepIdx + 1) * stepDurationMs);
+          timersRef.current.push(stepId);
+        });
+      }, rollDurationMs);
+
+      timersRef.current.push(startMoveId);
+    },
+    [clearScheduledAnimations, commitState]
+  );
+
+  const handleForceMoveToTile = useCallback(
+    (tileId: number) => {
+      const targetId = effectiveTargetCrewId;
+      if (!targetId) return;
+      clearScheduledAnimations();
+      commitState((prev) => {
+        const nextCrew = prev.crew.map((c) =>
+          c.id === targetId ? { ...c, position: tileId } : c
+        );
+        const tile = prev.board[tileId];
+        const dur = tile?.defaultTimerSec ?? 30;
+        return stampState(prev, {
+          crew: nextCrew,
+          movingPath: [tileId],
+          ...(openCardOnClick
+            ? {
+                phase: "CARD_POPUP",
+                activeTileIndex: tileId,
+                timerSeconds: dur,
+                timerDurationSeconds: dur,
+                timerRunning: false,
+                timerLastTickAt: null,
+              }
+            : {}),
+        });
+      });
+      showToast(`크루원 말을 ${tileId}번 칸으로 이동했습니다.`);
+    },
+    [effectiveTargetCrewId, openCardOnClick, clearScheduledAnimations, commitState, showToast]
+  );
+
+  const handleStartMissionDock = useCallback(() => {
+    clearScheduledAnimations();
+    commitState((prev) => {
+      const tileIdx =
+        prev.activeTileIndex ??
+        prev.crew[prev.currentTurnIndex]?.position ??
+        0;
+      const tile = prev.board[tileIdx];
+      const dur = prev.timerDurationSeconds || tile?.defaultTimerSec || 30;
+      return stampState(prev, {
+        phase: "ACTIVE_DOCKED",
+        activeTileIndex: tileIdx,
+        timerDurationSeconds: dur,
+        timerSeconds: prev.timerSeconds > 0 ? prev.timerSeconds : dur,
+        timerRunning: true,
+        timerLastTickAt: Date.now(),
+      });
+    });
+  }, [clearScheduledAnimations, commitState]);
+
+  const handleToggleTimer = useCallback(() => {
+    const now = Date.now();
+    commitState((prev) => {
+      if (prev.timerRunning) {
+        const remaining = resolveEffectiveTimerSeconds(prev, now);
+        return stampState(prev, {
+          timerSeconds: remaining,
+          timerRunning: false,
+          timerLastTickAt: null,
+        });
+      }
+      return stampState(prev, {
+        timerRunning: true,
+        timerLastTickAt: now,
+      });
+    });
+  }, [commitState]);
+
+  const handleResetTimer = useCallback(() => {
+    commitState((prev) => {
+      const tileIdx =
+        prev.activeTileIndex ??
+        prev.crew[prev.currentTurnIndex]?.position ??
+        0;
+      const dur = prev.board[tileIdx]?.defaultTimerSec ?? 30;
+      return stampState(prev, {
+        timerSeconds: dur,
+        timerDurationSeconds: dur,
+        timerRunning: false,
+        timerLastTickAt: null,
+      });
+    });
+  }, [commitState]);
+
+  const handleResult = useCallback(
+    (resultType: ResultType) => {
+      clearScheduledAnimations();
+      commitState((prev) => applyPhaseResult(prev, resultType));
+      const idleId = window.setTimeout(() => {
+        commitState((prev) => resetPhaseToIdle(prev, true));
+      }, 1500);
+      timersRef.current.push(idleId);
+    },
+    [clearScheduledAnimations, commitState]
+  );
+
+  const handleForceClose = useCallback(() => {
+    clearScheduledAnimations();
+    commitState((prev) => resetPhaseToIdle(prev, false));
+  }, [clearScheduledAnimations, commitState]);
+
+  const handleAddCrew = () => {
+    const name = newCrewName.trim();
+    if (!name) return;
+    const newMember: CrewMember = {
+      id: `crew-${Date.now()}`,
+      name,
+      avatarUrl: newCrewAvatar.trim(),
+      color: newCrewColor,
+      position: 0,
+    };
+    commitState((prev) =>
+      stampState(prev, {
+        crew: [...prev.crew, newMember],
+      })
+    );
+    setNewCrewName("");
+    setNewCrewAvatar("");
+    setNewCrewColor(CREW_COLOR_PRESETS[(gameState.crew.length + 1) % CREW_COLOR_PRESETS.length]);
+  };
+
+  const handleRemoveCrew = (id: string) => {
+    commitState((prev) => {
+      const nextCrew = prev.crew.filter((c) => c.id !== id);
+      const nextTurn =
+        nextCrew.length === 0 ? 0 : Math.min(prev.currentTurnIndex, nextCrew.length - 1);
+      return stampState(prev, {
+        crew: nextCrew,
+        currentTurnIndex: nextTurn,
+      });
+    });
+  };
+
+  const handleMoveCrewOrder = (index: number, delta: -1 | 1) => {
+    commitState((prev) => {
+      const targetIdx = index + delta;
+      if (targetIdx < 0 || targetIdx >= prev.crew.length) return prev;
+      const nextCrew = [...prev.crew];
+      const [item] = nextCrew.splice(index, 1);
+      nextCrew.splice(targetIdx, 0, item);
+      let nextTurn = prev.currentTurnIndex;
+      if (prev.currentTurnIndex === index) nextTurn = targetIdx;
+      else if (prev.currentTurnIndex === targetIdx) nextTurn = index;
+      return stampState(prev, { crew: nextCrew, currentTurnIndex: nextTurn });
+    });
+  };
+
+  const handleUpdateTile = (tileId: number, patch: Partial<BoardTile>) => {
+    commitState((prev) =>
+      stampState(prev, {
+        board: prev.board.map((t) => (t.id === tileId ? { ...t, ...patch } : t)),
+      })
+    );
+  };
+
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(gameState.board, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `marble-board-${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("20칸 보드 JSON을 내보냈습니다.");
+  };
+
+  const handleImportJson = async (file: File | null) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!Array.isArray(parsed) || parsed.length !== 20) {
+        showToast("20칸 형식의 올바른 JSON 배열이 아닙니다.");
+        return;
+      }
+      commitState((prev) =>
+        stampState(prev, {
+          board: parsed.map((item, idx) => ({
+            id: idx,
+            title: String(item.title || `칸 ${idx}`),
+            type: item.type || "MISSION",
+            description: String(item.description || ""),
+            defenseSig: item.defenseSig ? String(item.defenseSig) : undefined,
+            defaultTimerSec: Number(item.defaultTimerSec) || 30,
+          })),
+        })
+      );
+      showToast("보드 JSON을 불러왔습니다.");
+    } catch {
+      showToast("JSON 파일을 읽는 중 오류가 발생했습니다.");
+    }
+  };
+
+  const editingTile = useMemo(
+    () => gameState.board.find((t) => t.id === editingTileId) ?? gameState.board[0],
+    [gameState.board, editingTileId]
+  );
+
+  if (!hydrated) {
+    return (
+      <div className="min-h-screen bg-neutral-950 text-neutral-300 flex items-center justify-center">
+        부루마불 PD 어드민 로딩 중...
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-neutral-950 text-neutral-100 p-4 md:p-6 font-sans">
+      <div className="max-w-7xl mx-auto space-y-5">
+        {/* 헤더 */}
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-neutral-900/70 px-4 py-3">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-lg font-bold tracking-tight">부루마불 PD 어드민</h1>
+              <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/25">
+                {gameState.phase}
+              </span>
+              {activeCrew ? (
+                <span className="text-xs text-neutral-400">
+                  현재 턴: <strong className="text-white">{activeCrew.name}</strong> ({activeCrew.position}번 칸)
+                </span>
+              ) : null}
+            </div>
+            <p className="text-xs text-neutral-400 mt-0.5">
+              OBS/PRISM 세로 방송(1080×1920, 9:16)용{" "}
+              <code className="text-sky-300">/marble/overlay</code>와 실시간 동기화됩니다.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                const next = !autoTriggerEnabled;
+                setAutoTriggerEnabled(next);
+                await updateMarbleSettings({ autoTriggerEnabled: next });
+                showToast(
+                  next
+                    ? "자동 트리거(AUTO): IDLE 시 주사위 후원이 즉시 굴려집니다."
+                    : "수동 대기(MANUAL): 주사위 후원이 대기열에만 쌓입니다."
+                );
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                autoTriggerEnabled
+                  ? "bg-sky-950/70 border-sky-400/40 text-sky-200"
+                  : "bg-amber-950/70 border-amber-400/40 text-amber-200"
+              }`}
+              title="웹훅 주사위 자동 굴림 / 수동 대기열 전환"
+            >
+              {autoTriggerEnabled ? "⚡ 웹훅 AUTO" : "⏸ 웹훅 MANUAL"}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                commitState((prev) => stampState(prev, { sfxMuted: !prev.sfxMuted }))
+              }
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                gameState.sfxMuted
+                  ? "bg-rose-950/70 border-rose-500/40 text-rose-200"
+                  : "bg-emerald-950/70 border-emerald-500/40 text-emerald-200"
+              }`}
+              title="OBS 오버레이 효과음 켜기/끄기"
+            >
+              {gameState.sfxMuted ? "🔇 효과음 음소거" : "🔊 효과음 ON"}
+            </button>
+            <label className="flex items-center gap-1.5 text-xs text-neutral-300 bg-neutral-800/80 border border-white/10 rounded-lg px-2.5 py-1">
+              <span>볼륨</span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={gameState.sfxVolume ?? 0.8}
+                onChange={(e) =>
+                  commitState((prev) =>
+                    stampState(prev, { sfxVolume: Number(e.target.value) })
+                  )
+                }
+                className="w-20 accent-sky-400"
+              />
+            </label>
+            <Link
+              href="/marble/overlay"
+              target="_blank"
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition"
+            >
+              오버레이 열기 (/marble/overlay)
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                const url = `${window.location.origin}/marble/overlay`;
+                void navigator.clipboard?.writeText(url);
+                showToast("오버레이 URL이 복사되었습니다.");
+              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 transition"
+            >
+              URL 복사
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                clearScheduledAnimations();
+                commitState(() => ({ ...INITIAL_GAME_STATE, updatedAt: Date.now(), revision: stateRef.current.revision + 1 }));
+                showToast("게임 상태를 초기화했습니다.");
+              }}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-rose-200 transition"
+            >
+              전체 초기화
+            </button>
+          </div>
+        </header>
+
+        {toast ? (
+          <div className="rounded-lg border border-sky-400/30 bg-sky-950/60 px-3 py-2 text-xs text-sky-200">
+            {toast}
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* 좌측: 크루원 관리 + 주사위/미션 제어 */}
+          <div className="lg:col-span-5 space-y-5">
+            {/* 세로 방송 Safe Margin 설정 */}
+            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold">세로 방송 여백 (Safe Margin)</h2>
+                  <p className="text-[11px] text-neutral-400">
+                    틱톡·유튜브 세로 라이브의 상단 프로필/하단 채팅창 가림 방지 (1080×1920 기준)
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      commitState((prev) => stampState(prev, { safeMargin: { top: 0, bottom: 0 } }))
+                    }
+                    className="px-2 py-1 rounded text-[11px] font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10"
+                  >
+                    OBS 풀프레임 (0/0)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      commitState((prev) =>
+                        stampState(prev, { safeMargin: { top: 120, bottom: 320 } })
+                      )
+                    }
+                    className="px-2 py-1 rounded text-[11px] font-semibold bg-sky-950/70 hover:bg-sky-900 border border-sky-400/30 text-sky-200"
+                  >
+                    틱톡/유튜브 (120/320)
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>상단 여백 (px)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={400}
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                    value={gameState.safeMargin?.top ?? 0}
+                    onChange={(e) =>
+                      commitState((prev) =>
+                        stampState(prev, {
+                          safeMargin: {
+                            top: Math.max(0, Math.min(400, Number(e.target.value) || 0)),
+                            bottom: prev.safeMargin?.bottom ?? 0,
+                          },
+                        })
+                      )
+                    }
+                  />
+                </label>
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>하단 여백 (px)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={600}
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                    value={gameState.safeMargin?.bottom ?? 0}
+                    onChange={(e) =>
+                      commitState((prev) =>
+                        stampState(prev, {
+                          safeMargin: {
+                            top: prev.safeMargin?.top ?? 0,
+                            bottom: Math.max(0, Math.min(600, Number(e.target.value) || 0)),
+                          },
+                        })
+                      )
+                    }
+                  />
+                </label>
+              </div>
+            </section>
+
+            {/* 주사위 및 턴 제어 */}
+            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold">주사위 굴리기 &amp; 연출</h2>
+                {gameState.diceValue != null ? (
+                  <span className="text-xs text-sky-300 font-semibold">
+                    최근 주사위: {gameState.diceValue}
+                  </span>
+                ) : null}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleRollDice()}
+                disabled={gameState.crew.length === 0}
+                className="w-full py-2.5 rounded-lg text-sm font-bold bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white transition cursor-pointer"
+              >
+                🎲 랜덤 주사위 굴리기 ({activeCrew?.name || "크루 없음"})
+              </button>
+
+              <div>
+                <div className="text-[11px] text-neutral-400 mb-1.5">연출용 강제 눈 지정 (1~6)</div>
+                <div className="grid grid-cols-6 gap-1.5">
+                  {[1, 2, 3, 4, 5, 6].map((num) => (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => handleRollDice(num)}
+                      disabled={gameState.crew.length === 0}
+                      className="py-1.5 rounded-lg text-sm font-bold bg-neutral-800 hover:bg-neutral-700 border border-white/10 disabled:opacity-40 transition cursor-pointer"
+                    >
+                      {num}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* 미션 판정 및 타이머 제어 */}
+            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold">미션 제어</h2>
+                <span className="text-sm font-mono font-bold text-sky-300 tabular-nums">
+                  {String(Math.floor(effectiveTimerSeconds / 60)).padStart(2, "0")}:
+                  {String(effectiveTimerSeconds % 60).padStart(2, "0")}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleStartMissionDock}
+                  className="py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer"
+                >
+                  미션 시작 (상단 도킹)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleTimer}
+                  className={`py-2 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                    gameState.timerRunning
+                      ? "bg-amber-600 hover:bg-amber-500 border-amber-400/30 text-white"
+                      : "bg-neutral-800 hover:bg-neutral-700 border-white/10 text-neutral-200"
+                  }`}
+                >
+                  {gameState.timerRunning ? "타이머 일시정지" : "타이머 시작"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetTimer}
+                  className="py-2 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 transition cursor-pointer"
+                >
+                  타이머 초기화
+                </button>
+                <button
+                  type="button"
+                  onClick={handleForceClose}
+                  className="py-2 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-300 transition cursor-pointer"
+                >
+                  강제 닫기 (IDLE)
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => handleResult("CLEAR")}
+                  className="py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white transition cursor-pointer"
+                >
+                  성공 (CLEAR)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleResult("FAIL")}
+                  className="py-2 rounded-lg text-xs font-bold bg-rose-700 hover:bg-rose-600 text-white transition cursor-pointer"
+                >
+                  실패 (FAIL)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleResult("DEFENSE")}
+                  className="py-2 rounded-lg text-xs font-bold bg-amber-700 hover:bg-amber-600 text-white transition cursor-pointer"
+                >
+                  시그 방어
+                </button>
+              </div>
+            </section>
+
+            {/* 크루원 관리 */}
+            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+              <h2 className="text-sm font-bold">크루원 &amp; 순서 관리</h2>
+
+              <div className="space-y-1.5">
+                {gameState.crew.map((member, idx) => {
+                  const isTurn = idx === gameState.currentTurnIndex;
+                  return (
+                    <div
+                      key={member.id}
+                      className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 border ${
+                        isTurn
+                          ? "border-sky-400/50 bg-sky-950/30"
+                          : "border-white/10 bg-neutral-950/50"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0"
+                          style={{ backgroundColor: member.color }}
+                        />
+                        <span className="text-xs font-semibold truncate">{member.name}</span>
+                        <span className="text-[11px] text-neutral-400 shrink-0">
+                          {member.position}번 칸
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            commitState((prev) => stampState(prev, { currentTurnIndex: idx }));
+                            setSelectedCrewId(member.id);
+                          }}
+                          className={`px-2 py-1 rounded text-[11px] font-semibold ${
+                            isTurn
+                              ? "bg-sky-600 text-white"
+                              : "bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
+                          }`}
+                        >
+                          {isTurn ? "현재 턴" : "턴 지정"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveCrewOrder(idx, -1)}
+                          disabled={idx === 0}
+                          className="px-1.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-30 text-[11px]"
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveCrewOrder(idx, 1)}
+                          disabled={idx === gameState.crew.length - 1}
+                          className="px-1.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 disabled:opacity-30 text-[11px]"
+                        >
+                          ▼
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCrew(member.id)}
+                          className="px-1.5 py-1 rounded bg-rose-950/70 hover:bg-rose-900 text-rose-200 text-[11px]"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2 border-t border-white/10 space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs"
+                    placeholder="크루원 이름"
+                    value={newCrewName}
+                    onChange={(e) => setNewCrewName(e.target.value)}
+                  />
+                  <input
+                    className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs"
+                    placeholder="프로필 이미지 URL (선택)"
+                    value={newCrewAvatar}
+                    onChange={(e) => setNewCrewAvatar(e.target.value)}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {CREW_COLOR_PRESETS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setNewCrewColor(c)}
+                        style={{ backgroundColor: c }}
+                        className={`w-5 h-5 rounded-full border-2 ${
+                          newCrewColor === c ? "border-white scale-110" : "border-transparent opacity-70"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddCrew}
+                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white"
+                  >
+                    + 크루원 추가
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {/* 우측: 대기열/웹훅 + 20칸 강제 이동 보드 + 실시간 미션 수정 + JSON */}
+          <div className="lg:col-span-7 space-y-5">
+            {/* 주사위 대기열 & 웹훅 시그 매핑 */}
+            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-bold">주사위 대기열 (Roll Queue)</h2>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-neutral-200">
+                    {rollQueue.length}건 대기
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {sigRules.map((rule) => (
+                    <button
+                      key={rule.sigCode}
+                      type="button"
+                      onClick={async () => {
+                        const res = await fetch("/api/marble/webhook/donation", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            donationId: `test_${Date.now()}`,
+                            donorName: "테스트후원자",
+                            sigCode: rule.sigCode,
+                            amount: 10000,
+                            timestamp: Date.now(),
+                          }),
+                        });
+                        const data = await res.json();
+                        showToast(`웹훅 테스트(${rule.sigCode}): ${data.status}${data.reason ? ` (${data.reason})` : ""}`);
+                      }}
+                      className="px-2 py-1 rounded text-[11px] font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-200"
+                      title={`${rule.sigCode} 웹훅 시뮬레이션`}
+                    >
+                      테스트: {rule.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {rollQueue.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-white/10 px-3 py-3 text-xs text-neutral-500 text-center">
+                  대기 중인 주사위 후원이 없습니다. (미션 진행 중이거나 MANUAL 모드일 때 이곳에 쌓입니다)
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {rollQueue.map((item) => (
+                    <div
+                      key={item.donationId}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-neutral-950/60 px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2 text-xs min-w-0">
+                        <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/25 font-semibold shrink-0">
+                          {item.action === "GOLDEN_DICE" ? "황금 주사위" : "주사위 1회"}
+                        </span>
+                        <span className="font-semibold text-white truncate">{item.donorName}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await consumeMarbleQueue(item.donationId);
+                            showToast(`${item.donorName}님의 주사위를 실행했습니다.`);
+                          }}
+                          className="px-2.5 py-1 rounded text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white"
+                        >
+                          실행
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await removeMarbleQueue(item.donationId);
+                          }}
+                          className="px-2 py-1 rounded text-xs font-semibold bg-rose-950/70 hover:bg-rose-900 text-rose-200"
+                        >
+                          삭제
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-white/10">
+                <div className="text-[11px] text-neutral-400 mb-1.5">시그 매핑 규칙 (변경 즉시 반영)</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {sigRules.map((rule, idx) => (
+                    <div
+                      key={`${rule.action}-${idx}`}
+                      className="flex items-center gap-2 rounded-lg border border-white/10 bg-neutral-950/50 px-2.5 py-1.5"
+                    >
+                      <span className="text-[11px] text-neutral-400 shrink-0 w-24 truncate">
+                        {rule.label}
+                      </span>
+                      <input
+                        className="w-full rounded bg-neutral-900 border border-white/10 px-2 py-1 text-xs text-white"
+                        value={rule.sigCode}
+                        onChange={(e) => {
+                          const nextRules = sigRules.map((r, i) =>
+                            i === idx ? { ...r, sigCode: e.target.value } : r
+                          );
+                          setSigRules(nextRules);
+                          void updateMarbleSettings({ sigRules: nextRules });
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* 칸 클릭 강제 이동 */}
+            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold">20칸 보드 (클릭 시 말 강제 이동)</h2>
+                  <p className="text-[11px] text-neutral-400">
+                    대상 크루원을 선택한 뒤 원하는 칸을 클릭하면 즉시 이동합니다.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs"
+                    value={effectiveTargetCrewId}
+                    onChange={(e) => setSelectedCrewId(e.target.value)}
+                  >
+                    {gameState.crew.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        이동 대상: {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={openCardOnClick}
+                      onChange={(e) => setOpenCardOnClick(e.target.checked)}
+                    />
+                    이동 시 카드 팝업
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2">
+                {gameState.board.map((tile) => {
+                  const crewHere = gameState.crew.filter((c) => c.position === tile.id);
+                  const isEditing = editingTileId === tile.id;
+                  return (
+                    <div
+                      key={tile.id}
+                      onClick={() => handleForceMoveToTile(tile.id)}
+                      className={`rounded-lg p-2.5 border transition cursor-pointer flex flex-col justify-between min-h-[84px] ${
+                        isEditing
+                          ? "border-sky-400/60 bg-sky-950/25"
+                          : "border-white/10 bg-neutral-950/60 hover:border-white/30"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-mono text-neutral-400">
+                          #{String(tile.id).padStart(2, "0")}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingTileId(tile.id);
+                          }}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/15 text-neutral-300"
+                        >
+                          편집
+                        </button>
+                      </div>
+                      <div className="text-xs font-semibold text-white truncate my-1">
+                        {tile.title}
+                      </div>
+                      <div className="flex items-center gap-1 flex-wrap min-h-[14px]">
+                        {crewHere.map((c) => (
+                          <span
+                            key={c.id}
+                            className="px-1.5 py-0.2 rounded text-[10px] font-bold text-neutral-950"
+                            style={{ backgroundColor: c.color }}
+                          >
+                            {c.name}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 선택된 칸 실시간 수정 + JSON 내보내기/불러오기 */}
+            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold">
+                  칸 #{String(editingTile.id).padStart(2, "0")} 미션 실시간 수정
+                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportJson}
+                    className="px-2.5 py-1 rounded text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10"
+                  >
+                    JSON 내보내기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-2.5 py-1 rounded text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10"
+                  >
+                    JSON 불러오기
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json"
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleImportJson(e.target.files?.[0] || null);
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      commitState((prev) => stampState(prev, { board: DEFAULT_BOARD }));
+                      showToast("기본 20칸 보드로 복원했습니다.");
+                    }}
+                    className="px-2.5 py-1 rounded text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-300"
+                  >
+                    기본 보드 복원
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>칸 제목</span>
+                  <input
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                    value={editingTile.title}
+                    onChange={(e) => handleUpdateTile(editingTile.id, { title: e.target.value })}
+                  />
+                </label>
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>유형</span>
+                  <select
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                    value={editingTile.type}
+                    onChange={(e) =>
+                      handleUpdateTile(editingTile.id, { type: e.target.value as TileType })
+                    }
+                  >
+                    {TILE_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>기본 타이머 (초)</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={600}
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                    value={editingTile.defaultTimerSec ?? 30}
+                    onChange={(e) =>
+                      handleUpdateTile(editingTile.id, {
+                        defaultTimerSec: Math.max(5, Number(e.target.value) || 30),
+                      })
+                    }
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>미션 / 벌칙 설명</span>
+                  <textarea
+                    rows={2}
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                    value={editingTile.description}
+                    onChange={(e) =>
+                      handleUpdateTile(editingTile.id, { description: e.target.value })
+                    }
+                  />
+                </label>
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>방어 시그 안내</span>
+                  <input
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                    value={editingTile.defenseSig || ""}
+                    onChange={(e) =>
+                      handleUpdateTile(editingTile.id, { defenseSig: e.target.value })
+                    }
+                    placeholder="예: 방어 시그 150개"
+                  />
+                </label>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

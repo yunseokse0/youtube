@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
+import {
+  consumeRollQueueItem,
+  handleDonationWebhook,
+  resetMarbleHubForTests,
+  setMarbleGameState,
+  setMarbleSettings,
+} from "@/lib/marble-engine";
+import {
+  applyPhaseResult,
+  BOARD_SIZE,
+  computeMovePath,
+  getVerticalBoardTileRects,
+  normalizeTileIndex,
+  resetPhaseToIdle,
+  resolveEffectiveTimerSeconds,
+  stampState,
+} from "@/lib/marble-sync";
+
+describe("marble board & state sync helpers", () => {
+  it("defines 20 vertical 9:16 tiles (top 4, right 6, bottom 4, left 6) with 840x1680 transparent center and safeMargin", () => {
+    expect(DEFAULT_BOARD).toHaveLength(BOARD_SIZE);
+    const fullRects = getVerticalBoardTileRects(0, 0);
+    expect(fullRects).toHaveLength(BOARD_SIZE);
+
+    // Corners: 0 (START), 3 (ISLAND), 10 (WARP), 13 (TARGET)
+    expect(fullRects[0]).toMatchObject({ x: 0, y: 0, w: 270, h: 120, isCorner: true });
+    expect(fullRects[3]).toMatchObject({ x: 810, y: 0, w: 270, h: 120, isCorner: true });
+    expect(fullRects[10]).toMatchObject({ x: 810, y: 1800, w: 270, h: 120, isCorner: true });
+    expect(fullRects[13]).toMatchObject({ x: 0, y: 1800, w: 270, h: 120, isCorner: true });
+
+    // No tile overlaps the central 840x1680 transparent region (120..960 x 120..1800)
+    for (const r of fullRects) {
+      const overlapsCenterX = r.x < 960 && r.x + r.w > 120;
+      const overlapsCenterY = r.y < 1800 && r.y + r.h > 120;
+      expect(overlapsCenterX && overlapsCenterY).toBe(false);
+    }
+
+    // SafeMargin (top 120, bottom 320) shifts top/bottom bars inward
+    const safeRects = getVerticalBoardTileRects(120, 320);
+    expect(safeRects[0].y).toBe(120);
+    expect(safeRects[10].y).toBe(1920 - 320 - 120);
+  });
+
+  it("computes clockwise step-by-step path with wrap-around past tile 19", () => {
+    expect(normalizeTileIndex(-1)).toBe(19);
+    expect(normalizeTileIndex(20)).toBe(0);
+    expect(computeMovePath(18, 5)).toEqual([19, 0, 1, 2, 3]);
+  });
+
+  it("transitions RESULT -> IDLE while advancing turn and tracks countdown timer", () => {
+    const running = stampState(INITIAL_GAME_STATE, {
+      phase: "ACTIVE_DOCKED",
+      timerSeconds: 30,
+      timerDurationSeconds: 30,
+      timerRunning: true,
+      timerLastTickAt: 10_000,
+    });
+    expect(resolveEffectiveTimerSeconds(running, 17_500)).toBe(23);
+
+    const resultState = applyPhaseResult(running, "DEFENSE");
+    expect(resultState.phase).toBe("RESULT");
+    expect(resultState.resultType).toBe("DEFENSE");
+    expect(resultState.timerRunning).toBe(false);
+
+    const nextIdle = resetPhaseToIdle(resultState, true);
+    expect(nextIdle.phase).toBe("IDLE");
+    expect(nextIdle.currentTurnIndex).toBe(1);
+    expect(nextIdle.resultType).toBeNull();
+  });
+
+  it("handles webhook deduplication, queuing in MANUAL/active phase, and DEFENSE with donorName", () => {
+    resetMarbleHubForTests();
+
+    // 1. DEFENSE ignored when IDLE
+    const idleDef = handleDonationWebhook({
+      donationId: "don-1",
+      donorName: "흑기사",
+      sigCode: "SIG_1004",
+      amount: 1004,
+      timestamp: Date.now(),
+    });
+    expect(idleDef.status).toBe("ignored");
+    expect(idleDef.reason).toBe("no_active_mission");
+
+    // 2. Duplicate donationId ignored
+    const dupDef = handleDonationWebhook({
+      donationId: "don-1",
+      donorName: "흑기사",
+      sigCode: "SIG_1004",
+      amount: 1004,
+      timestamp: Date.now(),
+    });
+    expect(dupDef.status).toBe("ignored");
+    expect(dupDef.reason).toBe("duplicate");
+
+    // 3. ROLL_DICE queued when MANUAL
+    setMarbleSettings({ autoTriggerEnabled: false });
+    const queued = handleDonationWebhook({
+      donationId: "don-2",
+      donorName: "팬1",
+      sigCode: "SIG_DICE",
+      amount: 10000,
+      timestamp: Date.now(),
+    });
+    expect(queued.status).toBe("queued");
+    expect(queued.position).toBe(1);
+
+    // 4. Consume queue triggers ROLLING
+    const consumed = consumeRollQueueItem("don-2");
+    expect(consumed.rollQueue).toHaveLength(0);
+    expect(consumed.gameState.phase).toBe("ROLLING");
+
+    // 5. DEFENSE triggers when CARD_POPUP or ACTIVE_DOCKED
+    setMarbleGameState(stampState(consumed.gameState, { phase: "ACTIVE_DOCKED", timerRunning: true }));
+    const activeDef = handleDonationWebhook({
+      donationId: "don-3",
+      donorName: "천사후원자",
+      sigCode: "SIG_1004",
+      amount: 1004,
+      timestamp: Date.now(),
+    });
+    expect(activeDef.status).toBe("triggered");
+    expect(activeDef.action).toBe("DEFENSE");
+    expect(activeDef.snapshot.gameState.phase).toBe("RESULT");
+    expect(activeDef.snapshot.gameState.resultType).toBe("DEFENSE");
+    expect(activeDef.snapshot.gameState.defenseDonorName).toBe("천사후원자");
+    expect(activeDef.snapshot.gameState.timerRunning).toBe(false);
+
+    resetMarbleHubForTests();
+  });
+});

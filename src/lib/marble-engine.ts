@@ -1,0 +1,298 @@
+import { INITIAL_GAME_STATE } from "@/data/defaultBoard";
+import {
+  applyPhaseResult,
+  computeMovePath,
+  resetPhaseToIdle,
+  stampState,
+} from "@/lib/marble-sync";
+import type { GameState } from "@/types/game";
+import type { DonationWebhookPayload, QueuedRoll, SigRule } from "@/types/webhook";
+
+export const DEFAULT_SIG_RULES: SigRule[] = [
+  { sigCode: "SIG_DICE", action: "ROLL_DICE", label: "일반 주사위" },
+  { sigCode: "SIG_GOLD", action: "GOLDEN_DICE", label: "황금 주사위" },
+  { sigCode: "SIG_1004", action: "DEFENSE", label: "미션 방어(면제)" },
+  { sigCode: "SIG_ESCAPE", action: "ESCAPE_ISLAND", label: "무인도 탈출" },
+];
+
+export interface MarbleHubSnapshot {
+  gameState: GameState;
+  rollQueue: QueuedRoll[];
+  autoTriggerEnabled: boolean;
+  sigRules: SigRule[];
+}
+
+type Subscriber = (snapshot: MarbleHubSnapshot) => void;
+
+interface MarbleHubStore {
+  gameState: GameState;
+  rollQueue: QueuedRoll[];
+  autoTriggerEnabled: boolean;
+  sigRules: SigRule[];
+  processedDonations: Map<string, number>;
+  subscribers: Set<Subscriber>;
+  pendingTimers: ReturnType<typeof setTimeout>[];
+}
+
+const GLOBAL_KEY = "__marble_hub_store_v1__";
+
+function getStore(): MarbleHubStore {
+  const g = globalThis as unknown as Record<string, MarbleHubStore | undefined>;
+  if (!g[GLOBAL_KEY]) {
+    g[GLOBAL_KEY] = {
+      gameState: { ...INITIAL_GAME_STATE },
+      rollQueue: [],
+      autoTriggerEnabled: true,
+      sigRules: [...DEFAULT_SIG_RULES],
+      processedDonations: new Map<string, number>(),
+      subscribers: new Set<Subscriber>(),
+      pendingTimers: [],
+    };
+  }
+  return g[GLOBAL_KEY]!;
+}
+
+function clearServerTimers(store: MarbleHubStore) {
+  for (const id of store.pendingTimers) {
+    clearTimeout(id);
+  }
+  store.pendingTimers = [];
+}
+
+export function getMarbleHubSnapshot(): MarbleHubSnapshot {
+  const store = getStore();
+  return {
+    gameState: store.gameState,
+    rollQueue: [...store.rollQueue],
+    autoTriggerEnabled: store.autoTriggerEnabled,
+    sigRules: [...store.sigRules],
+  };
+}
+
+function notifySubscribers(store: MarbleHubStore) {
+  const snap = getMarbleHubSnapshot();
+  for (const sub of store.subscribers) {
+    try {
+      sub(snap);
+    } catch {
+      // ignore subscriber errors
+    }
+  }
+}
+
+export function subscribeMarbleHub(sub: Subscriber): () => void {
+  const store = getStore();
+  store.subscribers.add(sub);
+  return () => {
+    store.subscribers.delete(sub);
+  };
+}
+
+export function setMarbleGameState(nextState: GameState): MarbleHubSnapshot {
+  const store = getStore();
+  store.gameState = nextState;
+  notifySubscribers(store);
+  return getMarbleHubSnapshot();
+}
+
+export function setMarbleSettings(patch: {
+  autoTriggerEnabled?: boolean;
+  sigRules?: SigRule[];
+}): MarbleHubSnapshot {
+  const store = getStore();
+  if (typeof patch.autoTriggerEnabled === "boolean") {
+    store.autoTriggerEnabled = patch.autoTriggerEnabled;
+  }
+  if (Array.isArray(patch.sigRules)) {
+    store.sigRules = patch.sigRules;
+  }
+  notifySubscribers(store);
+  return getMarbleHubSnapshot();
+}
+
+export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
+  const store = getStore();
+  const current = store.gameState;
+  const targetIdx = item.targetPlayerId
+    ? current.crew.findIndex((c) => c.id === item.targetPlayerId)
+    : current.currentTurnIndex;
+  const crewIdx = targetIdx >= 0 ? targetIdx : 0;
+  const crew = current.crew[crewIdx];
+  if (!crew) return getMarbleHubSnapshot();
+
+  clearServerTimers(store);
+
+  // GOLDEN_DICE rolls 4..6 for dramatic boost; normal ROLL_DICE rolls 1..6
+  const rolled =
+    item.action === "GOLDEN_DICE"
+      ? Math.floor(Math.random() * 3) + 4
+      : Math.floor(Math.random() * 6) + 1;
+  const path = computeMovePath(crew.position, rolled);
+
+  store.gameState = stampState(current, {
+    currentTurnIndex: crewIdx,
+    phase: "ROLLING",
+    diceValue: rolled,
+    movingPath: path,
+    resultType: null,
+    defenseDonorName: null,
+    timerRunning: false,
+    timerLastTickAt: null,
+  });
+  notifySubscribers(store);
+
+  const rollDurationMs = 750;
+  const stepDurationMs = 300;
+
+  const startMoveTimer = setTimeout(() => {
+    store.gameState = stampState(store.gameState, { phase: "MOVING" });
+    notifySubscribers(store);
+
+    path.forEach((tileIdx, stepIdx) => {
+      const stepTimer = setTimeout(() => {
+        const cur = store.gameState;
+        const target = cur.crew[cur.currentTurnIndex] ?? cur.crew[0];
+        if (!target) return;
+        const nextCrew = cur.crew.map((c) =>
+          c.id === target.id ? { ...c, position: tileIdx } : c
+        );
+        const isLast = stepIdx === path.length - 1;
+        if (!isLast) {
+          store.gameState = stampState(cur, { crew: nextCrew });
+        } else {
+          const dur = cur.board[tileIdx]?.defaultTimerSec ?? 30;
+          store.gameState = stampState(cur, {
+            crew: nextCrew,
+            phase: "CARD_POPUP",
+            activeTileIndex: tileIdx,
+            timerSeconds: dur,
+            timerDurationSeconds: dur,
+            timerRunning: false,
+            timerLastTickAt: null,
+          });
+        }
+        notifySubscribers(store);
+      }, (stepIdx + 1) * stepDurationMs);
+      store.pendingTimers.push(stepTimer);
+    });
+  }, rollDurationMs);
+  store.pendingTimers.push(startMoveTimer);
+
+  return getMarbleHubSnapshot();
+}
+
+export function consumeRollQueueItem(donationId: string): MarbleHubSnapshot {
+  const store = getStore();
+  const idx = store.rollQueue.findIndex((q) => q.donationId === donationId);
+  if (idx !== -1) {
+    const [item] = store.rollQueue.splice(idx, 1);
+    return executeQueuedRoll(item);
+  }
+  return getMarbleHubSnapshot();
+}
+
+export function removeRollQueueItem(donationId: string): MarbleHubSnapshot {
+  const store = getStore();
+  store.rollQueue = store.rollQueue.filter((q) => q.donationId !== donationId);
+  notifySubscribers(store);
+  return getMarbleHubSnapshot();
+}
+
+export function handleDonationWebhook(payload: DonationWebhookPayload): {
+  status: "triggered" | "queued" | "ignored";
+  action?: string;
+  reason?: string;
+  position?: number;
+  snapshot: MarbleHubSnapshot;
+} {
+  const store = getStore();
+  const now = Date.now();
+
+  // Prune expired deduplication keys (>5 minutes)
+  for (const [id, ts] of store.processedDonations.entries()) {
+    if (now - ts > 5 * 60 * 1000) store.processedDonations.delete(id);
+  }
+
+  if (!payload.donationId || store.processedDonations.has(payload.donationId)) {
+    return { status: "ignored", reason: "duplicate", snapshot: getMarbleHubSnapshot() };
+  }
+  store.processedDonations.set(payload.donationId, now);
+
+  const rule = store.sigRules.find(
+    (r) => r.sigCode.trim().toLowerCase() === String(payload.sigCode || "").trim().toLowerCase()
+  );
+  if (!rule) {
+    return { status: "ignored", reason: "unmapped_sig", snapshot: getMarbleHubSnapshot() };
+  }
+
+  const state = store.gameState;
+
+  // Case A: DEFENSE 시그 — CARD_POPUP 또는 ACTIVE_DOCKED 상태일 때만 즉시 방어 스탬프 + 타이머 정지
+  if (rule.action === "DEFENSE") {
+    if (state.phase === "CARD_POPUP" || state.phase === "ACTIVE_DOCKED") {
+      clearServerTimers(store);
+      const next = applyPhaseResult(state, "DEFENSE");
+      store.gameState = { ...next, defenseDonorName: payload.donorName || null };
+      notifySubscribers(store);
+
+      const idleTimer = setTimeout(() => {
+        store.gameState = resetPhaseToIdle(store.gameState, true);
+        notifySubscribers(store);
+      }, 1500);
+      store.pendingTimers.push(idleTimer);
+
+      return { status: "triggered", action: "DEFENSE", snapshot: getMarbleHubSnapshot() };
+    }
+    return { status: "ignored", reason: "no_active_mission", snapshot: getMarbleHubSnapshot() };
+  }
+
+  // Case B: ESCAPE_ISLAND — 무인도 탈출 (무인도 3번 칸 -> 4번 칸으로 이동 + IDLE)
+  if (rule.action === "ESCAPE_ISLAND") {
+    const targetId = payload.targetPlayerId ?? state.crew[state.currentTurnIndex]?.id;
+    const nextCrew = state.crew.map((c) =>
+      c.id === targetId && c.position === 3 ? { ...c, position: 4 } : c
+    );
+    store.gameState = stampState(state, {
+      crew: nextCrew,
+      phase: "IDLE",
+      activeTileIndex: null,
+      timerRunning: false,
+      timerLastTickAt: null,
+      defenseDonorName: payload.donorName || null,
+    });
+    notifySubscribers(store);
+    return { status: "triggered", action: "ESCAPE_ISLAND", snapshot: getMarbleHubSnapshot() };
+  }
+
+  // Case C: ROLL_DICE / GOLDEN_DICE — IDLE + 자동 트리거 ON이면 즉시 실행, 아니면 대기열 적재
+  const queueItem: QueuedRoll = {
+    donationId: payload.donationId,
+    donorName: payload.donorName || "후원자",
+    targetPlayerId: payload.targetPlayerId,
+    action: rule.action,
+    createdAt: now,
+  };
+
+  if (store.autoTriggerEnabled && state.phase === "IDLE") {
+    const snap = executeQueuedRoll(queueItem);
+    return { status: "triggered", action: rule.action, snapshot: snap };
+  }
+
+  store.rollQueue.push(queueItem);
+  notifySubscribers(store);
+  return {
+    status: "queued",
+    position: store.rollQueue.length,
+    snapshot: getMarbleHubSnapshot(),
+  };
+}
+
+export function resetMarbleHubForTests() {
+  const store = getStore();
+  clearServerTimers(store);
+  store.gameState = { ...INITIAL_GAME_STATE };
+  store.rollQueue = [];
+  store.autoTriggerEnabled = true;
+  store.sigRules = [...DEFAULT_SIG_RULES];
+  store.processedDonations.clear();
+}
