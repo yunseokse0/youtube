@@ -182,6 +182,17 @@ export const GOLDEN_KEY_CARDS: GoldenKeyCard[] = [
   },
 ];
 
+export const STUDIO_FAIL_PENALTIES: Array<{ title: string; description: string }> = [
+  { title: "손등 딱밤 1대", description: "MC 또는 옆 크루원에게 손등 딱밤 1대 깔끔하게 맞기!" },
+  { title: "엉덩이 이름쓰기", description: "카메라 앞에서 본인 이름 3글자 엉덩이로 힘차게 쓰기!" },
+  { title: "볼 꼬집고 애교 사과", description: "양볼 꼬집은 채로 카메라 보며 10초 애교 사과 멘트!" },
+  { title: "코끼리코 5바퀴", description: "제자리에서 코끼리코 5바퀴 돌고 카메라 정면 포즈!" },
+  { title: "15초 얼음 챌린지", description: "15초 동안 웃거나 움직이지 않고 카메라 정면 무표정 유지!" },
+  { title: "MC 지정 즉석 벌칙", description: "MC가 정해주는 스튜디오 즉석 리액션 벌칙 1회 수행!" },
+  { title: "10초 카메라 윙크 릴레이", description: "클로즈업 원샷에서 좌·우 윙크 연속 5회 성공하기!" },
+  { title: "하이톤 반성 멘트 10초", description: "최대한 높은 하이톤 목소리로 10초간 반성 멘트하기!" },
+];
+
 export const DEFAULT_BOARD: BoardTile[] = [
   {
     id: 0,

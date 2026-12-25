@@ -796,6 +796,31 @@ export default function MarbleOverlayPage() {
                   {gameState.defenseDonorName}님의 흑기사 방어 성공!
                 </div>
               ) : null}
+              {gameState.resultType === "FAIL" && gameState.failPenalty ? (
+                <div
+                  className={`mt-5 rounded-xl px-5 py-4 border text-left max-w-[460px] ${
+                    gameState.failPenalty.autoShieldUsed
+                      ? "bg-emerald-950/70 border-emerald-400/50"
+                      : "bg-black/45 border-rose-400/45"
+                  }`}
+                >
+                  <div
+                    className={`text-xs font-extrabold tracking-wider uppercase ${
+                      gameState.failPenalty.autoShieldUsed
+                        ? "text-emerald-300"
+                        : "text-rose-300"
+                    }`}
+                  >
+                    {gameState.failPenalty.autoShieldUsed ? "SHIELD USED" : "⚡ 랜덤 벌칙 당첨"}
+                  </div>
+                  <div className="mt-1 text-2xl font-extrabold text-white">
+                    {gameState.failPenalty.title}
+                  </div>
+                  <div className="mt-1 text-sm text-white/85">
+                    {gameState.failPenalty.description}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </motion.div>
         )}

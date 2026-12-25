@@ -54,6 +54,12 @@ export interface GoldenKeyCard {
   };
 }
 
+export interface FailPenaltyInfo {
+  title: string;
+  description: string;
+  autoShieldUsed?: boolean;
+}
+
 export interface GameState {
   board: BoardTile[]; // 20 tiles (0..19)
   crew: CrewMember[];
@@ -69,6 +75,7 @@ export interface GameState {
   timerRunning: boolean;
   timerLastTickAt: number | null;
   resultType: ResultType | null;
+  failPenalty?: FailPenaltyInfo | null;
   defenseDonorName?: string | null;
   safeMargin?: { top: number; bottom: number };
   sfxMuted?: boolean;

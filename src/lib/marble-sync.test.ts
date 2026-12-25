@@ -210,4 +210,22 @@ describe("marble board & state sync helpers", () => {
     expect(jackpotState.crew[0].shields).toBe(2);
     expect(jackpotState.crew[0].position).toBe(13);
   });
+
+  it("draws a random studio penalty on FAIL without shield and auto-consumes shield when held", () => {
+    const noShieldFail = applyPhaseResult(INITIAL_GAME_STATE, "FAIL");
+    expect(noShieldFail.phase).toBe("RESULT");
+    expect(noShieldFail.failPenalty?.autoShieldUsed).toBe(false);
+    expect(noShieldFail.failPenalty?.title.length).toBeGreaterThan(0);
+
+    const withShield = {
+      ...INITIAL_GAME_STATE,
+      crew: [
+        { ...INITIAL_GAME_STATE.crew[0], shields: 1 },
+        ...INITIAL_GAME_STATE.crew.slice(1),
+      ],
+    };
+    const shieldFail = applyPhaseResult(withShield, "FAIL");
+    expect(shieldFail.crew[0].shields).toBe(0);
+    expect(shieldFail.failPenalty?.autoShieldUsed).toBe(true);
+  });
 });

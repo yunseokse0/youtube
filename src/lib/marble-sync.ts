@@ -1,5 +1,5 @@
-import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
-import type { GameState, GameSyncAdapter, ResultType } from "@/types/game";
+import { DEFAULT_BOARD, INITIAL_GAME_STATE, STUDIO_FAIL_PENALTIES } from "@/data/defaultBoard";
+import type { FailPenaltyInfo, GameState, GameSyncAdapter, ResultType } from "@/types/game";
 
 export const MARBLE_STORAGE_KEY = "marble_game_state_v1";
 export const MARBLE_CHANNEL_NAME = "marble_game_sync_v1";
@@ -136,9 +136,45 @@ export function resolveEffectiveTimerSeconds(state: GameState, now = Date.now())
 }
 
 export function applyPhaseResult(state: GameState, resultType: ResultType): GameState {
+  if (resultType !== "FAIL") {
+    return stampState(state, {
+      phase: "RESULT",
+      resultType,
+      failPenalty: null,
+      timerRunning: false,
+      timerLastTickAt: null,
+    });
+  }
+
+  const active = state.crew[state.currentTurnIndex] ?? state.crew[0];
+  let nextCrew = state.crew;
+  let failPenalty: FailPenaltyInfo;
+
+  if (active && (active.shields || 0) > 0) {
+    nextCrew = state.crew.map((c) =>
+      c.id === active.id ? { ...c, shields: Math.max(0, (c.shields || 0) - 1) } : c
+    );
+    failPenalty = {
+      title: "🛡️ 천사 방어권 자동 발동!",
+      description: `${active.name}님이 보유한 방어권 1회를 사용해 벌칙을 면제받았습니다.`,
+      autoShieldUsed: true,
+    };
+  } else {
+    const picked =
+      STUDIO_FAIL_PENALTIES[Math.floor(Math.random() * STUDIO_FAIL_PENALTIES.length)] ||
+      STUDIO_FAIL_PENALTIES[0];
+    failPenalty = {
+      title: picked.title,
+      description: picked.description,
+      autoShieldUsed: false,
+    };
+  }
+
   return stampState(state, {
+    crew: nextCrew,
     phase: "RESULT",
     resultType,
+    failPenalty,
     timerRunning: false,
     timerLastTickAt: null,
   });
@@ -253,6 +289,7 @@ export function resetPhaseToIdle(state: GameState, advanceTurn = false): GameSta
     activeTileIndex: null,
     goldenKeyCard: null,
     resultType: null,
+    failPenalty: null,
     timerRunning: false,
     timerLastTickAt: null,
     currentTurnIndex: nextTurn,

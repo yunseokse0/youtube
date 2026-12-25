@@ -403,13 +403,24 @@ export default function MarbleAdminPage() {
   const handleResult = useCallback(
     (resultType: ResultType) => {
       clearScheduledAnimations();
-      commitState((prev) => applyPhaseResult(prev, resultType));
+      let penaltyToast: string | null = null;
+      commitState((prev) => {
+        const next = applyPhaseResult(prev, resultType);
+        if (resultType === "FAIL" && next.failPenalty) {
+          penaltyToast = next.failPenalty.autoShieldUsed
+            ? next.failPenalty.title
+            : `미션 실패 → 랜덤 벌칙: ${next.failPenalty.title}`;
+        }
+        return next;
+      });
+      if (penaltyToast) showToast(penaltyToast);
+      const displayMs = resultType === "FAIL" ? 2800 : 1500;
       const idleId = window.setTimeout(() => {
         commitState((prev) => resetPhaseToIdle(prev, true));
-      }, 1500);
+      }, displayMs);
       timersRef.current.push(idleId);
     },
-    [clearScheduledAnimations, commitState]
+    [clearScheduledAnimations, commitState, showToast]
   );
 
   const handleForceClose = useCallback(() => {
