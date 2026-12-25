@@ -12,6 +12,7 @@ import {
   resolveEffectiveTimerSeconds,
   stampState,
 } from "@/lib/marble-sync";
+import { isOperatingSettlementMember } from "@/lib/settlement-utils";
 import {
   connectSync,
   consumeMarbleQueue,
@@ -53,6 +54,7 @@ export default function MarbleAdminPage() {
   const [sigSource, setSigSource] = useState<"external" | "mock">("mock");
   const [sigLoading, setSigLoading] = useState(false);
   const [sigSearch, setSigSearch] = useState("");
+  const [memberSyncLoading, setMemberSyncLoading] = useState(false);
 
   const adapterRef = useRef<ReturnType<typeof createBroadcastSyncAdapter> | null>(null);
   const stateRef = useRef<GameState>(INITIAL_GAME_STATE);
@@ -71,6 +73,62 @@ export default function MarbleAdminPage() {
     const id = window.setTimeout(() => setToast(null), 2200);
     timersRef.current.push(id);
   }, []);
+
+  const syncBroadcastMembers = useCallback(async () => {
+    setMemberSyncLoading(true);
+    try {
+      const uParam =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("u")?.trim() || ""
+          : "";
+      const url = uParam ? `/api/state?u=${encodeURIComponent(uParam)}` : "/api/state";
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) {
+        showToast("방송 멤버를 불러오지 못했습니다. (로그인 또는 ?u=계정 확인)");
+        return;
+      }
+      const data = (await res.json()) as {
+        members?: Array<{ id: string; name: string; imageUrl?: string; avatarUrl?: string }>;
+      };
+      const rawMembers = Array.isArray(data?.members) ? data.members : [];
+      const filtered = rawMembers.filter(
+        (m) =>
+          m &&
+          String(m.name || "").trim() &&
+          !isOperatingSettlementMember(m as Parameters<typeof isOperatingSettlementMember>[0]) &&
+          !String(m.name).includes("운영비")
+      );
+      if (filtered.length === 0) {
+        showToast("가져올 방송 멤버가 없습니다.");
+        return;
+      }
+      commitState((prev) => {
+        const nextCrew: CrewMember[] = filtered.map((m, idx) => {
+          const existing = prev.crew.find(
+            (c) => c.id === m.id || c.name === String(m.name).trim()
+          );
+          return {
+            id: m.id || `crew-${idx + 1}`,
+            name: String(m.name).trim(),
+            avatarUrl: existing?.avatarUrl || m.avatarUrl || m.imageUrl || "",
+            color:
+              existing?.color ||
+              CREW_COLOR_PRESETS[idx % CREW_COLOR_PRESETS.length],
+            position: existing?.position ?? 0,
+          };
+        });
+        return stampState(prev, {
+          crew: nextCrew,
+          currentTurnIndex: 0,
+        });
+      });
+      showToast(`방송 멤버 ${filtered.length}명을 불러왔습니다.`);
+    } catch {
+      showToast("방송 멤버 불러오기 중 오류가 발생했습니다.");
+    } finally {
+      setMemberSyncLoading(false);
+    }
+  }, [commitState, showToast]);
 
   const syncSigs = useCallback(
     async (refresh = false) => {
@@ -759,7 +817,18 @@ export default function MarbleAdminPage() {
 
             {/* 크루원 관리 */}
             <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
-              <h2 className="text-sm font-bold">크루원 &amp; 순서 관리</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold">크루원 &amp; 순서 관리</h2>
+                <button
+                  type="button"
+                  disabled={memberSyncLoading}
+                  onClick={() => void syncBroadcastMembers()}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-500/40 text-emerald-200 disabled:opacity-50 transition cursor-pointer"
+                  title="기존 엑셀 방송의 실제 멤버 명단(/api/state)을 불러옵니다"
+                >
+                  {memberSyncLoading ? "불러오는 중..." : "👥 방송 멤버 불러오기"}
+                </button>
+              </div>
 
               <div className="space-y-1.5">
                 {gameState.crew.map((member, idx) => {
