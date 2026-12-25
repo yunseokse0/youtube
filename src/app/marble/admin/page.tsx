@@ -22,11 +22,24 @@ import {
   removeMarbleQueue,
   updateMarbleSettings,
 } from "@/lib/sync";
-import type { BoardTile, CrewMember, GameState, ResultType, TileType } from "@/types/game";
+import type { BoardTile, CrewMember, GameState, MarbleBoardTheme, ResultType, TileType } from "@/types/game";
 import type { SigItem } from "@/types/sig";
 import type { QueuedRoll, SigRule } from "@/types/webhook";
 
 const CREW_COLOR_PRESETS = ["#38bdf8", "#f472b6", "#a78bfa", "#34d399", "#fbbf24", "#fb7185"];
+
+const BOARD_THEMES: Array<{
+  id: MarbleBoardTheme;
+  label: string;
+  desc: string;
+  previewBg: string;
+}> = [
+  { id: "classicGlass", label: "다크 글래스", desc: "반투명 다크 + 컬러 띠", previewBg: "linear-gradient(135deg,#0f172a,#1e293b)" },
+  { id: "toonPop", label: "툰 · 카툰 팝", desc: "만화 잉크 외곽선 + 밝은 카드", previewBg: "linear-gradient(135deg,#fef3c7,#fde68a)" },
+  { id: "royalGold", label: "로얄 골드", desc: "네이비 + 럭셔리 골드 프레임", previewBg: "linear-gradient(135deg,#0b132b,#78350f)" },
+  { id: "pastelCandy", label: "파스텔 캔디", desc: "부드러운 파스텔 보드", previewBg: "linear-gradient(135deg,#fce7f3,#e0e7ff)" },
+  { id: "cyberArcade", label: "사이버 아케이드", desc: "시안/마젠타 아케이드", previewBg: "linear-gradient(135deg,#090d16,#311042)" },
+];
 
 const TILE_TYPES: { value: TileType; label: string }[] = [
   { value: "START", label: "출발지" },
@@ -650,6 +663,43 @@ export default function MarbleAdminPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* 좌측: 크루원 관리 + 주사위/미션 제어 */}
           <div className="lg:col-span-5 space-y-5">
+            {/* 보드 테마 선택 (실시간 반영) */}
+            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold">🎨 보드 테마 설정 (실시간 반영)</h2>
+                <span className="text-[11px] text-neutral-400">
+                  현재: {BOARD_THEMES.find((t) => t.id === (gameState.boardTheme || "classicGlass"))?.label}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {BOARD_THEMES.map((theme) => {
+                  const active = (gameState.boardTheme || "classicGlass") === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      type="button"
+                      onClick={() => {
+                        commitState((prev) => stampState(prev, { boardTheme: theme.id }));
+                        showToast(`보드 테마 변경: ${theme.label}`);
+                      }}
+                      className={`rounded-lg p-2 text-left border transition cursor-pointer ${
+                        active
+                          ? "border-sky-400 bg-sky-950/50 ring-1 ring-sky-400/50"
+                          : "border-white/10 bg-neutral-950/60 hover:border-white/25"
+                      }`}
+                    >
+                      <div
+                        className="h-3 w-full rounded mb-1.5 border border-white/20"
+                        style={{ background: theme.previewBg }}
+                      />
+                      <div className="text-xs font-bold text-white truncate">{theme.label}</div>
+                      <div className="text-[10px] text-neutral-400 truncate">{theme.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
             {/* 세로 방송 Safe Margin 설정 */}
             <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">

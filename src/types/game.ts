@@ -34,6 +34,13 @@ export type OverlayPhase =
 
 export type ResultType = "CLEAR" | "FAIL" | "DEFENSE";
 
+export type MarbleBoardTheme =
+  | "classicGlass"
+  | "toonPop"
+  | "royalGold"
+  | "pastelCandy"
+  | "cyberArcade";
+
 export type GoldenKeyEffectKind =
   | "ADD_SHIELD"
   | "ADD_GOLDEN_DICE"
@@ -78,6 +85,7 @@ export interface GameState {
   failPenalty?: FailPenaltyInfo | null;
   defenseDonorName?: string | null;
   safeMargin?: { top: number; bottom: number };
+  boardTheme?: MarbleBoardTheme;
   sfxMuted?: boolean;
   sfxVolume?: number;
   /** Monotonic revision for sync deduplication */

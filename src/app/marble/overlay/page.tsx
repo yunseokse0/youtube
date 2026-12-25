@@ -13,7 +13,7 @@ import {
   type TileRect,
 } from "@/lib/marble-sync";
 import { connectSync } from "@/lib/sync";
-import type { BoardTile, CrewMember, GameState, ResultType, TileType } from "@/types/game";
+import type { BoardTile, CrewMember, GameState, MarbleBoardTheme, ResultType, TileType } from "@/types/game";
 import type { SigRule } from "@/types/webhook";
 
 const TILE_TYPE_META: Record<
@@ -274,6 +274,13 @@ export default function MarbleOverlayPage() {
     return set;
   }, [activeCrew, gameState.movingPath, gameState.activeTileIndex]);
 
+  const themeId: MarbleBoardTheme = gameState.boardTheme || "classicGlass";
+  const isToonTheme = themeId === "toonPop";
+  const isPastelTheme = themeId === "pastelCandy";
+  const isLightCard = isToonTheme || isPastelTheme;
+  const isRoyalTheme = themeId === "royalGold";
+  const isCyberTheme = themeId === "cyberArcade";
+
   const safeTop = Math.max(0, Number(gameState.safeMargin?.top || 0));
   const safeBottom = Math.max(0, Number(gameState.safeMargin?.bottom || 0));
   const tileRects = useMemo(
@@ -321,6 +328,58 @@ export default function MarbleOverlayPage() {
         const isSide = rect.edge === "LEFT" || rect.edge === "RIGHT";
         const gap = 3;
 
+        const tileBg = isToonTheme
+          ? isCurrentTile
+            ? "#fef9c3"
+            : tile.type === "GOLDEN_KEY"
+            ? "#fef3c7"
+            : "#fffdf7"
+          : isPastelTheme
+          ? isCurrentTile
+            ? "rgba(255, 241, 248, 0.96)"
+            : "rgba(250, 247, 255, 0.92)"
+          : isRoyalTheme
+          ? isCurrentTile || rect.isCorner || tile.type === "GOLDEN_KEY"
+            ? "linear-gradient(180deg, rgba(46, 33, 10, 0.92), rgba(11, 19, 43, 0.92))"
+            : "linear-gradient(180deg, rgba(15, 24, 52, 0.9), rgba(9, 14, 30, 0.9))"
+          : isCyberTheme
+          ? isCurrentTile
+            ? "linear-gradient(180deg, rgba(22, 16, 48, 0.92), rgba(8, 12, 24, 0.94))"
+            : "rgba(8, 11, 22, 0.88)"
+          : isCurrentTile || rect.isCorner || tile.type === "GOLDEN_KEY"
+          ? meta.tintBg
+          : "rgba(15, 18, 26, 0.82)";
+
+        const tileBorder = isToonTheme
+          ? isHighlighted
+            ? "2.5px solid #0f172a"
+            : "2px solid #1e293b"
+          : isPastelTheme
+          ? isHighlighted
+            ? `2px solid ${meta.accent}`
+            : "1.5px solid rgba(167, 139, 250, 0.35)"
+          : isRoyalTheme
+          ? isHighlighted
+            ? "1.5px solid rgba(251, 191, 36, 0.85)"
+            : "1px solid rgba(251, 191, 36, 0.32)"
+          : isCyberTheme
+          ? isHighlighted
+            ? "1.5px solid rgba(34, 211, 238, 0.85)"
+            : "1px solid rgba(34, 211, 238, 0.25)"
+          : isHighlighted
+          ? `1.5px solid ${meta.accent}`
+          : "1px solid rgba(255, 255, 255, 0.14)";
+
+        const tileShadow = isToonTheme
+          ? isCurrentTile
+            ? "4px 4px 0px #0f172a, 0 0 22px rgba(251, 191, 36, 0.5)"
+            : "3px 3px 0px #0f172a"
+          : isCurrentTile
+          ? `0 0 26px ${meta.accent}, inset 0 0 18px rgba(255, 255, 255, 0.1)`
+          : isHighlighted
+          ? `0 0 14px ${meta.accent}`
+          : "0 4px 14px rgba(0, 0, 0, 0.35)";
+
         return (
           <div
             key={tile.id}
@@ -329,23 +388,19 @@ export default function MarbleOverlayPage() {
               top: `${rect.y + gap}px`,
               width: `${rect.w - gap * 2}px`,
               height: `${rect.h - gap * 2}px`,
-              background: isCurrentTile || rect.isCorner || tile.type === "GOLDEN_KEY"
-                ? meta.tintBg
-                : "rgba(15, 18, 26, 0.82)",
-              border: isHighlighted
-                ? `1.5px solid ${meta.accent}`
-                : "1px solid rgba(255, 255, 255, 0.14)",
-              boxShadow: isCurrentTile
-                ? `0 0 26px ${meta.accent}, inset 0 0 18px rgba(255, 255, 255, 0.1)`
-                : isHighlighted
-                ? `0 0 14px ${meta.accent}`
-                : "0 4px 14px rgba(0, 0, 0, 0.35)",
+              background: tileBg,
+              border: tileBorder,
+              boxShadow: tileShadow,
             }}
-            className="absolute rounded-lg backdrop-blur-md flex flex-col overflow-hidden transition-all duration-300"
+            className={`absolute flex flex-col overflow-hidden transition-all duration-300 ${
+              isToonTheme ? "rounded-xl" : isPastelTheme ? "rounded-2xl" : "rounded-lg backdrop-blur-md"
+            }`}
           >
             {/* 부루마불 고유 컬러 헤더 밴드 (땅/칸 상단 띠) */}
             <div
-              className="h-6 px-2 flex items-center justify-between shrink-0"
+              className={`h-6 px-2 flex items-center justify-between shrink-0 ${
+                isToonTheme ? "border-b-2 border-slate-900" : ""
+              }`}
               style={{ background: meta.headerBg }}
             >
               <div className={`flex items-center gap-1 font-extrabold text-[10px] tracking-wider ${meta.headerText}`}>
@@ -382,17 +437,31 @@ export default function MarbleOverlayPage() {
                   </div>
                 )}
                 <div
-                  className="text-[14px] font-extrabold leading-snug text-white line-clamp-2 break-keep"
-                  style={{ textShadow: "0 1px 4px rgba(0, 0, 0, 0.9)" }}
+                  className={`text-[14px] font-extrabold leading-snug line-clamp-2 break-keep ${
+                    isLightCard ? "text-slate-900" : "text-white"
+                  }`}
+                  style={
+                    isLightCard ? undefined : { textShadow: "0 1px 4px rgba(0, 0, 0, 0.9)" }
+                  }
                 >
                   {tile.shortTitle || tile.title}
                 </div>
                 {tile.type === "GOLDEN_KEY" ? (
-                  <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-400/20 text-amber-200 border border-amber-400/40">
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold border ${
+                      isLightCard
+                        ? "bg-amber-300 text-amber-950 border-amber-700/40"
+                        : "bg-amber-400/20 text-amber-200 border-amber-400/40"
+                    }`}
+                  >
                     CHANCE
                   </span>
                 ) : tile.defenseSig && tile.defenseSig !== "없음 (안전 칸)" ? (
-                  <span className="text-[10px] font-semibold text-white/75 truncate max-w-full">
+                  <span
+                    className={`text-[10px] font-semibold truncate max-w-full ${
+                      isLightCard ? "text-slate-600" : "text-white/75"
+                    }`}
+                  >
                     {tile.defenseSig}
                   </span>
                 ) : null}
@@ -414,8 +483,12 @@ export default function MarbleOverlayPage() {
                   </div>
                 )}
                 <div
-                  className="text-[15px] font-extrabold leading-tight text-white truncate"
-                  style={{ textShadow: "0 1px 4px rgba(0, 0, 0, 0.9)" }}
+                  className={`text-[15px] font-extrabold leading-tight truncate ${
+                    isLightCard ? "text-slate-900" : "text-white"
+                  }`}
+                  style={
+                    isLightCard ? undefined : { textShadow: "0 1px 4px rgba(0, 0, 0, 0.9)" }
+                  }
                 >
                   {tile.title}
                 </div>

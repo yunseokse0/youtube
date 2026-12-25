@@ -403,6 +403,7 @@ export const INITIAL_GAME_STATE: GameState = {
   timerLastTickAt: null,
   resultType: null,
   safeMargin: { top: 0, bottom: 0 },
+  boardTheme: "classicGlass",
   sfxMuted: false,
   sfxVolume: 0.8,
   revision: 1,
