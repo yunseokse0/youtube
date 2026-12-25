@@ -5,6 +5,7 @@ export interface BoardTile {
   title: string;
   shortTitle?: string;
   linkedSigId?: string;
+  imageUrl?: string;
   type: TileType;
   description: string;
   defenseSig?: string;

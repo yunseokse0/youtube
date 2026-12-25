@@ -12,6 +12,7 @@ export const DEFAULT_BOARD: BoardTile[] = [
   {
     id: 1,
     title: "제로투 댄스",
+    imageUrl: "/images/sigs/from-drive/04클럽춤.gif",
     type: "MISSION",
     description: "음악에 맞춰 30초간 리액션 댄스 수행!",
     defenseSig: "방어 시그 100개",
@@ -36,6 +37,7 @@ export const DEFAULT_BOARD: BoardTile[] = [
   {
     id: 4,
     title: "황금열쇠",
+    imageUrl: "/images/sigs/from-drive/MONEY.gif",
     type: "GOLDEN_KEY",
     description: "랜덤 황금열쇠 카드 개봉! (천사권 / 2배권 / 위치교환)",
     defenseSig: "방어 시그 200개",
@@ -44,6 +46,7 @@ export const DEFAULT_BOARD: BoardTile[] = [
   {
     id: 5,
     title: "애교 3종 세트",
+    imageUrl: "/images/sigs/from-drive/APT.gif",
     type: "MISSION",
     description: "카메라 정면 응시 후 PD 지정 애교 3종 수행.",
     defenseSig: "방어 시그 120개",
@@ -68,6 +71,7 @@ export const DEFAULT_BOARD: BoardTile[] = [
   {
     id: 8,
     title: "레몬 한입",
+    imageUrl: "/images/sigs/from-drive/EDM.gif",
     type: "PENALTY",
     description: "표정 변화 없이 레몬 한 조각 먹기 도전.",
     defenseSig: "방어 시그 180개",
@@ -76,6 +80,7 @@ export const DEFAULT_BOARD: BoardTile[] = [
   {
     id: 9,
     title: "황금열쇠",
+    imageUrl: "/images/sigs/from-drive/AllIwannado.gif",
     type: "GOLDEN_KEY",
     description: "황금열쇠 발동! 시청자 투표 또는 MC 지정 특별 이벤트.",
     defenseSig: "방어 시그 200개",
@@ -92,6 +97,7 @@ export const DEFAULT_BOARD: BoardTile[] = [
   {
     id: 11,
     title: "노래 한 소절",
+    imageUrl: "/images/sigs/from-drive/LALALA.gif",
     type: "MISSION",
     description: "신청곡 또는 지정곡 하이라이트 1절 열창하기.",
     defenseSig: "방어 시그 120개",
@@ -116,6 +122,7 @@ export const DEFAULT_BOARD: BoardTile[] = [
   {
     id: 14,
     title: "성대모사",
+    imageUrl: "/images/sigs/from-drive/LONDON.gif",
     type: "MISSION",
     description: "즉석에서 유명인/캐릭터 성대모사 1가지 선보이기.",
     defenseSig: "방어 시그 100개",
@@ -124,6 +131,7 @@ export const DEFAULT_BOARD: BoardTile[] = [
   {
     id: 15,
     title: "황금열쇠",
+    imageUrl: "/images/sigs/from-drive/Lostcontrol.gif",
     type: "GOLDEN_KEY",
     description: "황금열쇠! 방어권 1회 획득 또는 벌칙 면제.",
     defenseSig: "방어 시그 200개",
@@ -140,6 +148,7 @@ export const DEFAULT_BOARD: BoardTile[] = [
   {
     id: 17,
     title: "프리스타일 랩",
+    imageUrl: "/images/sigs/from-drive/IBSL.gif",
     type: "MISSION",
     description: "비트 없이 15초간 즉흥 프리스타일 랩/멘트.",
     defenseSig: "방어 시그 120개",

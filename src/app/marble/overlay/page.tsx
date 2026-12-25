@@ -360,12 +360,21 @@ export default function MarbleOverlayPage() {
 
             {/* 칸 본문 */}
             {isSide ? (
-              <div className="flex-1 flex flex-col items-center justify-start pt-4 px-1.5 text-center gap-2">
-                <div
-                  className={`w-10 h-10 rounded-full border flex items-center justify-center shadow-inner ${meta.iconBg} ${meta.iconText}`}
-                >
-                  <TileIcon type={tile.type} className="w-5 h-5" />
-                </div>
+              <div className="flex-1 flex flex-col items-center justify-start pt-3 px-1.5 text-center gap-2">
+                {tile.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={tile.imageUrl}
+                    alt={tile.title}
+                    className="w-16 h-16 rounded-xl object-cover border border-white/25 shadow-md"
+                  />
+                ) : (
+                  <div
+                    className={`w-12 h-12 rounded-xl border flex items-center justify-center shadow-inner ${meta.iconBg} ${meta.iconText}`}
+                  >
+                    <TileIcon type={tile.type} className="w-6 h-6" />
+                  </div>
+                )}
                 <div className="text-[13px] font-bold leading-snug text-white line-clamp-2 break-keep">
                   {tile.shortTitle || tile.title}
                 </div>
@@ -380,10 +389,17 @@ export default function MarbleOverlayPage() {
                 ) : null}
               </div>
             ) : (
-              <div className="px-2.5 pt-2 flex items-center gap-2">
-                {rect.isCorner ? (
-                  <span className={`text-xs font-extrabold ${meta.iconText}`}>
-                    {tile.id === 0 ? "➜" : tile.id === 3 ? "🏝" : tile.id === 10 ? "🌀" : "🎯"}
+              <div className="px-2 pt-1.5 flex items-center gap-2">
+                {tile.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={tile.imageUrl}
+                    alt={tile.title}
+                    className="w-8 h-8 rounded-lg object-cover border border-white/25 shrink-0 shadow"
+                  />
+                ) : rect.isCorner ? (
+                  <span className={`text-sm font-extrabold shrink-0 ${meta.iconText}`}>
+                    {tile.id === 0 ? "🚩" : tile.id === 3 ? "🏝️" : tile.id === 10 ? "🌀" : "🎯"}
                   </span>
                 ) : null}
                 <div className="text-[14px] font-bold leading-tight text-white truncate">
@@ -580,12 +596,24 @@ export default function MarbleOverlayPage() {
                 </span>
               </div>
 
-              <h2 className="mt-5 text-3xl font-bold tracking-tight text-white">
-                {activeTile.title}
-              </h2>
-              <p className="mt-3 text-base leading-relaxed text-white/75">
-                {activeTile.description}
-              </p>
+              <div className="mt-5 flex items-center gap-4">
+                {activeTile.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={activeTile.imageUrl}
+                    alt={activeTile.title}
+                    className="w-20 h-20 rounded-xl object-cover border border-white/20 shrink-0 shadow-lg"
+                  />
+                ) : null}
+                <div className="min-w-0">
+                  <h2 className="text-3xl font-bold tracking-tight text-white">
+                    {activeTile.title}
+                  </h2>
+                  <p className="mt-2 text-base leading-relaxed text-white/75">
+                    {activeTile.description}
+                  </p>
+                </div>
+              </div>
 
               {(() => {
                 const defenseRule = sigRules.find((r) => r.action === "DEFENSE");

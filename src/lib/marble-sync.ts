@@ -1,4 +1,4 @@
-import { INITIAL_GAME_STATE } from "@/data/defaultBoard";
+import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
 import type { GameState, GameSyncAdapter, ResultType } from "@/types/game";
 
 export const MARBLE_STORAGE_KEY = "marble_game_state_v1";
@@ -173,7 +173,13 @@ export function createBroadcastSyncAdapter(): GameSyncAdapter {
       if (!parsed || !Array.isArray(parsed.board) || parsed.board.length !== BOARD_SIZE) {
         return null;
       }
-      return parsed;
+      return {
+        ...parsed,
+        board: parsed.board.map((t, idx) => ({
+          ...t,
+          imageUrl: t.imageUrl ?? DEFAULT_BOARD[idx]?.imageUrl,
+        })),
+      };
     } catch {
       return null;
     }

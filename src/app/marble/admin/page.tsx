@@ -1173,6 +1173,7 @@ export default function MarbleAdminPage() {
                         linkedSigId: matched.id,
                         title: matched.name,
                         shortTitle: matched.name.slice(0, 12),
+                        imageUrl: matched.imageUrl || editingTile.imageUrl,
                       });
                     }}
                   >
@@ -1248,7 +1249,7 @@ export default function MarbleAdminPage() {
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="text-xs text-neutral-400 space-y-1">
                   <span>미션 / 벌칙 설명</span>
                   <textarea
@@ -1270,6 +1271,27 @@ export default function MarbleAdminPage() {
                     }
                     placeholder="예: 방어 시그 150개"
                   />
+                </label>
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>칸 이미지 / 시그 GIF URL</span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                      value={editingTile.imageUrl || ""}
+                      onChange={(e) =>
+                        handleUpdateTile(editingTile.id, { imageUrl: e.target.value })
+                      }
+                      placeholder="/images/sigs/from-drive/04클럽춤.gif"
+                    />
+                    {editingTile.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={editingTile.imageUrl}
+                        alt=""
+                        className="w-9 h-9 rounded-md object-cover border border-white/15 shrink-0"
+                      />
+                    ) : null}
+                  </div>
                 </label>
               </div>
             </section>
