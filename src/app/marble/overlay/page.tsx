@@ -495,7 +495,7 @@ export default function MarbleOverlayPage() {
                   ) : activeTile?.type === "HELL" ? (
                     <div className="text-xs font-extrabold text-rose-600">지옥칸</div>
                   ) : activeTile?.type === "DOUBLE_OR_NOTHING" ? (
-                    <div className="text-xs font-extrabold text-emerald-700">묻더존</div>
+                    <div className="text-xs font-extrabold text-emerald-700">돌발 미션</div>
                   ) : null}
                 </motion.div>
               ) : null}
@@ -542,7 +542,10 @@ export default function MarbleOverlayPage() {
             ) : null}
 
             {/* 3줄: 짧고 굵은 카운트다운 숫자 박스 */}
-            {(gameState.timerRunning || gameState.phase === "ACTIVE_DOCKED" || (gameState.phase === "CARD_POPUP" && gameState.openedSig)) && (
+            {(gameState.timerRunning ||
+              gameState.phase === "ACTIVE_DOCKED" ||
+              (gameState.phase === "CARD_POPUP" &&
+                (Boolean(gameState.openedSig) || activeTile?.type === "DOUBLE_OR_NOTHING"))) && (
               <div
                 className={`px-8 py-2 rounded-2xl border-2 shadow-2xl ${
                   effectiveTimerSeconds <= 5 && gameState.timerRunning
@@ -597,7 +600,9 @@ export default function MarbleOverlayPage() {
                 {activeTile.title}
               </h2>
               <p className="mt-2 text-base font-bold text-amber-200">
-                {activeTile.description}
+                {activeTile.type === "DOUBLE_OR_NOTHING" && gameState.statusBanner
+                  ? gameState.statusBanner
+                  : activeTile.description}
               </p>
               {activeTile.defenseSig ? (
                 <div className="mt-3 inline-block px-3.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/40 text-xs font-bold text-rose-200">

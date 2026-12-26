@@ -70,6 +70,8 @@ describe("marble board & state sync helpers", () => {
     }
 
     expect(pickSigForTile(DEFAULT_BOARD[0])).toBeNull();
+    expect(pickSigForTile(DEFAULT_BOARD[2])).toBeNull();
+    expect(DEFAULT_BOARD[2].title).toBe("돌발 미션");
     expect(pickSigForTile(DEFAULT_BOARD[7])).toBeNull();
     expect(pickSigForTile(DEFAULT_BOARD[11])).toBeNull();
     expect(pickSigForTile(DEFAULT_BOARD[18])).toBeNull();

@@ -175,6 +175,17 @@ export const GOLDEN_KEY_CARDS: GoldenKeyCard[] = [
   },
 ];
 
+export const SUDDEN_MISSIONS: Array<{ title: string; description: string }> = [
+  { title: "제로투 댄스 15초", description: "카메라 정면에서 15초간 풀파워 제로투 댄스!" },
+  { title: "애교 3종 세트", description: "볼하트 · 윙크 · 뿌잉뿌잉 3종 세트 연속 발사!" },
+  { title: "스쿼트 15회", description: "제한시간 내에 깔끔한 자세로 스쿼트 15회!" },
+  { title: "하이톤 자기소개 10초", description: "최대한 높은 하이톤으로 10초간 본인 어필하기!" },
+  { title: "MC 지정 즉석 개인기", description: "MC가 정해주는 즉석 성대모사/개인기 1회!" },
+  { title: "카메라 아이컨택 20초", description: "웃음 참고 카메라 정면 응시 20초 버티기!" },
+  { title: "랜덤 댄스 15초", description: "BGM에 맞춰 15초간 즉흥 댄스 리액션!" },
+  { title: "시그니처 포즈 5연발", description: "5초 간격으로 멋짐/큐티 포즈 5가지 연속 취하기!" },
+];
+
 export const STUDIO_FAIL_PENALTIES: Array<{ title: string; description: string }> = [
   { title: "손등 딱밤 1대", description: "MC 또는 옆 크루원에게 손등 딱밤 1대 깔끔하게 맞기!" },
   { title: "엉덩이 이름쓰기", description: "카메라 앞에서 본인 이름 3글자 엉덩이로 힘차게 쓰기!" },
@@ -196,13 +207,13 @@ export const STUDIO_FAIL_PENALTIES: Array<{ title: string; description: string }
 export const DEFAULT_BOARD: BoardTile[] = [
   { id: 0, title: "출발", type: "START", imageUrl: "/marble/tiles/start.svg", description: "완주 체크포인트! 통과 시 1바퀴가 추가됩니다.", defaultTimerSec: 30 },
   { id: 1, title: "시그칸", type: "SIG_MYSTERY", description: "오픈된 시그를 제한시간 내에 판매하세요!", defaultTimerSec: 30 },
-  { id: 2, title: "묻더존", type: "DOUBLE_OR_NOTHING", imageUrl: "/marble/tiles/double.jpg", description: "묻고 더블로! 시그 판매 성공 시 보너스!", defaultTimerSec: 30 },
+  { id: 2, title: "돌발 미션", type: "DOUBLE_OR_NOTHING", imageUrl: "/marble/tiles/double.jpg", description: "30초 안에 돌발 미션을 수행하세요! 실패 시 이전 자리로 복귀.", defenseSig: "방어 시그", defaultTimerSec: 30 },
   { id: 3, title: "시그칸", type: "SIG_MYSTERY", description: "오픈된 시그를 제한시간 내에 판매하세요!", defaultTimerSec: 30 },
   { id: 4, title: "시그칸", type: "SIG_MYSTERY", description: "오픈된 시그를 제한시간 내에 판매하세요!", defaultTimerSec: 30 },
   { id: 5, title: "시그칸", type: "SIG_MYSTERY", description: "오픈된 시그를 제한시간 내에 판매하세요!", defaultTimerSec: 30 },
   { id: 6, title: "기여도 3배", type: "MULTIPLIER_3X", multiplier: 3, imageUrl: "/marble/tiles/mult_3x.svg", description: "시그 판매 성공 시 해당 시그 기여도 3배 획득!", defaultTimerSec: 30 },
   { id: 7, title: "감옥", type: "PRISON", imageUrl: "/marble/tiles/prison.svg", description: "감옥 수감! 탈출 시그 판매 또는 1턴 휴식 후 탈출.", defenseSig: "탈출 시그 200개", defaultTimerSec: 30 },
-  { id: 8, title: "묻더존", type: "DOUBLE_OR_NOTHING", imageUrl: "/marble/tiles/double.jpg", description: "묻고 더블로! 시그 판매 성공 시 보너스!", defaultTimerSec: 30 },
+  { id: 8, title: "돌발 미션", type: "DOUBLE_OR_NOTHING", imageUrl: "/marble/tiles/double.jpg", description: "30초 안에 돌발 미션을 수행하세요! 실패 시 이전 자리로 복귀.", defenseSig: "방어 시그", defaultTimerSec: 30 },
   { id: 9, title: "시그칸", type: "SIG_MYSTERY", description: "오픈된 시그를 제한시간 내에 판매하세요!", defaultTimerSec: 30 },
   { id: 10, title: "기여도 2배", type: "MULTIPLIER_2X", multiplier: 2, imageUrl: "/marble/tiles/mult_2x.svg", description: "시그 판매 성공 시 해당 시그 기여도 2배 획득!", defaultTimerSec: 30 },
   { id: 11, title: "행운의 찬스카드", shortTitle: "행운의 찬스카드", type: "CHANCE", imageUrl: "/marble/tiles/chance.svg", description: "랜덤 행운의 찬스카드를 오픈합니다!", defaultTimerSec: 30 },

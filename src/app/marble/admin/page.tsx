@@ -12,6 +12,7 @@ import {
   createBroadcastSyncAdapter,
   getNextActiveTurnIndex,
   pickSigForTile,
+  pickSuddenMission,
   resetPhaseToIdle,
   resolveEffectiveTimerSeconds,
   rollTwoDice,
@@ -49,7 +50,7 @@ const TILE_TYPES: { value: TileType; label: string }[] = [
   { value: "SIG_MYSTERY", label: "??? 시그칸" },
   { value: "MULTIPLIER_2X", label: "기여도 2배" },
   { value: "MULTIPLIER_3X", label: "기여도 3배" },
-  { value: "DOUBLE_OR_NOTHING", label: "묻더존" },
+  { value: "DOUBLE_OR_NOTHING", label: "돌발 미션" },
   { value: "HELL", label: "지옥칸" },
   { value: "PRISON", label: "감옥 (#07)" },
   { value: "CHANCE", label: "행운의 찬스카드" },
@@ -314,6 +315,8 @@ export default function MarbleAdminPage() {
                   ? GOLDEN_KEY_CARDS[Math.floor(Math.random() * GOLDEN_KEY_CARDS.length)]
                   : null;
               const openedSig = pickSigForTile(landedTile, sigs);
+              const suddenMission =
+                landedTile?.type === "DOUBLE_OR_NOTHING" ? pickSuddenMission() : null;
               const banner =
                 landedTile?.type === "HELL"
                   ? "해당 시그 판매 실패 시 출발지로 이동"
@@ -321,13 +324,16 @@ export default function MarbleAdminPage() {
                   ? "해당 시그 기여도 2배 획득!"
                   : landedTile?.type === "MULTIPLIER_3X"
                   ? "해당 시그 기여도 3배 획득!"
-                  : landedTile?.type === "DOUBLE_OR_NOTHING"
-                  ? "묻더존! 성공 시 2배 / 실패 시 원위치"
+                  : landedTile?.type === "DOUBLE_OR_NOTHING" && suddenMission
+                  ? `돌발 미션: ${suddenMission.title} (${suddenMission.description})`
                   : landedTile?.type === "PRISON"
                   ? "감옥 도착! 탈출 시그 필요"
                   : landedTile?.type === "CHANCE"
                   ? "행운의 찬스카드 오픈!"
                   : "시그 판매 대기";
+
+              const shouldAutoStartTimer =
+                Boolean(openedSig) || landedTile?.type === "DOUBLE_OR_NOTHING";
 
               return stampState(prev, {
                 crew: nextCrew,
@@ -338,8 +344,8 @@ export default function MarbleAdminPage() {
                 statusBanner: banner,
                 timerSeconds: dur,
                 timerDurationSeconds: dur,
-                timerRunning: Boolean(openedSig),
-                timerLastTickAt: openedSig ? Date.now() : null,
+                timerRunning: shouldAutoStartTimer,
+                timerLastTickAt: shouldAutoStartTimer ? Date.now() : null,
               });
             });
           }, (stepIdx + 1) * stepDurationMs);
@@ -370,6 +376,10 @@ export default function MarbleAdminPage() {
             ? GOLDEN_KEY_CARDS[Math.floor(Math.random() * GOLDEN_KEY_CARDS.length)]
             : null;
         const openedSig = openCardOnClick ? pickSigForTile(tile, sigs) : null;
+        const suddenMission =
+          openCardOnClick && tile?.type === "DOUBLE_OR_NOTHING" ? pickSuddenMission() : null;
+        const shouldAutoStartTimer =
+          Boolean(openedSig) || tile?.type === "DOUBLE_OR_NOTHING";
         return stampState(prev, {
           crew: nextCrew,
           previousPosition: prevPos,
@@ -383,11 +393,13 @@ export default function MarbleAdminPage() {
                 statusBanner:
                   tile?.type === "HELL"
                     ? "해당 시그 판매 실패 시 출발지로 이동"
+                    : tile?.type === "DOUBLE_OR_NOTHING" && suddenMission
+                    ? `돌발 미션: ${suddenMission.title} (${suddenMission.description})`
                     : "시그 판매 대기",
                 timerSeconds: dur,
                 timerDurationSeconds: dur,
-                timerRunning: Boolean(openedSig),
-                timerLastTickAt: openedSig ? Date.now() : null,
+                timerRunning: shouldAutoStartTimer,
+                timerLastTickAt: shouldAutoStartTimer ? Date.now() : null,
               }
             : {}),
         });
@@ -935,7 +947,7 @@ export default function MarbleAdminPage() {
                   disabled={gameState.phase !== "CARD_POPUP" && gameState.phase !== "ACTIVE_DOCKED"}
                   className="py-2 rounded-lg text-xs font-bold bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white transition cursor-pointer"
                 >
-                  판매 실패 (원위치)
+                  실패 (이전 자리 복귀)
                 </button>
                 <button
                   type="button"

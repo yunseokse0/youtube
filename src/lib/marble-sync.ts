@@ -1,4 +1,4 @@
-import { DEFAULT_BOARD, INITIAL_GAME_STATE, STUDIO_FAIL_PENALTIES } from "@/data/defaultBoard";
+import { DEFAULT_BOARD, INITIAL_GAME_STATE, STUDIO_FAIL_PENALTIES, SUDDEN_MISSIONS } from "@/data/defaultBoard";
 import { MOCK_SIGS } from "@/lib/sigClient";
 import type {
   BoardTile,
@@ -114,7 +114,8 @@ export function pickSigForTile(
     tile.type === "START" ||
     tile.type === "PRISON" ||
     tile.type === "CHANCE" ||
-    tile.type === "WORLD_TOUR"
+    tile.type === "WORLD_TOUR" ||
+    tile.type === "DOUBLE_OR_NOTHING"
   ) {
     return null;
   }
@@ -129,6 +130,13 @@ export function pickSigForTile(
     imageUrl: chosen.imageUrl || tile.imageUrl,
     multiplier: tile.multiplier,
   };
+}
+
+export function pickSuddenMission(): { title: string; description: string } {
+  return (
+    SUDDEN_MISSIONS[Math.floor(Math.random() * SUDDEN_MISSIONS.length)] ||
+    SUDDEN_MISSIONS[0]
+  );
 }
 
 export function stampState(prev: GameState, patch: Partial<GameState>): GameState {
