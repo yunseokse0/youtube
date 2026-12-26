@@ -119,8 +119,10 @@ export function pickSigForTile(
   ) {
     return null;
   }
-  const pool = sigPool.length > 0 ? sigPool : MOCK_SIGS;
-  const linked = tile.linkedSigId ? pool.find((s) => s.id === tile.linkedSigId) : undefined;
+  const rawPool = sigPool.length > 0 ? sigPool : MOCK_SIGS;
+  const pricedPool = rawPool.filter((s) => s.price > 0);
+  const pool = pricedPool.length > 0 ? pricedPool : rawPool;
+  const linked = tile.linkedSigId ? rawPool.find((s) => s.id === tile.linkedSigId) : undefined;
   const chosen = linked || pool[Math.floor(Math.random() * pool.length)];
   if (!chosen) return null;
   return {

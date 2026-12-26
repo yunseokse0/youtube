@@ -169,57 +169,72 @@ export default function MarbleAdminPage() {
     async (refresh = false) => {
       setSigLoading(true);
       try {
-        // 1. Toona 허브 세션에서 실시간 시그 목록 조회 시도
-        const toonaRes = await fetch("/api/toona/signatures", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ useHubSession: true }),
-          cache: "no-store",
-        });
-        if (toonaRes.ok) {
-          const toonaData = (await toonaRes.json()) as {
-            ok?: boolean;
-            items?: Array<{ id?: string; name?: string; price?: number; imageUrl?: string }>;
-          };
-          if (toonaData.ok && Array.isArray(toonaData.items) && toonaData.items.length > 0) {
-            const mapped: SigItem[] = toonaData.items.map((it, idx) => ({
-              id: String(it.id || `toona-${idx}`),
-              sigCode: String(it.name || it.id || `SIG_${idx}`),
-              name: String(it.name || `시그 ${idx + 1}`),
-              price: Math.max(0, Math.round(Number(it.price || 0))),
-              category: "Toona",
-              imageUrl: it.imageUrl ? String(it.imageUrl) : undefined,
-            }));
-            setSigs(mapped);
-            setSigSource("external");
-            if (refresh) {
-              showToast(`Toona 허브 시그 ${mapped.length}개를 동기화했습니다.`);
+        // 1. Toona 허브 연결 여부 확인 후 연결된 경우에만 실시간 시그 목록 조회 (409 방지)
+        const hubRes = await fetch("/api/toona/hub", { cache: "no-store" });
+        const hubData = hubRes.ok
+          ? ((await hubRes.json()) as { linked?: boolean })
+          : { linked: false };
+
+        if (hubData.linked) {
+          const toonaRes = await fetch("/api/toona/signatures", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ useHubSession: true }),
+            cache: "no-store",
+          });
+          if (toonaRes.ok) {
+            const toonaData = (await toonaRes.json()) as {
+              ok?: boolean;
+              items?: Array<{ id?: string; name?: string; price?: number; imageUrl?: string }>;
+            };
+            if (toonaData.ok && Array.isArray(toonaData.items)) {
+              const mapped: SigItem[] = toonaData.items
+                .map((it, idx) => ({
+                  id: String(it.id || `toona-${idx}`),
+                  sigCode: String(it.name || it.id || `SIG_${idx}`),
+                  name: String(it.name || `시그 ${idx + 1}`),
+                  price: Math.max(0, Math.round(Number(it.price || 0))),
+                  category: "Toona",
+                  imageUrl: it.imageUrl ? String(it.imageUrl) : undefined,
+                }))
+                .filter((it) => it.price > 0);
+              if (mapped.length > 0) {
+                setSigs(mapped);
+                setSigSource("external");
+                if (refresh) {
+                  showToast(`Toona 허브 시그 ${mapped.length}개를 동기화했습니다.`);
+                }
+                return;
+              }
             }
-            return;
           }
         }
 
-        // 2. 메인 방송 상태(/api/state -> sigInventory)에 저장된 Toona 시그 목록 조회
+        // 2. 메인 방송 상태(/api/state -> sigInventory)에서 price > 0 시그만 조회
         const stateRes = await fetch("/api/state", { cache: "no-store" });
         if (stateRes.ok) {
           const stateData = (await stateRes.json()) as {
             sigInventory?: Array<{ id?: string; name?: string; price?: number; imageUrl?: string }>;
           };
-          if (Array.isArray(stateData.sigInventory) && stateData.sigInventory.length > 0) {
-            const mapped: SigItem[] = stateData.sigInventory.map((it, idx) => ({
-              id: String(it.id || `inv-${idx}`),
-              sigCode: String(it.name || it.id || `SIG_${idx}`),
-              name: String(it.name || `시그 ${idx + 1}`),
-              price: Math.max(0, Math.round(Number(it.price || 0))),
-              category: "방송 시그",
-              imageUrl: it.imageUrl ? String(it.imageUrl) : undefined,
-            }));
-            setSigs(mapped);
-            setSigSource("external");
-            if (refresh) {
-              showToast(`방송 시그 인벤토리 ${mapped.length}개를 동기화했습니다.`);
+          if (Array.isArray(stateData.sigInventory)) {
+            const mapped: SigItem[] = stateData.sigInventory
+              .map((it, idx) => ({
+                id: String(it.id || `inv-${idx}`),
+                sigCode: String(it.name || it.id || `SIG_${idx}`),
+                name: String(it.name || `시그 ${idx + 1}`),
+                price: Math.max(0, Math.round(Number(it.price || 0))),
+                category: "방송 시그",
+                imageUrl: it.imageUrl ? String(it.imageUrl) : undefined,
+              }))
+              .filter((it) => it.price > 0);
+            if (mapped.length > 0) {
+              setSigs(mapped);
+              setSigSource("external");
+              if (refresh) {
+                showToast(`방송 시그 인벤토리 ${mapped.length}개를 동기화했습니다.`);
+              }
+              return;
             }
-            return;
           }
         }
 
@@ -232,7 +247,7 @@ export default function MarbleAdminPage() {
           sigs?: SigItem[];
           source?: "external" | "mock";
         };
-        if (Array.isArray(data.sigs)) setSigs(data.sigs);
+        if (Array.isArray(data.sigs)) setSigs(data.sigs.filter((s) => s.price > 0));
         if (data.source) setSigSource(data.source);
         if (refresh) {
           showToast(
