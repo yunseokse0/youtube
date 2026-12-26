@@ -1,8 +1,11 @@
 import { DEFAULT_BOARD, GOLDEN_KEY_CARDS, INITIAL_GAME_STATE } from "@/data/defaultBoard";
 import {
   applyPhaseResult,
+  BOARD_SIZE,
   computeMovePath,
+  pickSigForTile,
   resetPhaseToIdle,
+  rollTwoDice,
   stampState,
 } from "@/lib/marble-sync";
 import type { GameState } from "@/types/game";
@@ -61,10 +64,12 @@ function clearServerTimers(store: MarbleHubStore) {
 
 export function getMarbleHubSnapshot(): MarbleHubSnapshot {
   const store = getStore();
+  const board =
+    store.gameState.board.length === BOARD_SIZE ? store.gameState.board : DEFAULT_BOARD;
   return {
     gameState: {
       ...store.gameState,
-      board: store.gameState.board.map((t, idx) => ({
+      board: board.map((t, idx) => ({
         ...t,
         imageUrl: t.imageUrl ?? DEFAULT_BOARD[idx]?.imageUrl,
       })),
@@ -130,19 +135,22 @@ export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
 
   clearServerTimers(store);
 
-  // GOLDEN_DICE rolls 4..6 for dramatic boost; normal ROLL_DICE rolls 1..6
-  const rolled =
-    item.action === "GOLDEN_DICE"
-      ? Math.floor(Math.random() * 3) + 4
-      : Math.floor(Math.random() * 6) + 1;
+  const mode = item.action === "GOLDEN_DICE" ? "GOLDEN" : "NORMAL";
+  const pair = rollTwoDice(mode);
+  const rolled = pair[0] + pair[1];
   const path = computeMovePath(crew.position, rolled);
+  const prevPos = crew.position;
 
   store.gameState = stampState(current, {
     currentTurnIndex: crewIdx,
     phase: "ROLLING",
     diceValue: rolled,
-    diceMode: item.action === "GOLDEN_DICE" ? "GOLDEN" : "NORMAL",
+    dicePair: pair,
+    diceMode: mode,
     movingPath: path,
+    previousPosition: prevPos,
+    openedSig: null,
+    statusBanner: null,
     resultType: null,
     defenseDonorName: null,
     timerRunning: false,
@@ -151,7 +159,7 @@ export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
   notifySubscribers(store);
 
   const rollDurationMs = 750;
-  const stepDurationMs = 300;
+  const stepDurationMs = 260;
 
   const startMoveTimer = setTimeout(() => {
     store.gameState = stampState(store.gameState, { phase: "MOVING" });
@@ -162,8 +170,15 @@ export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
         const cur = store.gameState;
         const target = cur.crew[cur.currentTurnIndex] ?? cur.crew[0];
         if (!target) return;
+        const passedStart = tileIdx === 0 && target.position !== 0;
         const nextCrew = cur.crew.map((c) =>
-          c.id === target.id ? { ...c, position: tileIdx } : c
+          c.id === target.id
+            ? {
+                ...c,
+                position: tileIdx,
+                laps: passedStart ? (c.laps || 0) + 1 : c.laps || 0,
+              }
+            : c
         );
         const isLast = stepIdx === path.length - 1;
         if (!isLast) {
@@ -172,18 +187,21 @@ export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
           const landedTile = cur.board[tileIdx];
           const dur = landedTile?.defaultTimerSec ?? 30;
           const drawnKey =
-            landedTile?.type === "GOLDEN_KEY"
+            landedTile?.type === "CHANCE"
               ? GOLDEN_KEY_CARDS[Math.floor(Math.random() * GOLDEN_KEY_CARDS.length)]
               : null;
+          const openedSig = pickSigForTile(landedTile);
           store.gameState = stampState(cur, {
             crew: nextCrew,
             phase: "CARD_POPUP",
             activeTileIndex: tileIdx,
+            openedSig,
+            statusBanner: openedSig ? `${openedSig.name} 판매 대기 중` : null,
             goldenKeyCard: drawnKey,
             timerSeconds: dur,
             timerDurationSeconds: dur,
-            timerRunning: false,
-            timerLastTickAt: null,
+            timerRunning: Boolean(openedSig),
+            timerLastTickAt: openedSig ? Date.now() : null,
           });
         }
         notifySubscribers(store);
@@ -261,11 +279,11 @@ export function handleDonationWebhook(payload: DonationWebhookPayload): {
     return { status: "ignored", reason: "no_active_mission", snapshot: getMarbleHubSnapshot() };
   }
 
-  // Case B: ESCAPE_ISLAND — 무인도 탈출 (무인도 3번 칸 -> 4번 칸으로 이동 + IDLE)
+  // Case B: ESCAPE_ISLAND — 감옥 탈출 (#07 감옥 -> #08 칸으로 이동 + IDLE)
   if (rule.action === "ESCAPE_ISLAND") {
     const targetId = payload.targetPlayerId ?? state.crew[state.currentTurnIndex]?.id;
     const nextCrew = state.crew.map((c) =>
-      c.id === targetId && c.position === 3 ? { ...c, position: 4 } : c
+      c.id === targetId && c.position === 7 ? { ...c, position: 8 } : c
     );
     store.gameState = stampState(state, {
       crew: nextCrew,

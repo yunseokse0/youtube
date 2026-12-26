@@ -15,40 +15,69 @@ import {
   computeMovePath,
   getVerticalBoardTileRects,
   normalizeTileIndex,
+  pickSigForTile,
   resetPhaseToIdle,
   resolveEffectiveTimerSeconds,
+  rollTwoDice,
   stampState,
 } from "@/lib/marble-sync";
 
 describe("marble board & state sync helpers", () => {
-  it("defines 20 vertical 9:16 tiles (top 4, right 6, bottom 4, left 6) with 840x1680 transparent center and safeMargin", () => {
+  it("defines 22 vertical 9:16 tiles (#00 bottom-left clockwise: bottom 5, left 6, top 5, right 6) with safe center & safeMargin", () => {
+    expect(BOARD_SIZE).toBe(22);
     expect(DEFAULT_BOARD).toHaveLength(BOARD_SIZE);
     const fullRects = getVerticalBoardTileRects(0, 0);
     expect(fullRects).toHaveLength(BOARD_SIZE);
 
-    // Corners: 0 (START), 3 (ISLAND), 10 (WARP), 13 (TARGET)
-    expect(fullRects[0]).toMatchObject({ x: 0, y: 0, w: 270, h: 120, isCorner: true });
-    expect(fullRects[3]).toMatchObject({ x: 810, y: 0, w: 270, h: 120, isCorner: true });
-    expect(fullRects[10]).toMatchObject({ x: 810, y: 1800, w: 270, h: 120, isCorner: true });
-    expect(fullRects[13]).toMatchObject({ x: 0, y: 1800, w: 270, h: 120, isCorner: true });
+    // Corners: 0 (START bottom-left), 7 (PRISON top-left), 11 (CHANCE top-right), 18 (WORLD_TOUR bottom-right)
+    expect(fullRects[0]).toMatchObject({ x: 0, w: 216, isCorner: true });
+    expect(fullRects[7]).toMatchObject({ x: 0, y: 0, w: 216, isCorner: true });
+    expect(fullRects[11]).toMatchObject({ x: 864, y: 0, w: 216, isCorner: true });
+    expect(fullRects[18]).toMatchObject({ x: 864, w: 216, isCorner: true });
 
-    // No tile overlaps the central 840x1680 transparent region (120..960 x 120..1800)
+    // No tile overlaps the central transparent region (176..904 x 152..1768)
     for (const r of fullRects) {
-      const overlapsCenterX = r.x < 960 && r.x + r.w > 120;
-      const overlapsCenterY = r.y < 1800 && r.y + r.h > 120;
+      const overlapsCenterX = r.x < 904 && r.x + r.w > 176;
+      const overlapsCenterY = r.y < 1768 && r.y + r.h > 152;
       expect(overlapsCenterX && overlapsCenterY).toBe(false);
     }
 
     // SafeMargin (top 120, bottom 320) shifts top/bottom bars inward
     const safeRects = getVerticalBoardTileRects(120, 320);
-    expect(safeRects[0].y).toBe(120);
-    expect(safeRects[10].y).toBe(1920 - 320 - 120);
+    expect(safeRects[7].y).toBe(120);
+    expect(safeRects[0].y).toBe(1920 - 320 - safeRects[0].h);
   });
 
-  it("computes clockwise step-by-step path with wrap-around past tile 19", () => {
-    expect(normalizeTileIndex(-1)).toBe(19);
-    expect(normalizeTileIndex(20)).toBe(0);
-    expect(computeMovePath(18, 5)).toEqual([19, 0, 1, 2, 3]);
+  it("computes clockwise step-by-step path with wrap-around past tile 21", () => {
+    expect(normalizeTileIndex(-1)).toBe(21);
+    expect(normalizeTileIndex(22)).toBe(0);
+    expect(computeMovePath(20, 5)).toEqual([21, 0, 1, 2, 3]);
+  });
+
+  it("rolls two dice in NORMAL (1-6) and GOLDEN (4-6) modes and picks sigs for sig/multiplier/hell tiles", () => {
+    for (let i = 0; i < 20; i++) {
+      const [d1, d2] = rollTwoDice("NORMAL");
+      expect(d1).toBeGreaterThanOrEqual(1);
+      expect(d1).toBeLessThanOrEqual(6);
+      expect(d2).toBeGreaterThanOrEqual(1);
+      expect(d2).toBeLessThanOrEqual(6);
+
+      const [g1, g2] = rollTwoDice("GOLDEN");
+      expect(g1).toBeGreaterThanOrEqual(4);
+      expect(g1).toBeLessThanOrEqual(6);
+      expect(g2).toBeGreaterThanOrEqual(4);
+      expect(g2).toBeLessThanOrEqual(6);
+    }
+
+    expect(pickSigForTile(DEFAULT_BOARD[0])).toBeNull();
+    expect(pickSigForTile(DEFAULT_BOARD[7])).toBeNull();
+    expect(pickSigForTile(DEFAULT_BOARD[11])).toBeNull();
+    expect(pickSigForTile(DEFAULT_BOARD[18])).toBeNull();
+
+    const sig = pickSigForTile(DEFAULT_BOARD[1]);
+    expect(sig).not.toBeNull();
+    expect(sig?.name.length).toBeGreaterThan(0);
+    expect(sig?.price).toBeGreaterThan(0);
   });
 
   it("transitions RESULT -> IDLE while advancing turn and tracks countdown timer", () => {
@@ -211,21 +240,38 @@ describe("marble board & state sync helpers", () => {
     expect(jackpotState.crew[0].position).toBe(13);
   });
 
-  it("draws a random studio penalty on FAIL without shield and auto-consumes shield when held", () => {
-    const noShieldFail = applyPhaseResult(INITIAL_GAME_STATE, "FAIL");
-    expect(noShieldFail.phase).toBe("RESULT");
-    expect(noShieldFail.failPenalty?.autoShieldUsed).toBe(false);
-    expect(noShieldFail.failPenalty?.title.length).toBeGreaterThan(0);
-
-    const withShield = {
-      ...INITIAL_GAME_STATE,
+  it("handles FAIL by returning to previousPosition (or #00 on HELL) and CLEAR by recording openedSig on tile", () => {
+    const openedSig = { name: "카와이", price: 57000, multiplier: 2 };
+    const onSigTile = stampState(INITIAL_GAME_STATE, {
+      phase: "CARD_POPUP",
+      activeTileIndex: 1,
+      previousPosition: 19,
+      openedSig,
       crew: [
-        { ...INITIAL_GAME_STATE.crew[0], shields: 1 },
+        { ...INITIAL_GAME_STATE.crew[0], position: 1 },
         ...INITIAL_GAME_STATE.crew.slice(1),
       ],
-    };
-    const shieldFail = applyPhaseResult(withShield, "FAIL");
-    expect(shieldFail.crew[0].shields).toBe(0);
-    expect(shieldFail.failPenalty?.autoShieldUsed).toBe(true);
+    });
+
+    const cleared = applyPhaseResult(onSigTile, "CLEAR");
+    expect(cleared.phase).toBe("RESULT");
+    expect(cleared.board[1].openedSig?.name).toBe("카와이");
+
+    const normalFail = applyPhaseResult(onSigTile, "FAIL");
+    expect(normalFail.phase).toBe("RESULT");
+    expect(normalFail.crew[0].position).toBe(19);
+
+    const hellTileIdx = DEFAULT_BOARD.findIndex((t) => t.type === "HELL");
+    expect(hellTileIdx).toBeGreaterThan(-1);
+    const onHellTile = stampState(onSigTile, {
+      activeTileIndex: hellTileIdx,
+      previousPosition: 5,
+      crew: [
+        { ...INITIAL_GAME_STATE.crew[0], position: hellTileIdx },
+        ...INITIAL_GAME_STATE.crew.slice(1),
+      ],
+    });
+    const hellFail = applyPhaseResult(onHellTile, "FAIL");
+    expect(hellFail.crew[0].position).toBe(0);
   });
 });

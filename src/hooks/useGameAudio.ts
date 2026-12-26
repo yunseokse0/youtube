@@ -39,7 +39,7 @@ export function useGameAudio(state: GameState, effectiveTimerSeconds: number) {
       const activeCrew = state.crew[state.currentTurnIndex] ?? state.crew[0];
       const tileIdx = state.activeTileIndex ?? activeCrew?.position ?? 0;
       const tile = state.board[tileIdx];
-      audioManager.play(tile?.type === "GOLDEN_KEY" ? "CHANCE_OPEN" : "CARD_POPUP");
+      audioManager.play(tile?.type === "CHANCE" ? "CHANCE_OPEN" : "CARD_POPUP");
     } else if (curr === "RESULT" && state.resultType) {
       audioManager.play(state.resultType);
     }
@@ -68,7 +68,7 @@ export function useGameAudio(state: GameState, effectiveTimerSeconds: number) {
   // 3. 타이머 종료 5초 전 카운트다운 틱 (초당 1회)
   useEffect(() => {
     if (
-      state.phase === "ACTIVE_DOCKED" &&
+      (state.phase === "ACTIVE_DOCKED" || state.phase === "CARD_POPUP") &&
       state.timerRunning &&
       effectiveTimerSeconds > 0 &&
       effectiveTimerSeconds <= 5

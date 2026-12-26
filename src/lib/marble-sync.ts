@@ -1,9 +1,18 @@
 import { DEFAULT_BOARD, INITIAL_GAME_STATE, STUDIO_FAIL_PENALTIES } from "@/data/defaultBoard";
-import type { FailPenaltyInfo, GameState, GameSyncAdapter, ResultType } from "@/types/game";
+import { MOCK_SIGS } from "@/lib/sigClient";
+import type {
+  BoardTile,
+  FailPenaltyInfo,
+  GameState,
+  GameSyncAdapter,
+  OpenedSigInfo,
+  ResultType,
+} from "@/types/game";
+import type { SigItem } from "@/types/sig";
 
-export const MARBLE_STORAGE_KEY = "marble_game_state_v1";
-export const MARBLE_CHANNEL_NAME = "marble_game_sync_v1";
-export const BOARD_SIZE = 20;
+export const MARBLE_STORAGE_KEY = "marble_game_state_v2";
+export const MARBLE_CHANNEL_NAME = "marble_game_sync_v2";
+export const BOARD_SIZE = 22;
 
 export interface TileRect {
   id: number;
@@ -15,94 +24,59 @@ export interface TileRect {
   isCorner: boolean;
 }
 
-const TOP_MID_W = 1620 / 5; // 324px
-const SIDE_H = 880 / 3; // ~293.333px
-
 /**
- * 1080x1920 9:16 세로 액자형 20칸 보드 좌표 (시계 방향 0..19)
- * - 상단 4칸(0..3, 높이 120px, 너비 270px)
- * - 우측 6칸(4..9, 너비 120px)
- * - 하단 4칸(10..13, 우->좌, 높이 120px, 너비 270px)
- * - 좌측 6칸(14..19, 하->상, 너비 120px)
- * - 중앙 840px 너비 완전 투명
+ * 1080x1920 9:16 세로 액자형 22칸 보드 좌표 (좌하단 #00 출발 → 시계 방향)
+ * - 하단 5칸: #00(좌하) · #21 · #20 · #19 · #18(우하)
+ * - 좌측 6칸: #01 ~ #06 (아래 → 위)
+ * - 상단 5칸: #07(좌상 감옥) · #08 · #09 · #10 · #11(우상 행운의 찬스카드)
+ * - 우측 6칸: #12 ~ #17 (위 → 아래)
  */
 export function getVerticalBoardTileRects(safeTop = 0, safeBottom = 0): TileRect[] {
   const top = Math.max(0, Math.min(400, Math.floor(safeTop)));
   const bottom = Math.max(0, Math.min(600, Math.floor(safeBottom)));
-  const usableH = Math.max(960, 1920 - top - bottom);
-  const topBarH = 120;
-  const bottomBarH = 120;
-  const sideBarW = 120;
-  const topTileW = 1080 / 4; // 270px
-  const sideTileH = (usableH - topBarH - bottomBarH) / 6; // 280px when safeTop=0, safeBottom=0
+  const usableH = Math.max(1080, 1920 - top - bottom);
+  const topBarH = 152;
+  const bottomBarH = 152;
+  const sideBarW = 176;
+  const cornerW = 216;
+  const midTopW = (1080 - cornerW * 2) / 3; // 216px
+  const sideTileH = (usableH - topBarH - bottomBarH) / 6; // ~269.33px when safeTop=0, safeBottom=0
   const bottomY = top + usableH - bottomBarH;
 
   return [
-    // Top row (left -> right: 0..3)
-    { id: 0, x: topTileW * 0, y: top, w: topTileW, h: topBarH, edge: "TOP", isCorner: true },
-    { id: 1, x: topTileW * 1, y: top, w: topTileW, h: topBarH, edge: "TOP", isCorner: false },
-    { id: 2, x: topTileW * 2, y: top, w: topTileW, h: topBarH, edge: "TOP", isCorner: false },
-    { id: 3, x: topTileW * 3, y: top, w: topTileW, h: topBarH, edge: "TOP", isCorner: true },
+    // Bottom-left corner (#00 출발)
+    { id: 0, x: 0, y: bottomY, w: cornerW, h: bottomBarH, edge: "BOTTOM", isCorner: true },
 
-    // Right col (top -> bottom: 4..9)
-    { id: 4, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 0, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
-    { id: 5, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 1, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
-    { id: 6, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 2, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
-    { id: 7, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 3, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
-    { id: 8, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 4, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
-    { id: 9, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 5, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
+    // Left col bottom -> top (#01 .. #06)
+    { id: 1, x: 0, y: top + topBarH + sideTileH * 5, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
+    { id: 2, x: 0, y: top + topBarH + sideTileH * 4, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
+    { id: 3, x: 0, y: top + topBarH + sideTileH * 3, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
+    { id: 4, x: 0, y: top + topBarH + sideTileH * 2, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
+    { id: 5, x: 0, y: top + topBarH + sideTileH * 1, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
+    { id: 6, x: 0, y: top + topBarH + sideTileH * 0, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
 
-    // Bottom row (right -> left: 10..13)
-    { id: 10, x: topTileW * 3, y: bottomY, w: topTileW, h: bottomBarH, edge: "BOTTOM", isCorner: true },
-    { id: 11, x: topTileW * 2, y: bottomY, w: topTileW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
-    { id: 12, x: topTileW * 1, y: bottomY, w: topTileW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
-    { id: 13, x: topTileW * 0, y: bottomY, w: topTileW, h: bottomBarH, edge: "BOTTOM", isCorner: true },
+    // Top-left corner (#07 감옥) -> Top row left -> right (#08 .. #11)
+    { id: 7, x: 0, y: top, w: cornerW, h: topBarH, edge: "TOP", isCorner: true },
+    { id: 8, x: cornerW + midTopW * 0, y: top, w: midTopW, h: topBarH, edge: "TOP", isCorner: false },
+    { id: 9, x: cornerW + midTopW * 1, y: top, w: midTopW, h: topBarH, edge: "TOP", isCorner: false },
+    { id: 10, x: cornerW + midTopW * 2, y: top, w: midTopW, h: topBarH, edge: "TOP", isCorner: false },
+    { id: 11, x: 1080 - cornerW, y: top, w: cornerW, h: topBarH, edge: "TOP", isCorner: true },
 
-    // Left col (bottom -> top: 14..19)
-    { id: 14, x: 0, y: top + topBarH + sideTileH * 5, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
-    { id: 15, x: 0, y: top + topBarH + sideTileH * 4, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
-    { id: 16, x: 0, y: top + topBarH + sideTileH * 3, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
-    { id: 17, x: 0, y: top + topBarH + sideTileH * 2, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
-    { id: 18, x: 0, y: top + topBarH + sideTileH * 1, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
-    { id: 19, x: 0, y: top + topBarH + sideTileH * 0, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
+    // Right col top -> bottom (#12 .. #17)
+    { id: 12, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 0, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
+    { id: 13, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 1, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
+    { id: 14, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 2, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
+    { id: 15, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 3, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
+    { id: 16, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 4, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
+    { id: 17, x: 1080 - sideBarW, y: top + topBarH + sideTileH * 5, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
+
+    // Bottom-right corner (#18 월드투어) -> Bottom row right -> left (#19 .. #21)
+    { id: 18, x: 1080 - cornerW, y: bottomY, w: cornerW, h: bottomBarH, edge: "BOTTOM", isCorner: true },
+    { id: 19, x: cornerW + midTopW * 2, y: bottomY, w: midTopW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
+    { id: 20, x: cornerW + midTopW * 1, y: bottomY, w: midTopW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
+    { id: 21, x: cornerW + midTopW * 0, y: bottomY, w: midTopW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
   ];
 }
-
-/**
- * 1920x1080 16:9 액자형 20칸 보드 좌표 (시계 방향 0..19)
- * - 상단 7칸(0..6, 높이 100px), 하단 7칸(10..16, 높이 100px)
- * - 우측 3칸(7..9, 너비 150px), 좌측 3칸(17..19, 너비 150px)
- * - 중앙 1620x880px 완전 투명
- */
-export const BOARD_TILE_RECTS: TileRect[] = [
-  // Top edge (left -> right: 0..6)
-  { id: 0, x: 0, y: 0, w: 150, h: 100, edge: "TOP", isCorner: true },
-  { id: 1, x: 150 + TOP_MID_W * 0, y: 0, w: TOP_MID_W, h: 100, edge: "TOP", isCorner: false },
-  { id: 2, x: 150 + TOP_MID_W * 1, y: 0, w: TOP_MID_W, h: 100, edge: "TOP", isCorner: false },
-  { id: 3, x: 150 + TOP_MID_W * 2, y: 0, w: TOP_MID_W, h: 100, edge: "TOP", isCorner: false },
-  { id: 4, x: 150 + TOP_MID_W * 3, y: 0, w: TOP_MID_W, h: 100, edge: "TOP", isCorner: false },
-  { id: 5, x: 150 + TOP_MID_W * 4, y: 0, w: TOP_MID_W, h: 100, edge: "TOP", isCorner: false },
-  { id: 6, x: 1770, y: 0, w: 150, h: 100, edge: "TOP", isCorner: true },
-
-  // Right edge (top -> bottom: 7..9)
-  { id: 7, x: 1770, y: 100 + SIDE_H * 0, w: 150, h: SIDE_H, edge: "RIGHT", isCorner: false },
-  { id: 8, x: 1770, y: 100 + SIDE_H * 1, w: 150, h: SIDE_H, edge: "RIGHT", isCorner: false },
-  { id: 9, x: 1770, y: 100 + SIDE_H * 2, w: 150, h: SIDE_H, edge: "RIGHT", isCorner: false },
-
-  // Bottom edge (right -> left: 10..16)
-  { id: 10, x: 1770, y: 980, w: 150, h: 100, edge: "BOTTOM", isCorner: true },
-  { id: 11, x: 150 + TOP_MID_W * 4, y: 980, w: TOP_MID_W, h: 100, edge: "BOTTOM", isCorner: false },
-  { id: 12, x: 150 + TOP_MID_W * 3, y: 980, w: TOP_MID_W, h: 100, edge: "BOTTOM", isCorner: false },
-  { id: 13, x: 150 + TOP_MID_W * 2, y: 980, w: TOP_MID_W, h: 100, edge: "BOTTOM", isCorner: false },
-  { id: 14, x: 150 + TOP_MID_W * 1, y: 980, w: TOP_MID_W, h: 100, edge: "BOTTOM", isCorner: false },
-  { id: 15, x: 150 + TOP_MID_W * 0, y: 980, w: TOP_MID_W, h: 100, edge: "BOTTOM", isCorner: false },
-  { id: 16, x: 0, y: 980, w: 150, h: 100, edge: "BOTTOM", isCorner: true },
-
-  // Left edge (bottom -> top: 17..19)
-  { id: 17, x: 0, y: 100 + SIDE_H * 2, w: 150, h: SIDE_H, edge: "LEFT", isCorner: false },
-  { id: 18, x: 0, y: 100 + SIDE_H * 1, w: 150, h: SIDE_H, edge: "LEFT", isCorner: false },
-  { id: 19, x: 0, y: 100 + SIDE_H * 0, w: 150, h: SIDE_H, edge: "LEFT", isCorner: false },
-];
 
 export function normalizeTileIndex(index: number): number {
   const n = Math.floor(index) % BOARD_SIZE;
@@ -116,6 +90,45 @@ export function computeMovePath(fromIndex: number, steps: number): number[] {
     path.push(normalizeTileIndex(fromIndex + i));
   }
   return path;
+}
+
+export function rollTwoDice(mode: "NORMAL" | "GOLDEN" = "NORMAL"): [number, number] {
+  if (mode === "GOLDEN") {
+    return [
+      Math.floor(Math.random() * 3) + 4,
+      Math.floor(Math.random() * 3) + 4,
+    ];
+  }
+  return [
+    Math.floor(Math.random() * 6) + 1,
+    Math.floor(Math.random() * 6) + 1,
+  ];
+}
+
+export function pickSigForTile(
+  tile: BoardTile | undefined,
+  sigPool: SigItem[] = MOCK_SIGS
+): OpenedSigInfo | null {
+  if (!tile) return null;
+  if (
+    tile.type === "START" ||
+    tile.type === "PRISON" ||
+    tile.type === "CHANCE" ||
+    tile.type === "WORLD_TOUR"
+  ) {
+    return null;
+  }
+  const pool = sigPool.length > 0 ? sigPool : MOCK_SIGS;
+  const linked = tile.linkedSigId ? pool.find((s) => s.id === tile.linkedSigId) : undefined;
+  const chosen = linked || pool[Math.floor(Math.random() * pool.length)];
+  if (!chosen) return null;
+  return {
+    sigCode: chosen.sigCode,
+    name: chosen.name,
+    price: chosen.price,
+    imageUrl: chosen.imageUrl || tile.imageUrl,
+    multiplier: tile.multiplier,
+  };
 }
 
 export function stampState(prev: GameState, patch: Partial<GameState>): GameState {
@@ -136,19 +149,55 @@ export function resolveEffectiveTimerSeconds(state: GameState, now = Date.now())
 }
 
 export function applyPhaseResult(state: GameState, resultType: ResultType): GameState {
-  if (resultType !== "FAIL") {
+  const active = state.crew[state.currentTurnIndex] ?? state.crew[0];
+  const tileIdx = state.activeTileIndex ?? active?.position ?? 0;
+  const tile = state.board[tileIdx];
+
+  if (resultType === "CLEAR") {
+    const mult = tile?.multiplier;
+    const nextBoard =
+      state.openedSig && tile
+        ? state.board.map((t) =>
+            t.id === tile.id
+              ? {
+                  ...t,
+                  openedSig: {
+                    ...state.openedSig!,
+                    ownerName: active?.name || state.openedSig?.ownerName,
+                  },
+                }
+              : t
+          )
+        : state.board;
+    const banner = mult
+      ? `해당 시그 기여도 ${mult}배 획득!`
+      : "판매 성공";
     return stampState(state, {
+      board: nextBoard,
       phase: "RESULT",
       resultType,
+      statusBanner: banner,
       failPenalty: null,
       timerRunning: false,
       timerLastTickAt: null,
     });
   }
 
-  const active = state.crew[state.currentTurnIndex] ?? state.crew[0];
+  if (resultType === "DEFENSE") {
+    return stampState(state, {
+      phase: "RESULT",
+      resultType,
+      statusBanner: "시그 방어 완료!",
+      failPenalty: null,
+      timerRunning: false,
+      timerLastTickAt: null,
+    });
+  }
+
+  // FAIL: Check shield first; otherwise return to previousPosition (or #00 START for 지옥칸)
   let nextCrew = state.crew;
   let failPenalty: FailPenaltyInfo;
+  let banner = "판매 실패 · 주사위 돌리기 전 위치로";
 
   if (active && (active.shields || 0) > 0) {
     nextCrew = state.crew.map((c) =>
@@ -156,15 +205,31 @@ export function applyPhaseResult(state: GameState, resultType: ResultType): Game
     );
     failPenalty = {
       title: "🛡️ 천사 방어권 자동 발동!",
-      description: `${active.name}님이 보유한 방어권 1회를 사용해 벌칙을 면제받았습니다.`,
+      description: `${active.name}님이 보유한 방어권으로 원위치 복귀를 면제받았습니다.`,
       autoShieldUsed: true,
     };
+    banner = "방어권 발동 · 현재 위치 유지!";
+  } else if (tile?.type === "HELL") {
+    nextCrew = state.crew.map((c) =>
+      active && c.id === active.id ? { ...c, position: 0 } : c
+    );
+    failPenalty = {
+      title: "지옥칸 판매 실패!",
+      description: "해당 시그 판매 실패로 #00 출발지로 이동합니다.",
+      autoShieldUsed: false,
+    };
+    banner = "해당 시그 판매 실패 시 출발지로 이동";
   } else {
+    const returnPos =
+      state.previousPosition != null ? normalizeTileIndex(state.previousPosition) : active?.position ?? 0;
+    nextCrew = state.crew.map((c) =>
+      active && c.id === active.id ? { ...c, position: returnPos } : c
+    );
     const picked =
       STUDIO_FAIL_PENALTIES[Math.floor(Math.random() * STUDIO_FAIL_PENALTIES.length)] ||
       STUDIO_FAIL_PENALTIES[0];
     failPenalty = {
-      title: picked.title,
+      title: `원위치 복귀 (${picked.title})`,
       description: picked.description,
       autoShieldUsed: false,
     };
@@ -174,6 +239,7 @@ export function applyPhaseResult(state: GameState, resultType: ResultType): Game
     crew: nextCrew,
     phase: "RESULT",
     resultType,
+    statusBanner: banner,
     failPenalty,
     timerRunning: false,
     timerLastTickAt: null,
@@ -285,8 +351,11 @@ export function resetPhaseToIdle(state: GameState, advanceTurn = false): GameSta
   return stampState(state, {
     phase: "IDLE",
     diceValue: null,
+    dicePair: null,
     movingPath: [],
     activeTileIndex: null,
+    openedSig: null,
+    statusBanner: null,
     goldenKeyCard: null,
     resultType: null,
     failPenalty: null,
@@ -298,7 +367,6 @@ export function resetPhaseToIdle(state: GameState, advanceTurn = false): GameSta
 
 /**
  * BroadcastChannel + localStorage 기반 로컬 실시간 동기화 어댑터.
- * 추후 Socket.io 어댑터로 교체 시 GameSyncAdapter 인터페이스만 구현하면 됨.
  */
 export function createBroadcastSyncAdapter(): GameSyncAdapter {
   const loadInitial = (): GameState | null => {
@@ -347,7 +415,7 @@ export function createBroadcastSyncAdapter(): GameSyncAdapter {
       if (typeof BroadcastChannel !== "undefined") {
         ch = new BroadcastChannel(MARBLE_CHANNEL_NAME);
         ch.onmessage = (ev) => {
-          if (ev?.data && Array.isArray(ev.data.board)) {
+          if (ev?.data && Array.isArray(ev.data.board) && ev.data.board.length === BOARD_SIZE) {
             onState(ev.data as GameState);
           }
         };
@@ -360,7 +428,7 @@ export function createBroadcastSyncAdapter(): GameSyncAdapter {
       if (ev.key !== MARBLE_STORAGE_KEY || !ev.newValue) return;
       try {
         const parsed = JSON.parse(ev.newValue) as GameState;
-        if (parsed && Array.isArray(parsed.board)) {
+        if (parsed && Array.isArray(parsed.board) && parsed.board.length === BOARD_SIZE) {
           onState(parsed);
         }
       } catch {

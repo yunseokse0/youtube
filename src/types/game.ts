@@ -1,7 +1,25 @@
-export type TileType = "START" | "MISSION" | "PENALTY" | "GOLDEN_KEY" | "ISLAND" | "WARP" | "TARGET_MISSION";
+export type TileType =
+  | "START"
+  | "SIG_MYSTERY"
+  | "MULTIPLIER_2X"
+  | "MULTIPLIER_3X"
+  | "DOUBLE_OR_NOTHING"
+  | "HELL"
+  | "PRISON"
+  | "CHANCE"
+  | "WORLD_TOUR";
+
+export interface OpenedSigInfo {
+  sigCode?: string;
+  name: string;
+  price: number;
+  imageUrl?: string;
+  multiplier?: number;
+  ownerName?: string;
+}
 
 export interface BoardTile {
-  id: number; // 0..19
+  id: number; // 0..21
   title: string;
   shortTitle?: string;
   linkedSigId?: string;
@@ -10,6 +28,8 @@ export interface BoardTile {
   description: string;
   defenseSig?: string;
   defaultTimerSec?: number;
+  multiplier?: 2 | 3;
+  openedSig?: OpenedSigInfo | null;
 }
 
 export interface CrewMember {
@@ -17,7 +37,8 @@ export interface CrewMember {
   name: string;
   avatarUrl: string;
   color: string;
-  position: number; // 0..19
+  position: number; // 0..21
+  laps?: number;
   excluded?: boolean;
   shields?: number;
   goldenDiceCount?: number;
@@ -68,14 +89,18 @@ export interface FailPenaltyInfo {
 }
 
 export interface GameState {
-  board: BoardTile[]; // 20 tiles (0..19)
+  board: BoardTile[]; // 22 tiles (0..21)
   crew: CrewMember[];
   currentTurnIndex: number;
   phase: OverlayPhase;
   diceValue: number | null;
+  dicePair?: [number, number] | null;
   diceMode?: "NORMAL" | "GOLDEN";
   movingPath: number[]; // tile IDs along the active move path
+  previousPosition?: number | null;
   activeTileIndex: number | null;
+  openedSig?: OpenedSigInfo | null;
+  statusBanner?: string | null;
   goldenKeyCard?: GoldenKeyCard | null;
   timerSeconds: number;
   timerDurationSeconds: number;
@@ -84,6 +109,11 @@ export interface GameState {
   resultType: ResultType | null;
   failPenalty?: FailPenaltyInfo | null;
   defenseDonorName?: string | null;
+  gameTitle?: string;
+  raceRuleText?: string;
+  subRuleText?: string;
+  targetLaps?: number;
+  noticeText?: string;
   safeMargin?: { top: number; bottom: number };
   boardTheme?: MarbleBoardTheme;
   sfxMuted?: boolean;

@@ -7,11 +7,14 @@ import { DEFAULT_SIG_RULES } from "@/lib/marble-engine";
 import {
   applyGoldenKeyCardEffect,
   applyPhaseResult,
+  BOARD_SIZE,
   computeMovePath,
   createBroadcastSyncAdapter,
   getNextActiveTurnIndex,
+  pickSigForTile,
   resetPhaseToIdle,
   resolveEffectiveTimerSeconds,
+  rollTwoDice,
   stampState,
 } from "@/lib/marble-sync";
 import { isOperatingSettlementMember } from "@/lib/settlement-utils";
@@ -42,13 +45,15 @@ const BOARD_THEMES: Array<{
 ];
 
 const TILE_TYPES: { value: TileType; label: string }[] = [
-  { value: "START", label: "출발지" },
-  { value: "MISSION", label: "미션" },
-  { value: "PENALTY", label: "벌칙" },
-  { value: "GOLDEN_KEY", label: "황금열쇠" },
-  { value: "ISLAND", label: "무인도" },
-  { value: "WARP", label: "블랙홀 워프" },
-  { value: "TARGET_MISSION", label: "지목 미션" },
+  { value: "START", label: "출발 (#00)" },
+  { value: "SIG_MYSTERY", label: "??? 시그칸" },
+  { value: "MULTIPLIER_2X", label: "기여도 2배" },
+  { value: "MULTIPLIER_3X", label: "기여도 3배" },
+  { value: "DOUBLE_OR_NOTHING", label: "묻더존" },
+  { value: "HELL", label: "지옥칸" },
+  { value: "PRISON", label: "감옥 (#07)" },
+  { value: "CHANCE", label: "행운의 찬스카드" },
+  { value: "WORLD_TOUR", label: "월드투어" },
 ];
 
 export default function MarbleAdminPage() {
@@ -249,19 +254,27 @@ export default function MarbleAdminPage() {
       if (!crew) return;
       clearScheduledAnimations();
 
-      const rolled =
-        forcedRoll ??
-        (mode === "GOLDEN"
-          ? Math.floor(Math.random() * 3) + 4
-          : Math.floor(Math.random() * 6) + 1);
-      const path = computeMovePath(crew.position, rolled);
+      const dicePair: [number, number] =
+        forcedRoll !== undefined
+          ? forcedRoll >= 2
+            ? [Math.floor(forcedRoll / 2), Math.ceil(forcedRoll / 2)]
+            : [1, 0]
+          : rollTwoDice(mode);
+      const rolled = forcedRoll ?? dicePair[0] + dicePair[1];
+      const isDouble = dicePair[0] > 0 && dicePair[0] === dicePair[1];
+      const prevPos = crew.position;
+      const path = computeMovePath(prevPos, rolled);
 
       commitState((prev) =>
         stampState(prev, {
           phase: "ROLLING",
           diceValue: rolled,
+          dicePair,
           diceMode: mode,
+          previousPosition: prevPos,
           movingPath: path,
+          openedSig: null,
+          statusBanner: isDouble ? `더블! ${dicePair[0]} + ${dicePair[1]} = ${rolled}` : `${dicePair[0]} + ${dicePair[1]} = ${rolled}`,
           resultType: null,
           timerRunning: false,
           timerLastTickAt: null,
@@ -270,7 +283,7 @@ export default function MarbleAdminPage() {
 
       // ROLLING -> MOVING step-by-step -> CARD_POPUP
       const rollDurationMs = 750;
-      const stepDurationMs = 300;
+      const stepDurationMs = 280;
 
       const startMoveId = window.setTimeout(() => {
         commitState((prev) => stampState(prev, { phase: "MOVING" }));
@@ -280,28 +293,53 @@ export default function MarbleAdminPage() {
             commitState((prev) => {
               const target = prev.crew[prev.currentTurnIndex] ?? prev.crew[0];
               if (!target) return prev;
-              const nextCrew = prev.crew.map((c) =>
-                c.id === target.id ? { ...c, position: tileIdx } : c
-              );
+              const passedStart = prevPos + rolled >= BOARD_SIZE;
               const isLast = stepIdx === path.length - 1;
+              const nextCrew = prev.crew.map((c) =>
+                c.id === target.id
+                  ? {
+                      ...c,
+                      position: tileIdx,
+                      laps: isLast && passedStart ? (c.laps || 0) + 1 : c.laps || 0,
+                    }
+                  : c
+              );
               if (!isLast) {
                 return stampState(prev, { crew: nextCrew });
               }
               const landedTile = prev.board[tileIdx];
               const dur = landedTile?.defaultTimerSec ?? 30;
               const drawnKey =
-                landedTile?.type === "GOLDEN_KEY"
+                landedTile?.type === "CHANCE"
                   ? GOLDEN_KEY_CARDS[Math.floor(Math.random() * GOLDEN_KEY_CARDS.length)]
                   : null;
+              const openedSig = pickSigForTile(landedTile, sigs);
+              const banner =
+                landedTile?.type === "HELL"
+                  ? "해당 시그 판매 실패 시 출발지로 이동"
+                  : landedTile?.type === "MULTIPLIER_2X"
+                  ? "해당 시그 기여도 2배 획득!"
+                  : landedTile?.type === "MULTIPLIER_3X"
+                  ? "해당 시그 기여도 3배 획득!"
+                  : landedTile?.type === "DOUBLE_OR_NOTHING"
+                  ? "묻더존! 성공 시 2배 / 실패 시 원위치"
+                  : landedTile?.type === "PRISON"
+                  ? "감옥 도착! 탈출 시그 필요"
+                  : landedTile?.type === "CHANCE"
+                  ? "행운의 찬스카드 오픈!"
+                  : "시그 판매 대기";
+
               return stampState(prev, {
                 crew: nextCrew,
                 phase: "CARD_POPUP",
                 activeTileIndex: tileIdx,
                 goldenKeyCard: drawnKey,
+                openedSig,
+                statusBanner: banner,
                 timerSeconds: dur,
                 timerDurationSeconds: dur,
-                timerRunning: false,
-                timerLastTickAt: null,
+                timerRunning: Boolean(openedSig),
+                timerLastTickAt: openedSig ? Date.now() : null,
               });
             });
           }, (stepIdx + 1) * stepDurationMs);
@@ -311,7 +349,7 @@ export default function MarbleAdminPage() {
 
       timersRef.current.push(startMoveId);
     },
-    [clearScheduledAnimations, commitState]
+    [clearScheduledAnimations, commitState, sigs]
   );
 
   const handleForceMoveToTile = useCallback(
@@ -320,34 +358,43 @@ export default function MarbleAdminPage() {
       if (!targetId) return;
       clearScheduledAnimations();
       commitState((prev) => {
+        const targetMember = prev.crew.find((c) => c.id === targetId);
+        const prevPos = targetMember?.position ?? 0;
         const nextCrew = prev.crew.map((c) =>
           c.id === targetId ? { ...c, position: tileId } : c
         );
         const tile = prev.board[tileId];
         const dur = tile?.defaultTimerSec ?? 30;
         const drawnKey =
-          tile?.type === "GOLDEN_KEY"
+          tile?.type === "CHANCE"
             ? GOLDEN_KEY_CARDS[Math.floor(Math.random() * GOLDEN_KEY_CARDS.length)]
             : null;
+        const openedSig = openCardOnClick ? pickSigForTile(tile, sigs) : null;
         return stampState(prev, {
           crew: nextCrew,
+          previousPosition: prevPos,
           movingPath: [tileId],
           ...(openCardOnClick
             ? {
                 phase: "CARD_POPUP",
                 activeTileIndex: tileId,
                 goldenKeyCard: drawnKey,
+                openedSig,
+                statusBanner:
+                  tile?.type === "HELL"
+                    ? "해당 시그 판매 실패 시 출발지로 이동"
+                    : "시그 판매 대기",
                 timerSeconds: dur,
                 timerDurationSeconds: dur,
-                timerRunning: false,
-                timerLastTickAt: null,
+                timerRunning: Boolean(openedSig),
+                timerLastTickAt: openedSig ? Date.now() : null,
               }
             : {}),
         });
       });
       showToast(`크루원 말을 ${tileId}번 칸으로 이동했습니다.`);
     },
-    [effectiveTargetCrewId, openCardOnClick, clearScheduledAnimations, commitState, showToast]
+    [effectiveTargetCrewId, openCardOnClick, clearScheduledAnimations, commitState, showToast, sigs]
   );
 
   const handleStartMissionDock = useCallback(() => {
@@ -505,7 +552,7 @@ export default function MarbleAdminPage() {
     a.download = `marble-board-${Date.now()}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast("20칸 보드 JSON을 내보냈습니다.");
+    showToast(`${BOARD_SIZE}칸 보드 JSON을 내보냈습니다.`);
   };
 
   const handleImportJson = async (file: File | null) => {
@@ -513,8 +560,8 @@ export default function MarbleAdminPage() {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      if (!Array.isArray(parsed) || parsed.length !== 20) {
-        showToast("20칸 형식의 올바른 JSON 배열이 아닙니다.");
+      if (!Array.isArray(parsed) || parsed.length !== BOARD_SIZE) {
+        showToast(`${BOARD_SIZE}칸 형식의 올바른 JSON 배열이 아닙니다.`);
         return;
       }
       commitState((prev) =>
@@ -522,10 +569,11 @@ export default function MarbleAdminPage() {
           board: parsed.map((item, idx) => ({
             id: idx,
             title: String(item.title || `칸 ${idx}`),
-            type: item.type || "MISSION",
+            type: item.type || "SIG_MYSTERY",
             description: String(item.description || ""),
             defenseSig: item.defenseSig ? String(item.defenseSig) : undefined,
             defaultTimerSec: Number(item.defaultTimerSec) || 30,
+            multiplier: item.multiplier === 2 || item.multiplier === 3 ? item.multiplier : undefined,
           })),
         })
       );
@@ -879,7 +927,7 @@ export default function MarbleAdminPage() {
                   disabled={gameState.phase !== "CARD_POPUP" && gameState.phase !== "ACTIVE_DOCKED"}
                   className="py-2 rounded-lg text-xs font-bold bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white transition cursor-pointer"
                 >
-                  성공 (CLEAR)
+                  판매 성공
                 </button>
                 <button
                   type="button"
@@ -887,7 +935,7 @@ export default function MarbleAdminPage() {
                   disabled={gameState.phase !== "CARD_POPUP" && gameState.phase !== "ACTIVE_DOCKED"}
                   className="py-2 rounded-lg text-xs font-bold bg-rose-700 hover:bg-rose-600 disabled:opacity-40 disabled:cursor-not-allowed text-white transition cursor-pointer"
                 >
-                  실패 (FAIL)
+                  판매 실패 (원위치)
                 </button>
                 <button
                   type="button"
@@ -993,6 +1041,11 @@ export default function MarbleAdminPage() {
                         <span className="text-[11px] text-neutral-400 shrink-0">
                           {member.excluded ? "참여 제외" : `${member.position}번 칸`}
                         </span>
+                        {!member.excluded ? (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-500/20 text-indigo-200">
+                            {member.laps || 0}바퀴
+                          </span>
+                        ) : null}
                         {(member.shields || 0) > 0 ? (
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-200">
                             🛡️{member.shields}
@@ -1328,11 +1381,50 @@ export default function MarbleAdminPage() {
               </div>
             </section>
 
+            {/* 게임 타이틀 / 완주 룰 / 하단 공지 설정 */}
+            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-2.5">
+              <h2 className="text-sm font-bold">게임 타이틀 · 완주 룰 · 공지</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                  placeholder="게임 타이틀 (예: 🎲앙루마불✈️)"
+                  value={gameState.gameTitle ?? ""}
+                  onChange={(e) =>
+                    commitState((prev) => stampState(prev, { gameTitle: e.target.value }))
+                  }
+                />
+                <input
+                  className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                  placeholder="메인 완주 룰 (예: 2바퀴 완주하는 1등은 바로 퇴근?!)"
+                  value={gameState.raceRuleText ?? ""}
+                  onChange={(e) =>
+                    commitState((prev) => stampState(prev, { raceRuleText: e.target.value }))
+                  }
+                />
+                <input
+                  className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                  placeholder="서브 룰 (예: 2등은 기여도+100)"
+                  value={gameState.subRuleText ?? ""}
+                  onChange={(e) =>
+                    commitState((prev) => stampState(prev, { subRuleText: e.target.value }))
+                  }
+                />
+                <input
+                  className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                  placeholder="하단 NOTICE 공지 텍스트 (비우면 숨김)"
+                  value={gameState.noticeText ?? ""}
+                  onChange={(e) =>
+                    commitState((prev) => stampState(prev, { noticeText: e.target.value }))
+                  }
+                />
+              </div>
+            </section>
+
             {/* 칸 클릭 강제 이동 */}
             <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold">20칸 보드 (클릭 시 말 강제 이동)</h2>
+                  <h2 className="text-sm font-bold">22칸 보드 (클릭 시 말 강제 이동)</h2>
                   <p className="text-[11px] text-neutral-400">
                     대상 크루원을 선택한 뒤 원하는 칸을 클릭하면 즉시 이동합니다.
                   </p>
