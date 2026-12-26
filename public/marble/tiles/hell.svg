@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="55%" r="65%">
+      <stop offset="0%" stop-color="#f97316"/>
+      <stop offset="45%" stop-color="#7f1d1d"/>
+      <stop offset="100%" stop-color="#1a0404"/>
+    </radialGradient>
+    <radialGradient id="portal" cx="50%" cy="60%" r="55%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="45%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#b91c1c"/>
+    </radialGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#bg)"/>
+  <!-- Dark Stone Hellgate Arch -->
+  <path d="M52 170 V92 C52 46 188 46 188 92 V170 Z" fill="#1c0a0a" stroke="#450a0a" stroke-width="6"/>
+  <path d="M74 166 V98 C74 66 166 66 166 98 V166 Z" fill="url(#portal)"/>
+  <!-- Rising Flames -->
+  <path d="M84 166 Q94 128 106 144 Q118 106 130 142 Q144 124 156 166 Z" fill="#fef08a" opacity="0.9"/>
+  <!-- Floating Embers -->
+  <circle cx="64" cy="46" r="4" fill="#fde047"/>
+  <circle cx="176" cy="54" r="5" fill="#fb923c"/>
+  <circle cx="120" cy="34" r="4" fill="#fef08a"/>
+  <circle cx="44" cy="112" r="3" fill="#fb923c"/>
+  <circle cx="196" cy="108" r="3.5" fill="#fde047"/>
+</svg>

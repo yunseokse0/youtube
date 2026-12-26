@@ -229,7 +229,8 @@ export default function MarbleOverlayPage() {
   const isToonTheme = themeId === "toonPop";
 
   const safeTop = Math.max(0, Number(gameState.safeMargin?.top || 0));
-  const safeBottom = Math.max(0, Number(gameState.safeMargin?.bottom || 0));
+  const rawSafeBottom = Math.max(0, Number(gameState.safeMargin?.bottom || 0));
+  const safeBottom = gameState.noticeText ? Math.max(rawSafeBottom, 46) : rawSafeBottom;
   const tileRects = useMemo(
     () => getVerticalBoardTileRects(safeTop, safeBottom),
     [safeTop, safeBottom]
@@ -259,11 +260,7 @@ export default function MarbleOverlayPage() {
   const d2 = gameState.dicePair?.[1] ?? (gameState.diceValue ? Math.max(1, Math.min(6, gameState.diceValue - d1)) : 1);
   const isDouble = Boolean(gameState.dicePair && gameState.dicePair[0] === gameState.dicePair[1]);
 
-  const showTopHud =
-    gameState.phase !== "IDLE" ||
-    Boolean(gameState.openedSig) ||
-    Boolean(gameState.statusBanner) ||
-    gameState.timerRunning;
+  const showTopHud = true;
 
   return (
     <div
@@ -327,8 +324,10 @@ export default function MarbleOverlayPage() {
                 </div>
               ) : (
                 /* 미오픈 ??? 시그칸 */
-                <div className="w-full h-full flex flex-col items-center justify-between py-0.5">
-                  <div className="w-[82%] py-1.5 rounded-xl bg-gradient-to-b from-purple-500 to-purple-700 border border-purple-300/60 shadow flex items-center justify-center">
+                <div className="relative w-full h-full flex flex-col items-center justify-between py-0.5">
+                  <span className="absolute -top-0.5 left-0.5 text-[11px] text-amber-400 drop-shadow">✦</span>
+                  <span className="absolute top-6 right-0.5 text-[10px] text-amber-300 drop-shadow">✦</span>
+                  <div className="w-[84%] py-1.5 rounded-xl bg-gradient-to-b from-purple-500 to-purple-700 border border-purple-300/70 shadow flex items-center justify-center">
                     <span className="text-2xl font-black tracking-wider text-amber-300 drop-shadow">
                       ???
                     </span>
@@ -342,28 +341,35 @@ export default function MarbleOverlayPage() {
                 </div>
               )
             ) : (
-              /* 특수 칸 (출발, 감옥, 행운의 찬스카드, 월드투어, 기여도 2·3배, 묻더존, 지옥칸) */
-              <div className="w-full h-full flex flex-col items-center justify-between py-1 text-center">
-                <div className="w-full flex items-center justify-between px-1">
-                  <span className="text-[10px] font-bold text-white/45 tabular-nums">
+              /* 특수 칸 (풀블리드 일러스트 + 하단 타이틀 오버레이) */
+              <div className="relative w-full h-full flex flex-col items-center justify-between text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={tile.imageUrl || meta.iconUrl}
+                  alt={tile.title}
+                  className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] object-cover"
+                />
+                <div
+                  className="absolute -inset-2 pointer-events-none"
+                  style={{
+                    background:
+                      "linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.18) 52%, rgba(0,0,0,0.88) 100%)",
+                  }}
+                />
+                <div className="relative z-10 w-full flex items-center justify-between px-0.5">
+                  <span className="text-[10px] font-bold text-white/60 tabular-nums drop-shadow">
                     {String(tile.id).padStart(2, "0")}
                   </span>
                   {tile.multiplier ? (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200 text-[10px] font-black border border-amber-300/40">
+                    <span className="px-1.5 py-0.5 rounded bg-amber-400/25 text-amber-200 text-[10px] font-black border border-amber-300/50 backdrop-blur-sm">
                       ×{tile.multiplier}
                     </span>
                   ) : null}
                 </div>
-                <div className="my-auto flex flex-col items-center gap-1">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={tile.imageUrl || meta.iconUrl}
-                    alt={tile.title}
-                    className="w-14 h-14 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]"
-                  />
+                <div className="relative z-10 mt-auto pb-0.5 w-full">
                   <div
-                    className={`text-[15px] font-black leading-tight break-keep px-1 ${meta.titleColor}`}
-                    style={{ textShadow: "0 2px 6px rgba(0, 0, 0, 0.9)" }}
+                    className={`text-[16px] font-black leading-tight break-keep px-1 ${meta.titleColor}`}
+                    style={{ textShadow: "0 2px 6px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0,0,0,0.8)" }}
                   >
                     {tile.shortTitle || tile.title}
                   </div>
@@ -461,16 +467,20 @@ export default function MarbleOverlayPage() {
                 </div>
               ) : null}
 
-              {gameState.diceValue != null ? (
-                <div className="flex flex-col items-center gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="scale-[0.82] origin-center">
-                      <Dice3D value={d1} isGolden={gameState.diceMode === "GOLDEN"} />
-                    </div>
-                    <div className="scale-[0.82] origin-center">
-                      <Dice3D value={d2} isGolden={gameState.diceMode === "GOLDEN"} />
-                    </div>
+              <div className="flex flex-col items-center gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="scale-[0.82] origin-center">
+                    <Dice3D value={d1} isGolden={gameState.diceMode === "GOLDEN"} />
                   </div>
+                  <div className="scale-[0.82] origin-center">
+                    <Dice3D value={d2} isGolden={gameState.diceMode === "GOLDEN"} />
+                  </div>
+                </div>
+                {gameState.phase === "IDLE" || gameState.diceValue == null ? (
+                  <div className="px-5 py-1.5 rounded-xl border bg-purple-100/95 border-purple-300 text-slate-900 text-center shadow-lg">
+                    <div className="text-sm font-black tracking-tight">주사위 대기</div>
+                  </div>
+                ) : (
                   <div
                     className={`px-5 py-1.5 rounded-xl border text-center shadow-lg ${
                       isDouble
@@ -487,8 +497,8 @@ export default function MarbleOverlayPage() {
                       {d1} + {d2} = {gameState.diceValue}
                     </div>
                   </div>
-                </div>
-              ) : null}
+                )}
+              </div>
             </div>
 
             {/* 2줄: 상태 안내 바 */}
@@ -635,11 +645,11 @@ export default function MarbleOverlayPage() {
         </div>
       </div>
 
-      {/* 하단 공지 바 (입력 시에만 표시) */}
+      {/* 하단 공지 바 (입력 시에만 표시, 하단 타일 아래 여백에 배치) */}
       {gameState.noticeText ? (
         <div
           className="absolute left-3 right-3 z-30 rounded-lg bg-slate-950/92 border border-emerald-400/40 px-3 py-1.5 flex items-center gap-2 shadow-lg"
-          style={{ bottom: `${Math.max(4, safeBottom - 36)}px` }}
+          style={{ bottom: `${Math.max(4, safeBottom - 40)}px` }}
         >
           <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black shrink-0">
             NOTICE

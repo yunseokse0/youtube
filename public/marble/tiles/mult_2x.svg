@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="68%">
+      <stop offset="0%" stop-color="#6d28d9"/>
+      <stop offset="55%" stop-color="#312e81"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </radialGradient>
+    <radialGradient id="gem" cx="35%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#f5d0fe"/>
+      <stop offset="45%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#581c87"/>
+    </radialGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="100%" stop-color="#ca8a04"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#bg)"/>
+  <circle cx="120" cy="96" r="72" fill="#c084fc" opacity="0.22"/>
+  <!-- Gold coins -->
+  <circle cx="58" cy="116" r="22" fill="url(#coin)" stroke="#78350f" stroke-width="2.5"/>
+  <circle cx="182" cy="116" r="22" fill="url(#coin)" stroke="#78350f" stroke-width="2.5"/>
+  <circle cx="76" cy="136" r="20" fill="url(#coin)" stroke="#78350f" stroke-width="2.5"/>
+  <circle cx="164" cy="136" r="20" fill="url(#coin)" stroke="#78350f" stroke-width="2.5"/>
+  <!-- Purple Crystal Orb -->
+  <polygon points="120,38 164,76 150,132 90,132 76,76" fill="url(#gem)" stroke="#f3e8ff" stroke-width="3"/>
+  <polygon points="120,38 140,76 120,132 100,76" fill="#e9d5ff" opacity="0.35"/>
+  <polygon points="50,52 54,61 63,65 54,69 50,78 46,69 37,65 46,61" fill="#fef08a"/>
+  <polygon points="190,56 194,65 203,69 194,73 190,82 186,73 177,69 186,65" fill="#fef08a"/>
+</svg>

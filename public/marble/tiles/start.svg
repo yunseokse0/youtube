@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.95"/>
+      <stop offset="50%" stop-color="#065f46"/>
+      <stop offset="100%" stop-color="#022c22"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="45%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="pole" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#bg)"/>
+  <circle cx="120" cy="100" r="88" fill="#fef08a" opacity="0.16"/>
+  <!-- Left checkered flag -->
+  <g transform="translate(36 48) rotate(-20 35 55)">
+    <rect x="64" y="10" width="6" height="110" rx="3" fill="url(#pole)"/>
+    <path d="M10 14 Q38 6 64 14 L64 56 Q38 48 10 56 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+    <path d="M10 14 H28 V28 H10 Z M46 14 H64 V28 H46 Z M28 28 H46 V42 H28 Z M10 42 H28 V56 H10 Z M46 42 H64 V56 H46 Z" fill="#0f172a"/>
+  </g>
+  <!-- Right checkered flag -->
+  <g transform="translate(130 48) rotate(20 35 55)">
+    <rect x="0" y="10" width="6" height="110" rx="3" fill="url(#pole)"/>
+    <path d="M6 14 Q32 6 60 14 L60 56 Q32 48 6 56 Z" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+    <path d="M6 14 H24 V28 H6 Z M42 14 H60 V28 H42 Z M24 28 H42 V42 H24 Z M6 42 H24 V56 H6 Z M42 42 H60 V56 H42 Z" fill="#0f172a"/>
+  </g>
+  <!-- Center Golden Trophy -->
+  <path d="M84 62 H156 L148 112 Q144 134 120 138 Q96 134 92 112 Z" fill="url(#gold)" stroke="#78350f" stroke-width="2.5"/>
+  <path d="M84 72 C64 72 64 104 88 108" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
+  <path d="M156 72 C176 72 176 104 152 108" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="round"/>
+  <rect x="111" y="136" width="18" height="22" fill="url(#gold)"/>
+  <rect x="88" y="156" width="64" height="16" rx="5" fill="#78350f" stroke="#fde047" stroke-width="2"/>
+  <polygon points="120,76 125,88 138,89 128,97 131,110 120,103 109,110 112,97 102,89 115,88" fill="#fffbeb"/>
+</svg>
