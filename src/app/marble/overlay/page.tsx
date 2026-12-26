@@ -158,6 +158,7 @@ export default function MarbleOverlayPage() {
   const [gameState, setGameState] = useState<GameState>(INITIAL_GAME_STATE);
   const [sigRules, setSigRules] = useState<SigRule[]>(DEFAULT_SIG_RULES);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [ruleRevealVisible, setRuleRevealVisible] = useState(false);
 
   useEffect(() => {
     document.documentElement.style.background = "transparent";
@@ -259,6 +260,27 @@ export default function MarbleOverlayPage() {
   const d1 = gameState.dicePair?.[0] ?? (gameState.diceValue ? Math.max(1, Math.min(6, Math.floor(gameState.diceValue / 2))) : 1);
   const d2 = gameState.dicePair?.[1] ?? (gameState.diceValue ? Math.max(1, Math.min(6, gameState.diceValue - d1)) : 1);
   const isDouble = Boolean(gameState.dicePair && gameState.dicePair[0] === gameState.dicePair[1]);
+
+  const isRuleTile =
+    Boolean(activeTile) &&
+    (activeTile?.type === "HELL" ||
+      activeTile?.type === "MULTIPLIER_2X" ||
+      activeTile?.type === "MULTIPLIER_3X" ||
+      activeTile?.type === "DOUBLE_OR_NOTHING" ||
+      activeTile?.type === "PRISON" ||
+      activeTile?.type === "WORLD_TOUR");
+
+  useEffect(() => {
+    if (gameState.phase !== "CARD_POPUP" || !isRuleTile) {
+      setRuleRevealVisible(false);
+      return;
+    }
+    setRuleRevealVisible(true);
+    if (gameState.openedSig) {
+      const id = window.setTimeout(() => setRuleRevealVisible(false), 2200);
+      return () => window.clearTimeout(id);
+    }
+  }, [gameState.phase, gameState.revision, isRuleTile, gameState.openedSig]);
 
   const showTopHud = true;
 
@@ -442,7 +464,14 @@ export default function MarbleOverlayPage() {
             {/* 1줄: 오픈된 시그 카드 + 주사위 2개 & 합산 */}
             <div className="flex items-center justify-center gap-4">
               {gameState.openedSig ? (
-                <div className="w-[210px] rounded-2xl bg-[#f8f6ff]/95 border-2 border-purple-400/70 p-2.5 text-center shadow-2xl">
+                <motion.div
+                  key={`opened-${activeTile?.id ?? 0}-${gameState.openedSig.name}-${gameState.revision}`}
+                  initial={{ opacity: 0, rotateY: 180, scale: 0.84 }}
+                  animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+                  transition={{ type: "spring", stiffness: 170, damping: 18 }}
+                  style={{ perspective: "1000px", transformStyle: "preserve-3d" }}
+                  className="w-[210px] rounded-2xl bg-[#f8f6ff]/95 border-2 border-purple-400/70 p-2.5 text-center shadow-2xl"
+                >
                   <div className="w-full h-24 rounded-xl overflow-hidden bg-slate-900 border border-purple-300">
                     {gameState.openedSig.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -463,8 +492,12 @@ export default function MarbleOverlayPage() {
                     <div className="text-xs font-extrabold text-rose-600">
                       기여도 {gameState.openedSig.multiplier}배
                     </div>
+                  ) : activeTile?.type === "HELL" ? (
+                    <div className="text-xs font-extrabold text-rose-600">지옥칸</div>
+                  ) : activeTile?.type === "DOUBLE_OR_NOTHING" ? (
+                    <div className="text-xs font-extrabold text-emerald-700">묻더존</div>
                   ) : null}
-                </div>
+                </motion.div>
               ) : null}
 
               <div className="flex flex-col items-center gap-2">
@@ -526,8 +559,55 @@ export default function MarbleOverlayPage() {
         )}
       </AnimatePresence>
 
-      {/* 찬스카드(행운의 찬스카드) 3D 카드 오픈 팝업 */}
+      {/* 룰 카드(지옥칸·배수·묻더존·감옥·월드투어) & 찬스카드 3D 회전 오픈 팝업 */}
       <AnimatePresence>
+        {ruleRevealVisible && gameState.phase === "CARD_POPUP" && activeTile && isRuleTile && (
+          <motion.div
+            key={`rule-flip-${activeTile.id}-${gameState.revision}`}
+            initial={{ opacity: 0, scale: 0.78, rotateY: 180 }}
+            animate={{ opacity: 1, scale: 1, rotateY: 0 }}
+            exit={{ opacity: 0, scale: 0.88, rotateY: -90 }}
+            transition={{ type: "spring", stiffness: 165, damping: 18 }}
+            style={{ perspective: "1200px", transformStyle: "preserve-3d" }}
+            className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none"
+          >
+            <div
+              className="w-[500px] rounded-2xl p-6 bg-[#13111c]/95 border-2 shadow-2xl text-center backdrop-blur-md"
+              style={{
+                borderColor:
+                  activeTile.type === "HELL" || activeTile.type === "PRISON"
+                    ? "rgba(248, 113, 113, 0.85)"
+                    : activeTile.type === "WORLD_TOUR"
+                    ? "rgba(56, 189, 248, 0.85)"
+                    : "rgba(251, 191, 36, 0.85)",
+              }}
+            >
+              <div className="mx-auto w-24 h-24 rounded-2xl overflow-hidden border-2 border-white/25 shadow-xl mb-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={activeTile.imageUrl || TILE_VISUAL_META[activeTile.type]?.iconUrl}
+                  alt={activeTile.title}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+              <div className="inline-block px-3 py-1 rounded-full text-xs font-black bg-white/10 text-amber-200 border border-white/20">
+                #{String(activeTile.id).padStart(2, "0")} 룰 발동
+              </div>
+              <h2 className="mt-2.5 text-3xl font-black text-white">
+                {activeTile.title}
+              </h2>
+              <p className="mt-2 text-base font-bold text-amber-200">
+                {activeTile.description}
+              </p>
+              {activeTile.defenseSig ? (
+                <div className="mt-3 inline-block px-3.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/40 text-xs font-bold text-rose-200">
+                  탈출/방어 조건: {activeTile.defenseSig}
+                </div>
+              ) : null}
+            </div>
+          </motion.div>
+        )}
+
         {gameState.phase === "CARD_POPUP" && activeTile?.type === "CHANCE" && gameState.goldenKeyCard && (
           <motion.div
             key="chance-flip"
