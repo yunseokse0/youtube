@@ -160,6 +160,17 @@ export default function MarbleOverlayPage() {
   const [sigRules, setSigRules] = useState<SigRule[]>(DEFAULT_SIG_RULES);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [ruleRevealVisible, setRuleRevealVisible] = useState(false);
+  const [viewportScale, setViewportScale] = useState(1);
+
+  useEffect(() => {
+    const updateScale = () => {
+      const s = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
+      setViewportScale(Number.isFinite(s) && s > 0 ? s : 1);
+    };
+    updateScale();
+    window.addEventListener("resize", updateScale);
+    return () => window.removeEventListener("resize", updateScale);
+  }, []);
 
   useEffect(() => {
     document.documentElement.style.background = "transparent";
@@ -296,9 +307,17 @@ export default function MarbleOverlayPage() {
 
   return (
     <div
-      className="relative w-[1080px] h-[1920px] overflow-hidden select-none font-sans"
+      className="fixed inset-0 flex items-center justify-center overflow-hidden"
       style={{ background: "transparent" }}
     >
+      <div
+        className="relative w-[1080px] h-[1920px] shrink-0 overflow-hidden select-none font-sans"
+        style={{
+          background: "transparent",
+          transform: `scale(${viewportScale})`,
+          transformOrigin: "center center",
+        }}
+      >
       {/* 22칸 세로 액자형 보드 외곽 (좌하단 #00 출발 → 시계 방향) */}
       {tileRects.map((rect) => {
         const tile = gameState.board[rect.id];
@@ -799,6 +818,7 @@ export default function MarbleOverlayPage() {
           </span>
         </div>
       ) : null}
+      </div>
     </div>
   );
 }

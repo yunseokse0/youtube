@@ -37,16 +37,16 @@ function DiceFace({
         transform,
         backfaceVisibility: "hidden",
         background: isGolden
-          ? "linear-gradient(145deg, rgba(45, 32, 12, 0.95), rgba(24, 18, 8, 0.98))"
-          : "linear-gradient(145deg, #ffffff 0%, #e2e8f0 100%)",
+          ? "linear-gradient(145deg, rgba(45, 32, 12, 0.96), rgba(24, 18, 8, 0.99))"
+          : "linear-gradient(145deg, #ffffff 0%, #f1f5f9 65%, #e2e8f0 100%)",
         border: isGolden
-          ? "1.5px solid rgba(251, 191, 36, 0.55)"
-          : "1.5px solid rgba(255, 255, 255, 0.9)",
+          ? "1px solid rgba(251, 191, 36, 0.55)"
+          : "1px solid #cbd5e1",
         boxShadow: isGolden
-          ? "inset 0 0 18px rgba(251, 191, 36, 0.2), 0 8px 20px rgba(0, 0, 0, 0.45)"
-          : "inset 0 -3px 8px rgba(148, 163, 184, 0.45), 0 8px 20px rgba(0, 0, 0, 0.45)",
+          ? "inset 0 0 18px rgba(251, 191, 36, 0.2)"
+          : "inset 0 2px 6px rgba(255, 255, 255, 0.9), inset 0 -3px 6px rgba(148, 163, 184, 0.35)",
       }}
-      className="absolute inset-0 rounded-2xl p-3.5 grid grid-cols-3 grid-rows-3 place-items-center"
+      className="absolute inset-0 rounded-[8px] p-3.5 grid grid-cols-3 grid-rows-3 place-items-center"
     >
       {Array.from({ length: 9 }).map((_, idx) => {
         const active = pips.includes(idx);
@@ -95,8 +95,11 @@ export function Dice3D({
 
   return (
     <div
-      className="relative w-24 h-24 flex items-center justify-center drop-shadow-[0_12px_24px_rgba(0,0,0,0.6)]"
-      style={{ perspective: "900px" }}
+      className="relative w-24 h-24 flex items-center justify-center"
+      style={{
+        perspective: "900px",
+        filter: "drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35))",
+      }}
     >
       <motion.div
         key={`cube-${safeValue}-${isGolden ? "g" : "n"}`}
