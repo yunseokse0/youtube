@@ -134,24 +134,24 @@ function getTokenCoordinates(
   slotIndex: number,
   slotCount: number
 ): { x: number; y: number } {
-  const tokenW = 72;
-  const tokenH = 72;
+  const tokenW = 84;
+  const tokenH = 96;
   const centerX = rect.x + rect.w / 2 - tokenW / 2;
   const centerY = rect.y + rect.h / 2 - tokenH / 2;
   if (slotCount <= 1) {
-    return { x: centerX, y: Math.max(rect.y + 8, centerY - (rect.h > 200 ? 22 : 14)) };
+    return { x: centerX, y: Math.max(rect.y + 6, centerY - (rect.h > 200 ? 18 : 10)) };
   }
-  const cols = slotCount === 2 ? 2 : 2;
+  const cols = 2;
   const col = slotIndex % cols;
   const row = Math.floor(slotIndex / cols);
   const rows = Math.ceil(slotCount / cols);
-  const spacingX = rect.w >= 200 ? 86 : 64;
-  const spacingY = rect.h >= 200 ? 74 : 58;
+  const spacingX = rect.w >= 200 ? 96 : 74;
+  const spacingY = rect.h >= 200 ? 88 : 68;
   const offsetX = (col - (cols - 1) / 2) * spacingX;
   const offsetY = (row - (rows - 1) / 2) * spacingY;
   return {
     x: centerX + offsetX,
-    y: Math.max(rect.y + 6, centerY + offsetY - 12),
+    y: Math.max(rect.y + 4, centerY + offsetY - 8),
   };
 }
 
@@ -487,12 +487,12 @@ export default function MarbleOverlayPage() {
             className="absolute z-20 flex flex-col items-center pointer-events-none"
           >
             <div
-              className="relative w-14 h-14 rounded-full border-[3px] overflow-hidden flex items-center justify-center bg-slate-900 shadow-xl"
+              className="relative w-[72px] h-[72px] rounded-full border-[4px] overflow-hidden flex items-center justify-center bg-slate-900 shadow-2xl"
               style={{
                 borderColor: isActive ? "#facc15" : member.color,
                 boxShadow: isActive
-                  ? "0 0 20px rgba(250, 204, 21, 0.9)"
-                  : "0 4px 12px rgba(0,0,0,0.65)",
+                  ? "0 0 22px rgba(250, 204, 21, 0.95)"
+                  : "0 4px 14px rgba(0,0,0,0.7)",
               }}
             >
               {member.avatarUrl ? (
@@ -503,18 +503,18 @@ export default function MarbleOverlayPage() {
                   className="w-full h-full object-cover object-top"
                 />
               ) : (
-                <span className="text-sm font-black" style={{ color: member.color }}>
+                <span className="text-base font-black" style={{ color: member.color }}>
                   {member.name.replace(/\s+/g, "").slice(0, 3)}
                 </span>
               )}
               {(member.shields || 0) > 0 ? (
-                <span className="absolute -top-0.5 -right-0.5 px-1 rounded-full text-[9px] font-black bg-emerald-400 text-emerald-950">
+                <span className="absolute -top-0.5 -right-0.5 px-1.5 rounded-full text-[11px] font-black bg-emerald-400 text-emerald-950">
                   🛡{member.shields}
                 </span>
               ) : null}
             </div>
             <div
-              className="relative z-10 -mt-1.5 px-3 py-0.5 rounded-full text-[13px] font-black whitespace-nowrap shadow-xl border-2 leading-tight"
+              className="relative z-10 -mt-2 px-3.5 py-0.5 min-w-[78px] text-center rounded-full text-[20px] font-black whitespace-nowrap shadow-2xl border-2 leading-tight tracking-tight"
               style={{
                 background: isActive ? "#facc15" : "#0b1020",
                 color: isActive ? "#0f172a" : "#ffffff",
