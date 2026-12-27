@@ -551,7 +551,7 @@ export default function MarbleAdminPage() {
         if (resultType === "FAIL" && next.failPenalty) {
           penaltyToast = next.failPenalty.autoShieldUsed
             ? next.failPenalty.title
-            : `미션 실패 → 랜덤 벌칙: ${next.failPenalty.title}`;
+            : `실패 처리 → ${next.failPenalty.title}`;
         }
         return next;
       });
@@ -801,7 +801,7 @@ export default function MarbleAdminPage() {
                   현재: {BOARD_THEMES.find((t) => t.id === (gameState.boardTheme || "classicGlass"))?.label}
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {BOARD_THEMES.map((theme) => {
                   const active = (gameState.boardTheme || "classicGlass") === theme.id;
                   return (
@@ -822,8 +822,8 @@ export default function MarbleAdminPage() {
                         className="h-3 w-full rounded mb-1.5 border border-white/20"
                         style={{ background: theme.previewBg }}
                       />
-                      <div className="text-xs font-bold text-white truncate">{theme.label}</div>
-                      <div className="text-[10px] text-neutral-400 truncate">{theme.desc}</div>
+                      <div className="text-xs font-bold text-white leading-snug">{theme.label}</div>
+                      <div className="text-[10px] text-neutral-400 leading-snug mt-0.5">{theme.desc}</div>
                     </button>
                   );
                 })}
@@ -1029,7 +1029,7 @@ export default function MarbleAdminPage() {
                 </button>
               </div>
 
-              {/* 황금열쇠 카드 효과 즉시 적용 바 */}
+              {/* 찬스카드 효과 즉시 적용 바 */}
               {gameState.phase === "CARD_POPUP" && gameState.goldenKeyCard ? (
                 <div className="mt-2 rounded-lg border border-amber-400/35 bg-amber-950/30 p-2.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -1067,7 +1067,7 @@ export default function MarbleAdminPage() {
                           commitState((prev) =>
                             applyGoldenKeyCardEffect(prev, { targetCrewId: swapTargetCrewId })
                           );
-                          showToast(`황금열쇠 효과 적용: ${gameState.goldenKeyCard?.title}`);
+                          showToast(`찬스카드 효과 적용: ${gameState.goldenKeyCard?.title}`);
                         }}
                         className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white cursor-pointer"
                       >
@@ -1302,7 +1302,7 @@ export default function MarbleAdminPage() {
             </section>
           </div>
 
-          {/* 우측: 대기열/웹훅 + 20칸 강제 이동 보드 + 실시간 미션 수정 + JSON */}
+          {/* 우측: 대기열/웹훅 + 22칸 강제 이동 보드 + 실시간 미션 수정 + JSON */}
           <div className="lg:col-span-7 space-y-5">
             {/* 주사위 대기열 & 웹훅 시그 매핑 */}
             <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
@@ -1618,7 +1618,7 @@ export default function MarbleAdminPage() {
                     type="button"
                     onClick={() => {
                       commitState((prev) => stampState(prev, { board: DEFAULT_BOARD }));
-                      showToast("기본 20칸 보드로 복원했습니다.");
+                      showToast("기본 22칸 보드로 복원했습니다.");
                     }}
                     className="px-2.5 py-1 rounded text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-300"
                   >

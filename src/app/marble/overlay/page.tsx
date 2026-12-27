@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Dice3D, MiniDiceIcon } from "@/components/marble/Dice3D";
+import { Dice3D } from "@/components/marble/Dice3D";
 import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
 import { useGameAudio } from "@/hooks/useGameAudio";
 import { DEFAULT_SIG_RULES } from "@/lib/marble-engine";
@@ -134,23 +134,24 @@ function getTokenCoordinates(
   slotIndex: number,
   slotCount: number
 ): { x: number; y: number } {
-  const tokenW = 68;
-  const tokenH = 68;
+  const tokenW = 64;
+  const tokenH = 64;
   const centerX = rect.x + rect.w / 2 - tokenW / 2;
   const centerY = rect.y + rect.h / 2 - tokenH / 2;
   if (slotCount <= 1) {
-    return { x: centerX, y: centerY - 4 };
+    return { x: centerX, y: Math.max(rect.y + 8, centerY - (rect.h > 200 ? 22 : 12)) };
   }
-  const cols = Math.min(slotCount, 2);
+  const cols = slotCount <= 3 ? slotCount : 2;
   const col = slotIndex % cols;
   const row = Math.floor(slotIndex / cols);
-  const spacingX = 52;
-  const spacingY = 46;
+  const rows = Math.ceil(slotCount / cols);
+  const spacingX = slotCount >= 3 ? 58 : 54;
+  const spacingY = 48;
   const offsetX = (col - (cols - 1) / 2) * spacingX;
-  const offsetY = (row - 0.5) * spacingY;
+  const offsetY = (row - (rows - 1) / 2) * spacingY;
   return {
     x: centerX + offsetX,
-    y: Math.max(rect.y + 4, centerY + offsetY),
+    y: Math.max(rect.y + 6, centerY + offsetY - 12),
   };
 }
 
@@ -562,7 +563,7 @@ export default function MarbleOverlayPage() {
         )}
       </AnimatePresence>
 
-      {/* 룰 카드(지옥칸·배수·묻더존·감옥·월드투어) & 찬스카드 3D 회전 오픈 팝업 */}
+      {/* 룰 카드(지옥칸·배수·돌발 미션·감옥·월드투어) & 찬스카드 3D 회전 오픈 팝업 */}
       <AnimatePresence>
         {ruleRevealVisible && gameState.phase === "CARD_POPUP" && activeTile && isRuleTile && (
           <motion.div
@@ -679,11 +680,10 @@ export default function MarbleOverlayPage() {
         )}
       </AnimatePresence>
 
-      {/* 좌측 하단 게임 정보 & 진행 순서 HUD */}
+      {/* 하단 중앙 게임 정보 & 진행 순서 HUD */}
       <div
-        className="absolute z-20 pointer-events-none flex flex-col gap-1.5"
+        className="absolute left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center text-center gap-1.5"
         style={{
-          left: "188px",
           bottom: `${safeBottom + 166}px`,
         }}
       >
@@ -744,9 +744,6 @@ export default function MarbleOverlayPage() {
           </span>
         </div>
       ) : null}
-
-      {/* unused MiniDiceIcon import guard */}
-      <span className="hidden" aria-hidden data-icon={typeof MiniDiceIcon} />
     </div>
   );
 }

@@ -45,11 +45,16 @@ class AudioManager {
     return this.ctx;
   }
 
-  /** 오버레이 마운트 시 1회 호출하여 /public/sfx/ 파일 프리로딩 */
+  /** 오버레이 마운트 시 1회 호출하여 /public/sfx/ 파일 프리로딩 (커스텀 SFX 활성화 시) */
   public async preloadAll(): Promise<void> {
     if (this.isLoaded) return;
+    this.isLoaded = true;
     const ctx = this.ensureContext();
     if (!ctx) return;
+    if (process.env.NEXT_PUBLIC_ENABLE_CUSTOM_SFX !== "true") {
+      // 기본값은 404 방지 및 즉시 재생을 위해 내장 Web Audio 신스 사용
+      return;
+    }
 
     await Promise.allSettled(
       (Object.entries(SFX_PATHS) as [SfxKey, string][]).map(async ([key, url]) => {
@@ -64,7 +69,6 @@ class AudioManager {
         }
       })
     );
-    this.isLoaded = true;
   }
 
   public setVolume(vol: number) {
