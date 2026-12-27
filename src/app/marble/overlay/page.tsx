@@ -522,7 +522,7 @@ export default function MarbleOverlayPage() {
         );
       })}
 
-      {/* 상단 중앙 HUD: 오픈 시그 카드 + 주사위 2개 + 상태 띠 + 굵은 타이머 */}
+      {/* 상단 HUD: [좌측 주사위 · 우측 상태/타이머] + 하단 오픈 시그 카드 */}
       <AnimatePresence>
         {showTopHud && (
           <motion.div
@@ -530,50 +530,14 @@ export default function MarbleOverlayPage() {
             initial={{ opacity: 0, y: -14 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -14 }}
-            className="absolute left-0 right-0 flex flex-col items-center gap-2.5 z-30 pointer-events-none"
-            style={{ top: `${safeTop + 168}px` }}
+            className="absolute flex flex-col items-start gap-3 z-30 pointer-events-none"
+            style={{ top: `${safeTop + 170}px`, left: "196px", right: "196px" }}
           >
-            {/* 1줄: 오픈된 시그 카드 + 주사위 2개 & 합산 */}
-            <div className="flex items-center justify-center gap-4">
-              {gameState.openedSig ? (
-                <motion.div
-                  key={`opened-${activeTile?.id ?? 0}-${gameState.openedSig.name}-${gameState.revision}`}
-                  initial={{ opacity: 0, rotateY: 180, scale: 0.84 }}
-                  animate={{ opacity: 1, rotateY: 0, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 170, damping: 18 }}
-                  style={{ perspective: "1000px", transformStyle: "preserve-3d" }}
-                  className="w-[210px] rounded-2xl bg-[#f8f6ff]/95 border-2 border-purple-400/70 p-2.5 text-center shadow-2xl"
-                >
-                  <div className="w-full h-24 rounded-xl overflow-hidden bg-slate-900 border border-purple-300">
-                    {gameState.openedSig.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={gameState.openedSig.imageUrl}
-                        alt={gameState.openedSig.name}
-                        className="w-full h-full object-cover object-top"
-                      />
-                    ) : null}
-                  </div>
-                  <div className="mt-1.5 text-xs font-bold text-slate-700 truncate">
-                    {gameState.openedSig.name}
-                  </div>
-                  <div className="text-lg font-black text-slate-950 tabular-nums">
-                    {gameState.openedSig.price.toLocaleString()}원
-                  </div>
-                  {gameState.openedSig.multiplier ? (
-                    <div className="text-xs font-extrabold text-rose-600">
-                      기여도 {gameState.openedSig.multiplier}배
-                    </div>
-                  ) : activeTile?.type === "HELL" ? (
-                    <div className="text-xs font-extrabold text-rose-600">지옥칸</div>
-                  ) : activeTile?.type === "DOUBLE_OR_NOTHING" ? (
-                    <div className="text-xs font-extrabold text-emerald-700">돌발 미션</div>
-                  ) : null}
-                </motion.div>
-              ) : null}
-
-              <div className="flex flex-col items-center gap-2">
-                <div className="flex items-center gap-4">
+            {/* 1줄: 좌측 주사위 2개 + 우측 상태 안내 바 & 굵은 타이머 */}
+            <div className="w-full flex items-center justify-between gap-4">
+              {/* 좌측: 주사위 2개 & 합산 */}
+              <div className="flex flex-col items-center gap-2 shrink-0">
+                <div className="flex items-center gap-3">
                   <div className="scale-[0.88] origin-center">
                     <Dice3D value={d1} isGolden={gameState.diceMode === "GOLDEN"} tiltX={-16} tiltY={22} />
                   </div>
@@ -594,42 +558,83 @@ export default function MarbleOverlayPage() {
                     }`}
                   >
                     {isDouble ? (
-                      <div className="text-[11px] font-black text-rose-600 leading-none mb-0.5">
+                      <div className="text-xs font-black text-rose-600 leading-none mb-0.5">
                         더블!
                       </div>
                     ) : null}
-                    <div className="text-lg font-black tracking-tight tabular-nums">
+                    <div className="text-xl font-black tracking-tight tabular-nums">
                       {d1} + {d2} = {gameState.diceValue}
                     </div>
                   </div>
                 )}
               </div>
+
+              {/* 우측: 상태 안내 바 & 짧고 굵은 카운트다운 숫자 박스 */}
+              <div className="flex flex-col items-end gap-2.5 flex-1 min-w-0">
+                {gameState.statusBanner &&
+                gameState.statusBanner !== `${d1} + ${d2} = ${gameState.diceValue}` &&
+                gameState.statusBanner !== `더블! ${d1} + ${d2} = ${gameState.diceValue}` ? (
+                  <div className="max-w-full px-5 py-1.5 rounded-full bg-[#0f121d]/95 border border-white/25 text-base font-extrabold text-amber-200 shadow-lg text-right leading-snug">
+                    {gameState.statusBanner}
+                  </div>
+                ) : null}
+
+                {(gameState.timerRunning ||
+                  gameState.phase === "ACTIVE_DOCKED" ||
+                  (gameState.phase === "CARD_POPUP" &&
+                    (Boolean(gameState.openedSig) || activeTile?.type === "DOUBLE_OR_NOTHING"))) && (
+                  <div
+                    className={`px-8 py-2 rounded-2xl border-2 shadow-2xl ${
+                      effectiveTimerSeconds <= 5 && gameState.timerRunning
+                        ? "bg-rose-950/95 border-rose-400 text-rose-200 animate-pulse"
+                        : "bg-[#0f121d]/95 border-white/40 text-white"
+                    }`}
+                  >
+                    <span className="text-5xl font-black tabular-nums tracking-tight">
+                      {effectiveTimerSeconds}
+                    </span>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* 2줄: 상태 안내 바 */}
-            {gameState.statusBanner ? (
-              <div className="px-6 py-1.5 rounded-full bg-slate-950/90 border border-white/25 text-sm font-extrabold text-amber-200 shadow-lg">
-                {gameState.statusBanner}
-              </div>
-            ) : null}
-
-            {/* 3줄: 짧고 굵은 카운트다운 숫자 박스 */}
-            {(gameState.timerRunning ||
-              gameState.phase === "ACTIVE_DOCKED" ||
-              (gameState.phase === "CARD_POPUP" &&
-                (Boolean(gameState.openedSig) || activeTile?.type === "DOUBLE_OR_NOTHING"))) && (
-              <div
-                className={`px-8 py-2 rounded-2xl border-2 shadow-2xl ${
-                  effectiveTimerSeconds <= 5 && gameState.timerRunning
-                    ? "bg-rose-950/95 border-rose-400 text-rose-200 animate-pulse"
-                    : "bg-slate-950/92 border-white/40 text-white"
-                }`}
+            {/* 2줄: 주사위 및 타이머 아래쪽에 오픈 시그 카드 배치 */}
+            {gameState.openedSig ? (
+              <motion.div
+                key={`opened-${activeTile?.id ?? 0}-${gameState.openedSig.name}-${gameState.revision}`}
+                initial={{ opacity: 0, rotateY: 180, scale: 0.86 }}
+                animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+                transition={{ type: "spring", stiffness: 170, damping: 18 }}
+                style={{ perspective: "1000px", transformStyle: "preserve-3d" }}
+                className="self-center w-[250px] rounded-2xl bg-[#f8f6ff] border-2 border-purple-400 p-3 text-center shadow-2xl"
               >
-                <span className="text-5xl font-black tabular-nums tracking-tight">
-                  {effectiveTimerSeconds}
-                </span>
-              </div>
-            )}
+                <div className="w-full h-28 rounded-xl overflow-hidden bg-slate-900 border border-purple-300">
+                  {gameState.openedSig.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={gameState.openedSig.imageUrl}
+                      alt={gameState.openedSig.name}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : null}
+                </div>
+                <div className="mt-2 text-sm font-extrabold text-slate-800 truncate">
+                  {gameState.openedSig.name}
+                </div>
+                <div className="text-2xl font-black text-slate-950 tabular-nums leading-tight">
+                  {gameState.openedSig.price.toLocaleString()}원
+                </div>
+                {gameState.openedSig.multiplier ? (
+                  <div className="mt-0.5 text-sm font-black text-rose-600">
+                    기여도 {gameState.openedSig.multiplier}배
+                  </div>
+                ) : activeTile?.type === "HELL" ? (
+                  <div className="mt-0.5 text-sm font-black text-rose-600">지옥칸</div>
+                ) : activeTile?.type === "DOUBLE_OR_NOTHING" ? (
+                  <div className="mt-0.5 text-sm font-black text-emerald-700">돌발 미션</div>
+                ) : null}
+              </motion.div>
+            ) : null}
           </motion.div>
         )}
       </AnimatePresence>
