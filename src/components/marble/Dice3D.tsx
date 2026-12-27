@@ -37,14 +37,14 @@ function DiceFace({
         transform,
         backfaceVisibility: "hidden",
         background: isGolden
-          ? "linear-gradient(145deg, rgba(45, 32, 12, 0.92), rgba(24, 18, 8, 0.95))"
-          : "linear-gradient(145deg, rgba(22, 28, 42, 0.92), rgba(12, 15, 24, 0.95))",
+          ? "linear-gradient(145deg, rgba(45, 32, 12, 0.95), rgba(24, 18, 8, 0.98))"
+          : "linear-gradient(145deg, #ffffff 0%, #e2e8f0 100%)",
         border: isGolden
-          ? "1px solid rgba(251, 191, 36, 0.45)"
-          : "1px solid rgba(255, 255, 255, 0.22)",
+          ? "1.5px solid rgba(251, 191, 36, 0.55)"
+          : "1.5px solid rgba(255, 255, 255, 0.9)",
         boxShadow: isGolden
-          ? "inset 0 0 18px rgba(251, 191, 36, 0.16)"
-          : "inset 0 0 18px rgba(255, 255, 255, 0.06)",
+          ? "inset 0 0 18px rgba(251, 191, 36, 0.2), 0 8px 20px rgba(0, 0, 0, 0.45)"
+          : "inset 0 -3px 8px rgba(148, 163, 184, 0.45), 0 8px 20px rgba(0, 0, 0, 0.45)",
       }}
       className="absolute inset-0 rounded-2xl p-3.5 grid grid-cols-3 grid-rows-3 place-items-center"
     >
@@ -61,14 +61,14 @@ function DiceFace({
               backgroundColor: isGolden
                 ? "#fcd34d"
                 : isCenterOne
-                ? "#38bdf8"
-                : "#f8fafc",
+                ? "#e11d48"
+                : "#0f172a",
               boxShadow: active
                 ? isGolden
                   ? "0 0 10px rgba(251, 191, 36, 0.65)"
                   : isCenterOne
-                  ? "0 0 10px rgba(56, 189, 248, 0.7)"
-                  : "0 1px 3px rgba(0, 0, 0, 0.5)"
+                  ? "0 1px 4px rgba(225, 29, 72, 0.45)"
+                  : "0 1px 2px rgba(15, 23, 42, 0.35)"
                 : "none",
             }}
           />

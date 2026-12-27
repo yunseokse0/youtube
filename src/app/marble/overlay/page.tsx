@@ -67,24 +67,24 @@ const TILE_VISUAL_META: Record<
   },
   DOUBLE_OR_NOTHING: {
     bg: "linear-gradient(160deg, #14532d 0%, #052e16 100%)",
-    border: "2px solid rgba(251, 191, 36, 0.7)",
+    border: "2px solid rgba(251, 191, 36, 0.75)",
     glow: "rgba(251, 191, 36, 0.6)",
     iconUrl: `${TWEMOJI_BASE}/1f0cf.png`,
-    titleColor: "text-amber-200",
+    titleColor: "text-amber-100",
   },
   HELL: {
     bg: "linear-gradient(160deg, #7f1d1d 0%, #270909 100%)",
     border: "2px solid rgba(248, 113, 113, 0.8)",
     glow: "rgba(248, 113, 113, 0.7)",
     iconUrl: `${TWEMOJI_BASE}/1f525.png`,
-    titleColor: "text-amber-200",
+    titleColor: "text-amber-100",
   },
   PRISON: {
     bg: "linear-gradient(160deg, #450a0a 0%, #1c0505 100%)",
-    border: "2px solid rgba(248, 113, 113, 0.7)",
+    border: "2px solid rgba(248, 113, 113, 0.75)",
     glow: "rgba(248, 113, 113, 0.6)",
     iconUrl: `${TWEMOJI_BASE}/1f512.png`,
-    titleColor: "text-rose-200",
+    titleColor: "text-white",
   },
   CHANCE: {
     bg: "linear-gradient(160deg, #14532d 0%, #422006 100%)",
@@ -375,7 +375,7 @@ export default function MarbleOverlayPage() {
                   className="absolute -inset-2 pointer-events-none"
                   style={{
                     background:
-                      "linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.18) 52%, rgba(0,0,0,0.88) 100%)",
+                      "linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.28) 50%, rgba(0,0,0,0.94) 100%)",
                   }}
                 />
                 <div className="relative z-10 w-full flex items-center justify-between px-0.5">
@@ -478,7 +478,7 @@ export default function MarbleOverlayPage() {
                       <img
                         src={gameState.openedSig.imageUrl}
                         alt={gameState.openedSig.name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-cover object-top"
                       />
                     ) : null}
                   </div>
@@ -605,7 +605,7 @@ export default function MarbleOverlayPage() {
                   : activeTile.description}
               </p>
               {activeTile.defenseSig ? (
-                <div className="mt-3 inline-block px-3.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/40 text-xs font-bold text-rose-200">
+                <div className="mt-3 inline-block px-3.5 py-1 rounded-lg bg-rose-900/70 border border-rose-300/60 text-xs font-extrabold text-rose-100">
                   탈출/방어 조건: {activeTile.defenseSig}
                 </div>
               ) : null}
