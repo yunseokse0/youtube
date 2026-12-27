@@ -65,6 +65,7 @@ export default function MarbleAdminPage() {
   const [newCrewColor, setNewCrewColor] = useState(CREW_COLOR_PRESETS[3]);
   const [selectedCrewId, setSelectedCrewId] = useState<string>("");
   const [openCardOnClick, setOpenCardOnClick] = useState(false);
+  const [boardClickMode, setBoardClickMode] = useState<"MOVE" | "EDIT">("EDIT");
   const [editingTileId, setEditingTileId] = useState<number>(1);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [toast, setToast] = useState<string | null>(null);
@@ -1606,31 +1607,63 @@ export default function MarbleAdminPage() {
             <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold">22칸 보드 (클릭 시 말 강제 이동)</h2>
+                  <h2 className="text-sm font-bold">
+                    22칸 보드 ({boardClickMode === "EDIT" ? "칸 클릭 시 바로 미션 편집" : "칸 클릭 시 말 강제 이동"})
+                  </h2>
                   <p className="text-[11px] text-neutral-400">
-                    대상 크루원을 선택한 뒤 원하는 칸을 클릭하면 즉시 이동합니다.
+                    {boardClickMode === "EDIT"
+                      ? "수정하고 싶은 칸을 클릭하면 아래 편집창에서 바로 수정할 수 있습니다."
+                      : "대상 크루원을 선택한 뒤 원하는 칸을 클릭하면 즉시 이동합니다."}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <select
-                    className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs"
-                    value={effectiveTargetCrewId}
-                    onChange={(e) => setSelectedCrewId(e.target.value)}
-                  >
-                    {gameState.crew.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        이동 대상: {c.name}
-                      </option>
-                    ))}
-                  </select>
-                  <label className="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={openCardOnClick}
-                      onChange={(e) => setOpenCardOnClick(e.target.checked)}
-                    />
-                    이동 시 카드 팝업
-                  </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-lg border border-white/10 bg-neutral-950 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setBoardClickMode("EDIT")}
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
+                        boardClickMode === "EDIT"
+                          ? "bg-sky-600 text-white"
+                          : "text-neutral-400 hover:text-white"
+                      }`}
+                    >
+                      ✏️ 편집 모드
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBoardClickMode("MOVE")}
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
+                        boardClickMode === "MOVE"
+                          ? "bg-emerald-600 text-white"
+                          : "text-neutral-400 hover:text-white"
+                      }`}
+                    >
+                      🎯 이동 모드
+                    </button>
+                  </div>
+                  {boardClickMode === "MOVE" ? (
+                    <>
+                      <select
+                        className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs"
+                        value={effectiveTargetCrewId}
+                        onChange={(e) => setSelectedCrewId(e.target.value)}
+                      >
+                        {gameState.crew.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            이동 대상: {c.name}
+                          </option>
+                        ))}
+                      </select>
+                      <label className="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={openCardOnClick}
+                          onChange={(e) => setOpenCardOnClick(e.target.checked)}
+                        />
+                        이동 시 카드 팝업
+                      </label>
+                    </>
+                  ) : null}
                 </div>
               </div>
 
@@ -1641,7 +1674,11 @@ export default function MarbleAdminPage() {
                   return (
                     <div
                       key={tile.id}
-                      onClick={() => handleForceMoveToTile(tile.id)}
+                      onClick={() =>
+                        boardClickMode === "EDIT"
+                          ? setEditingTileId(tile.id)
+                          : handleForceMoveToTile(tile.id)
+                      }
                       className={`rounded-lg p-2.5 border transition cursor-pointer flex flex-col justify-between min-h-[84px] ${
                         isEditing
                           ? "border-sky-400/60 bg-sky-950/25"
@@ -1727,20 +1764,78 @@ export default function MarbleAdminPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg border border-white/10 bg-neutral-950/40 p-2.5">
-                <label className="text-xs text-neutral-400 space-y-1">
-                  <span>시그 검색</span>
+              {/* 깔끔한 3단 편집 폼 */}
+              <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
+                <label className="sm:col-span-3 text-xs text-neutral-300 space-y-1">
+                  <span className="font-semibold">칸 제목</span>
                   <input
-                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
-                    placeholder="시그명 또는 코드 검색..."
-                    value={sigSearch}
-                    onChange={(e) => setSigSearch(e.target.value)}
+                    className="w-full rounded-lg bg-neutral-950 border border-white/15 px-3 py-2 text-sm text-white"
+                    value={editingTile.title}
+                    onChange={(e) => handleUpdateTile(editingTile.id, { title: e.target.value })}
                   />
                 </label>
-                <label className="text-xs text-neutral-400 space-y-1">
-                  <span>기존 시그 연결 (자동 채움)</span>
+                <label className="sm:col-span-2 text-xs text-neutral-300 space-y-1">
+                  <span className="font-semibold">유형</span>
                   <select
-                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                    className="w-full rounded-lg bg-neutral-950 border border-white/15 px-3 py-2 text-sm text-white"
+                    value={editingTile.type}
+                    onChange={(e) =>
+                      handleUpdateTile(editingTile.id, { type: e.target.value as TileType })
+                    }
+                  >
+                    {TILE_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="sm:col-span-1 text-xs text-neutral-300 space-y-1">
+                  <span className="font-semibold">타이머(초)</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={600}
+                    className="w-full rounded-lg bg-neutral-950 border border-white/15 px-3 py-2 text-sm text-white text-right tabular-nums"
+                    value={editingTile.defaultTimerSec ?? 30}
+                    onChange={(e) =>
+                      handleUpdateTile(editingTile.id, {
+                        defaultTimerSec: Math.max(5, Number(e.target.value) || 30),
+                      })
+                    }
+                  />
+                </label>
+              </div>
+
+              <label className="block text-xs text-neutral-300 space-y-1">
+                <span className="font-semibold">미션 / 벌칙 설명 (오버레이 카드에 표시되는 내용)</span>
+                <textarea
+                  rows={2}
+                  className="w-full rounded-lg bg-neutral-950 border border-white/15 px-3 py-2 text-sm text-white"
+                  value={editingTile.description}
+                  onChange={(e) =>
+                    handleUpdateTile(editingTile.id, { description: e.target.value })
+                  }
+                  placeholder="예: 30초 안에 미션을 수행하세요! 실패 시 이전 자리 복귀."
+                />
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="text-xs text-neutral-300 space-y-1">
+                  <span className="font-semibold">방어 / 탈출 시그 안내</span>
+                  <input
+                    className="w-full rounded-lg bg-neutral-950 border border-white/15 px-3 py-2 text-sm text-white"
+                    value={editingTile.defenseSig || ""}
+                    onChange={(e) =>
+                      handleUpdateTile(editingTile.id, { defenseSig: e.target.value })
+                    }
+                    placeholder="예: 방어 시그 150개"
+                  />
+                </label>
+                <label className="text-xs text-neutral-300 space-y-1">
+                  <span className="font-semibold">기존 시그 연결 (선택 시 자동 채움)</span>
+                  <select
+                    className="w-full rounded-lg bg-neutral-950 border border-white/15 px-3 py-2 text-sm text-white"
                     value={editingTile.linkedSigId || ""}
                     onChange={(e) => {
                       const sigId = e.target.value;
@@ -1777,104 +1872,54 @@ export default function MarbleAdminPage() {
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <label className="text-xs text-neutral-400 space-y-1">
-                  <span>칸 제목</span>
-                  <input
-                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
-                    value={editingTile.title}
-                    onChange={(e) => handleUpdateTile(editingTile.id, { title: e.target.value })}
-                  />
-                </label>
-                <label className="text-xs text-neutral-400 space-y-1">
-                  <span>세로 칸 짧은 제목</span>
-                  <input
-                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
-                    value={editingTile.shortTitle || ""}
-                    onChange={(e) =>
-                      handleUpdateTile(editingTile.id, { shortTitle: e.target.value })
-                    }
-                    placeholder="미입력 시 제목 사용"
-                  />
-                </label>
-                <label className="text-xs text-neutral-400 space-y-1">
-                  <span>유형</span>
-                  <select
-                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
-                    value={editingTile.type}
-                    onChange={(e) =>
-                      handleUpdateTile(editingTile.id, { type: e.target.value as TileType })
-                    }
-                  >
-                    {TILE_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-xs text-neutral-400 space-y-1">
-                  <span>기본 타이머 (초)</span>
-                  <input
-                    type="number"
-                    min={5}
-                    max={600}
-                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
-                    value={editingTile.defaultTimerSec ?? 30}
-                    onChange={(e) =>
-                      handleUpdateTile(editingTile.id, {
-                        defaultTimerSec: Math.max(5, Number(e.target.value) || 30),
-                      })
-                    }
-                  />
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className="text-xs text-neutral-400 space-y-1">
-                  <span>미션 / 벌칙 설명</span>
-                  <textarea
-                    rows={2}
-                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
-                    value={editingTile.description}
-                    onChange={(e) =>
-                      handleUpdateTile(editingTile.id, { description: e.target.value })
-                    }
-                  />
-                </label>
-                <label className="text-xs text-neutral-400 space-y-1">
-                  <span>방어 시그 안내</span>
-                  <input
-                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
-                    value={editingTile.defenseSig || ""}
-                    onChange={(e) =>
-                      handleUpdateTile(editingTile.id, { defenseSig: e.target.value })
-                    }
-                    placeholder="예: 방어 시그 150개"
-                  />
-                </label>
-                <label className="text-xs text-neutral-400 space-y-1">
-                  <span>칸 이미지 / 시그 GIF URL</span>
-                  <div className="flex items-center gap-2">
+              <details className="rounded-lg border border-white/10 bg-neutral-950/40 px-3 py-2">
+                <summary className="text-xs font-semibold text-neutral-400 cursor-pointer select-none">
+                  고급 설정 (시그 검색 · 짧은 제목 · 칸 이미지 URL)
+                </summary>
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="text-xs text-neutral-400 space-y-1">
+                    <span>시그 검색 필터</span>
                     <input
                       className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
-                      value={editingTile.imageUrl || ""}
-                      onChange={(e) =>
-                        handleUpdateTile(editingTile.id, { imageUrl: e.target.value })
-                      }
-                      placeholder="/images/sigs/from-drive/04클럽춤.gif"
+                      placeholder="시그명 또는 코드 검색..."
+                      value={sigSearch}
+                      onChange={(e) => setSigSearch(e.target.value)}
                     />
-                    {editingTile.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={editingTile.imageUrl}
-                        alt=""
-                        className="w-9 h-9 rounded-md object-cover border border-white/15 shrink-0"
+                  </label>
+                  <label className="text-xs text-neutral-400 space-y-1">
+                    <span>세로 칸 짧은 제목</span>
+                    <input
+                      className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                      value={editingTile.shortTitle || ""}
+                      onChange={(e) =>
+                        handleUpdateTile(editingTile.id, { shortTitle: e.target.value })
+                      }
+                      placeholder="미입력 시 제목 사용"
+                    />
+                  </label>
+                  <label className="text-xs text-neutral-400 space-y-1">
+                    <span>칸 이미지 URL</span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                        value={editingTile.imageUrl || ""}
+                        onChange={(e) =>
+                          handleUpdateTile(editingTile.id, { imageUrl: e.target.value })
+                        }
+                        placeholder="/marble/tiles/..."
                       />
-                    ) : null}
-                  </div>
-                </label>
-              </div>
+                      {editingTile.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={editingTile.imageUrl}
+                          alt=""
+                          className="w-8 h-8 rounded object-cover border border-white/15 shrink-0"
+                        />
+                      ) : null}
+                    </div>
+                  </label>
+                </div>
+              </details>
             </section>
           </div>
         </div>
