@@ -533,8 +533,8 @@ export default function MarbleOverlayPage() {
             className="absolute flex flex-col items-start gap-3 z-30 pointer-events-none"
             style={{ top: `${safeTop + 170}px`, left: "196px", right: "196px" }}
           >
-            {/* 1줄: 좌측 주사위 2개 & 합산 */}
-            <div className="flex flex-col items-center gap-2 shrink-0">
+            {/* 1줄: 좌측 주사위 2개 + 합산/대기 + 정중앙 대형 타이머 */}
+            <div className="flex flex-col items-center gap-2.5 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="scale-[0.88] origin-center">
                   <Dice3D value={d1} isGolden={gameState.diceMode === "GOLDEN"} tiltX={-16} tiltY={22} />
@@ -565,45 +565,35 @@ export default function MarbleOverlayPage() {
                   </div>
                 </div>
               )}
+
+              {(gameState.timerRunning ||
+                gameState.phase === "ACTIVE_DOCKED" ||
+                (gameState.phase === "CARD_POPUP" &&
+                  (Boolean(gameState.openedSig) || activeTile?.type === "DOUBLE_OR_NOTHING"))) && (
+                <div
+                  className={`px-10 py-2.5 min-w-[148px] text-center rounded-2xl border-2 shadow-2xl ${
+                    effectiveTimerSeconds <= 5 && gameState.timerRunning
+                      ? "bg-rose-950/95 border-rose-400 text-rose-200 animate-pulse"
+                      : effectiveTimerSeconds === 0
+                      ? "bg-rose-950/95 border-rose-400/80 text-rose-100"
+                      : "bg-[#0f121d]/95 border-white/40 text-white"
+                  }`}
+                >
+                  <span className="text-6xl font-black tabular-nums tracking-tight leading-none">
+                    {effectiveTimerSeconds}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* 2줄: 주사위 아래쪽에 타이머 & 미션 상태 안내 배치 */}
-            {(gameState.timerRunning ||
-              gameState.phase === "ACTIVE_DOCKED" ||
-              (gameState.phase === "CARD_POPUP" &&
-                (Boolean(gameState.openedSig) || activeTile?.type === "DOUBLE_OR_NOTHING")) ||
-              (gameState.statusBanner &&
-                gameState.statusBanner !== `${d1} + ${d2} = ${gameState.diceValue}` &&
-                gameState.statusBanner !== `더블! ${d1} + ${d2} = ${gameState.diceValue}`)) && (
-              <div className="flex items-center gap-3 max-w-full">
-                {(gameState.timerRunning ||
-                  gameState.phase === "ACTIVE_DOCKED" ||
-                  (gameState.phase === "CARD_POPUP" &&
-                    (Boolean(gameState.openedSig) || activeTile?.type === "DOUBLE_OR_NOTHING"))) && (
-                  <div
-                    className={`px-6 py-1.5 rounded-2xl border-2 shadow-2xl shrink-0 ${
-                      effectiveTimerSeconds <= 5 && gameState.timerRunning
-                        ? "bg-rose-950/95 border-rose-400 text-rose-200 animate-pulse"
-                        : effectiveTimerSeconds === 0
-                        ? "bg-rose-950/95 border-rose-400/80 text-rose-100"
-                        : "bg-[#0f121d]/95 border-white/40 text-white"
-                    }`}
-                  >
-                    <span className="text-4xl font-black tabular-nums tracking-tight">
-                      {effectiveTimerSeconds}
-                    </span>
-                  </div>
-                )}
-
-                {gameState.statusBanner &&
-                gameState.statusBanner !== `${d1} + ${d2} = ${gameState.diceValue}` &&
-                gameState.statusBanner !== `더블! ${d1} + ${d2} = ${gameState.diceValue}` ? (
-                  <div className="px-4 py-2 rounded-xl bg-[#0f121d]/95 border border-white/25 text-base font-extrabold text-amber-200 shadow-lg leading-snug">
-                    {gameState.statusBanner}
-                  </div>
-                ) : null}
+            {/* 2줄: 미션 상태 안내 */}
+            {gameState.statusBanner &&
+            gameState.statusBanner !== `${d1} + ${d2} = ${gameState.diceValue}` &&
+            gameState.statusBanner !== `더블! ${d1} + ${d2} = ${gameState.diceValue}` ? (
+              <div className="px-4 py-2 rounded-xl bg-[#0f121d]/95 border border-white/25 text-base font-extrabold text-amber-200 shadow-lg leading-snug max-w-full">
+                {gameState.statusBanner}
               </div>
-            )}
+            ) : null}
 
             {/* 3줄: 주사위 및 타이머 아래쪽에 오픈 시그 카드 배치 */}
             {gameState.openedSig ? (
