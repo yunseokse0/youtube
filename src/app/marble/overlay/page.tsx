@@ -586,8 +586,9 @@ export default function MarbleOverlayPage() {
               )}
             </div>
 
-            {/* 2줄: 미션 상태 안내 */}
+            {/* 2줄: 미션 상태 안내 (룰 카드와 중복될 때는 숨김) */}
             {gameState.statusBanner &&
+            !(ruleRevealVisible && activeTile?.type === "DOUBLE_OR_NOTHING") &&
             gameState.statusBanner !== `${d1} + ${d2} = ${gameState.diceValue}` &&
             gameState.statusBanner !== `더블! ${d1} + ${d2} = ${gameState.diceValue}` ? (
               <div className="px-4 py-2 rounded-xl bg-[#0f121d]/95 border border-white/25 text-base font-extrabold text-amber-200 shadow-lg leading-snug max-w-full">
@@ -595,7 +596,62 @@ export default function MarbleOverlayPage() {
               </div>
             ) : null}
 
-            {/* 3줄: 주사위 및 타이머 아래쪽에 오픈 시그 카드 배치 */}
+            {/* 3줄: 주사위 및 타이머 아래쪽에 3D 룰 카드 배치 (겹침 없는 자연스러운 수직 정렬) */}
+            {ruleRevealVisible && gameState.phase === "CARD_POPUP" && activeTile && isRuleTile ? (
+              <motion.div
+                key={`rule-flip-${activeTile.id}-${gameState.revision}`}
+                initial={{ opacity: 0, scale: 0.84, rotateY: 180 }}
+                animate={{ opacity: 1, scale: 1, rotateY: 0 }}
+                exit={{ opacity: 0, scale: 0.9, rotateY: -90 }}
+                transition={{ type: "spring", stiffness: 165, damping: 18 }}
+                style={{ perspective: "1200px", transformStyle: "preserve-3d" }}
+                className="w-[420px] max-w-full"
+              >
+                <div
+                  className="rounded-2xl p-5 bg-[#0f121d] border-2 shadow-2xl text-center"
+                  style={{
+                    borderColor:
+                      activeTile.type === "HELL" || activeTile.type === "PRISON"
+                        ? "rgba(248, 113, 113, 0.9)"
+                        : activeTile.type === "WORLD_TOUR"
+                        ? "rgba(56, 189, 248, 0.9)"
+                        : "rgba(251, 191, 36, 0.9)",
+                  }}
+                >
+                  <div className="mx-auto w-24 h-24 rounded-2xl overflow-hidden border-2 border-white/30 shadow-xl mb-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={
+                        activeTile.imageUrl && !activeTile.imageUrl.startsWith("/marble/tiles/")
+                          ? activeTile.imageUrl
+                          : DEFAULT_BOARD[activeTile.id]?.imageUrl ||
+                            TILE_VISUAL_META[activeTile.type]?.iconUrl
+                      }
+                      alt={activeTile.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="inline-block px-3 py-0.5 rounded-full text-xs font-black bg-white/15 text-amber-200 border border-white/25">
+                    #{String(activeTile.id).padStart(2, "0")} 룰 발동
+                  </div>
+                  <h2 className="mt-2 text-3xl font-black text-white tracking-tight">
+                    {activeTile.title}
+                  </h2>
+                  <p className="mt-2 text-lg font-extrabold text-amber-200 leading-snug">
+                    {activeTile.type === "DOUBLE_OR_NOTHING" && gameState.statusBanner
+                      ? gameState.statusBanner
+                      : activeTile.description}
+                  </p>
+                  {activeTile.defenseSig ? (
+                    <div className="mt-3 inline-block px-3.5 py-1 rounded-lg bg-rose-900 border border-rose-300/70 text-xs font-black text-rose-50">
+                      탈출/방어 조건: {activeTile.defenseSig}
+                    </div>
+                  ) : null}
+                </div>
+              </motion.div>
+            ) : null}
+
+            {/* 4줄: 주사위 및 타이머 아래쪽에 오픈 시그 카드 배치 */}
             {gameState.openedSig ? (
               <motion.div
                 key={`opened-${activeTile?.id ?? 0}-${gameState.openedSig.name}-${gameState.revision}`}
@@ -636,62 +692,8 @@ export default function MarbleOverlayPage() {
         )}
       </AnimatePresence>
 
-      {/* 룰 카드(지옥칸·배수·돌발 미션·감옥·월드투어) & 찬스카드 3D 회전 오픈 팝업 */}
+      {/* 찬스카드 3D 회전 오픈 팝업 & RESULT 스탬프 */}
       <AnimatePresence>
-        {ruleRevealVisible && gameState.phase === "CARD_POPUP" && activeTile && isRuleTile && (
-          <motion.div
-            key={`rule-flip-${activeTile.id}-${gameState.revision}`}
-            initial={{ opacity: 0, scale: 0.78, rotateY: 180 }}
-            animate={{ opacity: 1, scale: 1, rotateY: 0 }}
-            exit={{ opacity: 0, scale: 0.88, rotateY: -90 }}
-            transition={{ type: "spring", stiffness: 165, damping: 18 }}
-            style={{ perspective: "1200px", transformStyle: "preserve-3d", top: `${safeTop + 420}px`, left: "196px", right: "196px" }}
-            className="absolute z-40 flex items-start justify-start pointer-events-none"
-          >
-            <div
-              className="w-[540px] rounded-2xl p-7 bg-[#0f121d] border-2 shadow-2xl text-center"
-              style={{
-                borderColor:
-                  activeTile.type === "HELL" || activeTile.type === "PRISON"
-                    ? "rgba(248, 113, 113, 0.9)"
-                    : activeTile.type === "WORLD_TOUR"
-                    ? "rgba(56, 189, 248, 0.9)"
-                    : "rgba(251, 191, 36, 0.9)",
-              }}
-            >
-              <div className="mx-auto w-28 h-28 rounded-2xl overflow-hidden border-2 border-white/30 shadow-xl mb-3.5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={
-                    activeTile.imageUrl && !activeTile.imageUrl.startsWith("/marble/tiles/")
-                      ? activeTile.imageUrl
-                      : DEFAULT_BOARD[activeTile.id]?.imageUrl ||
-                        TILE_VISUAL_META[activeTile.type]?.iconUrl
-                  }
-                  alt={activeTile.title}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="inline-block px-3.5 py-1 rounded-full text-sm font-black bg-white/15 text-amber-200 border border-white/25">
-                #{String(activeTile.id).padStart(2, "0")} 룰 발동
-              </div>
-              <h2 className="mt-3 text-4xl font-black text-white tracking-tight">
-                {activeTile.title}
-              </h2>
-              <p className="mt-2.5 text-xl font-extrabold text-amber-200 leading-snug">
-                {activeTile.type === "DOUBLE_OR_NOTHING" && gameState.statusBanner
-                  ? gameState.statusBanner
-                  : activeTile.description}
-              </p>
-              {activeTile.defenseSig ? (
-                <div className="mt-4 inline-block px-4 py-1.5 rounded-lg bg-rose-900 border border-rose-300/70 text-sm font-black text-rose-50">
-                  탈출/방어 조건: {activeTile.defenseSig}
-                </div>
-              ) : null}
-            </div>
-          </motion.div>
-        )}
-
         {gameState.phase === "CARD_POPUP" && activeTile?.type === "CHANCE" && gameState.goldenKeyCard && (
           <motion.div
             key="chance-flip"
