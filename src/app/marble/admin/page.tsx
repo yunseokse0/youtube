@@ -1176,10 +1176,20 @@ export default function MarbleAdminPage() {
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className="w-3 h-3 rounded-full shrink-0"
-                          style={{ backgroundColor: member.color }}
-                        />
+                        {member.avatarUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={member.avatarUrl}
+                            alt={member.name}
+                            className="w-7 h-7 rounded-full object-cover object-top border shrink-0"
+                            style={{ borderColor: member.color }}
+                          />
+                        ) : (
+                          <span
+                            className="w-3 h-3 rounded-full shrink-0"
+                            style={{ backgroundColor: member.color }}
+                          />
+                        )}
                         <span
                           className={`text-xs font-semibold truncate ${
                             member.excluded ? "line-through text-neutral-400" : ""

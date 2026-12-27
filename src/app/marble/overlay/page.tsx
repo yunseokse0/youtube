@@ -487,33 +487,38 @@ export default function MarbleOverlayPage() {
             className="absolute z-20 flex flex-col items-center pointer-events-none"
           >
             <div
-              className="relative w-12 h-12 rounded-full border-2 overflow-hidden flex items-center justify-center bg-slate-900 shadow-xl"
+              className="relative w-14 h-14 rounded-full border-[3px] overflow-hidden flex items-center justify-center bg-slate-900 shadow-xl"
               style={{
                 borderColor: isActive ? "#facc15" : member.color,
                 boxShadow: isActive
-                  ? "0 0 18px rgba(250, 204, 21, 0.85)"
-                  : "0 4px 12px rgba(0,0,0,0.6)",
+                  ? "0 0 20px rgba(250, 204, 21, 0.9)"
+                  : "0 4px 12px rgba(0,0,0,0.65)",
               }}
             >
               {member.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={member.avatarUrl} alt={member.name} className="w-full h-full object-cover" />
+                <img
+                  src={member.avatarUrl}
+                  alt={member.name}
+                  className="w-full h-full object-cover object-top"
+                />
               ) : (
-                <span className="text-xs font-extrabold" style={{ color: member.color }}>
+                <span className="text-sm font-black" style={{ color: member.color }}>
                   {member.name.replace(/\s+/g, "").slice(0, 3)}
                 </span>
               )}
               {(member.shields || 0) > 0 ? (
-                <span className="absolute -top-1 -right-1 px-1 rounded-full text-[9px] font-black bg-emerald-400 text-emerald-950">
+                <span className="absolute -top-0.5 -right-0.5 px-1 rounded-full text-[9px] font-black bg-emerald-400 text-emerald-950">
                   🛡{member.shields}
                 </span>
               ) : null}
             </div>
             <div
-              className="mt-0.5 px-2 py-0.5 rounded-full text-[11px] font-black text-white whitespace-nowrap shadow-md border"
+              className="relative z-10 -mt-1.5 px-2.5 py-0.5 rounded-full text-xs font-black text-white whitespace-nowrap shadow-lg border"
               style={{
-                background: isActive ? "rgba(180, 83, 9, 0.92)" : "rgba(15, 23, 42, 0.9)",
-                borderColor: isActive ? "#fde047" : "rgba(255,255,255,0.28)",
+                background: isActive ? "rgba(180, 83, 9, 0.98)" : "rgba(15, 23, 42, 0.96)",
+                borderColor: isActive ? "#fde047" : "rgba(255,255,255,0.4)",
+                textShadow: "0 1px 2px rgba(0,0,0,0.95)",
               }}
             >
               ♡{member.name}♡
