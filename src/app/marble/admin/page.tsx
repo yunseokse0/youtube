@@ -1970,7 +1970,12 @@ export default function MarbleAdminPage() {
                       {editingTile.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
-                          src={editingTile.imageUrl}
+                          src={
+                            editingTile.imageUrl &&
+                            !editingTile.imageUrl.startsWith("/marble/tiles/")
+                              ? editingTile.imageUrl
+                              : DEFAULT_BOARD[editingTile.id]?.imageUrl || editingTile.imageUrl
+                          }
                           alt=""
                           className="w-8 h-8 rounded object-cover border border-white/15 shrink-0"
                         />
