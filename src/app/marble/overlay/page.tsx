@@ -522,7 +522,7 @@ export default function MarbleOverlayPage() {
         );
       })}
 
-      {/* 상단 HUD: [좌측 주사위 · 우측 상태/타이머] + 하단 오픈 시그 카드 */}
+      {/* 상단 HUD: 1줄 좌측 주사위 -> 아래쪽에 타이머 & 미션/룰 UI 배치 (중앙 카메라 영역 확보) */}
       <AnimatePresence>
         {showTopHud && (
           <motion.div
@@ -533,72 +533,79 @@ export default function MarbleOverlayPage() {
             className="absolute flex flex-col items-start gap-3 z-30 pointer-events-none"
             style={{ top: `${safeTop + 170}px`, left: "196px", right: "196px" }}
           >
-            {/* 1줄: 좌측 주사위 2개 + 우측 상태 안내 바 & 굵은 타이머 */}
-            <div className="w-full flex items-center justify-between gap-4">
-              {/* 좌측: 주사위 2개 & 합산 */}
-              <div className="flex flex-col items-center gap-2 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="scale-[0.88] origin-center">
-                    <Dice3D value={d1} isGolden={gameState.diceMode === "GOLDEN"} tiltX={-16} tiltY={22} />
-                  </div>
-                  <div className="scale-[0.88] origin-center">
-                    <Dice3D value={d2} isGolden={gameState.diceMode === "GOLDEN"} tiltX={-16} tiltY={-22} />
+            {/* 1줄: 좌측 주사위 2개 & 합산 */}
+            <div className="flex flex-col items-center gap-2 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="scale-[0.88] origin-center">
+                  <Dice3D value={d1} isGolden={gameState.diceMode === "GOLDEN"} tiltX={-16} tiltY={22} />
+                </div>
+                <div className="scale-[0.88] origin-center">
+                  <Dice3D value={d2} isGolden={gameState.diceMode === "GOLDEN"} tiltX={-16} tiltY={-22} />
+                </div>
+              </div>
+              {gameState.phase === "IDLE" || gameState.diceValue == null ? (
+                <div className="px-5 py-1.5 rounded-xl border bg-purple-100/95 border-purple-300 text-slate-900 text-center shadow-lg">
+                  <div className="text-sm font-black tracking-tight">주사위 대기</div>
+                </div>
+              ) : (
+                <div
+                  className={`px-5 py-1.5 rounded-xl border text-center shadow-lg ${
+                    isDouble
+                      ? "bg-amber-100/95 border-amber-400 text-amber-950"
+                      : "bg-purple-100/95 border-purple-300 text-slate-900"
+                  }`}
+                >
+                  {isDouble ? (
+                    <div className="text-xs font-black text-rose-600 leading-none mb-0.5">
+                      더블!
+                    </div>
+                  ) : null}
+                  <div className="text-xl font-black tracking-tight tabular-nums">
+                    {d1} + {d2} = {gameState.diceValue}
                   </div>
                 </div>
-                {gameState.phase === "IDLE" || gameState.diceValue == null ? (
-                  <div className="px-5 py-1.5 rounded-xl border bg-purple-100/95 border-purple-300 text-slate-900 text-center shadow-lg">
-                    <div className="text-sm font-black tracking-tight">주사위 대기</div>
-                  </div>
-                ) : (
-                  <div
-                    className={`px-5 py-1.5 rounded-xl border text-center shadow-lg ${
-                      isDouble
-                        ? "bg-amber-100/95 border-amber-400 text-amber-950"
-                        : "bg-purple-100/95 border-purple-300 text-slate-900"
-                    }`}
-                  >
-                    {isDouble ? (
-                      <div className="text-xs font-black text-rose-600 leading-none mb-0.5">
-                        더블!
-                      </div>
-                    ) : null}
-                    <div className="text-xl font-black tracking-tight tabular-nums">
-                      {d1} + {d2} = {gameState.diceValue}
-                    </div>
-                  </div>
-                )}
-              </div>
+              )}
+            </div>
 
-              {/* 우측: 상태 안내 바 & 짧고 굵은 카운트다운 숫자 박스 */}
-              <div className="flex flex-col items-end gap-2.5 flex-1 min-w-0">
-                {gameState.statusBanner &&
+            {/* 2줄: 주사위 아래쪽에 타이머 & 미션 상태 안내 배치 */}
+            {(gameState.timerRunning ||
+              gameState.phase === "ACTIVE_DOCKED" ||
+              (gameState.phase === "CARD_POPUP" &&
+                (Boolean(gameState.openedSig) || activeTile?.type === "DOUBLE_OR_NOTHING")) ||
+              (gameState.statusBanner &&
                 gameState.statusBanner !== `${d1} + ${d2} = ${gameState.diceValue}` &&
-                gameState.statusBanner !== `더블! ${d1} + ${d2} = ${gameState.diceValue}` ? (
-                  <div className="max-w-full px-5 py-1.5 rounded-full bg-[#0f121d]/95 border border-white/25 text-base font-extrabold text-amber-200 shadow-lg text-right leading-snug">
-                    {gameState.statusBanner}
-                  </div>
-                ) : null}
-
+                gameState.statusBanner !== `더블! ${d1} + ${d2} = ${gameState.diceValue}`)) && (
+              <div className="flex items-center gap-3 max-w-full">
                 {(gameState.timerRunning ||
                   gameState.phase === "ACTIVE_DOCKED" ||
                   (gameState.phase === "CARD_POPUP" &&
                     (Boolean(gameState.openedSig) || activeTile?.type === "DOUBLE_OR_NOTHING"))) && (
                   <div
-                    className={`px-8 py-2 rounded-2xl border-2 shadow-2xl ${
+                    className={`px-6 py-1.5 rounded-2xl border-2 shadow-2xl shrink-0 ${
                       effectiveTimerSeconds <= 5 && gameState.timerRunning
                         ? "bg-rose-950/95 border-rose-400 text-rose-200 animate-pulse"
+                        : effectiveTimerSeconds === 0
+                        ? "bg-rose-950/95 border-rose-400/80 text-rose-100"
                         : "bg-[#0f121d]/95 border-white/40 text-white"
                     }`}
                   >
-                    <span className="text-5xl font-black tabular-nums tracking-tight">
+                    <span className="text-4xl font-black tabular-nums tracking-tight">
                       {effectiveTimerSeconds}
                     </span>
                   </div>
                 )}
-              </div>
-            </div>
 
-            {/* 2줄: 주사위 및 타이머 아래쪽에 오픈 시그 카드 배치 */}
+                {gameState.statusBanner &&
+                gameState.statusBanner !== `${d1} + ${d2} = ${gameState.diceValue}` &&
+                gameState.statusBanner !== `더블! ${d1} + ${d2} = ${gameState.diceValue}` ? (
+                  <div className="px-4 py-2 rounded-xl bg-[#0f121d]/95 border border-white/25 text-base font-extrabold text-amber-200 shadow-lg leading-snug">
+                    {gameState.statusBanner}
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            {/* 3줄: 주사위 및 타이머 아래쪽에 오픈 시그 카드 배치 */}
             {gameState.openedSig ? (
               <motion.div
                 key={`opened-${activeTile?.id ?? 0}-${gameState.openedSig.name}-${gameState.revision}`}
@@ -606,7 +613,7 @@ export default function MarbleOverlayPage() {
                 animate={{ opacity: 1, rotateY: 0, scale: 1 }}
                 transition={{ type: "spring", stiffness: 170, damping: 18 }}
                 style={{ perspective: "1000px", transformStyle: "preserve-3d" }}
-                className="self-center w-[250px] rounded-2xl bg-[#f8f6ff] border-2 border-purple-400 p-3 text-center shadow-2xl"
+                className="w-[240px] rounded-2xl bg-[#f8f6ff] border-2 border-purple-400 p-3 text-center shadow-2xl"
               >
                 <div className="w-full h-28 rounded-xl overflow-hidden bg-slate-900 border border-purple-300">
                   {gameState.openedSig.imageUrl ? (
@@ -648,8 +655,8 @@ export default function MarbleOverlayPage() {
             animate={{ opacity: 1, scale: 1, rotateY: 0 }}
             exit={{ opacity: 0, scale: 0.88, rotateY: -90 }}
             transition={{ type: "spring", stiffness: 165, damping: 18 }}
-            style={{ perspective: "1200px", transformStyle: "preserve-3d" }}
-            className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none"
+            style={{ perspective: "1200px", transformStyle: "preserve-3d", top: `${safeTop + 420}px`, left: "196px", right: "196px" }}
+            className="absolute z-40 flex items-start justify-start pointer-events-none"
           >
             <div
               className="w-[540px] rounded-2xl p-7 bg-[#0f121d] border-2 shadow-2xl text-center"

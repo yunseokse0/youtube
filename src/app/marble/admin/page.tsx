@@ -958,10 +958,76 @@ export default function MarbleAdminPage() {
             <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold">미션 제어</h2>
-                <span className="text-sm font-mono font-bold text-sky-300 tabular-nums">
-                  {String(Math.floor(effectiveTimerSeconds / 60)).padStart(2, "0")}:
-                  {String(effectiveTimerSeconds % 60).padStart(2, "0")}
-                </span>
+                <div className="flex items-center gap-2">
+                  {effectiveTimerSeconds === 0 &&
+                  (gameState.phase === "CARD_POPUP" || gameState.phase === "ACTIVE_DOCKED") ? (
+                    <span className="px-2 py-0.5 rounded bg-rose-900/80 border border-rose-400/50 text-[10px] font-bold text-rose-100">
+                      시간 종료 · 수동 판정 대기
+                    </span>
+                  ) : null}
+                  <span className="text-sm font-mono font-bold text-sky-300 tabular-nums">
+                    {String(Math.floor(effectiveTimerSeconds / 60)).padStart(2, "0")}:
+                    {String(effectiveTimerSeconds % 60).padStart(2, "0")}
+                  </span>
+                </div>
+              </div>
+
+              {/* 미션 수행 시간 조절 (전체 칸 기본값 즉시 적용) */}
+              <div className="rounded-lg border border-white/10 bg-neutral-950/60 p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-neutral-300">
+                    미션 수행 시간 (전체 기본값)
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={5}
+                      max={300}
+                      className="w-16 rounded bg-neutral-900 border border-white/15 px-2 py-0.5 text-xs text-white text-right tabular-nums"
+                      value={gameState.timerDurationSeconds || 30}
+                      onChange={(e) => {
+                        const sec = Math.max(5, Math.min(300, Number(e.target.value) || 30));
+                        commitState((prev) =>
+                          stampState(prev, {
+                            timerDurationSeconds: sec,
+                            timerSeconds: prev.timerRunning ? prev.timerSeconds : sec,
+                            board: prev.board.map((t) => ({ ...t, defaultTimerSec: sec })),
+                          })
+                        );
+                      }}
+                    />
+                    <span className="text-[11px] text-neutral-400">초</span>
+                  </div>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[15, 30, 45, 60, 90].map((sec) => {
+                    const isSelected = (gameState.timerDurationSeconds || 30) === sec;
+                    return (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() => {
+                          commitState((prev) =>
+                            stampState(prev, {
+                              timerDurationSeconds: sec,
+                              timerSeconds: sec,
+                              timerLastTickAt: prev.timerRunning ? Date.now() : null,
+                              board: prev.board.map((t) => ({ ...t, defaultTimerSec: sec })),
+                            })
+                          );
+                          showToast(`미션 수행 시간을 ${sec}초로 설정했습니다.`);
+                        }}
+                        className={`py-1 rounded text-[11px] font-bold border transition cursor-pointer ${
+                          isSelected
+                            ? "bg-sky-600 border-sky-400 text-white"
+                            : "bg-neutral-800 hover:bg-neutral-700 border-white/10 text-neutral-300"
+                        }`}
+                      >
+                        {sec}초
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
