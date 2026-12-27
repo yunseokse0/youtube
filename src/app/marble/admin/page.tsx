@@ -572,6 +572,52 @@ export default function MarbleAdminPage() {
     commitState((prev) => resetPhaseToIdle(prev, false));
   }, [clearScheduledAnimations, commitState]);
 
+  const readAvatarFile = useCallback(async (file: File): Promise<string> => {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("image_load_failed"));
+        el.src = objectUrl;
+      });
+      const size = 256;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no_canvas_context");
+      const srcW = img.naturalWidth || img.width;
+      const srcH = img.naturalHeight || img.height;
+      const side = Math.min(srcW, srcH);
+      const sx = (srcW - side) / 2;
+      // 세로 사진은 얼굴이 잘리지 않도록 상단 기준 크롭
+      const sy = srcH > srcW ? Math.min((srcH - side) * 0.15, srcH - side) : 0;
+      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+      return canvas.toDataURL("image/jpeg", 0.88);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }, []);
+
+  const handleUpdateCrewAvatarFile = useCallback(
+    async (crewId: string, file: File | null) => {
+      if (!file) return;
+      try {
+        const dataUrl = await readAvatarFile(file);
+        commitState((prev) =>
+          stampState(prev, {
+            crew: prev.crew.map((c) => (c.id === crewId ? { ...c, avatarUrl: dataUrl } : c)),
+          })
+        );
+        showToast("프로필 사진을 업데이트했습니다.");
+      } catch {
+        showToast("이미지 파일을 읽지 못했습니다.");
+      }
+    },
+    [commitState, readAvatarFile, showToast]
+  );
+
   const handleAddCrew = () => {
     const name = newCrewName.trim();
     if (!name) return;
@@ -1350,6 +1396,24 @@ export default function MarbleAdminPage() {
                         >
                           {isTurn ? "현재 턴" : "턴 지정"}
                         </button>
+                        <label
+                          className="px-2 py-1 rounded text-[11px] font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-200 cursor-pointer shrink-0"
+                          title="크루원 프로필 사진 파일 업로드"
+                        >
+                          📷 사진
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              void handleUpdateCrewAvatarFile(
+                                member.id,
+                                e.target.files?.[0] || null
+                              );
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
                         <button
                           type="button"
                           onClick={() => handleMoveCrewOrder(idx, -1)}
@@ -1387,12 +1451,45 @@ export default function MarbleAdminPage() {
                     value={newCrewName}
                     onChange={(e) => setNewCrewName(e.target.value)}
                   />
-                  <input
-                    className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs"
-                    placeholder="프로필 이미지 URL (선택)"
-                    value={newCrewAvatar}
-                    onChange={(e) => setNewCrewAvatar(e.target.value)}
-                  />
+                  <div className="flex items-center gap-2">
+                    {newCrewAvatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={newCrewAvatar}
+                        alt=""
+                        className="w-8 h-8 rounded-full object-cover object-top border border-white/25 shrink-0"
+                      />
+                    ) : null}
+                    <label className="flex-1 flex items-center justify-center gap-1.5 rounded-lg bg-neutral-950 hover:bg-neutral-800 border border-dashed border-white/20 px-2.5 py-1.5 text-xs text-neutral-200 cursor-pointer transition">
+                      <span>{newCrewAvatar ? "📷 사진 다시 선택" : "📷 프로필 사진 업로드 (선택)"}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0] || null;
+                          e.target.value = "";
+                          if (!file) return;
+                          try {
+                            const dataUrl = await readAvatarFile(file);
+                            setNewCrewAvatar(dataUrl);
+                          } catch {
+                            showToast("이미지 파일을 읽지 못했습니다.");
+                          }
+                        }}
+                      />
+                    </label>
+                    {newCrewAvatar ? (
+                      <button
+                        type="button"
+                        onClick={() => setNewCrewAvatar("")}
+                        className="px-2 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-[11px] text-neutral-300 cursor-pointer"
+                        title="사진 제거"
+                      >
+                        삭제
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
