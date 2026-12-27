@@ -81,9 +81,13 @@ function DiceFace({
 export function Dice3D({
   value,
   isGolden = false,
+  tiltX = -14,
+  tiltY = 18,
 }: {
   value: number;
   isGolden?: boolean;
+  tiltX?: number;
+  tiltY?: number;
 }) {
   const safeValue = value >= 1 && value <= 6 ? value : 1;
   const target = FACE_TARGET_ROTATION[safeValue];
@@ -91,7 +95,7 @@ export function Dice3D({
 
   return (
     <div
-      className="relative w-24 h-24 flex items-center justify-center"
+      className="relative w-24 h-24 flex items-center justify-center drop-shadow-[0_12px_24px_rgba(0,0,0,0.6)]"
       style={{ perspective: "900px" }}
     >
       <motion.div
@@ -102,8 +106,8 @@ export function Dice3D({
           scale: 0.75,
         }}
         animate={{
-          rotateX: 360 + target.x,
-          rotateY: 360 + target.y,
+          rotateX: 360 + target.x + tiltX,
+          rotateY: 360 + target.y + tiltY,
           scale: [0.85, 1.12, 1],
         }}
         transition={{

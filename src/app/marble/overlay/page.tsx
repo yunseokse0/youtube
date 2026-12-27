@@ -167,18 +167,27 @@ export default function MarbleOverlayPage() {
     document.body.style.margin = "0";
     document.body.style.overflow = "hidden";
 
+    const hydrateBoardImages = (board: BoardTile[]) =>
+      board.map((t, idx) => {
+        const isStaleLocalAsset =
+          !t.imageUrl ||
+          t.imageUrl.startsWith("/marble/tiles/");
+        return {
+          ...t,
+          imageUrl: isStaleLocalAsset ? DEFAULT_BOARD[idx]?.imageUrl : t.imageUrl,
+        };
+      });
+
     const adapter = createBroadcastSyncAdapter();
     const initial = adapter.loadInitial();
-    if (initial) setGameState(initial);
+    if (initial && Array.isArray(initial.board) && initial.board.length === BOARD_SIZE) {
+      setGameState({ ...initial, board: hydrateBoardImages(initial.board) });
+    }
 
     const unsubscribe = connectSync({
       onStateSync: ({ gameState: next, sigRules: nextRules }) => {
         if (!next || !Array.isArray(next.board) || next.board.length !== BOARD_SIZE) return;
-        const hydratedBoard = next.board.map((t, idx) => ({
-          ...t,
-          imageUrl: t.imageUrl ?? DEFAULT_BOARD[idx]?.imageUrl,
-        }));
-        const nextWithImages = { ...next, board: hydratedBoard };
+        const nextWithImages = { ...next, board: hydrateBoardImages(next.board) };
         setGameState((prev) =>
           nextWithImages.revision >= prev.revision || nextWithImages.updatedAt >= prev.updatedAt
             ? nextWithImages
@@ -346,19 +355,56 @@ export default function MarbleOverlayPage() {
                   </div>
                 </div>
               ) : (
-                /* 미오픈 ??? 시그칸 */
-                <div className="relative w-full h-full flex flex-col items-center justify-between py-0.5">
-                  <span className="absolute -top-0.5 left-0.5 text-[11px] text-amber-400 drop-shadow">✦</span>
-                  <span className="absolute top-6 right-0.5 text-[10px] text-amber-300 drop-shadow">✦</span>
-                  <div className="w-[84%] py-1.5 rounded-xl bg-gradient-to-b from-purple-500 to-purple-700 border border-purple-300/70 shadow flex items-center justify-center">
-                    <span className="text-2xl font-black tracking-wider text-amber-300 drop-shadow">
+                /* 미오픈 ??? 시그칸 (3D 글로시 라벤더·퍼플 카드) */
+                <div
+                  className="relative w-full h-full flex flex-col items-center justify-center gap-2.5 py-1.5 px-1 rounded-xl overflow-hidden"
+                  style={{
+                    background:
+                      "radial-gradient(circle at 50% 25%, #ffffff 0%, #f3e8ff 52%, #ddd6fe 100%)",
+                    boxShadow: "inset 0 2px 6px rgba(255,255,255,0.9), inset 0 -4px 10px rgba(124,58,237,0.18)",
+                  }}
+                >
+                  {/* 상단 유리광택 하이라이트 */}
+                  <div
+                    className="pointer-events-none absolute inset-x-0 top-0 h-1/3 opacity-70"
+                    style={{
+                      background:
+                        "linear-gradient(180deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 100%)",
+                    }}
+                  />
+                  <span className="absolute top-2 left-2 text-xs text-amber-400 drop-shadow-[0_0_4px_rgba(251,191,36,0.9)]">✦</span>
+                  <span className="absolute top-4 right-2 text-[11px] text-purple-400 drop-shadow">✦</span>
+                  <span className="absolute bottom-11 left-2.5 text-[10px] text-amber-400/90">✦</span>
+                  <div
+                    className="relative z-10 w-[86%] py-2 rounded-xl border border-purple-200/90 flex items-center justify-center"
+                    style={{
+                      background:
+                        "linear-gradient(180deg, #c084fc 0%, #9333ea 52%, #6b21a8 100%)",
+                      boxShadow:
+                        "0 6px 14px rgba(107,33,168,0.4), inset 0 2px 4px rgba(255,255,255,0.5)",
+                    }}
+                  >
+                    <span
+                      className="text-3xl font-black tracking-wider text-amber-300"
+                      style={{
+                        textShadow: "0 2px 0 #581c87, 0 4px 10px rgba(0,0,0,0.45)",
+                      }}
+                    >
                       ???
                     </span>
                   </div>
-                  <div className="text-[13px] font-extrabold text-purple-950 tracking-tight">
+                  <div className="relative z-10 text-sm font-black text-purple-950 tracking-tight">
                     시그칸
                   </div>
-                  <div className="w-full py-1 rounded-lg bg-gradient-to-r from-purple-900 via-purple-800 to-purple-900 text-white text-center text-[11px] font-extrabold shadow-inner">
+                  <div
+                    className="relative z-10 w-[94%] py-1.5 rounded-lg text-white text-center text-[11px] font-black tracking-tight"
+                    style={{
+                      background:
+                        "linear-gradient(90deg, #3b0764 0%, #6b21a8 50%, #3b0764 100%)",
+                      boxShadow:
+                        "inset 0 1px 0 rgba(255,255,255,0.28), 0 3px 8px rgba(59,7,100,0.45)",
+                    }}
+                  >
                     가격 ???원
                   </div>
                 </div>
@@ -502,12 +548,12 @@ export default function MarbleOverlayPage() {
               ) : null}
 
               <div className="flex flex-col items-center gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="scale-[0.82] origin-center">
-                    <Dice3D value={d1} isGolden={gameState.diceMode === "GOLDEN"} />
+                <div className="flex items-center gap-4">
+                  <div className="scale-[0.88] origin-center">
+                    <Dice3D value={d1} isGolden={gameState.diceMode === "GOLDEN"} tiltX={-16} tiltY={22} />
                   </div>
-                  <div className="scale-[0.82] origin-center">
-                    <Dice3D value={d2} isGolden={gameState.diceMode === "GOLDEN"} />
+                  <div className="scale-[0.88] origin-center">
+                    <Dice3D value={d2} isGolden={gameState.diceMode === "GOLDEN"} tiltX={-16} tiltY={-22} />
                   </div>
                 </div>
                 {gameState.phase === "IDLE" || gameState.diceValue == null ? (
