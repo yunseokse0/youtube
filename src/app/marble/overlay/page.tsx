@@ -414,7 +414,11 @@ export default function MarbleOverlayPage() {
               <div className="relative w-full h-full flex flex-col items-center justify-between text-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={tile.imageUrl || meta.iconUrl}
+                  src={
+                    tile.imageUrl && !tile.imageUrl.startsWith("/marble/tiles/")
+                      ? tile.imageUrl
+                      : DEFAULT_BOARD[tile.id]?.imageUrl || meta.iconUrl
+                  }
                   alt={tile.title}
                   className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] object-cover"
                 />
@@ -635,7 +639,12 @@ export default function MarbleOverlayPage() {
               <div className="mx-auto w-24 h-24 rounded-2xl overflow-hidden border-2 border-white/25 shadow-xl mb-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={activeTile.imageUrl || TILE_VISUAL_META[activeTile.type]?.iconUrl}
+                  src={
+                    activeTile.imageUrl && !activeTile.imageUrl.startsWith("/marble/tiles/")
+                      ? activeTile.imageUrl
+                      : DEFAULT_BOARD[activeTile.id]?.imageUrl ||
+                        TILE_VISUAL_META[activeTile.type]?.iconUrl
+                  }
                   alt={activeTile.title}
                   className="w-full h-full object-cover"
                 />
