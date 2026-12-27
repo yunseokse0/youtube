@@ -314,8 +314,8 @@ export default function MarbleOverlayPage() {
         className="relative w-[1080px] h-[1920px] shrink-0 overflow-hidden select-none font-sans"
         style={{
           background: "transparent",
-          transform: `scale(${viewportScale})`,
-          transformOrigin: "center center",
+          zoom: viewportScale,
+          WebkitFontSmoothing: "antialiased",
         }}
       >
       {/* 22칸 세로 액자형 보드 외곽 (좌하단 #00 출발 → 시계 방향) */}
@@ -414,11 +414,11 @@ export default function MarbleOverlayPage() {
                       ???
                     </span>
                   </div>
-                  <div className="relative z-10 text-sm font-black text-purple-950 tracking-tight">
+                  <div className="relative z-10 text-[18px] font-black text-purple-950 tracking-tight leading-none">
                     시그칸
                   </div>
                   <div
-                    className="relative z-10 w-[94%] py-1.5 rounded-lg text-white text-center text-[11px] font-black tracking-tight"
+                    className="relative z-10 w-[94%] py-1.5 rounded-lg text-white text-center text-[15px] font-black tracking-tight leading-none"
                     style={{
                       background:
                         "linear-gradient(90deg, #3b0764 0%, #6b21a8 50%, #3b0764 100%)",
@@ -462,8 +462,8 @@ export default function MarbleOverlayPage() {
                 </div>
                 <div className="relative z-10 mt-auto pb-0.5 w-full">
                   <div
-                    className={`text-[16px] font-black leading-tight break-keep px-1 ${meta.titleColor}`}
-                    style={{ textShadow: "0 2px 6px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0,0,0,0.8)" }}
+                    className={`text-[21px] font-black leading-tight break-keep px-1 ${meta.titleColor}`}
+                    style={{ textShadow: "0 2px 3px rgba(0, 0, 0, 0.98), 0 1px 1px rgba(0,0,0,1)" }}
                   >
                     {tile.shortTitle || tile.title}
                   </div>
@@ -647,17 +647,17 @@ export default function MarbleOverlayPage() {
             className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none"
           >
             <div
-              className="w-[500px] rounded-2xl p-6 bg-[#13111c]/95 border-2 shadow-2xl text-center backdrop-blur-md"
+              className="w-[540px] rounded-2xl p-7 bg-[#0f121d] border-2 shadow-2xl text-center"
               style={{
                 borderColor:
                   activeTile.type === "HELL" || activeTile.type === "PRISON"
-                    ? "rgba(248, 113, 113, 0.85)"
+                    ? "rgba(248, 113, 113, 0.9)"
                     : activeTile.type === "WORLD_TOUR"
-                    ? "rgba(56, 189, 248, 0.85)"
-                    : "rgba(251, 191, 36, 0.85)",
+                    ? "rgba(56, 189, 248, 0.9)"
+                    : "rgba(251, 191, 36, 0.9)",
               }}
             >
-              <div className="mx-auto w-24 h-24 rounded-2xl overflow-hidden border-2 border-white/25 shadow-xl mb-3">
+              <div className="mx-auto w-28 h-28 rounded-2xl overflow-hidden border-2 border-white/30 shadow-xl mb-3.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={
@@ -670,19 +670,19 @@ export default function MarbleOverlayPage() {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <div className="inline-block px-3 py-1 rounded-full text-xs font-black bg-white/10 text-amber-200 border border-white/20">
+              <div className="inline-block px-3.5 py-1 rounded-full text-sm font-black bg-white/15 text-amber-200 border border-white/25">
                 #{String(activeTile.id).padStart(2, "0")} 룰 발동
               </div>
-              <h2 className="mt-2.5 text-3xl font-black text-white">
+              <h2 className="mt-3 text-4xl font-black text-white tracking-tight">
                 {activeTile.title}
               </h2>
-              <p className="mt-2 text-base font-bold text-amber-200">
+              <p className="mt-2.5 text-xl font-extrabold text-amber-200 leading-snug">
                 {activeTile.type === "DOUBLE_OR_NOTHING" && gameState.statusBanner
                   ? gameState.statusBanner
                   : activeTile.description}
               </p>
               {activeTile.defenseSig ? (
-                <div className="mt-3 inline-block px-3.5 py-1 rounded-lg bg-rose-900/70 border border-rose-300/60 text-xs font-extrabold text-rose-100">
+                <div className="mt-4 inline-block px-4 py-1.5 rounded-lg bg-rose-900 border border-rose-300/70 text-sm font-black text-rose-50">
                   탈출/방어 조건: {activeTile.defenseSig}
                 </div>
               ) : null}
@@ -763,25 +763,34 @@ export default function MarbleOverlayPage() {
           bottom: `${safeBottom + 166}px`,
         }}
       >
-        <div className="px-2">
-          <div className="text-lg font-black text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
+        <div className="px-2 space-y-0.5">
+          <div
+            className="text-2xl font-black text-white tracking-tight"
+            style={{ textShadow: "0 2px 3px rgba(0,0,0,0.95)" }}
+          >
             {gameState.gameTitle || "🎲 부루마불 ✈️"}
           </div>
           {gameState.raceRuleText ? (
-            <div className="text-sm font-extrabold text-lime-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
+            <div
+              className="text-lg font-black text-lime-300 leading-snug"
+              style={{ textShadow: "0 2px 3px rgba(0,0,0,0.95)" }}
+            >
               {gameState.raceRuleText}
             </div>
           ) : null}
           {gameState.subRuleText ? (
-            <div className="text-xs font-extrabold text-amber-200 drop-shadow-[0_2px_4px_rgba(0,0,0,0.95)]">
+            <div
+              className="text-base font-extrabold text-amber-200 leading-snug"
+              style={{ textShadow: "0 2px 3px rgba(0,0,0,0.95)" }}
+            >
               {gameState.subRuleText}
             </div>
           ) : null}
         </div>
 
-        <div className="rounded-xl bg-slate-950/88 border border-white/20 px-3 py-2 backdrop-blur-md shadow-xl max-w-[300px]">
-          <div className="text-[11px] font-bold text-white/70 text-center mb-1">진행 순서</div>
-          <div className="flex flex-wrap items-center justify-center gap-1 text-xs font-bold">
+        <div className="rounded-xl bg-[#0f121d]/95 border border-white/25 px-4 py-2.5 shadow-xl max-w-[420px]">
+          <div className="text-xs font-extrabold text-white/80 text-center mb-1.5">진행 순서</div>
+          <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm font-extrabold">
             {participatingCrew.map((m, idx) => {
               const isTurn = activeCrew?.id === m.id;
               return (
@@ -812,10 +821,10 @@ export default function MarbleOverlayPage() {
           className="absolute left-3 right-3 z-30 rounded-lg bg-slate-950/92 border border-emerald-400/40 px-3 py-1.5 flex items-center gap-2 shadow-lg"
           style={{ bottom: `${Math.max(4, safeBottom - 40)}px` }}
         >
-          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-black shrink-0">
+          <span className="px-2 py-0.5 rounded bg-rose-600 text-white text-xs font-black shrink-0">
             NOTICE
           </span>
-          <span className="text-xs font-semibold text-white truncate">
+          <span className="text-sm font-bold text-white truncate">
             {gameState.noticeText}
           </span>
         </div>
