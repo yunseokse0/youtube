@@ -66,6 +66,7 @@ export default function MarbleAdminPage() {
   const [selectedCrewId, setSelectedCrewId] = useState<string>("");
   const [openCardOnClick, setOpenCardOnClick] = useState(false);
   const [boardClickMode, setBoardClickMode] = useState<"MOVE" | "EDIT">("EDIT");
+  const [adminTab, setAdminTab] = useState<"PLAY" | "BOARD" | "SETTINGS">("PLAY");
   const [editingTileId, setEditingTileId] = useState<number>(1);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [toast, setToast] = useState<string | null>(null);
@@ -791,11 +792,51 @@ export default function MarbleAdminPage() {
           </div>
         ) : null}
 
+        {/* 심플 3탭 네비게이션 */}
+        <nav className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-neutral-900/70 p-1.5">
+          {[
+            { id: "PLAY" as const, label: "🎮 게임 진행", desc: "주사위 · 타이머 · 판정 · 크루" },
+            { id: "BOARD" as const, label: "🗺️ 보드 · 미션 편집", desc: "22칸 미션 · 이동" },
+            {
+              id: "SETTINGS" as const,
+              label: `⚙️ 방송 설정${rollQueue.length > 0 ? ` (${rollQueue.length})` : ""}`,
+              desc: "테마 · 완주 룰 · 여백 · 웹훅",
+            },
+          ].map((tab) => {
+            const active = adminTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setAdminTab(tab.id)}
+                className={`flex-1 min-w-[160px] rounded-lg px-4 py-2 text-left transition cursor-pointer ${
+                  active
+                    ? "bg-sky-600 text-white shadow"
+                    : "text-neutral-300 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <div className="text-sm font-bold leading-tight">{tab.label}</div>
+                <div className={`text-[11px] mt-0.5 ${active ? "text-sky-100" : "text-neutral-500"}`}>
+                  {tab.desc}
+                </div>
+              </button>
+            );
+          })}
+        </nav>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* 좌측: 크루원 관리 + 주사위/미션 제어 */}
-          <div className="lg:col-span-5 space-y-5">
+          {/* 좌측 컬럼 */}
+          <div
+            className={
+              adminTab === "BOARD"
+                ? "hidden"
+                : adminTab === "PLAY"
+                ? "lg:col-span-12 grid grid-cols-1 lg:grid-cols-2 gap-5 items-start"
+                : "lg:col-span-5 space-y-5"
+            }
+          >
             {/* 보드 테마 선택 (실시간 반영) */}
-            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-2.5">
+            <section className={adminTab === "SETTINGS" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-2.5" : "hidden"}>
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold">🎨 보드 테마 설정 (실시간 반영)</h2>
                 <span className="text-[11px] text-neutral-400">
@@ -832,7 +873,7 @@ export default function MarbleAdminPage() {
             </section>
 
             {/* 세로 방송 Safe Margin 설정 */}
-            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+            <section className={adminTab === "SETTINGS" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3" : "hidden"}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold">세로 방송 여백 (Safe Margin)</h2>
@@ -908,7 +949,7 @@ export default function MarbleAdminPage() {
             </section>
 
             {/* 주사위 및 턴 제어 */}
-            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+            <section className={adminTab === "PLAY" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3" : "hidden"}>
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold">주사위 굴리기 &amp; 연출</h2>
                 {gameState.diceValue != null ? (
@@ -956,7 +997,7 @@ export default function MarbleAdminPage() {
             </section>
 
             {/* 미션 판정 및 타이머 제어 */}
-            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+            <section className={adminTab === "PLAY" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3" : "hidden"}>
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold">미션 제어</h2>
                 <div className="flex items-center gap-2">
@@ -1147,7 +1188,7 @@ export default function MarbleAdminPage() {
             </section>
 
             {/* 크루원 관리 */}
-            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+            <section className={adminTab === "PLAY" ? "lg:col-span-2 rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3" : "hidden"}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold">크루원 &amp; 순서 관리</h2>
                 <button
@@ -1379,10 +1420,18 @@ export default function MarbleAdminPage() {
             </section>
           </div>
 
-          {/* 우측: 대기열/웹훅 + 22칸 강제 이동 보드 + 실시간 미션 수정 + JSON */}
-          <div className="lg:col-span-7 space-y-5">
+          {/* 우측 컬럼 (보드 편집 탭에서는 전체 너비) */}
+          <div
+            className={
+              adminTab === "PLAY"
+                ? "hidden"
+                : adminTab === "BOARD"
+                ? "lg:col-span-12 space-y-5"
+                : "lg:col-span-7 space-y-5"
+            }
+          >
             {/* 주사위 대기열 & 웹훅 시그 매핑 */}
-            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+            <section className={adminTab === "SETTINGS" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3" : "hidden"}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-bold">주사위 대기열 (Roll Queue)</h2>
@@ -1541,7 +1590,7 @@ export default function MarbleAdminPage() {
             </section>
 
             {/* 게임 타이틀 / 완주 룰 / 하단 공지 설정 */}
-            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+            <section className={adminTab === "SETTINGS" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3" : "hidden"}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold">게임 타이틀 · 완주 룰 · 공지 (실시간 반영)</h2>
                 <span className="text-[11px] text-neutral-400">
@@ -1614,7 +1663,7 @@ export default function MarbleAdminPage() {
             </section>
 
             {/* 칸 클릭 강제 이동 */}
-            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+            <section className={adminTab === "BOARD" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3" : "hidden"}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold">
@@ -1731,7 +1780,7 @@ export default function MarbleAdminPage() {
             </section>
 
             {/* 선택된 칸 실시간 수정 + JSON 내보내기/불러오기 */}
-            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+            <section className={adminTab === "BOARD" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3" : "hidden"}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-bold">
                   칸 #{String(editingTile.id).padStart(2, "0")} 미션 실시간 수정
