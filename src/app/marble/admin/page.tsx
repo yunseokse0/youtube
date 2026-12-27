@@ -1464,41 +1464,75 @@ export default function MarbleAdminPage() {
             </section>
 
             {/* 게임 타이틀 / 완주 룰 / 하단 공지 설정 */}
-            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-2.5">
-              <h2 className="text-sm font-bold">게임 타이틀 · 완주 룰 · 공지</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input
-                  className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
-                  placeholder="게임 타이틀 (예: 🎲앙루마불✈️)"
-                  value={gameState.gameTitle ?? ""}
-                  onChange={(e) =>
-                    commitState((prev) => stampState(prev, { gameTitle: e.target.value }))
-                  }
-                />
-                <input
-                  className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
-                  placeholder="메인 완주 룰 (예: 2바퀴 완주하는 1등은 바로 퇴근?!)"
-                  value={gameState.raceRuleText ?? ""}
-                  onChange={(e) =>
-                    commitState((prev) => stampState(prev, { raceRuleText: e.target.value }))
-                  }
-                />
-                <input
-                  className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
-                  placeholder="서브 룰 (예: 2등은 기여도+100)"
-                  value={gameState.subRuleText ?? ""}
-                  onChange={(e) =>
-                    commitState((prev) => stampState(prev, { subRuleText: e.target.value }))
-                  }
-                />
-                <input
-                  className="rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
-                  placeholder="하단 NOTICE 공지 텍스트 (비우면 숨김)"
-                  value={gameState.noticeText ?? ""}
-                  onChange={(e) =>
-                    commitState((prev) => stampState(prev, { noticeText: e.target.value }))
-                  }
-                />
+            <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-bold">게임 타이틀 · 완주 룰 · 공지 (실시간 반영)</h2>
+                <span className="text-[11px] text-neutral-400">
+                  비워두면 오버레이에서 숨겨집니다.
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <label className="sm:col-span-2 text-xs text-neutral-400 space-y-1">
+                  <span>게임 타이틀</span>
+                  <input
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                    placeholder="예: 🎲 부루마불 ✈️"
+                    value={gameState.gameTitle ?? ""}
+                    onChange={(e) =>
+                      commitState((prev) => stampState(prev, { gameTitle: e.target.value }))
+                    }
+                  />
+                </label>
+                <label className="text-xs text-neutral-400 space-y-1">
+                  <span>목표 바퀴 수</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10}
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                    value={gameState.targetLaps ?? 2}
+                    onChange={(e) =>
+                      commitState((prev) =>
+                        stampState(prev, {
+                          targetLaps: Math.max(1, Math.min(10, Number(e.target.value) || 1)),
+                        })
+                      )
+                    }
+                  />
+                </label>
+                <label className="sm:col-span-3 text-xs text-neutral-400 space-y-1">
+                  <span>메인 완주 룰 문구</span>
+                  <input
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                    placeholder="예: 2바퀴 완주하는 1등은 바로 퇴근?!"
+                    value={gameState.raceRuleText ?? ""}
+                    onChange={(e) =>
+                      commitState((prev) => stampState(prev, { raceRuleText: e.target.value }))
+                    }
+                  />
+                </label>
+                <label className="sm:col-span-3 text-xs text-neutral-400 space-y-1">
+                  <span>서브 룰 문구</span>
+                  <input
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                    placeholder="예: 2등은 기여도 +100"
+                    value={gameState.subRuleText ?? ""}
+                    onChange={(e) =>
+                      commitState((prev) => stampState(prev, { subRuleText: e.target.value }))
+                    }
+                  />
+                </label>
+                <label className="sm:col-span-3 text-xs text-neutral-400 space-y-1">
+                  <span>하단 NOTICE 공지 텍스트</span>
+                  <input
+                    className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                    placeholder="공지 문구 입력 (비우면 하단 바 숨김)"
+                    value={gameState.noticeText ?? ""}
+                    onChange={(e) =>
+                      commitState((prev) => stampState(prev, { noticeText: e.target.value }))
+                    }
+                  />
+                </label>
               </div>
             </section>
 
