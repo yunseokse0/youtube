@@ -83,11 +83,15 @@ export function Dice3D({
   isGolden = false,
   tiltX = -14,
   tiltY = 18,
+  isRolling = false,
+  rollKey,
 }: {
   value: number;
   isGolden?: boolean;
   tiltX?: number;
   tiltY?: number;
+  isRolling?: boolean;
+  rollKey?: string | number;
 }) {
   const safeValue = value >= 1 && value <= 6 ? value : 1;
   const target = FACE_TARGET_ROTATION[safeValue];
@@ -98,25 +102,44 @@ export function Dice3D({
       className="relative w-24 h-24 flex items-center justify-center"
       style={{
         perspective: "900px",
-        filter: "drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35))",
+        filter: "drop-shadow(0 12px 16px rgba(0, 0, 0, 0.42))",
       }}
     >
       <motion.div
-        key={`cube-${safeValue}-${isGolden ? "g" : "n"}`}
-        initial={{
-          rotateX: 180,
-          rotateY: -180,
-          scale: 0.75,
-        }}
-        animate={{
-          rotateX: 360 + target.x + tiltX,
-          rotateY: 360 + target.y + tiltY,
-          scale: [0.85, 1.12, 1],
-        }}
-        transition={{
-          duration: 0.68,
-          ease: [0.22, 1, 0.36, 1],
-        }}
+        key={`cube-${safeValue}-${isGolden ? "g" : "n"}-${rollKey ?? ""}`}
+        initial={
+          isRolling
+            ? { rotateX: 0, rotateY: 0, y: -60, scale: 0.72 }
+            : { rotateX: 270, rotateY: -270, scale: 0.8 }
+        }
+        animate={
+          isRolling
+            ? {
+                rotateX: [0, 540, 900, 1080 + target.x + tiltX],
+                rotateY: [0, -360, -720, -1080 + target.y + tiltY],
+                rotateZ: [0, 180, -90, 0],
+                y: [0, -42, 10, -16, 0],
+                scale: [0.85, 1.24, 0.92, 1.08, 1],
+              }
+            : {
+                rotateX: 720 + target.x + tiltX,
+                rotateY: 720 + target.y + tiltY,
+                rotateZ: 0,
+                y: 0,
+                scale: [0.88, 1.08, 1],
+              }
+        }
+        transition={
+          isRolling
+            ? {
+                duration: 0.92,
+                ease: [0.16, 1, 0.3, 1],
+              }
+            : {
+                duration: 0.65,
+                ease: [0.22, 1, 0.36, 1],
+              }
+        }
         style={{
           width: "96px",
           height: "96px",

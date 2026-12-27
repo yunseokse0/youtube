@@ -134,19 +134,19 @@ function getTokenCoordinates(
   slotIndex: number,
   slotCount: number
 ): { x: number; y: number } {
-  const tokenW = 64;
-  const tokenH = 64;
+  const tokenW = 72;
+  const tokenH = 72;
   const centerX = rect.x + rect.w / 2 - tokenW / 2;
   const centerY = rect.y + rect.h / 2 - tokenH / 2;
   if (slotCount <= 1) {
-    return { x: centerX, y: Math.max(rect.y + 8, centerY - (rect.h > 200 ? 22 : 12)) };
+    return { x: centerX, y: Math.max(rect.y + 8, centerY - (rect.h > 200 ? 22 : 14)) };
   }
-  const cols = slotCount <= 3 ? slotCount : 2;
+  const cols = slotCount === 2 ? 2 : 2;
   const col = slotIndex % cols;
   const row = Math.floor(slotIndex / cols);
   const rows = Math.ceil(slotCount / cols);
-  const spacingX = slotCount >= 3 ? 58 : 54;
-  const spacingY = 48;
+  const spacingX = rect.w >= 200 ? 86 : 64;
+  const spacingY = rect.h >= 200 ? 74 : 58;
   const offsetX = (col - (cols - 1) / 2) * spacingX;
   const offsetY = (row - (rows - 1) / 2) * spacingY;
   return {
@@ -514,14 +514,15 @@ export default function MarbleOverlayPage() {
               ) : null}
             </div>
             <div
-              className="relative z-10 -mt-1.5 px-2.5 py-0.5 rounded-full text-xs font-black text-white whitespace-nowrap shadow-lg border"
+              className="relative z-10 -mt-1.5 px-3 py-0.5 rounded-full text-[13px] font-black whitespace-nowrap shadow-xl border-2 leading-tight"
               style={{
-                background: isActive ? "rgba(180, 83, 9, 0.98)" : "rgba(15, 23, 42, 0.96)",
-                borderColor: isActive ? "#fde047" : "rgba(255,255,255,0.4)",
-                textShadow: "0 1px 2px rgba(0,0,0,0.95)",
+                background: isActive ? "#facc15" : "#0b1020",
+                color: isActive ? "#0f172a" : "#ffffff",
+                borderColor: isActive ? "#ffffff" : member.color,
+                textShadow: isActive ? "none" : "0 1px 2px rgba(0,0,0,0.95)",
               }}
             >
-              ♡{member.name}♡
+              {member.name}
             </div>
           </motion.div>
         );
@@ -542,10 +543,24 @@ export default function MarbleOverlayPage() {
             <div className="flex flex-col items-center gap-2.5 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="scale-[0.88] origin-center">
-                  <Dice3D value={d1} isGolden={gameState.diceMode === "GOLDEN"} tiltX={-16} tiltY={22} />
+                  <Dice3D
+                    value={d1}
+                    isGolden={gameState.diceMode === "GOLDEN"}
+                    tiltX={-16}
+                    tiltY={22}
+                    isRolling={gameState.phase === "ROLLING"}
+                    rollKey={gameState.phase === "ROLLING" ? `r1-${gameState.revision}` : undefined}
+                  />
                 </div>
                 <div className="scale-[0.88] origin-center">
-                  <Dice3D value={d2} isGolden={gameState.diceMode === "GOLDEN"} tiltX={-16} tiltY={-22} />
+                  <Dice3D
+                    value={d2}
+                    isGolden={gameState.diceMode === "GOLDEN"}
+                    tiltX={-16}
+                    tiltY={-22}
+                    isRolling={gameState.phase === "ROLLING"}
+                    rollKey={gameState.phase === "ROLLING" ? `r2-${gameState.revision}` : undefined}
+                  />
                 </div>
               </div>
               {gameState.phase === "IDLE" || gameState.diceValue == null ? (
