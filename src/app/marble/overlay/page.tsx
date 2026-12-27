@@ -351,7 +351,9 @@ export default function MarbleOverlayPage() {
                 ? "3px 3px 0px #0f172a"
                 : "0 4px 14px rgba(0, 0, 0, 0.45)",
             }}
-            className="absolute rounded-2xl flex flex-col items-center justify-between p-2 overflow-hidden transition-all duration-300"
+            className={`absolute rounded-2xl flex flex-col items-center justify-between overflow-hidden transition-all duration-300 ${
+              isMystery ? "p-2" : "p-0"
+            }`}
           >
             {isMystery ? (
               opened ? (
@@ -430,7 +432,7 @@ export default function MarbleOverlayPage() {
               )
             ) : (
               /* 특수 칸 (풀블리드 일러스트 + 하단 타이틀 오버레이) */
-              <div className="relative w-full h-full flex flex-col items-center justify-between text-center">
+              <div className="relative w-full h-full flex flex-col items-center justify-between p-2 text-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={
@@ -439,10 +441,10 @@ export default function MarbleOverlayPage() {
                       : DEFAULT_BOARD[tile.id]?.imageUrl || meta.iconUrl
                   }
                   alt={tile.title}
-                  className="absolute -inset-2 w-[calc(100%+16px)] h-[calc(100%+16px)] object-cover"
+                  className="absolute inset-0 w-full h-full object-cover"
                 />
                 <div
-                  className="absolute -inset-2 pointer-events-none"
+                  className="absolute inset-0 pointer-events-none"
                   style={{
                     background:
                       "linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.28) 50%, rgba(0,0,0,0.94) 100%)",
