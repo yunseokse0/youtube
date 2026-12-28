@@ -68,7 +68,7 @@ export const DEFAULT_SIG_RAIN_CONFIG: SigRainConfig = {
 
 const MAX_ACTIVE_ITEMS = 60;
 const MAX_SOLD_LOGS = 50;
-const MAX_EXPIRE_MS = 90_000;
+const MAX_EXPIRE_MS = 900_000;
 
 export type OnSigRainSoldAdapter = (
   log: SigRainSoldLog,
@@ -163,8 +163,8 @@ function sanitizePresets(input?: SigRainPreset[] | null): SigRainPreset[] {
     spawnCount: Math.max(1, Math.min(30, Math.round(Number(p.spawnCount) || 5))),
     minPrice: Math.max(0, Math.round(Number(p.minPrice) || 0)),
     maxPrice: Math.max(0, Math.round(Number(p.maxPrice) || 0)),
-    fallDurationSec: Math.max(2, Math.min(60, Number(p.fallDurationSec) || 10)),
-    spreadSec: Math.max(0, Math.min(30, Number(p.spreadSec) ?? 4)),
+    fallDurationSec: Math.max(2, Math.min(600, Number(p.fallDurationSec) || 10)),
+    spreadSec: Math.max(0, Math.min(300, Number(p.spreadSec) ?? 4)),
     randomMultiplierEnabled:
       typeof p.randomMultiplierEnabled === "boolean" ? p.randomMultiplierEnabled : true,
   }));
@@ -282,8 +282,8 @@ export function hydrateSigRainRoom(
       spawnCount: Math.max(1, Math.min(30, Math.round(Number(persisted.config.spawnCount) || 5))),
       minPrice: Math.max(0, Math.round(Number(persisted.config.minPrice) || 0)),
       maxPrice: Math.max(0, Math.round(Number(persisted.config.maxPrice) || 0)),
-      fallDurationSec: Math.max(2, Math.min(60, Number(persisted.config.fallDurationSec) || 10)),
-      spreadSec: Math.max(0, Math.min(30, Number(persisted.config.spreadSec) ?? 4)),
+      fallDurationSec: Math.max(2, Math.min(600, Number(persisted.config.fallDurationSec) || 10)),
+      spreadSec: Math.max(0, Math.min(300, Number(persisted.config.spreadSec) ?? 4)),
       randomMultiplierEnabled:
         typeof persisted.config.randomMultiplierEnabled === "boolean"
           ? persisted.config.randomMultiplierEnabled
@@ -329,10 +329,10 @@ export function subscribeSigRainRoom(
 }
 
 function computeItemSpeed(config: SigRainConfig): number {
-  const duration = Math.max(2, Math.min(60, Number(config.fallDurationSec) || 10));
+  const duration = Math.max(2, Math.min(600, Number(config.fallDurationSec) || 10));
   const baseSpeed = 1150 / duration;
   const variance = 0.78 + Math.random() * 0.44;
-  return Math.max(35, Math.min(700, Math.round(baseSpeed * variance)));
+  return Math.max(1.5, Math.min(700, Math.round(baseSpeed * variance * 10) / 10));
 }
 
 export function spawnSigRainItem(
@@ -643,11 +643,11 @@ export function updateSigRainConfig(
         : room.config.maxPrice,
     fallDurationSec:
       patch.fallDurationSec !== undefined
-        ? Math.max(2, Math.min(60, Number(patch.fallDurationSec) || 10))
+        ? Math.max(2, Math.min(600, Number(patch.fallDurationSec) || 10))
         : room.config.fallDurationSec,
     spreadSec:
       patch.spreadSec !== undefined
-        ? Math.max(0, Math.min(30, Number(patch.spreadSec) ?? 4))
+        ? Math.max(0, Math.min(300, Number(patch.spreadSec) ?? 4))
         : room.config.spreadSec,
     randomMultiplierEnabled:
       typeof patch.randomMultiplierEnabled === "boolean"

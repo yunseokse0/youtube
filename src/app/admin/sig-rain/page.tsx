@@ -23,6 +23,8 @@ export default function AdminSigRainPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const serverOffsetRef = useRef<number>(0);
+  const configTimerRef = useRef<number | null>(null);
+  const ignoreConfigSyncUntilRef = useRef<number>(0);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -132,7 +134,9 @@ export default function AdminSigRainPage() {
         );
       } else if (event.type === "sigRain:config") {
         serverOffsetRef.current = event.payload.serverNow - Date.now();
-        setConfig(event.payload.config);
+        if (Date.now() >= ignoreConfigSyncUntilRef.current) {
+          setConfig(event.payload.config);
+        }
       } else if (event.type === "sigRain:clear") {
         serverOffsetRef.current = event.payload.serverNow - Date.now();
         setItems([]);
@@ -183,13 +187,29 @@ export default function AdminSigRainPage() {
   const weightSum =
     config.weights.x1 + config.weights.x2 + config.weights.x3 + config.weights.x5;
 
-  const pushConfig = (next: SigRainConfig) => {
+  const pushConfig = (next: SigRainConfig, immediate = false) => {
     setConfig(next);
-    void postSigRainAction(roomId, {
-      type: "sigRain:config",
-      config: next,
-      catalog: sigs,
-    });
+    ignoreConfigSyncUntilRef.current = Date.now() + 1200;
+    if (configTimerRef.current !== null) {
+      window.clearTimeout(configTimerRef.current);
+      configTimerRef.current = null;
+    }
+    if (immediate) {
+      void postSigRainAction(roomId, {
+        type: "sigRain:config",
+        config: next,
+        catalog: sigs,
+      });
+    } else {
+      configTimerRef.current = window.setTimeout(() => {
+        configTimerRef.current = null;
+        void postSigRainAction(roomId, {
+          type: "sigRain:config",
+          config: next,
+          catalog: sigs,
+        });
+      }, 280);
+    }
   };
 
   const updatePreset = (idx: number, patch: Partial<SigRainPreset>) => {
@@ -223,6 +243,15 @@ export default function AdminSigRainPage() {
   };
 
   const handlePlayRound = async () => {
+    if (configTimerRef.current !== null) {
+      window.clearTimeout(configTimerRef.current);
+      configTimerRef.current = null;
+    }
+    await postSigRainAction(roomId, {
+      type: "sigRain:config",
+      config,
+      catalog: sigs,
+    });
     const res = await postSigRainAction<{
       ok?: boolean;
       reason?: string;
@@ -458,12 +487,18 @@ export default function AdminSigRainPage() {
                             type="number"
                             min={1}
                             max={30}
-                            value={preset.spawnCount}
-                            onChange={(e) =>
+                            value={preset.spawnCount || ""}
+                            onChange={(e) => {
+                              const raw = e.target.value;
                               updatePreset(idx, {
-                                spawnCount: Math.max(1, Math.min(30, Math.round(Number(e.target.value) || 1))),
-                              })
-                            }
+                                spawnCount: raw === "" ? 0 : Math.min(30, Math.round(Number(raw) || 0)),
+                              });
+                            }}
+                            onBlur={() => {
+                              if (!preset.spawnCount || preset.spawnCount < 1) {
+                                updatePreset(idx, { spawnCount: 1 });
+                              }
+                            }}
                             className="w-full rounded bg-neutral-950 border border-white/10 px-1.5 py-1 text-xs text-white"
                           />
                         </label>
@@ -502,13 +537,19 @@ export default function AdminSigRainPage() {
                           <input
                             type="number"
                             min={2}
-                            max={60}
-                            value={preset.fallDurationSec}
-                            onChange={(e) =>
+                            max={600}
+                            value={preset.fallDurationSec || ""}
+                            onChange={(e) => {
+                              const raw = e.target.value;
                               updatePreset(idx, {
-                                fallDurationSec: Math.max(2, Math.min(60, Number(e.target.value) || 10)),
-                              })
-                            }
+                                fallDurationSec: raw === "" ? 0 : Math.min(600, Number(raw) || 0),
+                              });
+                            }}
+                            onBlur={() => {
+                              if (!preset.fallDurationSec || preset.fallDurationSec < 2) {
+                                updatePreset(idx, { fallDurationSec: 2 });
+                              }
+                            }}
                             className="w-full rounded bg-neutral-950 border border-white/10 px-1.5 py-1 text-xs text-white"
                           />
                         </label>
@@ -517,12 +558,12 @@ export default function AdminSigRainPage() {
                           <input
                             type="number"
                             min={0}
-                            max={30}
+                            max={300}
                             step={0.5}
                             value={preset.spreadSec}
                             onChange={(e) =>
                               updatePreset(idx, {
-                                spreadSec: Math.max(0, Math.min(30, Number(e.target.value) || 0)),
+                                spreadSec: Math.max(0, Math.min(300, Number(e.target.value) || 0)),
                               })
                             }
                             className="w-full rounded bg-neutral-950 border border-white/10 px-1.5 py-1 text-xs text-white"
@@ -553,13 +594,19 @@ export default function AdminSigRainPage() {
                   type="number"
                   min={1}
                   max={30}
-                  value={config.spawnCount}
-                  onChange={(e) =>
+                  value={config.spawnCount || ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
                     pushConfig({
                       ...config,
-                      spawnCount: Math.max(1, Math.min(30, Math.round(Number(e.target.value) || 1))),
-                    })
-                  }
+                      spawnCount: raw === "" ? 0 : Math.min(30, Math.round(Number(raw) || 0)),
+                    });
+                  }}
+                  onBlur={() => {
+                    if (!config.spawnCount || config.spawnCount < 1) {
+                      pushConfig({ ...config, spawnCount: 1 }, true);
+                    }
+                  }}
                   className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
                 />
               </label>
@@ -568,15 +615,21 @@ export default function AdminSigRainPage() {
                 <input
                   type="number"
                   min={2}
-                  max={60}
+                  max={600}
                   step={1}
-                  value={config.fallDurationSec}
-                  onChange={(e) =>
+                  value={config.fallDurationSec || ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
                     pushConfig({
                       ...config,
-                      fallDurationSec: Math.max(2, Math.min(60, Number(e.target.value) || 10)),
-                    })
-                  }
+                      fallDurationSec: raw === "" ? 0 : Math.min(600, Number(raw) || 0),
+                    });
+                  }}
+                  onBlur={() => {
+                    if (!config.fallDurationSec || config.fallDurationSec < 2) {
+                      pushConfig({ ...config, fallDurationSec: 2 }, true);
+                    }
+                  }}
                   className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
                 />
               </label>
@@ -585,13 +638,13 @@ export default function AdminSigRainPage() {
                 <input
                   type="number"
                   min={0}
-                  max={30}
+                  max={300}
                   step={0.5}
                   value={config.spreadSec}
                   onChange={(e) =>
                     pushConfig({
                       ...config,
-                      spreadSec: Math.max(0, Math.min(30, Number(e.target.value) || 0)),
+                      spreadSec: Math.max(0, Math.min(300, Number(e.target.value) || 0)),
                     })
                   }
                   className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
