@@ -435,9 +435,10 @@ export function createBroadcastSyncAdapter(): GameSyncAdapter {
       }
       return {
         ...parsed,
-        board: parsed.board.map((t, idx) => ({
+        board: parsed.board.map((t) => ({
           ...t,
-          imageUrl: t.imageUrl ?? DEFAULT_BOARD[idx]?.imageUrl,
+          imageUrl:
+            t.imageUrl ?? DEFAULT_BOARD.find((d) => d.type === t.type && d.imageUrl)?.imageUrl,
         })),
       };
     } catch {

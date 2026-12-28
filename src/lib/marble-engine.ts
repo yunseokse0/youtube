@@ -71,9 +71,10 @@ export function getMarbleHubSnapshot(): MarbleHubSnapshot {
   return {
     gameState: {
       ...store.gameState,
-      board: board.map((t, idx) => ({
+      board: board.map((t) => ({
         ...t,
-        imageUrl: t.imageUrl ?? DEFAULT_BOARD[idx]?.imageUrl,
+        imageUrl:
+          t.imageUrl ?? DEFAULT_BOARD.find((d) => d.type === t.type && d.imageUrl)?.imageUrl,
       })),
     },
     rollQueue: [...store.rollQueue],

@@ -199,16 +199,14 @@ export default function MarbleOverlayPage() {
     document.body.style.margin = "0";
     document.body.style.overflow = "hidden";
 
+    const resolveTileDefaultImage = (type: TileType) =>
+      DEFAULT_BOARD.find((d) => d.type === type && d.imageUrl)?.imageUrl;
+
     const hydrateBoardImages = (board: BoardTile[]) =>
-      board.map((t, idx) => {
-        const isStaleLocalAsset =
-          !t.imageUrl ||
-          t.imageUrl.startsWith("/marble/tiles/");
-        return {
-          ...t,
-          imageUrl: isStaleLocalAsset ? DEFAULT_BOARD[idx]?.imageUrl : t.imageUrl,
-        };
-      });
+      board.map((t) => ({
+        ...t,
+        imageUrl: t.imageUrl || resolveTileDefaultImage(t.type),
+      }));
 
     const adapter = createBroadcastSyncAdapter();
     const initial = adapter.loadInitial();
@@ -665,9 +663,9 @@ export default function MarbleOverlayPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={
-                    tile.imageUrl && !tile.imageUrl.startsWith("/marble/tiles/")
-                      ? tile.imageUrl
-                      : DEFAULT_BOARD[tile.id]?.imageUrl || meta.iconUrl
+                    tile.imageUrl ||
+                    DEFAULT_BOARD.find((d) => d.type === tile.type && d.imageUrl)?.imageUrl ||
+                    meta.iconUrl
                   }
                   alt={tile.title}
                   className="absolute inset-0 w-full h-full object-cover"
@@ -878,10 +876,9 @@ export default function MarbleOverlayPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={
-                        activeTile.imageUrl && !activeTile.imageUrl.startsWith("/marble/tiles/")
-                          ? activeTile.imageUrl
-                          : DEFAULT_BOARD[activeTile.id]?.imageUrl ||
-                            TILE_VISUAL_META[activeTile.type]?.iconUrl
+                        activeTile.imageUrl ||
+                        DEFAULT_BOARD.find((d) => d.type === activeTile.type && d.imageUrl)?.imageUrl ||
+                        TILE_VISUAL_META[activeTile.type]?.iconUrl
                       }
                       alt={activeTile.title}
                       className="w-full h-full object-cover"
