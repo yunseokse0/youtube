@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { MOCK_SIGS } from "@/lib/sigClient";
-import { DEFAULT_SIG_RAIN_CONFIG } from "@/lib/sig-rain-engine";
+import { DEFAULT_SIG_RAIN_CONFIG, DEFAULT_SIG_RAIN_PRESETS } from "@/lib/sig-rain-engine";
 import { connectSigRainSync, postSigRainAction } from "@/lib/sig-rain-sync";
 import type { SigItem } from "@/types/sig";
-import type { SigRainConfig, SigRainItem, SigRainSoldLog } from "@/types/sig-rain";
+import type { SigRainConfig, SigRainItem, SigRainPreset, SigRainSoldLog } from "@/types/sig-rain";
 
 export default function AdminSigRainPage() {
   const [roomId, setRoomId] = useState("default");
@@ -131,15 +131,24 @@ export default function AdminSigRainPage() {
       .slice(0, 60);
   }, [sigSearch, sigs]);
 
+  const presets = config.presets && config.presets.length > 0 ? config.presets : DEFAULT_SIG_RAIN_PRESETS;
+  const activePresetIdx = Math.max(
+    0,
+    Math.min(presets.length - 1, config.currentPresetIndex ?? 0)
+  );
+  const activePreset = presets[activePresetIdx];
+  const nextPresetIdx = (activePresetIdx + 1) % presets.length;
+  const usePresetSeq = config.usePresetSequence !== false;
+
   const matchingRangeCount = useMemo(() => {
-    const minP = Math.max(0, config.minPrice || 0);
-    const maxP = Math.max(0, config.maxPrice || 0);
+    const minP = Math.max(0, (usePresetSeq && activePreset ? activePreset.minPrice : config.minPrice) || 0);
+    const maxP = Math.max(0, (usePresetSeq && activePreset ? activePreset.maxPrice : config.maxPrice) || 0);
     return sigs.filter((s) => {
       if (minP > 0 && s.price < minP) return false;
       if (maxP > 0 && s.price > maxP) return false;
       return true;
     }).length;
-  }, [config.maxPrice, config.minPrice, sigs]);
+  }, [activePreset, config.maxPrice, config.minPrice, sigs, usePresetSeq]);
 
   const weightSum =
     config.weights.x1 + config.weights.x2 + config.weights.x3 + config.weights.x5;
@@ -153,18 +162,52 @@ export default function AdminSigRainPage() {
     });
   };
 
-  const handlePlayRound = async () => {
-    const res = await postSigRainAction<{ ok?: boolean; reason?: string; items?: SigRainItem[] }>(
-      roomId,
+  const updatePreset = (idx: number, patch: Partial<SigRainPreset>) => {
+    const nextPresets = presets.map((p, i) => (i === idx ? { ...p, ...patch } : p));
+    pushConfig({ ...config, presets: nextPresets });
+  };
+
+  const addPreset = () => {
+    const nextIdx = presets.length + 1;
+    const nextPresets: SigRainPreset[] = [
+      ...presets,
       {
-        type: "sigRain:play",
-        catalog: sigs,
-      }
-    );
+        id: `preset-${Date.now()}`,
+        name: `${nextIdx}단계`,
+        spawnCount: 5,
+        minPrice: 0,
+        maxPrice: 0,
+        fallDurationSec: 10,
+        spreadSec: 4,
+        randomMultiplierEnabled: true,
+      },
+    ];
+    pushConfig({ ...config, presets: nextPresets });
+  };
+
+  const removePreset = (idx: number) => {
+    if (presets.length <= 1) return;
+    const nextPresets = presets.filter((_, i) => i !== idx);
+    const nextCurrent = Math.max(0, Math.min(nextPresets.length - 1, activePresetIdx));
+    pushConfig({ ...config, presets: nextPresets, currentPresetIndex: nextCurrent });
+  };
+
+  const handlePlayRound = async () => {
+    const res = await postSigRainAction<{
+      ok?: boolean;
+      reason?: string;
+      items?: SigRainItem[];
+      playedPreset?: SigRainPreset;
+      nextPresetIndex?: number;
+    }>(roomId, {
+      type: "sigRain:play",
+      catalog: sigs,
+    });
     if (res?.ok) {
-      showToast(`▶ ${res.items?.length ?? config.spawnCount}개 시그 낙하 시작!`);
+      const label = res.playedPreset ? `[${res.playedPreset.name}] ` : "";
+      showToast(`▶ ${label}${res.items?.length ?? config.spawnCount}개 시그 낙하 시작!`);
     } else if (res?.reason === "no_matching_sigs") {
-      showToast("설정한 금액대에 해당하는 시그가 없습니다.");
+      showToast("현재 단계 금액대에 해당하는 시그가 없습니다.");
     }
   };
 
@@ -259,14 +302,22 @@ export default function AdminSigRainPage() {
         <div className="lg:col-span-5 space-y-5">
           <section className="rounded-xl border border-sky-400/30 bg-gradient-to-br from-sky-950/60 via-neutral-900/80 to-neutral-900/80 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold">▶ 라운드 PLAY · 갯수 · 금액대 · 시간</h2>
+              <div>
+                <h2 className="text-sm font-bold">▶ 라운드 PLAY · 단계별 프리셋</h2>
+                {usePresetSeq && activePreset ? (
+                  <p className="text-[11px] text-emerald-300 mt-0.5">
+                    다음 실행: <strong>{activePreset.name}</strong> ({activePreset.spawnCount}개) →
+                    실행 후 <strong>{presets[nextPresetIdx]?.name}</strong> 대기
+                  </p>
+                ) : null}
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => void handlePlayRound()}
                   className="px-4 py-2 rounded-xl text-sm font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25 transition"
                 >
-                  ▶ PLAY ({config.spawnCount}개 낙하)
+                  ▶ PLAY ({usePresetSeq && activePreset ? activePreset.name : `${config.spawnCount}개`})
                 </button>
                 <button
                   type="button"
@@ -278,6 +329,170 @@ export default function AdminSigRainPage() {
                 >
                   초기화
                 </button>
+              </div>
+            </div>
+
+            {/* 단계별 프리셋 시퀀스 */}
+            <div className="space-y-2 rounded-xl border border-white/10 bg-neutral-950/60 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <label className="flex items-center gap-2 text-xs font-bold text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={usePresetSeq}
+                    onChange={(e) =>
+                      pushConfig({ ...config, usePresetSequence: e.target.checked })
+                    }
+                    className="accent-emerald-400"
+                  />
+                  <span>프리셋 단계 순차 진행 (PLAY 시 다음 단계로 이동)</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={addPreset}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-500 text-white"
+                >
+                  + 단계 추가
+                </button>
+              </div>
+
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {presets.map((preset, idx) => {
+                  const isCurrent = usePresetSeq && idx === activePresetIdx;
+                  return (
+                    <div
+                      key={preset.id}
+                      className={`rounded-lg border p-2.5 space-y-2 transition ${
+                        isCurrent
+                          ? "border-emerald-400 bg-emerald-950/30 ring-1 ring-emerald-400/40"
+                          : "border-white/10 bg-neutral-900/70"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                          {isCurrent ? (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 text-[10px] font-black">
+                              ▶ 대기중
+                            </span>
+                          ) : null}
+                          <input
+                            value={preset.name}
+                            onChange={(e) => updatePreset(idx, { name: e.target.value })}
+                            className="w-full rounded bg-neutral-950 border border-white/10 px-2 py-1 text-xs font-bold text-white"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              pushConfig({ ...config, currentPresetIndex: idx })
+                            }
+                            className="px-2 py-1 rounded text-[10px] font-bold bg-neutral-800 hover:bg-neutral-700 text-sky-300 border border-white/10"
+                          >
+                            선택
+                          </button>
+                          <button
+                            type="button"
+                            disabled={presets.length <= 1}
+                            onClick={() => removePreset(idx)}
+                            className="px-2 py-1 rounded text-[10px] font-bold bg-rose-950/60 hover:bg-rose-900 disabled:opacity-30 text-rose-200 border border-rose-500/30"
+                          >
+                            삭제
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-5 gap-1.5 text-[10px] text-neutral-400">
+                        <label className="space-y-0.5">
+                          <span>갯수</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={30}
+                            value={preset.spawnCount}
+                            onChange={(e) =>
+                              updatePreset(idx, {
+                                spawnCount: Math.max(1, Math.min(30, Math.round(Number(e.target.value) || 1))),
+                              })
+                            }
+                            className="w-full rounded bg-neutral-950 border border-white/10 px-1.5 py-1 text-xs text-white"
+                          />
+                        </label>
+                        <label className="space-y-0.5">
+                          <span>최소금액</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step={10}
+                            value={preset.minPrice}
+                            onChange={(e) =>
+                              updatePreset(idx, {
+                                minPrice: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                              })
+                            }
+                            className="w-full rounded bg-neutral-950 border border-white/10 px-1.5 py-1 text-xs text-white"
+                          />
+                        </label>
+                        <label className="space-y-0.5">
+                          <span>최대금액</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step={10}
+                            value={preset.maxPrice}
+                            onChange={(e) =>
+                              updatePreset(idx, {
+                                maxPrice: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                              })
+                            }
+                            className="w-full rounded bg-neutral-950 border border-white/10 px-1.5 py-1 text-xs text-white"
+                          />
+                        </label>
+                        <label className="space-y-0.5">
+                          <span>낙하(초)</span>
+                          <input
+                            type="number"
+                            min={2}
+                            max={60}
+                            value={preset.fallDurationSec}
+                            onChange={(e) =>
+                              updatePreset(idx, {
+                                fallDurationSec: Math.max(2, Math.min(60, Number(e.target.value) || 10)),
+                              })
+                            }
+                            className="w-full rounded bg-neutral-950 border border-white/10 px-1.5 py-1 text-xs text-white"
+                          />
+                        </label>
+                        <label className="space-y-0.5">
+                          <span>분산(초)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={30}
+                            step={0.5}
+                            value={preset.spreadSec}
+                            onChange={(e) =>
+                              updatePreset(idx, {
+                                spreadSec: Math.max(0, Math.min(30, Number(e.target.value) || 0)),
+                              })
+                            }
+                            className="w-full rounded bg-neutral-950 border border-white/10 px-1.5 py-1 text-xs text-white"
+                          />
+                        </label>
+                      </div>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] text-neutral-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={preset.randomMultiplierEnabled}
+                          onChange={(e) =>
+                            updatePreset(idx, { randomMultiplierEnabled: e.target.checked })
+                          }
+                          className="accent-emerald-400"
+                        />
+                        <span>이 단계 기여도 배수 랜덤 적용</span>
+                      </label>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

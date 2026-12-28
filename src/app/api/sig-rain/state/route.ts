@@ -45,6 +45,7 @@ export async function POST(req: NextRequest) {
       catalog?: SigItem[];
       itemId?: string;
       soldBy?: string;
+      presetIndex?: number;
       config?: Partial<SigRainConfig>;
     };
 
@@ -57,7 +58,9 @@ export async function POST(req: NextRequest) {
 
     switch (body.type) {
       case "sigRain:play": {
-        const res = playSigRainRound(roomId, body.catalog);
+        const res = playSigRainRound(roomId, body.catalog, {
+          presetIndex: body.presetIndex,
+        });
         if (res.ok) {
           await persistSigRainRoom(roomId);
         }

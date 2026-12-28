@@ -5,6 +5,7 @@ import type {
   SigRainItem,
   SigRainMultiplier,
   SigRainMultiplierWeights,
+  SigRainPreset,
   SigRainRoomSnapshot,
   SigRainSoldLog,
 } from "@/types/sig-rain";
@@ -15,6 +16,39 @@ export const DEFAULT_SIG_RAIN_WEIGHTS: SigRainMultiplierWeights = {
   x3: 15,
   x5: 5,
 };
+
+export const DEFAULT_SIG_RAIN_PRESETS: SigRainPreset[] = [
+  {
+    id: "preset-1",
+    name: "1단계 · 워밍업",
+    spawnCount: 5,
+    minPrice: 0,
+    maxPrice: 300,
+    fallDurationSec: 12,
+    spreadSec: 4,
+    randomMultiplierEnabled: true,
+  },
+  {
+    id: "preset-2",
+    name: "2단계 · 중가 러시",
+    spawnCount: 7,
+    minPrice: 300,
+    maxPrice: 1000,
+    fallDurationSec: 10,
+    spreadSec: 4,
+    randomMultiplierEnabled: true,
+  },
+  {
+    id: "preset-3",
+    name: "3단계 · 고액 피버",
+    spawnCount: 10,
+    minPrice: 1000,
+    maxPrice: 0,
+    fallDurationSec: 8,
+    spreadSec: 3,
+    randomMultiplierEnabled: true,
+  },
+];
 
 export const DEFAULT_SIG_RAIN_CONFIG: SigRainConfig = {
   autoSpawnEnabled: false,
@@ -27,6 +61,9 @@ export const DEFAULT_SIG_RAIN_CONFIG: SigRainConfig = {
   spreadSec: 4,
   randomMultiplierEnabled: true,
   weights: { ...DEFAULT_SIG_RAIN_WEIGHTS },
+  usePresetSequence: true,
+  currentPresetIndex: 0,
+  presets: DEFAULT_SIG_RAIN_PRESETS.map((p) => ({ ...p })),
 };
 
 const MAX_ACTIVE_ITEMS = 60;
@@ -116,6 +153,23 @@ export function pickWeightedMultiplier(
   return 1;
 }
 
+function sanitizePresets(input?: SigRainPreset[] | null): SigRainPreset[] {
+  if (!Array.isArray(input) || input.length === 0) {
+    return DEFAULT_SIG_RAIN_PRESETS.map((p) => ({ ...p }));
+  }
+  return input.slice(0, 20).map((p, idx) => ({
+    id: String(p.id || `preset-${idx + 1}`),
+    name: String(p.name || `${idx + 1}단계`).slice(0, 40),
+    spawnCount: Math.max(1, Math.min(30, Math.round(Number(p.spawnCount) || 5))),
+    minPrice: Math.max(0, Math.round(Number(p.minPrice) || 0)),
+    maxPrice: Math.max(0, Math.round(Number(p.maxPrice) || 0)),
+    fallDurationSec: Math.max(2, Math.min(60, Number(p.fallDurationSec) || 10)),
+    spreadSec: Math.max(0, Math.min(30, Number(p.spreadSec) ?? 4)),
+    randomMultiplierEnabled:
+      typeof p.randomMultiplierEnabled === "boolean" ? p.randomMultiplierEnabled : true,
+  }));
+}
+
 function getOrCreateRoom(roomIdRaw?: string | null): SigRainRoomState {
   const roomId = normalizeRoomId(roomIdRaw);
   const store = getGlobalStore();
@@ -126,6 +180,7 @@ function getOrCreateRoom(roomIdRaw?: string | null): SigRainRoomState {
       config: {
         ...DEFAULT_SIG_RAIN_CONFIG,
         weights: { ...DEFAULT_SIG_RAIN_WEIGHTS },
+        presets: DEFAULT_SIG_RAIN_PRESETS.map((p) => ({ ...p })),
       },
       items: [],
       soldLogs: [],
@@ -203,6 +258,7 @@ export function getSigRainSnapshot(roomIdRaw?: string | null): SigRainRoomSnapsh
     config: {
       ...room.config,
       weights: { ...room.config.weights },
+      presets: (room.config.presets ?? DEFAULT_SIG_RAIN_PRESETS).map((p) => ({ ...p })),
     },
     items: room.items.map((it) => ({ ...it })),
     soldLogs: room.soldLogs.map((log) => ({ ...log })),
@@ -217,6 +273,8 @@ export function hydrateSigRainRoom(
 ): SigRainRoomSnapshot {
   const room = getOrCreateRoom(roomIdRaw);
   if (persisted.config) {
+    const presets = sanitizePresets(persisted.config.presets);
+    const rawIdx = Math.round(Number(persisted.config.currentPresetIndex) || 0);
     room.config = {
       autoSpawnEnabled: Boolean(persisted.config.autoSpawnEnabled),
       spawnIntervalSec: Math.max(0.8, Math.min(30, Number(persisted.config.spawnIntervalSec) || 4)),
@@ -231,6 +289,12 @@ export function hydrateSigRainRoom(
           ? persisted.config.randomMultiplierEnabled
           : true,
       weights: sanitizeMultiplierWeights(persisted.config.weights),
+      usePresetSequence:
+        typeof persisted.config.usePresetSequence === "boolean"
+          ? persisted.config.usePresetSequence
+          : true,
+      currentPresetIndex: Math.max(0, Math.min(presets.length - 1, rawIdx)),
+      presets,
     };
   }
   if (Array.isArray(persisted.items)) {
@@ -274,25 +338,34 @@ function computeItemSpeed(config: SigRainConfig): number {
 export function spawnSigRainItem(
   roomIdRaw: string | null | undefined,
   sig: Pick<SigItem, "id" | "name" | "price" | "imageUrl"> & { sigCode?: string },
-  options?: { delayMs?: number }
+  options?: {
+    delayMs?: number;
+    fallDurationSec?: number;
+    randomMultiplierEnabled?: boolean;
+  }
 ): { ok: true; item: SigRainItem; snapshot: SigRainRoomSnapshot } {
   const room = getOrCreateRoom(roomIdRaw);
   const now = Date.now();
   pruneOldItems(room, now);
 
   const delayMs = Math.max(0, Math.round(options?.delayMs ?? 0));
+  const useRandomMult =
+    options?.randomMultiplierEnabled ?? room.config.randomMultiplierEnabled;
+  const effectiveConfig: SigRainConfig =
+    options?.fallDurationSec !== undefined
+      ? { ...room.config, fallDurationSec: options.fallDurationSec }
+      : room.config;
+
   const item: SigRainItem = {
     id: `sr-${now}-${Math.random().toString(36).slice(2, 8)}`,
     sigId: String(sig.id || sig.sigCode || sig.name),
     name: String(sig.name || "시그"),
     price: Math.max(0, Math.round(Number(sig.price) || 0)),
-    multiplier: room.config.randomMultiplierEnabled
-      ? pickWeightedMultiplier(room.config.weights)
-      : 1,
+    multiplier: useRandomMult ? pickWeightedMultiplier(room.config.weights) : 1,
     imageUrl: sig.imageUrl,
     laneX: pickNextLaneX(room),
     startedAt: now + delayMs,
-    speedPxPerSec: computeItemSpeed(room.config),
+    speedPxPerSec: computeItemSpeed(effectiveConfig),
     status: "FALLING",
   };
 
@@ -315,10 +388,17 @@ export function spawnSigRainItem(
 
 export function playSigRainRound(
   roomIdRaw: string | null | undefined,
-  catalogOverride?: SigItem[]
+  catalogOverride?: SigItem[],
+  options?: { presetIndex?: number }
 ):
-  | { ok: true; items: SigRainItem[]; snapshot: SigRainRoomSnapshot }
-  | { ok: false; reason: "no_matching_sigs"; snapshot: SigRainRoomSnapshot } {
+  | {
+      ok: true;
+      items: SigRainItem[];
+      playedPreset?: SigRainPreset;
+      nextPresetIndex?: number;
+      snapshot: SigRainRoomSnapshot;
+    }
+  | { ok: false; reason: "no_matching_sigs"; playedPreset?: SigRainPreset; snapshot: SigRainRoomSnapshot } {
   const room = getOrCreateRoom(roomIdRaw);
   if (Array.isArray(catalogOverride) && catalogOverride.length > 0) {
     room.catalog = catalogOverride;
@@ -326,8 +406,21 @@ export function playSigRainRound(
   const now = Date.now();
   pruneOldItems(room, now);
 
-  const minP = Math.max(0, room.config.minPrice || 0);
-  const maxP = Math.max(0, room.config.maxPrice || 0);
+  const presets = room.config.presets ?? [];
+  const usePreset = room.config.usePresetSequence !== false && presets.length > 0;
+  const activeIdx = usePreset
+    ? Math.max(
+        0,
+        Math.min(
+          presets.length - 1,
+          Math.round(options?.presetIndex ?? room.config.currentPresetIndex ?? 0)
+        )
+      )
+    : -1;
+  const activePreset = activeIdx >= 0 ? presets[activeIdx] : undefined;
+
+  const minP = Math.max(0, activePreset ? activePreset.minPrice : room.config.minPrice || 0);
+  const maxP = Math.max(0, activePreset ? activePreset.maxPrice : room.config.maxPrice || 0);
   const filtered = room.catalog.filter((s) => {
     if (minP > 0 && s.price < minP) return false;
     if (maxP > 0 && s.price > maxP) return false;
@@ -338,30 +431,69 @@ export function playSigRainRound(
     return {
       ok: false,
       reason: "no_matching_sigs",
+      playedPreset: activePreset,
       snapshot: getSigRainSnapshot(room.roomId),
     };
   }
 
-  const count = Math.max(1, Math.min(30, Math.round(room.config.spawnCount || 5)));
+  const count = Math.max(
+    1,
+    Math.min(30, Math.round(activePreset ? activePreset.spawnCount : room.config.spawnCount || 5))
+  );
   const shuffled = [...filtered].sort(() => Math.random() - 0.5);
   const picked: SigItem[] = [];
   for (let i = 0; i < count; i++) {
     picked.push(shuffled[i % shuffled.length]!);
   }
 
-  const spreadMs = Math.max(0, Math.round((room.config.spreadSec ?? 4) * 1000));
+  const spreadSec = activePreset ? activePreset.spreadSec : room.config.spreadSec ?? 4;
+  const fallDurationSec = activePreset
+    ? activePreset.fallDurationSec
+    : room.config.fallDurationSec ?? 10;
+  const randomMultiplierEnabled = activePreset
+    ? activePreset.randomMultiplierEnabled
+    : room.config.randomMultiplierEnabled;
+
+  const spreadMs = Math.max(0, Math.round(spreadSec * 1000));
   const spawned: SigRainItem[] = [];
 
   for (let i = 0; i < picked.length; i++) {
     const sig = picked[i]!;
     const delayMs = spreadMs > 0 ? Math.round(Math.random() * spreadMs) : 0;
-    const res = spawnSigRainItem(room.roomId, sig, { delayMs });
+    const res = spawnSigRainItem(room.roomId, sig, {
+      delayMs,
+      fallDurationSec,
+      randomMultiplierEnabled,
+    });
     spawned.push(res.item);
+  }
+
+  let nextPresetIndex: number | undefined;
+  if (activePreset && presets.length > 0) {
+    nextPresetIndex = (activeIdx + 1) % presets.length;
+    room.config = {
+      ...room.config,
+      currentPresetIndex: nextPresetIndex,
+    };
+    emitRoomEvent(room, {
+      type: "sigRain:config",
+      payload: {
+        roomId: room.roomId,
+        config: {
+          ...room.config,
+          weights: { ...room.config.weights },
+          presets: presets.map((p) => ({ ...p })),
+        },
+        serverNow: Date.now(),
+      },
+    });
   }
 
   return {
     ok: true,
     items: spawned,
+    playedPreset: activePreset,
+    nextPresetIndex,
     snapshot: getSigRainSnapshot(room.roomId),
   };
 }
@@ -465,6 +597,14 @@ export function updateSigRainConfig(
   if (Array.isArray(patch.catalog) && patch.catalog.length > 0) {
     room.catalog = patch.catalog;
   }
+  const nextPresets = patch.presets
+    ? sanitizePresets(patch.presets)
+    : room.config.presets ?? DEFAULT_SIG_RAIN_PRESETS.map((p) => ({ ...p }));
+  const nextPresetIdx =
+    patch.currentPresetIndex !== undefined
+      ? Math.max(0, Math.min(nextPresets.length - 1, Math.round(Number(patch.currentPresetIndex) || 0)))
+      : Math.max(0, Math.min(nextPresets.length - 1, room.config.currentPresetIndex ?? 0));
+
   room.config = {
     autoSpawnEnabled:
       typeof patch.autoSpawnEnabled === "boolean"
@@ -505,6 +645,12 @@ export function updateSigRainConfig(
     weights: patch.weights
       ? sanitizeMultiplierWeights(patch.weights)
       : room.config.weights,
+    usePresetSequence:
+      typeof patch.usePresetSequence === "boolean"
+        ? patch.usePresetSequence
+        : room.config.usePresetSequence ?? true,
+    currentPresetIndex: nextPresetIdx,
+    presets: nextPresets,
   };
 
   restartAutoTimer(room);
@@ -513,14 +659,22 @@ export function updateSigRainConfig(
     type: "sigRain:config",
     payload: {
       roomId: room.roomId,
-      config: { ...room.config, weights: { ...room.config.weights } },
+      config: {
+        ...room.config,
+        weights: { ...room.config.weights },
+        presets: nextPresets.map((p) => ({ ...p })),
+      },
       serverNow: Date.now(),
     },
   });
 
   return {
     ok: true,
-    config: { ...room.config, weights: { ...room.config.weights } },
+    config: {
+      ...room.config,
+      weights: { ...room.config.weights },
+      presets: nextPresets.map((p) => ({ ...p })),
+    },
     snapshot: getSigRainSnapshot(room.roomId),
   };
 }

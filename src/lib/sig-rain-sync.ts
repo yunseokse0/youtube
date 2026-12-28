@@ -48,6 +48,7 @@ export async function postSigRainAction<T = unknown>(
     | {
         type: "sigRain:play";
         catalog?: SigItem[];
+        presetIndex?: number;
       }
     | {
         type: "sigRain:spawn";

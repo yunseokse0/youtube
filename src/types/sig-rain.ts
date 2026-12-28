@@ -9,6 +9,17 @@ export interface SigRainMultiplierWeights {
   x5: number;
 }
 
+export interface SigRainPreset {
+  id: string;
+  name: string;
+  spawnCount: number;
+  minPrice: number;
+  maxPrice: number;
+  fallDurationSec: number;
+  spreadSec: number;
+  randomMultiplierEnabled: boolean;
+}
+
 export interface SigRainConfig {
   autoSpawnEnabled: boolean;
   spawnIntervalSec: number;
@@ -20,6 +31,9 @@ export interface SigRainConfig {
   spreadSec: number;
   randomMultiplierEnabled: boolean;
   weights: SigRainMultiplierWeights;
+  usePresetSequence?: boolean;
+  currentPresetIndex?: number;
+  presets?: SigRainPreset[];
 }
 
 export interface SigRainItem {

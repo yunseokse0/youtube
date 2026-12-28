@@ -96,6 +96,7 @@ describe("sig-rain engine", () => {
     ];
 
     updateSigRainConfig("room-play", {
+      usePresetSequence: false,
       spawnCount: 4,
       minPrice: 100,
       maxPrice: 1000,
@@ -120,6 +121,57 @@ describe("sig-rain engine", () => {
     expect(emptyRound.ok).toBe(false);
     if (!emptyRound.ok) {
       expect(emptyRound.reason).toBe("no_matching_sigs");
+    }
+  });
+
+  it("advances to the next preset stage on each PLAY and wraps around", () => {
+    const catalog = [
+      { id: "s1", sigCode: "S1", name: "저가", price: 100 },
+      { id: "s2", sigCode: "S2", name: "고가", price: 1000 },
+    ];
+    updateSigRainConfig("room-seq", {
+      usePresetSequence: true,
+      currentPresetIndex: 0,
+      presets: [
+        {
+          id: "p1",
+          name: "1단계",
+          spawnCount: 2,
+          minPrice: 0,
+          maxPrice: 500,
+          fallDurationSec: 10,
+          spreadSec: 2,
+          randomMultiplierEnabled: false,
+        },
+        {
+          id: "p2",
+          name: "2단계",
+          spawnCount: 3,
+          minPrice: 500,
+          maxPrice: 2000,
+          fallDurationSec: 8,
+          spreadSec: 2,
+          randomMultiplierEnabled: false,
+        },
+      ],
+    });
+
+    const r1 = playSigRainRound("room-seq", catalog);
+    expect(r1.ok).toBe(true);
+    if (r1.ok) {
+      expect(r1.playedPreset?.id).toBe("p1");
+      expect(r1.items).toHaveLength(2);
+      expect(r1.items.every((it) => it.price === 100)).toBe(true);
+      expect(r1.nextPresetIndex).toBe(1);
+    }
+
+    const r2 = playSigRainRound("room-seq", catalog);
+    expect(r2.ok).toBe(true);
+    if (r2.ok) {
+      expect(r2.playedPreset?.id).toBe("p2");
+      expect(r2.items).toHaveLength(3);
+      expect(r2.items.every((it) => it.price === 1000)).toBe(true);
+      expect(r2.nextPresetIndex).toBe(0);
     }
   });
 });
