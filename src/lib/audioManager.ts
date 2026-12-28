@@ -9,7 +9,7 @@ export type SfxKey =
   | "TIMER_WARN";
 
 const SFX_PATHS: Record<SfxKey, string> = {
-  DICE_ROLL: "/sfx/dice-roll.mp3",
+  DICE_ROLL: "/sfx/dice-roll.wav?v=2",
   MOVE_TICK: "/sfx/move-tick.mp3",
   CARD_POPUP: "/sfx/card-popup.mp3",
   CHANCE_OPEN: "/sfx/chance-open.mp3",
@@ -45,19 +45,20 @@ class AudioManager {
     return this.ctx;
   }
 
-  /** 오버레이 마운트 시 1회 호출하여 /public/sfx/ 파일 프리로딩 (커스텀 SFX 활성화 시) */
+  /** 오버레이 마운트 시 1회 호출하여 /public/sfx/ 파일 프리로딩 */
   public async preloadAll(): Promise<void> {
     if (this.isLoaded) return;
     this.isLoaded = true;
     const ctx = this.ensureContext();
     if (!ctx) return;
-    if (process.env.NEXT_PUBLIC_ENABLE_CUSTOM_SFX !== "true") {
-      // 기본값은 404 방지 및 즉시 재생을 위해 내장 Web Audio 신스 사용
-      return;
-    }
+
+    const enableAllCustom = process.env.NEXT_PUBLIC_ENABLE_CUSTOM_SFX === "true";
+    const entries = (Object.entries(SFX_PATHS) as [SfxKey, string][]).filter(
+      ([key]) => enableAllCustom || key === "DICE_ROLL"
+    );
 
     await Promise.allSettled(
-      (Object.entries(SFX_PATHS) as [SfxKey, string][]).map(async ([key, url]) => {
+      entries.map(async ([key, url]) => {
         try {
           const res = await fetch(url);
           if (!res.ok) return;
@@ -146,11 +147,47 @@ class AudioManager {
       case "MOVE_TICK":
         playTone(520, 780, 0.07, "triangle", 0, 0.22);
         break;
-      case "DICE_ROLL":
-        for (let i = 0; i < 6; i++) {
-          playTone(220 + (i % 3) * 90, 140, 0.05, "square", i * 0.075, 0.08);
+      case "DICE_ROLL": {
+        const hits: [number, number, number][] = [
+          [0.015, 0.35, 1.05],
+          [0.055, 0.45, 0.96],
+          [0.1, 0.65, 1.02],
+          [0.145, 0.58, 0.92],
+          [0.19, 0.5, 1.1],
+          [0.245, 0.52, 0.98],
+          [0.305, 0.42, 1.07],
+          [0.37, 0.38, 0.95],
+          [0.445, 0.3, 1.03],
+          [0.54, 0.24, 0.98],
+          [0.64, 0.16, 1.02],
+        ];
+        const noiseLen = Math.floor(ctx.sampleRate * 0.018);
+        const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let j = 0; j < noiseLen; j++) {
+          data[j] = (Math.random() * 2 - 1) * Math.exp(-j / (ctx.sampleRate * 0.004));
+        }
+
+        for (const [delay, amp, pitch] of hits) {
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuf;
+          const filter = ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.value = 1650 * pitch * rate;
+          filter.Q.value = 2.2;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(amp * 0.55, now + delay);
+          g.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.022);
+          src.connect(filter);
+          filter.connect(g);
+          g.connect(this.masterGain!);
+          src.start(now + delay);
+
+          playTone(190 * pitch, 130 * pitch, 0.025, "triangle", delay, amp * 0.22);
+          playTone(1240 * pitch, 980 * pitch, 0.018, "sine", delay, amp * 0.16);
         }
         break;
+      }
       case "CARD_POPUP":
         playTone(320, 640, 0.16, "sine", 0, 0.2);
         break;

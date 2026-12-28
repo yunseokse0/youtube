@@ -14746,6 +14746,16 @@ function AdminPageInner() {
               </button>
               <button
                 type="button"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold whitespace-nowrap shrink-0 text-violet-200 bg-[#180d2c] border border-violet-500/35 hover:bg-[#251445] transition flex items-center gap-1.5"
+                onClick={() => {
+                  window.open("/marble/admin", "_blank", "noopener,noreferrer");
+                }}
+                title="부루마불 보드게임 전용 관리자 페이지를 새 창으로 엽니다"
+              >
+                <span>🎲</span> 부루마불
+              </button>
+              <button
+                type="button"
                 className="px-3.5 py-2 rounded-[10px] text-sm font-bold whitespace-nowrap shrink-0 text-white transition"
                 style={{ background: "linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%)", boxShadow: "0 3px 12px rgba(37,99,235,0.3)", border: "1px solid rgba(96,165,250,0.5)" }}
                 onClick={onFetchLatestFromServer}
@@ -20624,6 +20634,55 @@ function AdminPageInner() {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="ml-auto text-[11px] text-emerald-400 hover:underline"
+                      >
+                        전용 관리자 ↗
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* 5. 🎲 부루마불 보드게임 */}
+                  <div className="rounded-xl border border-violet-500/30 bg-gradient-to-br from-violet-950/30 via-neutral-900/60 to-black/60 p-3.5 flex flex-col justify-between shadow-sm hover:border-violet-400/50 transition">
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-sm font-bold text-violet-200 flex items-center gap-1.5">
+                          <span>🎲</span> 부루마불 보드게임
+                        </span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-400/30">
+                          주사위 보드
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-neutral-400 leading-snug mb-2.5">
+                        주사위를 굴려 보드판을 이동하고 미션·찬스 카드를 진행하는 부루마불 오버레이입니다.
+                      </p>
+                      <div className="rounded-lg border border-violet-500/20 bg-black/40 px-2.5 py-1.5 text-xs text-neutral-300 font-mono break-all mb-2.5 select-all">
+                        /marble/overlay
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-violet-500/20 flex flex-wrap items-center gap-1.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const u = `${window.location.origin}/marble/overlay`;
+                          void copyUrl(u, "dash-marble-center");
+                        }}
+                        className={`px-2.5 py-1 rounded font-semibold text-xs transition ${
+                          copiedId === "dash-marble-center" ? "bg-emerald-600 text-white" : "bg-violet-500 hover:bg-violet-400 text-white font-bold"
+                        }`}
+                      >
+                        {copiedId === "dash-marble-center" ? "✓ 복사됨!" : "📋 OBS URL 복사"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.open("/marble/overlay", "_blank", "noopener,noreferrer")}
+                        className="px-2.5 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-200 text-xs"
+                      >
+                        오버레이 열기 ↗
+                      </button>
+                      <a
+                        href="/marble/admin"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-auto text-[11px] text-violet-400 hover:underline"
                       >
                         전용 관리자 ↗
                       </a>
