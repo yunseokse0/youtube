@@ -780,9 +780,9 @@ export default function MarbleOverlayPage() {
             exit={{ opacity: 0, y: -14 }}
             className="absolute flex flex-col items-start gap-3 z-30 pointer-events-none"
             style={{
-              top: `${safeTop + (isHorizontal ? 160 : 170)}px`,
-              left: isHorizontal ? "248px" : "196px",
-              right: isHorizontal ? "248px" : "196px",
+              top: `${safeTop + (isHorizontal ? 196 : 170)}px`,
+              left: isHorizontal ? "258px" : "196px",
+              right: isHorizontal ? "258px" : "196px",
             }}
           >
             {/* 1줄: 좌측 주사위 2개 + 합산/대기 + 정중앙 대형 타이머 */}
@@ -1082,7 +1082,7 @@ export default function MarbleOverlayPage() {
       <div
         className="absolute left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center text-center gap-1.5"
         style={{
-          bottom: `${safeBottom + (isHorizontal ? 158 : 166)}px`,
+          bottom: `${safeBottom + (isHorizontal ? 194 : 166)}px`,
         }}
       >
         <div className="px-2 space-y-0.5">

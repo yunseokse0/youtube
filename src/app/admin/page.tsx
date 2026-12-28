@@ -4368,6 +4368,32 @@ function AdminPageInner() {
         }
       : incoming;
     let didPreserve = preferLocalMemberRoster;
+    const localPosAt = Number(local.memberPositionsUpdatedAt || 0);
+    const incomingPosAt = Number(incoming.memberPositionsUpdatedAt || 0);
+    const inPosProtectWindow =
+      pendingUnsyncedRef.current || Date.now() - lastLocalPersistAtRef.current < 15_000;
+    if (
+      localPosAt > 0 &&
+      (localPosAt > incomingPosAt || (inPosProtectWindow && localPosAt >= incomingPosAt))
+    ) {
+      const preservedPos = { ...(local.memberPositions || {}) };
+      const cleanedMembers = Array.isArray(merged.members)
+        ? merged.members.map((m) => {
+            if (preservedPos[m.id] || (m.name && preservedPos[m.name])) return m;
+            const { role: _dropRole, ...rest } = m as Member & { role?: string };
+            return rest as Member;
+          })
+        : merged.members;
+      merged = {
+        ...merged,
+        members: cleanedMembers,
+        memberPositions: preservedPos,
+        memberPositionsUpdatedAt: localPosAt,
+        fixedPositionMemberIds: local.fixedPositionMemberIds,
+        rankPositionLabels: local.rankPositionLabels,
+      };
+      didPreserve = true;
+    }
     const nameOnlyLocalNewer =
       !membersDifferByIds(local.members || [], incoming.members || []) &&
       inMembersAuthWindow &&

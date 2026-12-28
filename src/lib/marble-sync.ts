@@ -80,46 +80,51 @@ export function getVerticalBoardTileRects(safeTop = 0, safeBottom = 0): TileRect
 
 /**
  * 1920x1080 16:9 가로 액자형 22칸 보드 좌표 (좌하단 #00 출발 → 시계 방향)
+ * - 가로(상·하단) 각 8칸 (코너 포함, 240×180)
+ * - 세로(좌·우측) 각 3칸 (내부, 240×240)
  */
 export function getHorizontalBoardTileRects(safeTop = 0, safeBottom = 0): TileRect[] {
-  const top = Math.max(0, Math.min(240, Math.floor(safeTop)));
-  const bottom = Math.max(0, Math.min(240, Math.floor(safeBottom)));
-  const usableH = Math.max(600, 1080 - top - bottom);
-  const topBarH = 144;
-  const bottomBarH = 144;
-  const sideBarW = 230;
-  const cornerW = 230;
-  const midTopW = (1920 - cornerW * 2) / 3; // ~486.67px
-  const sideTileH = (usableH - topBarH - bottomBarH) / 6; // 132px when safeTop=0, safeBottom=0
+  const top = Math.max(0, Math.min(200, Math.floor(safeTop)));
+  const bottom = Math.max(0, Math.min(200, Math.floor(safeBottom)));
+  const usableH = Math.max(680, 1080 - top - bottom);
+  const topBarH = 180;
+  const bottomBarH = 180;
+  const tileW = 240; // 1920 / 8 = 240px
+  const sideTileH = (usableH - topBarH - bottomBarH) / 3; // 240px when safeTop=0, safeBottom=0
   const bottomY = top + usableH - bottomBarH;
 
   return [
-    { id: 0, x: 0, y: bottomY, w: cornerW, h: bottomBarH, edge: "BOTTOM", isCorner: true },
+    // #00: 좌하단 코너 (출발)
+    { id: 0, x: 0, y: bottomY, w: tileW, h: bottomBarH, edge: "BOTTOM", isCorner: true },
 
-    { id: 1, x: 0, y: top + topBarH + sideTileH * 5, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
-    { id: 2, x: 0, y: top + topBarH + sideTileH * 4, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
-    { id: 3, x: 0, y: top + topBarH + sideTileH * 3, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
-    { id: 4, x: 0, y: top + topBarH + sideTileH * 2, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
-    { id: 5, x: 0, y: top + topBarH + sideTileH * 1, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
-    { id: 6, x: 0, y: top + topBarH + sideTileH * 0, w: sideBarW, h: sideTileH, edge: "LEFT", isCorner: false },
+    // #01 ~ #03: 좌측 3칸 (아래 → 위)
+    { id: 1, x: 0, y: top + topBarH + sideTileH * 2, w: tileW, h: sideTileH, edge: "LEFT", isCorner: false },
+    { id: 2, x: 0, y: top + topBarH + sideTileH * 1, w: tileW, h: sideTileH, edge: "LEFT", isCorner: false },
+    { id: 3, x: 0, y: top + topBarH + sideTileH * 0, w: tileW, h: sideTileH, edge: "LEFT", isCorner: false },
 
-    { id: 7, x: 0, y: top, w: cornerW, h: topBarH, edge: "TOP", isCorner: true },
-    { id: 8, x: cornerW + midTopW * 0, y: top, w: midTopW, h: topBarH, edge: "TOP", isCorner: false },
-    { id: 9, x: cornerW + midTopW * 1, y: top, w: midTopW, h: topBarH, edge: "TOP", isCorner: false },
-    { id: 10, x: cornerW + midTopW * 2, y: top, w: midTopW, h: topBarH, edge: "TOP", isCorner: false },
-    { id: 11, x: 1920 - cornerW, y: top, w: cornerW, h: topBarH, edge: "TOP", isCorner: true },
+    // #04: 좌상단 코너 → #05 ~ #10: 상단 6칸 → #11: 우상단 코너
+    { id: 4, x: 0, y: top, w: tileW, h: topBarH, edge: "TOP", isCorner: true },
+    { id: 5, x: tileW * 1, y: top, w: tileW, h: topBarH, edge: "TOP", isCorner: false },
+    { id: 6, x: tileW * 2, y: top, w: tileW, h: topBarH, edge: "TOP", isCorner: false },
+    { id: 7, x: tileW * 3, y: top, w: tileW, h: topBarH, edge: "TOP", isCorner: false },
+    { id: 8, x: tileW * 4, y: top, w: tileW, h: topBarH, edge: "TOP", isCorner: false },
+    { id: 9, x: tileW * 5, y: top, w: tileW, h: topBarH, edge: "TOP", isCorner: false },
+    { id: 10, x: tileW * 6, y: top, w: tileW, h: topBarH, edge: "TOP", isCorner: false },
+    { id: 11, x: tileW * 7, y: top, w: tileW, h: topBarH, edge: "TOP", isCorner: true },
 
-    { id: 12, x: 1920 - sideBarW, y: top + topBarH + sideTileH * 0, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
-    { id: 13, x: 1920 - sideBarW, y: top + topBarH + sideTileH * 1, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
-    { id: 14, x: 1920 - sideBarW, y: top + topBarH + sideTileH * 2, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
-    { id: 15, x: 1920 - sideBarW, y: top + topBarH + sideTileH * 3, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
-    { id: 16, x: 1920 - sideBarW, y: top + topBarH + sideTileH * 4, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
-    { id: 17, x: 1920 - sideBarW, y: top + topBarH + sideTileH * 5, w: sideBarW, h: sideTileH, edge: "RIGHT", isCorner: false },
+    // #12 ~ #14: 우측 3칸 (위 → 아래)
+    { id: 12, x: 1920 - tileW, y: top + topBarH + sideTileH * 0, w: tileW, h: sideTileH, edge: "RIGHT", isCorner: false },
+    { id: 13, x: 1920 - tileW, y: top + topBarH + sideTileH * 1, w: tileW, h: sideTileH, edge: "RIGHT", isCorner: false },
+    { id: 14, x: 1920 - tileW, y: top + topBarH + sideTileH * 2, w: tileW, h: sideTileH, edge: "RIGHT", isCorner: false },
 
-    { id: 18, x: 1920 - cornerW, y: bottomY, w: cornerW, h: bottomBarH, edge: "BOTTOM", isCorner: true },
-    { id: 19, x: cornerW + midTopW * 2, y: bottomY, w: midTopW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
-    { id: 20, x: cornerW + midTopW * 1, y: bottomY, w: midTopW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
-    { id: 21, x: cornerW + midTopW * 0, y: bottomY, w: midTopW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
+    // #15: 우하단 코너 → #16 ~ #21: 하단 6칸 (오른쪽 → 왼쪽)
+    { id: 15, x: tileW * 7, y: bottomY, w: tileW, h: bottomBarH, edge: "BOTTOM", isCorner: true },
+    { id: 16, x: tileW * 6, y: bottomY, w: tileW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
+    { id: 17, x: tileW * 5, y: bottomY, w: tileW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
+    { id: 18, x: tileW * 4, y: bottomY, w: tileW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
+    { id: 19, x: tileW * 3, y: bottomY, w: tileW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
+    { id: 20, x: tileW * 2, y: bottomY, w: tileW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
+    { id: 21, x: tileW * 1, y: bottomY, w: tileW, h: bottomBarH, edge: "BOTTOM", isCorner: false },
   ];
 }
 
