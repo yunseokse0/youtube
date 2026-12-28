@@ -348,6 +348,37 @@ export default function MarbleAdminPage() {
     return () => window.clearInterval(id);
   }, [gameState.timerRunning]);
 
+  // 주사위 연출(ROLLING/MOVING/CARD_POPUP) 중 SSE가 누락되더라도 어드민이 멈추지 않도록 보정 폴링
+  useEffect(() => {
+    if (
+      gameState.phase !== "ROLLING" &&
+      gameState.phase !== "MOVING" &&
+      gameState.phase !== "CARD_POPUP"
+    ) {
+      return;
+    }
+    let cancelled = false;
+    const id = window.setInterval(() => {
+      void fetch("/api/marble/state", { cache: "no-store" })
+        .then(async (res) => {
+          if (!res.ok || cancelled) return;
+          const snap = (await res.json()) as { gameState?: GameState };
+          if (snap?.gameState && snap.gameState.revision > stateRef.current.revision) {
+            stateRef.current = snap.gameState;
+            setGameState(snap.gameState);
+            adapterRef.current?.publish(snap.gameState);
+          }
+        })
+        .catch(() => {
+          // ignore transient poll errors
+        });
+    }, 700);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [gameState.phase]);
+
   const activeCrew =
     (gameState.crew[gameState.currentTurnIndex] &&
     !gameState.crew[gameState.currentTurnIndex].excluded
