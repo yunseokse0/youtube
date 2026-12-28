@@ -19,16 +19,18 @@ describe("sig-rain engine", () => {
   });
 
   it("guards against zero or negative multiplier weights and picks weighted multipliers", () => {
-    expect(sanitizeMultiplierWeights({ x1: 0, x2: 0, x3: 0, x5: 0 })).toEqual({
+    expect(sanitizeMultiplierWeights({ x1: 0, x2: 0, x3: 0, x4: 0, x5: 0 })).toEqual({
       x1: 50,
-      x2: 30,
+      x2: 25,
       x3: 15,
+      x4: 5,
       x5: 5,
     });
-    expect(pickWeightedMultiplier({ x1: 50, x2: 30, x3: 15, x5: 5 }, 0.1)).toBe(1);
-    expect(pickWeightedMultiplier({ x1: 50, x2: 30, x3: 15, x5: 5 }, 0.6)).toBe(2);
-    expect(pickWeightedMultiplier({ x1: 50, x2: 30, x3: 15, x5: 5 }, 0.85)).toBe(3);
-    expect(pickWeightedMultiplier({ x1: 50, x2: 30, x3: 15, x5: 5 }, 0.98)).toBe(5);
+    expect(pickWeightedMultiplier({ x1: 50, x2: 25, x3: 15, x4: 5, x5: 5 }, 0.1)).toBe(1);
+    expect(pickWeightedMultiplier({ x1: 50, x2: 25, x3: 15, x4: 5, x5: 5 }, 0.6)).toBe(2);
+    expect(pickWeightedMultiplier({ x1: 50, x2: 25, x3: 15, x4: 5, x5: 5 }, 0.8)).toBe(3);
+    expect(pickWeightedMultiplier({ x1: 50, x2: 25, x3: 15, x4: 5, x5: 5 }, 0.92)).toBe(4);
+    expect(pickWeightedMultiplier({ x1: 50, x2: 25, x3: 15, x4: 5, x5: 5 }, 0.98)).toBe(5);
   });
 
   it("prevents duplicate completion and blocks completing expired items", () => {

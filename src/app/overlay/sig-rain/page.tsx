@@ -40,6 +40,16 @@ function getMultiplierTheme(mult: SigRainMultiplier) {
         trailColor: "linear-gradient(180deg, rgba(251,191,36,0) 0%, rgba(251,191,36,0.45) 100%)",
         glowClass: "sig-rain-shimmer",
       };
+    case 4:
+      return {
+        border: "2px solid rgba(56, 189, 248, 0.95)",
+        shadow:
+          "0 0 26px rgba(14, 165, 233, 0.6), 0 9px 26px rgba(0,0,0,0.68), inset 0 0 15px rgba(56, 189, 248, 0.24)",
+        badgeBg: "linear-gradient(135deg, #38bdf8 0%, #2563eb 100%)",
+        badgeText: "#ffffff",
+        trailColor: "linear-gradient(180deg, rgba(56,189,248,0) 0%, rgba(56,189,248,0.4) 100%)",
+        glowClass: "animate-pulse",
+      };
     case 3:
       return {
         border: "2px solid rgba(232, 121, 249, 0.9)",

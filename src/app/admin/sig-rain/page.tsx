@@ -190,7 +190,11 @@ export default function AdminSigRainPage() {
   }, [activePreset, config.maxPrice, config.minPrice, sigs, usePresetSeq]);
 
   const weightSum =
-    config.weights.x1 + config.weights.x2 + config.weights.x3 + config.weights.x5;
+    config.weights.x1 +
+    config.weights.x2 +
+    config.weights.x3 +
+    (config.weights.x4 ?? 0) +
+    config.weights.x5;
 
   const pushConfig = (next: SigRainConfig, immediate = false) => {
     setConfig(next);
@@ -734,8 +738,8 @@ export default function AdminSigRainPage() {
                   가중치 합계: {weightSum} {weightSum <= 0 ? "(0 이하 불가 · 기본값 적용)" : ""}
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                {(["x1", "x2", "x3", "x5"] as const).map((key) => (
+              <div className="grid grid-cols-5 gap-2">
+                {(["x1", "x2", "x3", "x4", "x5"] as const).map((key) => (
                   <label key={key} className="text-[11px] text-neutral-400 space-y-1">
                     <span className="font-bold text-white uppercase">{key}</span>
                     <input
@@ -743,7 +747,7 @@ export default function AdminSigRainPage() {
                       min={0}
                       max={1000}
                       disabled={!config.randomMultiplierEnabled}
-                      value={config.weights[key]}
+                      value={config.weights[key] ?? 0}
                       onChange={(e) =>
                         pushConfig({
                           ...config,

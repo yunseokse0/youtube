@@ -12,8 +12,9 @@ import type {
 
 export const DEFAULT_SIG_RAIN_WEIGHTS: SigRainMultiplierWeights = {
   x1: 50,
-  x2: 30,
+  x2: 25,
   x3: 15,
+  x4: 5,
   x5: 5,
 };
 
@@ -124,12 +125,13 @@ export function sanitizeMultiplierWeights(
   const x1 = Math.max(0, Number(input?.x1 ?? DEFAULT_SIG_RAIN_WEIGHTS.x1) || 0);
   const x2 = Math.max(0, Number(input?.x2 ?? DEFAULT_SIG_RAIN_WEIGHTS.x2) || 0);
   const x3 = Math.max(0, Number(input?.x3 ?? DEFAULT_SIG_RAIN_WEIGHTS.x3) || 0);
+  const x4 = Math.max(0, Number(input?.x4 ?? DEFAULT_SIG_RAIN_WEIGHTS.x4) || 0);
   const x5 = Math.max(0, Number(input?.x5 ?? DEFAULT_SIG_RAIN_WEIGHTS.x5) || 0);
-  const total = x1 + x2 + x3 + x5;
+  const total = x1 + x2 + x3 + x4 + x5;
   if (total <= 0) {
     return { ...DEFAULT_SIG_RAIN_WEIGHTS };
   }
-  return { x1, x2, x3, x5 };
+  return { x1, x2, x3, x4, x5 };
 }
 
 export function pickWeightedMultiplier(
@@ -141,6 +143,7 @@ export function pickWeightedMultiplier(
     [1, safe.x1],
     [2, safe.x2],
     [3, safe.x3],
+    [4, safe.x4 ?? 0],
     [5, safe.x5],
   ];
   const total = entries.reduce((sum, [, w]) => sum + w, 0);

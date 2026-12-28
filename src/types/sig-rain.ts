@@ -1,4 +1,4 @@
-export type SigRainMultiplier = 1 | 2 | 3 | 5;
+export type SigRainMultiplier = 1 | 2 | 3 | 4 | 5;
 
 export type SigRainItemStatus = "FALLING" | "SOLD" | "EXPIRED";
 
@@ -6,6 +6,7 @@ export interface SigRainMultiplierWeights {
   x1: number;
   x2: number;
   x3: number;
+  x4?: number;
   x5: number;
 }
 
