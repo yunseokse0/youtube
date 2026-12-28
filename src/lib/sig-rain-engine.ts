@@ -68,7 +68,7 @@ export const DEFAULT_SIG_RAIN_CONFIG: SigRainConfig = {
   presets: DEFAULT_SIG_RAIN_PRESETS.map((p) => ({ ...p })),
 };
 
-const MAX_ACTIVE_ITEMS = 60;
+const MAX_ACTIVE_ITEMS = 120;
 const MAX_SOLD_LOGS = 50;
 const MAX_EXPIRE_MS = 900_000;
 
@@ -219,7 +219,16 @@ function pruneOldItems(room: SigRainRoomState, now = Date.now()) {
     return now - (item.expiredAt ?? item.startedAt) < 1_500;
   });
   if (room.items.length > MAX_ACTIVE_ITEMS) {
-    room.items = room.items.slice(-MAX_ACTIVE_ITEMS);
+    // 현재 화면에 떨어지는 중(startedAt <= now)인 카드가 절대 잘리지 않도록
+    // 가장 먼 미래에 예약된 카드부터 정리한다.
+    const sortedByVisibility = [...room.items].sort((a, b) => {
+      const aVisible = a.status === "SOLD" || (a.status === "FALLING" && a.startedAt <= now) ? 0 : 1;
+      const bVisible = b.status === "SOLD" || (b.status === "FALLING" && b.startedAt <= now) ? 0 : 1;
+      if (aVisible !== bVisible) return aVisible - bVisible;
+      return a.startedAt - b.startedAt;
+    });
+    const keepIds = new Set(sortedByVisibility.slice(0, MAX_ACTIVE_ITEMS).map((it) => it.id));
+    room.items = room.items.filter((it) => keepIds.has(it.id));
   }
 }
 
@@ -430,7 +439,16 @@ export function spawnSigRainItem(
 
   room.items.push(item);
   if (room.items.length > MAX_ACTIVE_ITEMS) {
-    room.items = room.items.slice(-MAX_ACTIVE_ITEMS);
+    // 현재 화면에 떨어지는 중(startedAt <= now)인 카드가 절대 잘리지 않도록
+    // 가장 먼 미래에 예약된 카드부터 정리한다.
+    const sortedByVisibility = [...room.items].sort((a, b) => {
+      const aVisible = a.status === "SOLD" || (a.status === "FALLING" && a.startedAt <= now) ? 0 : 1;
+      const bVisible = b.status === "SOLD" || (b.status === "FALLING" && b.startedAt <= now) ? 0 : 1;
+      if (aVisible !== bVisible) return aVisible - bVisible;
+      return a.startedAt - b.startedAt;
+    });
+    const keepIds = new Set(sortedByVisibility.slice(0, MAX_ACTIVE_ITEMS).map((it) => it.id));
+    room.items = room.items.filter((it) => keepIds.has(it.id));
   }
 
   emitRoomEvent(room, {
