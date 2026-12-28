@@ -1,8 +1,10 @@
 import { getMarbleHubSnapshot, subscribeMarbleHub } from "@/lib/marble-engine";
+import { ensureMarbleHubLoaded } from "@/lib/marble-persist";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  await ensureMarbleHubLoaded();
   const encoder = new TextEncoder();
   let unsubscribe: (() => void) | null = null;
   let heartbeatId: ReturnType<typeof setInterval> | null = null;

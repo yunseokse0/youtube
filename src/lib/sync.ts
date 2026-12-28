@@ -64,22 +64,34 @@ export function connectSync(handlers: {
   };
 }
 
-let pushChain: Promise<void> = Promise.resolve();
+let pushInFlight: Promise<void> | null = null;
+let pendingPushState: GameState | null = null;
 
-export async function pushGameState(gameState: GameState): Promise<void> {
-  createBroadcastSyncAdapter().publish(gameState);
-  pushChain = pushChain
-    .then(async () => {
+async function flushPushQueue(): Promise<void> {
+  while (pendingPushState) {
+    const nextState = pendingPushState;
+    pendingPushState = null;
+    try {
       await fetch("/api/marble/state", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "SET_STATE", gameState }),
+        body: JSON.stringify({ type: "SET_STATE", gameState: nextState }),
       });
-    })
-    .catch(() => {
+    } catch {
       // fallback to local BroadcastChannel already published
+    }
+  }
+}
+
+export async function pushGameState(gameState: GameState): Promise<void> {
+  createBroadcastSyncAdapter().publish(gameState);
+  pendingPushState = gameState;
+  if (!pushInFlight) {
+    pushInFlight = flushPushQueue().finally(() => {
+      pushInFlight = null;
     });
-  return pushChain;
+  }
+  return pushInFlight;
 }
 
 export async function updateMarbleSettings(patch: {

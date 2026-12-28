@@ -286,11 +286,21 @@ export default function MarbleAdminPage() {
     setHydrated(true);
     void syncSigs(false);
 
+    let pushedLocalToServer = false;
     const unsubscribe = connectSync({
       onStateSync: (snap) => {
-        if (snap.gameState && snap.gameState.revision > stateRef.current.revision) {
-          stateRef.current = snap.gameState;
-          setGameState(snap.gameState);
+        if (snap.gameState) {
+          if (snap.gameState.revision > stateRef.current.revision) {
+            stateRef.current = snap.gameState;
+            setGameState(snap.gameState);
+            adapterRef.current?.publish(snap.gameState);
+          } else if (
+            !pushedLocalToServer &&
+            stateRef.current.revision > snap.gameState.revision
+          ) {
+            pushedLocalToServer = true;
+            void pushGameState(stateRef.current);
+          }
         }
         if (Array.isArray(snap.rollQueue)) setRollQueue(snap.rollQueue);
         if (typeof snap.autoTriggerEnabled === "boolean") {

@@ -7,6 +7,7 @@ import {
   setMarbleGameState,
   setMarbleSettings,
 } from "@/lib/marble-engine";
+import { ensureMarbleHubLoaded, persistMarbleHubSnapshot } from "@/lib/marble-persist";
 import type { GameState } from "@/types/game";
 import type { SigItem } from "@/types/sig";
 import type { SigRule } from "@/types/webhook";
@@ -14,10 +15,12 @@ import type { SigRule } from "@/types/webhook";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  await ensureMarbleHubLoaded();
   return NextResponse.json(getMarbleHubSnapshot());
 }
 
 export async function POST(req: NextRequest) {
+  await ensureMarbleHubLoaded();
   try {
     const body = (await req.json()) as {
       type?: "SET_STATE" | "SET_SETTINGS" | "CONSUME_QUEUE" | "REMOVE_QUEUE" | "ROLL_DICE";
@@ -47,15 +50,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(removeRollQueueItem(body.donationId));
     }
     if (body.type === "SET_SETTINGS") {
-      return NextResponse.json(
-        setMarbleSettings({
-          autoTriggerEnabled: body.autoTriggerEnabled,
-          sigRules: body.sigRules,
-        })
-      );
+      const snap = setMarbleSettings({
+        autoTriggerEnabled: body.autoTriggerEnabled,
+        sigRules: body.sigRules,
+      });
+      await persistMarbleHubSnapshot();
+      return NextResponse.json(snap);
     }
     if (body.gameState) {
-      return NextResponse.json(setMarbleGameState(body.gameState));
+      const snap = setMarbleGameState(body.gameState);
+      await persistMarbleHubSnapshot();
+      return NextResponse.json(snap);
     }
 
     return NextResponse.json(getMarbleHubSnapshot());

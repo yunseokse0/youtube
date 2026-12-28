@@ -215,15 +215,21 @@ export default function MarbleOverlayPage() {
       setGameState({ ...initial, board: hydrateBoardImages(initial.board) });
     }
 
+    let hasServerSync = false;
     const unsubscribe = connectSync({
       onStateSync: ({ gameState: next, sigRules: nextRules }) => {
         if (!next || !Array.isArray(next.board) || next.board.length !== BOARD_SIZE) return;
         const nextWithImages = { ...next, board: hydrateBoardImages(next.board) };
-        setGameState((prev) =>
-          nextWithImages.revision >= prev.revision || nextWithImages.updatedAt >= prev.updatedAt
+        setGameState((prev) => {
+          if (!hasServerSync && nextWithImages.revision > 1) {
+            hasServerSync = true;
+            return nextWithImages;
+          }
+          hasServerSync = true;
+          return nextWithImages.revision >= prev.revision || nextWithImages.updatedAt >= prev.updatedAt
             ? nextWithImages
-            : prev
-        );
+            : prev;
+        });
         if (Array.isArray(nextRules) && nextRules.length > 0) {
           setSigRules(nextRules);
         }

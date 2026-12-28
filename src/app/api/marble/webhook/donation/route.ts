@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { handleDonationWebhook } from "@/lib/marble-engine";
+import { ensureMarbleHubLoaded } from "@/lib/marble-persist";
 import type { DonationWebhookPayload } from "@/types/webhook";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  await ensureMarbleHubLoaded();
   const result = handleDonationWebhook(payload);
   return NextResponse.json({
     status: result.status,
