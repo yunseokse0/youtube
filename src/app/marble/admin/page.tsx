@@ -819,7 +819,7 @@ export default function MarbleAdminPage() {
               onClick={() => {
                 const url = `${window.location.origin}/marble/overlay`;
                 void navigator.clipboard?.writeText(url);
-                showToast("오버레이 URL이 복사되었습니다.");
+                showToast("오버레이 URL 복사 완료 — OBS 브라우저 소스 해상도를 1080×1920으로 설정하세요.");
               }}
               className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 transition"
             >

@@ -402,6 +402,7 @@ export default function MarbleOverlayPage() {
           transform: viewportScale === 1 ? undefined : `scale(${viewportScale})`,
           transformOrigin: "center center",
           WebkitFontSmoothing: "antialiased",
+          textRendering: "geometricPrecision",
         }}
       >
       {/* 22칸 세로 액자형 보드 외곽 (좌하단 #00 출발 → 시계 방향) */}
