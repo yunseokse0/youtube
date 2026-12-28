@@ -372,9 +372,9 @@ function SigRainOverlayInner() {
                     : theme.shadow,
                 }}
               >
-                {/* 시그 롤링 스타일 가로 프레임 (이미지 자체에 이름이 있으므로 텍스트 이름 숨김) */}
+                {/* 시그 롤링 스타일 가로 프레임 (이미지 축소, 배수·금액 강조) */}
                 {item.imageUrl ? (
-                  <div className="relative w-full aspect-[5/3] rounded-xl overflow-hidden bg-black/45 border border-white/15 flex items-center justify-center">
+                  <div className="relative w-[78%] mx-auto aspect-[16/9] rounded-xl overflow-hidden bg-black/45 border border-white/15 flex items-center justify-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={item.imageUrl}
@@ -383,52 +383,56 @@ function SigRainOverlayInner() {
                     />
                   </div>
                 ) : (
-                  <div className="w-full py-4 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center px-2 text-center">
-                    <span className="text-lg font-black text-white truncate">{item.name}</span>
+                  <div className="w-full py-2.5 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center px-2 text-center">
+                    <span className="text-base font-black text-white truncate">{item.name}</span>
                   </div>
                 )}
 
-                <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
+                <div className="mt-2 flex flex-col items-center gap-1 px-0.5">
                   <span
-                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-black tracking-tight whitespace-nowrap shrink-0 shadow-md"
+                    className="inline-flex items-center px-3.5 py-1 rounded-full text-[20px] font-black tracking-tight whitespace-nowrap shrink-0 shadow-lg leading-none"
                     style={{ background: theme.badgeBg, color: theme.badgeText }}
                   >
                     기여도 x{item.multiplier}
                   </span>
                   <span
-                    className="text-[15px] font-black text-amber-300 tabular-nums whitespace-nowrap shrink-0"
+                    className="text-[26px] font-black text-amber-300 tabular-nums whitespace-nowrap shrink-0 leading-tight"
                     style={{
-                      textShadow: "0 1px 3px rgba(0,0,0,0.98)",
+                      textShadow: "0 2px 4px rgba(0,0,0,0.98)",
                     }}
                   >
                     {item.price.toLocaleString()}
                   </span>
                 </div>
 
-                {/* 판매 완료 오버레이 연출 */}
+                {/* 해당 카드 위에 직접 크게 판매 완료 오버레이 표시 */}
                 {isSold ? (
-                  <div className="mt-2 pt-2 border-t border-emerald-400/45 text-center space-y-1">
+                  <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-emerald-950/88 px-2 text-center border-2 border-emerald-300/90 shadow-[inset_0_0_28px_rgba(52,211,153,0.4)]">
+                    <span
+                      className="px-3.5 py-1 rounded-full bg-emerald-400 text-slate-950 text-lg font-black tracking-wider shadow-lg -rotate-3"
+                      style={{ boxShadow: "0 4px 14px rgba(0,0,0,0.55)" }}
+                    >
+                      판매 완료!
+                    </span>
                     {item.soldMemberName ? (
                       <div
-                        className="text-2xl font-black text-white tracking-tight leading-none"
-                        style={{ textShadow: "0 2px 8px rgba(0,0,0,0.98)" }}
+                        className="mt-0.5 text-2xl font-black text-white tracking-tight leading-none truncate max-w-full"
+                        style={{ textShadow: "0 2px 6px rgba(0,0,0,0.98)" }}
                       >
                         {item.soldMemberName}
                       </div>
                     ) : null}
-                    <div className="flex items-center justify-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 text-[11px] font-black tracking-wider">
-                        판매 완료
-                      </span>
-                      <span className="text-sm font-black text-emerald-300 tabular-nums">
-                        +{(item.price * item.multiplier).toLocaleString()}
-                      </span>
+                    <div
+                      className="text-lg font-black text-amber-300 tabular-nums leading-none"
+                      style={{ textShadow: "0 2px 5px rgba(0,0,0,0.98)" }}
+                    >
+                      +{(item.price * item.multiplier).toLocaleString()}
                     </div>
-                  </div>
-                ) : null}
-                {isSold && item.soldBy ? (
-                  <div className="mt-0.5 text-center text-[11px] font-bold text-emerald-100/90 truncate">
-                    구매: {item.soldBy}
+                    {item.soldBy ? (
+                      <div className="text-[11px] font-bold text-emerald-100 truncate max-w-full">
+                        구매: {item.soldBy}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
