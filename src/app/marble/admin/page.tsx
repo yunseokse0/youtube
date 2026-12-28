@@ -334,128 +334,30 @@ export default function MarbleAdminPage() {
       if (!crew) return;
       clearScheduledAnimations();
 
-      const dicePair: [number, number] =
-        forcedRoll !== undefined
-          ? forcedRoll >= 2
-            ? [Math.floor(forcedRoll / 2), Math.ceil(forcedRoll / 2)]
-            : [1, 0]
-          : rollTwoDice(mode);
-      const rolled = forcedRoll ?? dicePair[0] + dicePair[1];
-      const isDouble = dicePair[0] > 0 && dicePair[0] === dicePair[1];
-      const prevPos = crew.position;
-      const path = computeMovePath(prevPos, rolled);
-
-      commitState((prev) =>
-        stampState(prev, {
-          phase: "ROLLING",
-          diceValue: rolled,
-          dicePair,
-          diceMode: mode,
-          previousPosition: prevPos,
-          movingPath: path,
-          openedSig: null,
-          statusBanner: isDouble ? `더블! ${dicePair[0]} + ${dicePair[1]} = ${rolled}` : `${dicePair[0]} + ${dicePair[1]} = ${rolled}`,
-          resultType: null,
-          timerRunning: false,
-          timerLastTickAt: null,
+      void fetch("/api/marble/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "ROLL_DICE",
+          forcedRoll,
+          mode,
+          sigs,
+          gameState: current,
+        }),
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const snap = (await res.json()) as { gameState?: GameState };
+          if (snap?.gameState && snap.gameState.revision >= stateRef.current.revision) {
+            stateRef.current = snap.gameState;
+            setGameState(snap.gameState);
+          }
         })
-      );
-
-      // ROLLING -> MOVING step-by-step -> CARD_POPUP
-      const rollDurationMs = 750;
-      const stepDurationMs = 280;
-
-      const startMoveId = window.setTimeout(() => {
-        commitState((prev) => stampState(prev, { phase: "MOVING" }));
-
-        path.forEach((tileIdx, stepIdx) => {
-          const isFinalStep = stepIdx === path.length - 1;
-          const stepId = window.setTimeout(() => {
-            commitState(
-              (prev) => {
-                const target = prev.crew[prev.currentTurnIndex] ?? prev.crew[0];
-                if (!target) return prev;
-                const passedStart = prevPos + rolled >= BOARD_SIZE;
-                const isLast = stepIdx === path.length - 1;
-                const nextCrew = prev.crew.map((c) =>
-                  c.id === target.id
-                    ? {
-                        ...c,
-                        position: tileIdx,
-                        laps: isLast && passedStart ? (c.laps || 0) + 1 : c.laps || 0,
-                      }
-                    : c
-                );
-                if (!isLast) {
-                  return stampState(prev, { crew: nextCrew });
-                }
-              const landedTile = prev.board[tileIdx];
-              const dur = landedTile?.defaultTimerSec ?? 30;
-              const drawnKey =
-                landedTile?.type === "CHANCE"
-                  ? GOLDEN_KEY_CARDS[Math.floor(Math.random() * GOLDEN_KEY_CARDS.length)]
-                  : null;
-              const openedSig = pickSigForTile(landedTile, sigs);
-              const suddenMission =
-                landedTile?.type === "DOUBLE_OR_NOTHING" ? pickSuddenMission() : null;
-              const baseBanner =
-                landedTile?.type === "HELL"
-                  ? "해당 시그 판매 실패 시 출발지로 이동"
-                  : landedTile?.type === "MULTIPLIER_2X"
-                  ? "해당 시그 기여도 2배 획득!"
-                  : landedTile?.type === "MULTIPLIER_3X"
-                  ? "해당 시그 기여도 3배 획득!"
-                  : landedTile?.type === "DOUBLE_OR_NOTHING" && suddenMission
-                  ? `돌발 미션: ${suddenMission.title} (${suddenMission.description})`
-                  : landedTile?.type === "PRISON"
-                  ? "감옥 도착! 탈출 시그 필요"
-                  : landedTile?.type === "CHANCE"
-                  ? "행운의 찬스카드 오픈!"
-                  : openedSig
-                  ? "시그 판매 대기"
-                  : "";
-              const banner =
-                isDouble && !openedSig && landedTile?.type !== "DOUBLE_OR_NOTHING"
-                  ? baseBanner
-                    ? `${baseBanner} · 🎲 더블! 한 번 더 굴리세요!`
-                    : "🎲 더블! 한 번 더 굴리세요!"
-                  : baseBanner || null;
-
-              const shouldAutoStartTimer =
-                Boolean(openedSig) || landedTile?.type === "DOUBLE_OR_NOTHING";
-
-              return stampState(prev, {
-                crew: nextCrew,
-                phase: "CARD_POPUP",
-                activeTileIndex: tileIdx,
-                goldenKeyCard: drawnKey,
-                openedSig,
-                statusBanner: banner,
-                timerSeconds: dur,
-                timerDurationSeconds: dur,
-                timerRunning: shouldAutoStartTimer,
-                timerLastTickAt: shouldAutoStartTimer ? Date.now() : null,
-              });
-              },
-              { localOnly: !isFinalStep }
-            );
-            if (stepIdx === path.length - 1 && isDouble) {
-              const landedType = stateRef.current.board[tileIdx]?.type;
-              if (landedType === "START" || landedType === "WORLD_TOUR") {
-                const doubleIdleId = window.setTimeout(() => {
-                  commitState((prev) => resetPhaseToIdle(prev, true));
-                }, 2200);
-                timersRef.current.push(doubleIdleId);
-              }
-            }
-          }, (stepIdx + 1) * stepDurationMs);
-          timersRef.current.push(stepId);
+        .catch(() => {
+          showToast("주사위 요청 전송에 실패했습니다.");
         });
-      }, rollDurationMs);
-
-      timersRef.current.push(startMoveId);
     },
-    [clearScheduledAnimations, commitState, sigs]
+    [clearScheduledAnimations, showToast, sigs]
   );
 
   const handleForceMoveToTile = useCallback(
@@ -916,6 +818,42 @@ export default function MarbleAdminPage() {
                 : "lg:col-span-5 space-y-5"
             }
           >
+            {/* 오버레이 화면 비율 선택 (세로형 / 가로형 실시간 반영) */}
+            <section className={adminTab === "SETTINGS" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-2.5" : "hidden"}>
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold">📐 오버레이 화면 비율 (실시간 반영)</h2>
+                <span className="text-[11px] text-neutral-400">
+                  현재: {gameState.overlayOrientation === "HORIZONTAL" ? "가로형 (1920×1080)" : "세로형 (1080×1920)"}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { id: "VERTICAL" as const, label: "📱 세로형 (9:16)", desc: "OBS 1080×1920 권장" },
+                  { id: "HORIZONTAL" as const, label: "🖥️ 가로형 (16:9)", desc: "OBS 1920×1080 권장" },
+                ].map((opt) => {
+                  const active = (gameState.overlayOrientation || "VERTICAL") === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        commitState((prev) => stampState(prev, { overlayOrientation: opt.id }));
+                        showToast(`오버레이 비율 변경: ${opt.label} (${opt.desc})`);
+                      }}
+                      className={`rounded-lg p-2.5 text-left border transition cursor-pointer ${
+                        active
+                          ? "border-sky-400 bg-sky-950/50 ring-1 ring-sky-400/50"
+                          : "border-white/10 bg-neutral-950/60 hover:border-white/25"
+                      }`}
+                    >
+                      <div className="text-xs font-bold text-white">{opt.label}</div>
+                      <div className="text-[10px] text-neutral-400 mt-0.5">{opt.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
             {/* 보드 테마 선택 (실시간 반영) */}
             <section className={adminTab === "SETTINGS" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-2.5" : "hidden"}>
               <div className="flex items-center justify-between">

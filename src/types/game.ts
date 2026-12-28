@@ -115,6 +115,7 @@ export interface GameState {
   targetLaps?: number;
   noticeText?: string;
   safeMargin?: { top: number; bottom: number };
+  overlayOrientation?: "VERTICAL" | "HORIZONTAL";
   boardTheme?: MarbleBoardTheme;
   sfxMuted?: boolean;
   sfxVolume?: number;

@@ -4,11 +4,13 @@ import {
   BOARD_SIZE,
   computeMovePath,
   pickSigForTile,
+  pickSuddenMission,
   resetPhaseToIdle,
   rollTwoDice,
   stampState,
 } from "@/lib/marble-sync";
 import type { GameState } from "@/types/game";
+import type { SigItem } from "@/types/sig";
 import type { DonationWebhookPayload, QueuedRoll, SigRule } from "@/types/webhook";
 
 export const DEFAULT_SIG_RULES: SigRule[] = [
@@ -108,6 +110,7 @@ export function setMarbleGameState(nextState: GameState): MarbleHubSnapshot {
   ) {
     return getMarbleHubSnapshot();
   }
+  clearServerTimers(store);
   store.gameState = nextState;
   notifySubscribers(store);
   return getMarbleHubSnapshot();
@@ -128,11 +131,26 @@ export function setMarbleSettings(patch: {
   return getMarbleHubSnapshot();
 }
 
-export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
+export function runServerDiceRoll(opts: {
+  targetPlayerId?: string;
+  mode?: "NORMAL" | "GOLDEN";
+  forcedRoll?: number;
+  sigPool?: SigItem[];
+  baseState?: GameState;
+}): MarbleHubSnapshot {
   const store = getStore();
+  if (
+    opts.baseState &&
+    Array.isArray(opts.baseState.board) &&
+    opts.baseState.board.length === BOARD_SIZE &&
+    opts.baseState.revision >= store.gameState.revision
+  ) {
+    store.gameState = opts.baseState;
+  }
+
   const current = store.gameState;
-  const targetIdx = item.targetPlayerId
-    ? current.crew.findIndex((c) => c.id === item.targetPlayerId && !c.excluded)
+  const targetIdx = opts.targetPlayerId
+    ? current.crew.findIndex((c) => c.id === opts.targetPlayerId && !c.excluded)
     : !current.crew[current.currentTurnIndex]?.excluded
     ? current.currentTurnIndex
     : current.crew.findIndex((c) => !c.excluded);
@@ -142,11 +160,17 @@ export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
 
   clearServerTimers(store);
 
-  const mode = item.action === "GOLDEN_DICE" ? "GOLDEN" : "NORMAL";
-  const pair = rollTwoDice(mode);
-  const rolled = pair[0] + pair[1];
-  const path = computeMovePath(crew.position, rolled);
+  const mode = opts.mode ?? "NORMAL";
+  const pair: [number, number] =
+    opts.forcedRoll !== undefined
+      ? opts.forcedRoll >= 2
+        ? [Math.floor(opts.forcedRoll / 2), Math.ceil(opts.forcedRoll / 2)]
+        : [1, 0]
+      : rollTwoDice(mode);
+  const rolled = opts.forcedRoll ?? pair[0] + pair[1];
+  const isDouble = pair[0] > 0 && pair[0] === pair[1];
   const prevPos = crew.position;
+  const path = computeMovePath(prevPos, rolled);
 
   store.gameState = stampState(current, {
     currentTurnIndex: crewIdx,
@@ -157,7 +181,9 @@ export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
     movingPath: path,
     previousPosition: prevPos,
     openedSig: null,
-    statusBanner: null,
+    statusBanner: isDouble
+      ? `더블! ${pair[0]} + ${pair[1]} = ${rolled}`
+      : `${pair[0]} + ${pair[1]} = ${rolled}`,
     resultType: null,
     defenseDonorName: null,
     timerRunning: false,
@@ -166,59 +192,95 @@ export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
   notifySubscribers(store);
 
   const rollDurationMs = 750;
-  const stepDurationMs = 260;
+  const stepDurationMs = 280;
 
   const startMoveTimer = setTimeout(() => {
     store.gameState = stampState(store.gameState, { phase: "MOVING" });
     notifySubscribers(store);
 
-    path.forEach((tileIdx, stepIdx) => {
-      const stepTimer = setTimeout(() => {
-        const cur = store.gameState;
-        const target = cur.crew[cur.currentTurnIndex] ?? cur.crew[0];
-        if (!target) return;
-        const passedStart = tileIdx === 0 && target.position !== 0;
-        const nextCrew = cur.crew.map((c) =>
-          c.id === target.id
-            ? {
-                ...c,
-                position: tileIdx,
-                laps: passedStart ? (c.laps || 0) + 1 : c.laps || 0,
-              }
-            : c
-        );
-        const isLast = stepIdx === path.length - 1;
-        if (!isLast) {
-          store.gameState = stampState(cur, { crew: nextCrew });
-        } else {
-          const landedTile = cur.board[tileIdx];
-          const dur = landedTile?.defaultTimerSec ?? 30;
-          const drawnKey =
-            landedTile?.type === "CHANCE"
-              ? GOLDEN_KEY_CARDS[Math.floor(Math.random() * GOLDEN_KEY_CARDS.length)]
-              : null;
-          const openedSig = pickSigForTile(landedTile);
-          store.gameState = stampState(cur, {
-            crew: nextCrew,
-            phase: "CARD_POPUP",
-            activeTileIndex: tileIdx,
-            openedSig,
-            statusBanner: openedSig ? `${openedSig.name} 판매 대기 중` : null,
-            goldenKeyCard: drawnKey,
-            timerSeconds: dur,
-            timerDurationSeconds: dur,
-            timerRunning: Boolean(openedSig),
-            timerLastTickAt: openedSig ? Date.now() : null,
-          });
-        }
-        notifySubscribers(store);
-      }, (stepIdx + 1) * stepDurationMs);
-      store.pendingTimers.push(stepTimer);
-    });
+    const landTimer = setTimeout(() => {
+      const cur = store.gameState;
+      const target = cur.crew[cur.currentTurnIndex] ?? cur.crew[0];
+      if (!target) return;
+      const tileIdx = path[path.length - 1] ?? target.position;
+      const passedStart = prevPos + rolled >= BOARD_SIZE;
+      const nextCrew = cur.crew.map((c) =>
+        c.id === target.id
+          ? {
+              ...c,
+              position: tileIdx,
+              laps: passedStart ? (c.laps || 0) + 1 : c.laps || 0,
+            }
+          : c
+      );
+      const landedTile = cur.board[tileIdx];
+      const dur = landedTile?.defaultTimerSec ?? 30;
+      const drawnKey =
+        landedTile?.type === "CHANCE"
+          ? GOLDEN_KEY_CARDS[Math.floor(Math.random() * GOLDEN_KEY_CARDS.length)]
+          : null;
+      const openedSig = pickSigForTile(landedTile, opts.sigPool);
+      const suddenMission =
+        landedTile?.type === "DOUBLE_OR_NOTHING" ? pickSuddenMission() : null;
+      const baseBanner =
+        landedTile?.type === "HELL"
+          ? "해당 시그 판매 실패 시 출발지로 이동"
+          : landedTile?.type === "MULTIPLIER_2X"
+          ? "해당 시그 기여도 2배 획득!"
+          : landedTile?.type === "MULTIPLIER_3X"
+          ? "해당 시그 기여도 3배 획득!"
+          : landedTile?.type === "DOUBLE_OR_NOTHING" && suddenMission
+          ? `돌발 미션: ${suddenMission.title} (${suddenMission.description})`
+          : landedTile?.type === "PRISON"
+          ? "감옥 도착! 탈출 시그 필요"
+          : landedTile?.type === "CHANCE"
+          ? "행운의 찬스카드 오픈!"
+          : openedSig
+          ? "시그 판매 대기"
+          : "";
+      const banner =
+        isDouble && !openedSig && landedTile?.type !== "DOUBLE_OR_NOTHING"
+          ? baseBanner
+            ? `${baseBanner} · 🎲 더블! 한 번 더 굴리세요!`
+            : "🎲 더블! 한 번 더 굴리세요!"
+          : baseBanner || null;
+      const shouldAutoStartTimer =
+        Boolean(openedSig) || landedTile?.type === "DOUBLE_OR_NOTHING";
+
+      store.gameState = stampState(cur, {
+        crew: nextCrew,
+        phase: "CARD_POPUP",
+        activeTileIndex: tileIdx,
+        goldenKeyCard: drawnKey,
+        openedSig,
+        statusBanner: banner,
+        timerSeconds: dur,
+        timerDurationSeconds: dur,
+        timerRunning: shouldAutoStartTimer,
+        timerLastTickAt: shouldAutoStartTimer ? Date.now() : null,
+      });
+      notifySubscribers(store);
+
+      if (isDouble && (landedTile?.type === "START" || landedTile?.type === "WORLD_TOUR")) {
+        const doubleIdleTimer = setTimeout(() => {
+          store.gameState = resetPhaseToIdle(store.gameState, true);
+          notifySubscribers(store);
+        }, 2200);
+        store.pendingTimers.push(doubleIdleTimer);
+      }
+    }, Math.max(1, path.length) * stepDurationMs);
+    store.pendingTimers.push(landTimer);
   }, rollDurationMs);
   store.pendingTimers.push(startMoveTimer);
 
   return getMarbleHubSnapshot();
+}
+
+export function executeQueuedRoll(item: QueuedRoll): MarbleHubSnapshot {
+  return runServerDiceRoll({
+    targetPlayerId: item.targetPlayerId,
+    mode: item.action === "GOLDEN_DICE" ? "GOLDEN" : "NORMAL",
+  });
 }
 
 export function consumeRollQueueItem(donationId: string): MarbleHubSnapshot {

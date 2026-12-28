@@ -9,6 +9,7 @@ import { DEFAULT_SIG_RULES } from "@/lib/marble-engine";
 import {
   BOARD_SIZE,
   createBroadcastSyncAdapter,
+  getHorizontalBoardTileRects,
   getVerticalBoardTileRects,
   resolveEffectiveTimerSeconds,
   type TileRect,
@@ -161,10 +162,24 @@ export default function MarbleOverlayPage() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [ruleRevealVisible, setRuleRevealVisible] = useState(false);
   const [viewportScale, setViewportScale] = useState(1);
+  const [orientationParam, setOrientationParam] = useState<"vertical" | "horizontal" | null>(null);
+
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get("orientation")?.toLowerCase();
+    if (p === "horizontal" || p === "vertical") {
+      setOrientationParam(p);
+    }
+  }, []);
+
+  const isHorizontal =
+    orientationParam === "horizontal" ||
+    (orientationParam !== "vertical" && gameState.overlayOrientation === "HORIZONTAL");
+  const canvasW = isHorizontal ? 1920 : 1080;
+  const canvasH = isHorizontal ? 1080 : 1920;
 
   useEffect(() => {
     const updateScale = () => {
-      const s = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
+      const s = Math.min(window.innerWidth / canvasW, window.innerHeight / canvasH);
       if (!Number.isFinite(s) || s <= 0 || Math.abs(s - 1) < 0.002) {
         setViewportScale(1);
       } else {
@@ -174,7 +189,7 @@ export default function MarbleOverlayPage() {
     updateScale();
     window.addEventListener("resize", updateScale);
     return () => window.removeEventListener("resize", updateScale);
-  }, []);
+  }, [canvasH, canvasW]);
 
   useEffect(() => {
     document.documentElement.style.background = "transparent";
@@ -339,8 +354,11 @@ export default function MarbleOverlayPage() {
   const rawSafeBottom = Math.max(0, Number(gameState.safeMargin?.bottom || 0));
   const safeBottom = gameState.noticeText ? Math.max(rawSafeBottom, 46) : rawSafeBottom;
   const tileRects = useMemo(
-    () => getVerticalBoardTileRects(safeTop, safeBottom),
-    [safeTop, safeBottom]
+    () =>
+      isHorizontal
+        ? getHorizontalBoardTileRects(safeTop, safeBottom)
+        : getVerticalBoardTileRects(safeTop, safeBottom),
+    [isHorizontal, safeTop, safeBottom]
   );
 
   const [movingStepIdx, setMovingStepIdx] = useState<number>(-1);
@@ -432,8 +450,10 @@ export default function MarbleOverlayPage() {
       style={{ background: "transparent" }}
     >
       <div
-        className="relative w-[1080px] h-[1920px] shrink-0 overflow-hidden select-none font-sans"
+        className="relative shrink-0 overflow-hidden select-none font-sans"
         style={{
+          width: `${canvasW}px`,
+          height: `${canvasH}px`,
           background: "transparent",
           transform: viewportScale === 1 ? undefined : `scale(${viewportScale})`,
           transformOrigin: "center center",
@@ -497,7 +517,9 @@ export default function MarbleOverlayPage() {
               ) : (
                 /* 미오픈 ??? 시그칸 */
                 <div
-                  className="relative w-full h-full flex flex-col items-center justify-center gap-2.5 py-1.5 px-1 rounded-xl overflow-hidden"
+                  className={`relative w-full h-full flex flex-col items-center justify-center rounded-xl overflow-hidden ${
+                    rect.h < 160 ? "gap-1 py-1 px-1" : "gap-2.5 py-1.5 px-1"
+                  }`}
                   style={{
                     background: themeStyle.mysteryCardBg,
                     boxShadow: themeStyle.mysteryCardShadow,
@@ -515,7 +537,9 @@ export default function MarbleOverlayPage() {
                   <span className="absolute top-4 right-2 text-[11px] text-purple-400 drop-shadow">✦</span>
                   <span className="absolute bottom-11 left-2.5 text-[10px] text-amber-400/90">✦</span>
                   <div
-                    className="relative z-10 w-[86%] py-2 rounded-xl flex items-center justify-center"
+                    className={`relative z-10 w-[86%] rounded-xl flex items-center justify-center ${
+                      rect.h < 160 ? "py-1" : "py-2"
+                    }`}
                     style={{
                       background: themeStyle.mysteryBadgeBg,
                       border: themeStyle.mysteryBadgeBorder,
@@ -524,7 +548,7 @@ export default function MarbleOverlayPage() {
                     }}
                   >
                     <span
-                      className="text-3xl font-black tracking-wider"
+                      className={`${rect.h < 160 ? "text-xl" : "text-3xl"} font-black tracking-wider`}
                       style={{
                         color: themeStyle.mysteryBadgeText,
                         textShadow: "0 2px 0 rgba(0,0,0,0.35), 0 4px 10px rgba(0,0,0,0.45)",
@@ -533,11 +557,17 @@ export default function MarbleOverlayPage() {
                       ???
                     </span>
                   </div>
-                  <div className={`relative z-10 text-[18px] font-black tracking-tight leading-none ${themeStyle.mysteryTitleColor}`}>
+                  <div
+                    className={`relative z-10 font-black tracking-tight leading-none ${
+                      rect.h < 160 ? "text-[14px]" : "text-[18px]"
+                    } ${themeStyle.mysteryTitleColor}`}
+                  >
                     시그칸
                   </div>
                   <div
-                    className="relative z-10 w-[94%] py-1.5 rounded-lg text-white text-center text-[15px] font-black tracking-tight leading-none"
+                    className={`relative z-10 w-[94%] rounded-lg text-white text-center font-black tracking-tight leading-none ${
+                      rect.h < 160 ? "py-1 text-[12px]" : "py-1.5 text-[15px]"
+                    }`}
                     style={{
                       background: themeStyle.mysteryPriceBg,
                       boxShadow:
@@ -654,7 +684,11 @@ export default function MarbleOverlayPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -14 }}
             className="absolute flex flex-col items-start gap-3 z-30 pointer-events-none"
-            style={{ top: `${safeTop + 170}px`, left: "196px", right: "196px" }}
+            style={{
+              top: `${safeTop + (isHorizontal ? 160 : 170)}px`,
+              left: isHorizontal ? "248px" : "196px",
+              right: isHorizontal ? "248px" : "196px",
+            }}
           >
             {/* 1줄: 좌측 주사위 2개 + 합산/대기 + 정중앙 대형 타이머 */}
             <div className="flex flex-col items-center gap-2.5 shrink-0">
@@ -903,7 +937,7 @@ export default function MarbleOverlayPage() {
       <div
         className="absolute left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center text-center gap-1.5"
         style={{
-          bottom: `${safeBottom + 166}px`,
+          bottom: `${safeBottom + (isHorizontal ? 158 : 166)}px`,
         }}
       >
         <div className="px-2 space-y-0.5">
