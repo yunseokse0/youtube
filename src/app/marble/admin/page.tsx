@@ -752,11 +752,18 @@ export default function MarbleAdminPage() {
             <button
               type="button"
               onClick={async () => {
-                const next = !autoTriggerEnabled;
+                const prev = autoTriggerEnabled;
+                const next = !prev;
                 setAutoTriggerEnabled(next);
-                await updateMarbleSettings({ autoTriggerEnabled: next });
+                const res = await updateMarbleSettings({ autoTriggerEnabled: next });
+                if (!res) {
+                  setAutoTriggerEnabled(prev);
+                  showToast("웹훅 설정 저장에 실패했습니다.");
+                  return;
+                }
+                setAutoTriggerEnabled(res.autoTriggerEnabled);
                 showToast(
-                  next
+                  res.autoTriggerEnabled
                     ? "자동 트리거(AUTO): IDLE 시 주사위 후원이 즉시 굴려집니다."
                     : "수동 대기(MANUAL): 주사위 후원이 대기열에만 쌓입니다."
                 );

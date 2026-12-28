@@ -6,17 +6,16 @@ import type { QueuedRoll, SigRule } from "@/types/webhook";
 
 let socket: Socket | null = null;
 
+export type SyncSnapshotPatch = Partial<MarbleHubSnapshot> & { gameState: GameState };
+
 export function connectSync(handlers: {
-  onStateSync: (data: MarbleHubSnapshot) => void;
+  onStateSync: (data: SyncSnapshotPatch) => void;
   onQueueUpdate?: (queue: QueuedRoll[]) => void;
 }) {
   const broadcast = createBroadcastSyncAdapter();
   const unsubBroadcast = broadcast.subscribe((gameState) => {
     handlers.onStateSync({
       gameState,
-      rollQueue: [],
-      autoTriggerEnabled: true,
-      sigRules: [],
     });
   });
 

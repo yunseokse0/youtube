@@ -165,7 +165,11 @@ export default function MarbleOverlayPage() {
   useEffect(() => {
     const updateScale = () => {
       const s = Math.min(window.innerWidth / 1080, window.innerHeight / 1920);
-      setViewportScale(Number.isFinite(s) && s > 0 ? s : 1);
+      if (!Number.isFinite(s) || s <= 0 || Math.abs(s - 1) < 0.002) {
+        setViewportScale(1);
+      } else {
+        setViewportScale(s);
+      }
     };
     updateScale();
     window.addEventListener("resize", updateScale);
@@ -314,7 +318,8 @@ export default function MarbleOverlayPage() {
         className="relative w-[1080px] h-[1920px] shrink-0 overflow-hidden select-none font-sans"
         style={{
           background: "transparent",
-          zoom: viewportScale,
+          transform: viewportScale === 1 ? undefined : `scale(${viewportScale})`,
+          transformOrigin: "center center",
           WebkitFontSmoothing: "antialiased",
         }}
       >
