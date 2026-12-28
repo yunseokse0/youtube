@@ -3428,6 +3428,7 @@ export function appStatePayloadForApi(
         customCellMode: next.customCellMode,
         membersRosterUpdatedAt: rosterAt,
         membersAuthoritative: true as const,
+        ...(options?.memberPositionsAuthoritative ? { memberPositionsAuthoritative: true as const } : {}),
         sigMatch: next.sigMatch,
         mealMatch: next.mealMatch,
         mealBattle: next.mealBattle,

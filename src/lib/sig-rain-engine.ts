@@ -342,6 +342,7 @@ export function spawnSigRainItem(
     delayMs?: number;
     fallDurationSec?: number;
     randomMultiplierEnabled?: boolean;
+    laneX?: number;
   }
 ): { ok: true; item: SigRainItem; snapshot: SigRainRoomSnapshot } {
   const room = getOrCreateRoom(roomIdRaw);
@@ -363,7 +364,10 @@ export function spawnSigRainItem(
     price: Math.max(0, Math.round(Number(sig.price) || 0)),
     multiplier: useRandomMult ? pickWeightedMultiplier(room.config.weights) : 1,
     imageUrl: sig.imageUrl,
-    laneX: pickNextLaneX(room),
+    laneX:
+      options?.laneX !== undefined
+        ? Math.max(0.02, Math.min(0.98, options.laneX))
+        : pickNextLaneX(room),
     startedAt: now + delayMs,
     speedPxPerSec: computeItemSpeed(effectiveConfig),
     status: "FALLING",
@@ -456,14 +460,21 @@ export function playSigRainRound(
 
   const spreadMs = Math.max(0, Math.round(spreadSec * 1000));
   const spawned: SigRainItem[] = [];
+  const laneOrder = Array.from({ length: picked.length }, (_, idx) => idx).sort(
+    () => Math.random() - 0.5
+  );
 
   for (let i = 0; i < picked.length; i++) {
     const sig = picked[i]!;
     const delayMs = spreadMs > 0 ? Math.round(Math.random() * spreadMs) : 0;
+    const slot = laneOrder[i] ?? i;
+    const baseLane = picked.length > 1 ? slot / (picked.length - 1) : 0.5;
+    const jitter = (Math.random() - 0.5) * 0.08;
     const res = spawnSigRainItem(room.roomId, sig, {
       delayMs,
       fallDurationSec,
       randomMultiplierEnabled,
+      laneX: Math.max(0.03, Math.min(0.97, baseLane + jitter)),
     });
     spawned.push(res.item);
   }

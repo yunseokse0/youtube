@@ -93,12 +93,8 @@ function SigRainOverlayInner() {
     orientationQuery === "vertical" ||
     (orientationQuery !== "horizontal" && viewport.h > viewport.w);
 
-  const stageW = isVertical ? 1080 : 1920;
-  const stageH = isVertical ? 1920 : 1080;
-  const scale = useMemo(() => {
-    const s = Math.min(viewport.w / stageW, viewport.h / stageH);
-    return Number.isFinite(s) && s > 0 ? s : 1;
-  }, [stageH, stageW, viewport.h, viewport.w]);
+  const stageW = viewport.w || (isVertical ? 1080 : 1920);
+  const stageH = viewport.h || (isVertical ? 1920 : 1080);
 
   useEffect(() => {
     document.documentElement.style.background = "transparent";
@@ -209,9 +205,9 @@ function SigRainOverlayInner() {
     return () => window.cancelAnimationFrame(rafId);
   }, [roomId, stageH]);
 
-  const cardW = isVertical ? 250 : 270;
-  const safeSidePad = isVertical ? 56 : 96;
-  const usableW = Math.max(cardW, stageW - safeSidePad * 2 - cardW);
+  const cardW = Math.max(280, Math.min(380, Math.round(stageW * (isVertical ? 0.34 : 0.22))));
+  const safeSidePad = Math.max(24, Math.round(stageW * 0.04));
+  const usableW = Math.max(0, stageW - safeSidePad * 2 - cardW);
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-transparent select-none pointer-events-none">
@@ -235,11 +231,10 @@ function SigRainOverlayInner() {
         }
       `}</style>
       <div
-        className="relative origin-top-left"
+        className="relative w-full h-full overflow-hidden"
         style={{
           width: stageW,
           height: stageH,
-          transform: `scale(${scale})`,
         }}
       >
         {items.map((item) => {
@@ -254,8 +249,8 @@ function SigRainOverlayInner() {
               : renderNowMs;
           const elapsedSec = Math.max(0, (freezeAt - item.startedAt) / 1000);
           const effectiveSpeed = item.speedPxPerSec * (stageH / 1080);
-          const y = Math.min(stageH - 20, CARD_START_Y + elapsedSec * effectiveSpeed);
-          const x = safeSidePad + Math.max(0, Math.min(1, item.laneX)) * usableW;
+          const y = Math.round(Math.min(stageH - 20, CARD_START_Y + elapsedSec * effectiveSpeed));
+          const x = Math.round(safeSidePad + Math.max(0, Math.min(1, item.laneX)) * usableW);
           const theme = getMultiplierTheme(item.multiplier);
 
           const isSold = item.status === "SOLD";
@@ -272,69 +267,69 @@ function SigRainOverlayInner() {
           return (
             <div
               key={item.id}
-              className="absolute will-change-transform"
+              className="absolute"
               style={{
                 left: x,
-                top: 0,
+                top: y,
                 width: cardW,
-                transform: `translate3d(0, ${y}px, 0) scale(${isSold ? 1.06 : 1})`,
                 opacity,
+                transform: isSold ? "scale(1.06)" : undefined,
                 transition: isSold ? "transform 180ms ease-out" : undefined,
               }}
             >
               {/* 낙하 트레일 (x2 이상) */}
               {!isSold && !isExpired && theme.trailColor !== "none" ? (
                 <div
-                  className="mx-auto w-24 h-14 -mb-2 rounded-t-full blur-[6px]"
+                  className="mx-auto w-28 h-12 -mb-2 rounded-t-full blur-[4px]"
                   style={{ background: theme.trailColor }}
                 />
               ) : null}
 
               <div
-                className={`relative overflow-hidden rounded-2xl px-3.5 py-3 backdrop-blur-md ${
+                className={`relative overflow-hidden rounded-2xl px-4 py-3.5 ${
                   !isSold ? theme.glowClass : ""
                 }`}
                 style={{
                   background: isSold
-                    ? "linear-gradient(145deg, rgba(6, 78, 59, 0.94), rgba(15, 23, 42, 0.95))"
-                    : "rgba(15, 23, 42, 0.82)",
+                    ? "linear-gradient(145deg, rgba(6, 78, 59, 0.96), rgba(15, 23, 42, 0.98))"
+                    : "rgba(10, 15, 28, 0.92)",
                   border: isSold ? "2px solid #34d399" : theme.border,
                   boxShadow: isSold
-                    ? "0 0 36px rgba(52, 211, 153, 0.75), 0 12px 28px rgba(0,0,0,0.75)"
+                    ? "0 0 36px rgba(52, 211, 153, 0.75), 0 12px 28px rgba(0,0,0,0.8)"
                     : theme.shadow,
                 }}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-3">
                   {item.imageUrl ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
                       src={item.imageUrl}
                       alt={item.name}
-                      className="w-12 h-12 rounded-xl object-cover shrink-0 border border-white/20 bg-black/40"
+                      className="w-14 h-14 rounded-xl object-cover shrink-0 border border-white/25 bg-black/50"
                     />
                   ) : (
-                    <div className="w-12 h-12 rounded-xl shrink-0 border border-white/20 bg-slate-800/80 flex items-center justify-center text-lg font-black text-amber-300">
+                    <div className="w-14 h-14 rounded-xl shrink-0 border border-white/25 bg-slate-800 flex items-center justify-center text-xl font-black text-amber-300">
                       ★
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
                       <span
-                        className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-black tracking-tight shadow"
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black tracking-tight shadow"
                         style={{ background: theme.badgeBg, color: theme.badgeText }}
                       >
                         기여도 x{item.multiplier}
                       </span>
-                      <span className="text-xs font-extrabold text-amber-300 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                      <span className="text-sm font-black text-amber-300 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
                         {item.price.toLocaleString()}개
                       </span>
                     </div>
                     <div
-                      className="mt-1 text-[17px] font-black text-white truncate leading-tight"
+                      className="mt-1 text-[21px] font-black text-white truncate leading-tight"
                       style={{
                         textShadow:
-                          "0 2px 4px rgba(0,0,0,0.98), -1px -1px 0 rgba(0,0,0,0.85), 1px -1px 0 rgba(0,0,0,0.85)",
+                          "0 2px 4px rgba(0,0,0,0.98), -1px -1px 0 rgba(0,0,0,0.9), 1px -1px 0 rgba(0,0,0,0.9)",
                       }}
                     >
                       {item.name}
