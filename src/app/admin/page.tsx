@@ -15012,7 +15012,9 @@ function AdminPageInner() {
               style={{ background: "linear-gradient(135deg, rgba(59,130,246,0.12) 0%, rgba(30,64,175,0.10) 100%)", boxShadow: "0 8px 24px rgba(30,64,175,0.15)" }}
             >
               <div className="text-xs font-semibold text-blue-200/80">오늘 총 후원액</div>
-              <div className="text-2xl font-extrabold text-white mt-0.5">{uiReady ? formatManThousand(total) : "—"}</div>
+              <div className="text-2xl font-extrabold text-white mt-0.5">
+                {uiReady ? formatManThousand(countableDonorTotal(normalizeDonorsArray(state.donors))) : "—"}
+              </div>
             </div>
             <div
               className="rounded-2xl border border-indigo-300/15 px-4 py-3"
@@ -15047,7 +15049,7 @@ function AdminPageInner() {
                         const sessionLogs = (state.contributionLogs || []).filter(
                           (log) =>
                             !isRestoredContributionLog(log) &&
-                            !(resetAtMs > 0 && Number(log.at || 0) > 0 && Number(log.at) < resetAtMs)
+                            !(resetAtMs > 0 && Number(log.at || 0) < resetAtMs)
                         );
                         return state.members.reduce(
                           (sum, m) =>
