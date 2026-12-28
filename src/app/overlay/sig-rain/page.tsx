@@ -326,15 +326,20 @@ function SigRainOverlayInner() {
                   </div>
                 )}
 
-                <div className="mt-1.5 flex items-center justify-between gap-2 px-1">
+                <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
                   <span
-                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black tracking-tight shadow"
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[13px] font-black tracking-tight whitespace-nowrap shrink-0 shadow-md"
                     style={{ background: theme.badgeBg, color: theme.badgeText }}
                   >
                     기여도 x{item.multiplier}
                   </span>
-                  <span className="text-sm font-black text-amber-300 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-                    {item.price.toLocaleString()}개
+                  <span
+                    className="text-[15px] font-black text-amber-300 tabular-nums whitespace-nowrap shrink-0"
+                    style={{
+                      textShadow: "0 1px 3px rgba(0,0,0,0.98)",
+                    }}
+                  >
+                    {item.price.toLocaleString()}
                   </span>
                 </div>
 
