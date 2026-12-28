@@ -20,6 +20,7 @@ export default function AdminSigRainPage() {
   const [items, setItems] = useState<SigRainItem[]>([]);
   const [soldLogs, setSoldLogs] = useState<SigRainSoldLog[]>([]);
   const [buyerNote, setBuyerNote] = useState("");
+  const [fallingSearch, setFallingSearch] = useState("");
   const [toast, setToast] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const serverOffsetRef = useRef<number>(0);
@@ -152,10 +153,14 @@ export default function AdminSigRainPage() {
     return () => window.clearInterval(id);
   }, []);
 
-  const fallingItems = useMemo(
-    () => items.filter((it) => it.status === "FALLING"),
-    [items]
-  );
+  const fallingItems = useMemo(() => {
+    const base = items.filter((it) => it.status === "FALLING");
+    const q = fallingSearch.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (it) => it.name.toLowerCase().includes(q) || String(it.price).includes(q)
+    );
+  }, [fallingSearch, items]);
 
   const filteredSigs = useMemo(() => {
     const q = sigSearch.trim().toLowerCase();
@@ -286,6 +291,10 @@ export default function AdminSigRainPage() {
 
   const handleComplete = async (itemId: string) => {
     const targetMember = members.find((m) => m.id === selectedMemberId);
+    if (!targetMember) {
+      showToast("먼저 판매 완료할 대상 멤버를 선택해 주세요.");
+      return;
+    }
     const res = await postSigRainAction<{
       ok?: boolean;
       reason?: string;
@@ -299,18 +308,18 @@ export default function AdminSigRainPage() {
       itemId,
       soldBy: buyerNote.trim() || undefined,
       userId: accountUserId || undefined,
-      targetMemberId: targetMember?.id,
-      targetMemberName: targetMember?.name,
+      targetMemberId: targetMember.id,
+      targetMemberName: targetMember.name,
     });
     if (res?.ok) {
       if (res.contribution?.applied && (res.contribution.bonusAmount ?? 0) > 0) {
         showToast(
-          `판매 완료! ${res.contribution.memberName || ""} 기여도 +${(
+          `판매 완료! ${res.contribution.memberName || targetMember.name} 기여도 +${(
             res.contribution.bonusAmount ?? 0
           ).toLocaleString()} 반영`
         );
       } else {
-        showToast("판매 완료 처리되었습니다.");
+        showToast(`판매 완료! (${targetMember.name})`);
       }
     } else if (res?.reason === "already_completed") {
       showToast("이미 판매 완료된 시그입니다.");
@@ -795,34 +804,62 @@ export default function AdminSigRainPage() {
                 🌧️ 실시간 낙하 중 ({fallingItems.length}건)
               </h2>
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={selectedMemberId}
-                  onChange={(e) => setSelectedMemberId(e.target.value)}
-                  className="rounded-lg bg-neutral-950 border border-emerald-500/40 px-2.5 py-1.5 text-xs font-bold text-emerald-200"
-                  title="기여도 배수 보너스를 반영할 대상 멤버"
-                >
-                  <option value="">대상 멤버 (기여도 미반영)</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      대상: {m.name}
-                    </option>
-                  ))}
-                </select>
+                <input
+                  value={fallingSearch}
+                  onChange={(e) => setFallingSearch(e.target.value)}
+                  placeholder="낙하 중 시그 검색..."
+                  className="w-40 rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                />
                 <input
                   value={buyerNote}
                   onChange={(e) => setBuyerNote(e.target.value)}
-                  placeholder="구매자/메모 (선택, 판매 완료 시 함께 표시)"
-                  className="w-56 rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                  placeholder="구매자/메모 (선택)"
+                  className="w-40 rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
                 />
+              </div>
+            </div>
+
+            {/* 대상 멤버 원클릭 선택 바 (판매 완료 전 필수 지정) */}
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 p-2.5 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-bold text-emerald-200">
+                  👤 판매 완료 대상 멤버 선택 (필수)
+                </span>
+                {selectedMemberId ? (
+                  <span className="text-emerald-300 font-bold">
+                    선택됨: {members.find((m) => m.id === selectedMemberId)?.name}
+                  </span>
+                ) : (
+                  <span className="text-rose-300 font-bold">멤버를 선택하세요</span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {members.map((m) => {
+                  const active = m.id === selectedMemberId;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setSelectedMemberId(m.id)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                        active
+                          ? "bg-emerald-500 border-emerald-300 text-slate-950 shadow"
+                          : "bg-neutral-900 border-white/10 text-neutral-300 hover:border-emerald-400/50"
+                      }`}
+                    >
+                      {m.name}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {fallingItems.length === 0 ? (
               <div className="rounded-lg border border-dashed border-white/10 py-10 text-center text-xs text-neutral-500">
-                현재 떨어지는 시그가 없습니다. 좌측에서 시그를 투하하거나 자동 낙하를 켜세요.
+                현재 떨어지는 시그가 없습니다. 좌측에서 ▶ PLAY를 누르거나 시그를 투하하세요.
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 max-h-[540px] overflow-y-auto pr-1">
                 {fallingItems.map((item) => {
                   const waitingSec = Math.max(0, (item.startedAt - nowMs) / 1000);
                   const elapsedSec = Math.max(0, (nowMs - item.startedAt) / 1000);
@@ -836,39 +873,54 @@ export default function AdminSigRainPage() {
                   return (
                     <div
                       key={item.id}
-                      className="rounded-xl border border-white/15 bg-neutral-950/80 p-3 flex items-center justify-between gap-3"
+                      className="rounded-xl border border-white/15 bg-neutral-950/85 p-2.5 flex flex-col justify-between gap-2"
                     >
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-sky-500/20 text-sky-300 border border-sky-400/40">
-                            x{item.multiplier}
-                          </span>
-                          <span className="text-sm font-black text-white truncate">
-                            {item.name}
-                          </span>
-                          <span className="text-xs font-bold text-amber-300">
-                            {item.price.toLocaleString()}개 →{" "}
-                            {(item.price * item.multiplier).toLocaleString()}
-                          </span>
-                          {waitingSec > 0.1 ? (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300">
-                              {waitingSec.toFixed(1)}초 후 출발
-                            </span>
-                          ) : null}
-                        </div>
-                        <div className="h-2 w-full rounded-full bg-neutral-800 overflow-hidden">
-                          <div
-                            className="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-150"
-                            style={{ width: `${pct}%` }}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {item.imageUrl ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={item.imageUrl}
+                            alt={item.name}
+                            className="w-12 h-9 rounded-md object-contain bg-black/50 border border-white/10 shrink-0"
                           />
+                        ) : null}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-black bg-sky-500/20 text-sky-300 border border-sky-400/40 shrink-0">
+                              x{item.multiplier}
+                            </span>
+                            <span className="text-xs font-black text-white truncate">
+                              {item.name}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex items-center justify-between text-[11px]">
+                            <span className="font-bold text-amber-300 tabular-nums">
+                              {item.price.toLocaleString()}
+                              {item.multiplier > 1
+                                ? ` (+${(item.price * (item.multiplier - 1)).toLocaleString()})`
+                                : ""}
+                            </span>
+                            {waitingSec > 0.1 ? (
+                              <span className="text-[10px] text-neutral-400">
+                                {waitingSec.toFixed(1)}s 대기
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-neutral-800 overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-150"
+                          style={{ width: `${pct}%` }}
+                        />
                       </div>
                       <button
                         type="button"
+                        disabled={!selectedMemberId}
                         onClick={() => void handleComplete(item.id)}
-                        className="shrink-0 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-lg"
+                        className="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:bg-neutral-800 disabled:text-neutral-500 text-slate-950 text-xs font-black shadow transition"
                       >
-                        판매 완료
+                        {selectedMemberId ? "판매 완료" : "멤버 선택 필요"}
                       </button>
                     </div>
                   );

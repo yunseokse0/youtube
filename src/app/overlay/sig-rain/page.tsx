@@ -205,7 +205,7 @@ function SigRainOverlayInner() {
     return () => window.cancelAnimationFrame(rafId);
   }, [roomId, stageH]);
 
-  const cardW = Math.max(280, Math.min(380, Math.round(stageW * (isVertical ? 0.34 : 0.22))));
+  const cardW = Math.max(240, Math.min(320, Math.round(stageW * (isVertical ? 0.3 : 0.18))));
   const safeSidePad = Math.max(24, Math.round(stageW * 0.04));
   const usableW = Math.max(0, stageW - safeSidePad * 2 - cardW);
 
@@ -286,55 +286,45 @@ function SigRainOverlayInner() {
               ) : null}
 
               <div
-                className={`relative overflow-hidden rounded-2xl px-4 py-3.5 ${
+                className={`relative overflow-hidden rounded-2xl p-2 ${
                   !isSold ? theme.glowClass : ""
                 }`}
                 style={{
                   background: isSold
                     ? "linear-gradient(145deg, rgba(6, 78, 59, 0.96), rgba(15, 23, 42, 0.98))"
-                    : "rgba(10, 15, 28, 0.92)",
+                    : "rgba(10, 15, 28, 0.88)",
                   border: isSold ? "2px solid #34d399" : theme.border,
                   boxShadow: isSold
                     ? "0 0 36px rgba(52, 211, 153, 0.75), 0 12px 28px rgba(0,0,0,0.8)"
                     : theme.shadow,
                 }}
               >
-                <div className="flex items-center gap-3">
-                  {item.imageUrl ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
+                {/* 시그 롤링 스타일 가로 프레임 (이미지 자체에 이름이 있으므로 텍스트 이름 숨김) */}
+                {item.imageUrl ? (
+                  <div className="relative w-full aspect-[5/3] rounded-xl overflow-hidden bg-black/45 border border-white/15 flex items-center justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={item.imageUrl}
                       alt={item.name}
-                      className="w-14 h-14 rounded-xl object-cover shrink-0 border border-white/25 bg-black/50"
+                      className="w-full h-full object-contain object-center select-none"
                     />
-                  ) : (
-                    <div className="w-14 h-14 rounded-xl shrink-0 border border-white/25 bg-slate-800 flex items-center justify-center text-xl font-black text-amber-300">
-                      ★
-                    </div>
-                  )}
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black tracking-tight shadow"
-                        style={{ background: theme.badgeBg, color: theme.badgeText }}
-                      >
-                        기여도 x{item.multiplier}
-                      </span>
-                      <span className="text-sm font-black text-amber-300 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
-                        {item.price.toLocaleString()}개
-                      </span>
-                    </div>
-                    <div
-                      className="mt-1 text-[21px] font-black text-white truncate leading-tight"
-                      style={{
-                        textShadow:
-                          "0 2px 4px rgba(0,0,0,0.98), -1px -1px 0 rgba(0,0,0,0.9), 1px -1px 0 rgba(0,0,0,0.9)",
-                      }}
-                    >
-                      {item.name}
-                    </div>
                   </div>
+                ) : (
+                  <div className="w-full py-4 rounded-xl bg-slate-900/90 border border-white/15 flex items-center justify-center px-2 text-center">
+                    <span className="text-lg font-black text-white truncate">{item.name}</span>
+                  </div>
+                )}
+
+                <div className="mt-1.5 flex items-center justify-between gap-2 px-1">
+                  <span
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-black tracking-tight shadow"
+                    style={{ background: theme.badgeBg, color: theme.badgeText }}
+                  >
+                    기여도 x{item.multiplier}
+                  </span>
+                  <span className="text-sm font-black text-amber-300 tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                    {item.price.toLocaleString()}개
+                  </span>
                 </div>
 
                 {/* 판매 완료 오버레이 연출 */}
