@@ -18,6 +18,7 @@ export interface SigRainPreset {
   maxPrice: number;
   fallDurationSec: number;
   spreadSec: number;
+  cardScalePct?: number;
   randomMultiplierEnabled: boolean;
 }
 
@@ -30,6 +31,7 @@ export interface SigRainConfig {
   maxPrice: number;
   fallDurationSec: number;
   spreadSec: number;
+  cardScalePct?: number;
   randomMultiplierEnabled: boolean;
   weights: SigRainMultiplierWeights;
   usePresetSequence?: boolean;

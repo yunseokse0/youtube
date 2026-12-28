@@ -699,26 +699,48 @@ export default function AdminSigRainPage() {
                 />
               </label>
             </div>
-            <div className="flex items-center justify-between text-[11px] text-neutral-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-400">
               <span>
                 현재 금액대 해당 시그:{" "}
                 <strong className={matchingRangeCount > 0 ? "text-sky-300" : "text-rose-400"}>
                   {matchingRangeCount}개
                 </strong>
               </span>
-              <button
-                type="button"
-                onClick={() =>
-                  pushConfig({ ...config, autoSpawnEnabled: !config.autoSpawnEnabled })
-                }
-                className={`px-2.5 py-1 rounded-md font-bold border transition ${
-                  config.autoSpawnEnabled
-                    ? "bg-sky-600 border-sky-400 text-white"
-                    : "bg-neutral-800 border-white/10 text-neutral-400"
-                }`}
-              >
-                {config.autoSpawnEnabled ? "🔁 연속 자동낙하 ON" : "⏸ 연속 자동낙하 OFF"}
-              </button>
+              <div className="flex items-center gap-2">
+                <label className="flex items-center gap-1.5 text-neutral-300">
+                  <span>UI 크기:</span>
+                  <input
+                    type="range"
+                    min={50}
+                    max={200}
+                    step={5}
+                    value={config.cardScalePct ?? 100}
+                    onChange={(e) =>
+                      pushConfig({
+                        ...config,
+                        cardScalePct: Math.max(50, Math.min(200, Number(e.target.value) || 100)),
+                      })
+                    }
+                    className="w-24 accent-sky-400"
+                  />
+                  <span className="w-10 text-right font-bold text-sky-300 tabular-nums">
+                    {config.cardScalePct ?? 100}%
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    pushConfig({ ...config, autoSpawnEnabled: !config.autoSpawnEnabled })
+                  }
+                  className={`px-2.5 py-1 rounded-md font-bold border transition ${
+                    config.autoSpawnEnabled
+                      ? "bg-sky-600 border-sky-400 text-white"
+                      : "bg-neutral-800 border-white/10 text-neutral-400"
+                  }`}
+                >
+                  {config.autoSpawnEnabled ? "🔁 연속 자동낙하 ON" : "⏸ 연속 자동낙하 OFF"}
+                </button>
+              </div>
             </div>
 
             <div className="space-y-2 pt-2 border-t border-white/10">

@@ -60,6 +60,7 @@ export const DEFAULT_SIG_RAIN_CONFIG: SigRainConfig = {
   maxPrice: 0,
   fallDurationSec: 10,
   spreadSec: 4,
+  cardScalePct: 100,
   randomMultiplierEnabled: true,
   weights: { ...DEFAULT_SIG_RAIN_WEIGHTS },
   usePresetSequence: true,
@@ -330,6 +331,7 @@ export function hydrateSigRainRoom(
       maxPrice: Math.max(0, Math.round(Number(persisted.config.maxPrice) || 0)),
       fallDurationSec: Math.max(2, Math.min(600, Number(persisted.config.fallDurationSec) || 10)),
       spreadSec: Math.max(0, Math.min(300, Number(persisted.config.spreadSec) ?? 4)),
+      cardScalePct: Math.max(50, Math.min(200, Math.round(Number(persisted.config.cardScalePct) || 100))),
       randomMultiplierEnabled:
         typeof persisted.config.randomMultiplierEnabled === "boolean"
           ? persisted.config.randomMultiplierEnabled
@@ -700,6 +702,10 @@ export function updateSigRainConfig(
       patch.spreadSec !== undefined
         ? Math.max(0, Math.min(300, Number(patch.spreadSec) ?? 4))
         : room.config.spreadSec,
+    cardScalePct:
+      patch.cardScalePct !== undefined
+        ? Math.max(50, Math.min(200, Math.round(Number(patch.cardScalePct) || 100)))
+        : room.config.cardScalePct ?? 100,
     randomMultiplierEnabled:
       typeof patch.randomMultiplierEnabled === "boolean"
         ? patch.randomMultiplierEnabled

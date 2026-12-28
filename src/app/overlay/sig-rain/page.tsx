@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import confetti from "canvas-confetti";
 import { connectSigRainSync, postSigRainAction } from "@/lib/sig-rain-sync";
 import type { SigRainItem, SigRainMultiplier } from "@/types/sig-rain";
 
@@ -15,16 +16,16 @@ interface BurstParticle {
   size: number;
 }
 
-const BURST_PARTICLES: BurstParticle[] = Array.from({ length: 14 }, (_, i) => {
-  const angle = (Math.PI * 2 * i) / 14;
-  const dist = 54 + (i % 3) * 24;
-  const colors = ["#fde047", "#34d399", "#f472b6", "#38bdf8", "#ffffff"];
+const BURST_PARTICLES: BurstParticle[] = Array.from({ length: 28 }, (_, i) => {
+  const angle = (Math.PI * 2 * i) / 28;
+  const dist = 90 + (i % 4) * 38;
+  const colors = ["#fde047", "#34d399", "#f472b6", "#38bdf8", "#fb923c", "#ffffff"];
   return {
     id: i,
     dx: Math.round(Math.cos(angle) * dist),
     dy: Math.round(Math.sin(angle) * dist),
     color: colors[i % colors.length]!,
-    size: 5 + (i % 3) * 2,
+    size: 7 + (i % 4) * 3,
   };
 });
 
@@ -93,6 +94,16 @@ function SigRainOverlayInner() {
   const orientationQuery = searchParams.get("orientation")?.toLowerCase();
 
   const [items, setItems] = useState<SigRainItem[]>([]);
+  const [cardScalePct, setCardScalePct] = useState<number>(100);
+  const [celebrationBanner, setCelebrationBanner] = useState<{
+    id: string;
+    memberName: string;
+    sigName: string;
+    multiplier: SigRainMultiplier;
+    contribution: number;
+    soldBy?: string;
+    expiresAt: number;
+  } | null>(null);
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1920, h: 1080 });
   const [renderNowMs, setRenderNowMs] = useState<number>(() => Date.now());
 
@@ -129,6 +140,16 @@ function SigRainOverlayInner() {
       if (event.type === "sigRain:sync") {
         serverOffsetRef.current = event.payload.serverNow - Date.now();
         setItems(event.payload.items || []);
+        if (typeof event.payload.config?.cardScalePct === "number") {
+          setCardScalePct(event.payload.config.cardScalePct);
+        }
+        return;
+      }
+      if (event.type === "sigRain:config") {
+        serverOffsetRef.current = event.payload.serverNow - Date.now();
+        if (typeof event.payload.config?.cardScalePct === "number") {
+          setCardScalePct(event.payload.config.cardScalePct);
+        }
         return;
       }
       if (event.type === "sigRain:spawn") {
@@ -145,6 +166,43 @@ function SigRainOverlayInner() {
         setItems((prev) =>
           prev.map((it) => (it.id === soldItem.id ? soldItem : it))
         );
+        setCelebrationBanner({
+          id: soldItem.id,
+          memberName: soldItem.soldMemberName || "판매 완료",
+          sigName: soldItem.name,
+          multiplier: soldItem.multiplier,
+          contribution: soldItem.price * soldItem.multiplier,
+          soldBy: soldItem.soldBy,
+          expiresAt: Date.now() + 2200,
+        });
+        try {
+          void confetti({
+            particleCount: 110,
+            spread: 115,
+            startVelocity: 48,
+            origin: { x: 0.5, y: 0.55 },
+            colors: ["#34d399", "#fde047", "#38bdf8", "#f472b6", "#ffffff"],
+            disableForReducedMotion: true,
+          });
+          window.setTimeout(() => {
+            void confetti({
+              particleCount: 70,
+              spread: 95,
+              startVelocity: 38,
+              origin: { x: 0.3, y: 0.5 },
+              disableForReducedMotion: true,
+            });
+            void confetti({
+              particleCount: 70,
+              spread: 95,
+              startVelocity: 38,
+              origin: { x: 0.7, y: 0.5 },
+              disableForReducedMotion: true,
+            });
+          }, 160);
+        } catch {
+          /* ignore confetti errors */
+        }
         return;
       }
       if (event.type === "sigRain:expire") {
@@ -215,10 +273,13 @@ function SigRainOverlayInner() {
     return () => window.cancelAnimationFrame(rafId);
   }, [roomId, stageH]);
 
+  const scaleFactor = Math.max(0.5, Math.min(2, (cardScalePct || 100) / 100));
   const safeSidePad = Math.max(20, Math.round(stageW * 0.03));
   const maxLaneCardW = Math.max(180, Math.floor((stageW - safeSidePad * 2 - 48) / 4));
-  const cardW = Math.min(isVertical ? 250 : 320, maxLaneCardW);
-  const usableW = Math.max(0, stageW - safeSidePad * 2 - cardW);
+  const baseCardW = Math.min(isVertical ? 250 : 320, maxLaneCardW);
+  const cardW = baseCardW;
+  const effectiveCardW = Math.round(baseCardW * scaleFactor);
+  const usableW = Math.max(0, stageW - safeSidePad * 2 - effectiveCardW);
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-transparent select-none pointer-events-none">
@@ -283,8 +344,9 @@ function SigRainOverlayInner() {
                 left: x,
                 top: y,
                 width: cardW,
+                zoom: scaleFactor,
                 opacity,
-                transform: isSold ? "scale(1.06)" : undefined,
+                transform: isSold ? "scale(1.08)" : undefined,
                 transition: isSold ? "transform 180ms ease-out" : undefined,
               }}
             >
@@ -345,31 +407,34 @@ function SigRainOverlayInner() {
 
                 {/* 판매 완료 오버레이 연출 */}
                 {isSold ? (
-                  <div className="mt-2 pt-2 border-t border-emerald-400/35 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
+                  <div className="mt-2 pt-2 border-t border-emerald-400/45 text-center space-y-1">
+                    {item.soldMemberName ? (
+                      <div
+                        className="text-2xl font-black text-white tracking-tight leading-none"
+                        style={{ textShadow: "0 2px 8px rgba(0,0,0,0.98)" }}
+                      >
+                        {item.soldMemberName}
+                      </div>
+                    ) : null}
+                    <div className="flex items-center justify-center gap-2">
                       <span className="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 text-[11px] font-black tracking-wider">
-                        SOLD OUT · 판매 완료
+                        판매 완료
                       </span>
                       <span className="text-sm font-black text-emerald-300 tabular-nums">
                         +{(item.price * item.multiplier).toLocaleString()}
                       </span>
                     </div>
-                    {item.soldMemberName ? (
-                      <div className="text-sm font-black text-white drop-shadow">
-                        👤 {item.soldMemberName}
-                      </div>
-                    ) : null}
                   </div>
                 ) : null}
                 {isSold && item.soldBy ? (
-                  <div className="mt-0.5 text-[11px] font-bold text-emerald-100/90 truncate">
+                  <div className="mt-0.5 text-center text-[11px] font-bold text-emerald-100/90 truncate">
                     구매: {item.soldBy}
                   </div>
                 ) : null}
               </div>
 
               {/* 파티클 버스트 */}
-              {isSold && soldAgeMs < 1100 ? (
+              {isSold && soldAgeMs < 1400 ? (
                 <div className="pointer-events-none absolute left-1/2 top-1/2">
                   {BURST_PARTICLES.map((p) => (
                     <span
@@ -380,10 +445,10 @@ function SigRainOverlayInner() {
                           width: p.size,
                           height: p.size,
                           background: p.color,
-                          boxShadow: `0 0 8px ${p.color}`,
+                          boxShadow: `0 0 12px ${p.color}`,
                           "--dx": `${p.dx}px`,
                           "--dy": `${p.dy}px`,
-                          animation: "sigRainBurst 750ms ease-out forwards",
+                          animation: "sigRainBurst 950ms ease-out forwards",
                         } as React.CSSProperties
                       }
                     />
@@ -393,6 +458,34 @@ function SigRainOverlayInner() {
             </div>
           );
         })}
+
+        {/* 화면 중앙 대형 판매 완료 멤버 표시 */}
+        {celebrationBanner && Date.now() < celebrationBanner.expiresAt ? (
+          <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
+            <div
+              key={celebrationBanner.id}
+              className="rounded-3xl border-2 border-emerald-400/90 bg-slate-950/90 px-10 py-6 text-center shadow-[0_0_70px_rgba(52,211,153,0.7)]"
+            >
+              <div className="inline-block px-4 py-1 rounded-full bg-emerald-400 text-slate-950 text-xs font-black tracking-widest mb-2">
+                🎉 판매 완료 · 기여도 x{celebrationBanner.multiplier}
+              </div>
+              <div
+                className="text-5xl font-black text-white tracking-tight"
+                style={{ textShadow: "0 4px 16px rgba(0,0,0,0.98)" }}
+              >
+                {celebrationBanner.memberName}
+              </div>
+              <div className="mt-2 text-lg font-extrabold text-amber-300 tabular-nums">
+                {celebrationBanner.sigName} · +{celebrationBanner.contribution.toLocaleString()}
+              </div>
+              {celebrationBanner.soldBy ? (
+                <div className="mt-1 text-sm font-bold text-emerald-200">
+                  구매: {celebrationBanner.soldBy}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );
