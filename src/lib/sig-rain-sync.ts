@@ -55,7 +55,14 @@ export async function postSigRainAction<T = unknown>(
         sig: Pick<SigItem, "id" | "name" | "price" | "imageUrl"> & { sigCode?: string };
         catalog?: SigItem[];
       }
-    | { type: "sigRain:complete"; itemId: string; soldBy?: string }
+    | {
+        type: "sigRain:complete";
+        itemId: string;
+        soldBy?: string;
+        userId?: string;
+        targetMemberId?: string;
+        targetMemberName?: string;
+      }
     | { type: "sigRain:expire"; itemId: string }
     | { type: "sigRain:config"; config: Partial<SigRainConfig>; catalog?: SigItem[] }
     | { type: "sigRain:clear" }

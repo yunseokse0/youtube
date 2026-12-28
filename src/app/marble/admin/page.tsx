@@ -542,6 +542,7 @@ export default function MarbleAdminPage() {
   const handleResult = useCallback(
     (resultType: ResultType) => {
       clearScheduledAnimations();
+      const snapshotBefore = stateRef.current;
       let penaltyToast: string | null = null;
       commitState((prev) => {
         const next = applyPhaseResult(prev, resultType);
@@ -552,6 +553,54 @@ export default function MarbleAdminPage() {
         }
         return next;
       });
+      if (resultType === "CLEAR" && snapshotBefore.openedSig) {
+        const sig = snapshotBefore.openedSig;
+        const tileIdx = snapshotBefore.activeTileIndex;
+        const tile = tileIdx !== null ? snapshotBefore.board[tileIdx] : undefined;
+        const mult = Math.max(1, Number(sig.multiplier ?? tile?.multiplier ?? 1));
+        const targetCrew =
+          (snapshotBefore.crew[snapshotBefore.currentTurnIndex] &&
+          !snapshotBefore.crew[snapshotBefore.currentTurnIndex].excluded
+            ? snapshotBefore.crew[snapshotBefore.currentTurnIndex]
+            : snapshotBefore.crew.find((c) => !c.excluded)) ?? null;
+        if (sig.price > 0 && mult > 1 && targetCrew) {
+          const uParam =
+            typeof window !== "undefined"
+              ? new URLSearchParams(window.location.search).get("u")?.trim() || ""
+              : "";
+          void fetch("/api/marble/contribution", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              userId: uParam || undefined,
+              memberId: targetCrew.id,
+              memberName: targetCrew.name,
+              baseSigPrice: sig.price,
+              multiplier: mult,
+              sigName: sig.name,
+              logId: `marble_bonus_${snapshotBefore.revision}_${Date.now()}`,
+            }),
+          })
+            .then(async (res) => {
+              if (!res.ok) return;
+              const data = (await res.json()) as {
+                applied?: boolean;
+                bonusAmount?: number;
+                memberName?: string;
+              };
+              if (data.applied && (data.bonusAmount ?? 0) > 0) {
+                showToast(
+                  `${data.memberName || targetCrew.name} 기여도 +${(
+                    data.bonusAmount ?? 0
+                  ).toLocaleString()} 반영 (${mult}배 보너스)`
+                );
+              }
+            })
+            .catch(() => {
+              /* ignore contribution sync errors */
+            });
+        }
+      }
       if (penaltyToast) showToast(penaltyToast);
       const displayMs = resultType === "FAIL" ? 2800 : 1500;
       const idleId = window.setTimeout(() => {

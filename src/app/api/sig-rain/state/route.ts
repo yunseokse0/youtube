@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getCookieUserIdFromRequest } from "@/app/api/_shared/user-id";
+import { applyMultiplierBonusContribution } from "@/lib/bonus-contribution";
 import {
   clearSigRainItems,
   completeSigRainItem,
@@ -45,6 +47,9 @@ export async function POST(req: NextRequest) {
       catalog?: SigItem[];
       itemId?: string;
       soldBy?: string;
+      userId?: string;
+      targetMemberId?: string;
+      targetMemberName?: string;
       presetIndex?: number;
       config?: Partial<SigRainConfig>;
     };
@@ -83,8 +88,42 @@ export async function POST(req: NextRequest) {
         const res = completeSigRainItem(roomId, body.itemId, body.soldBy);
         if (res.ok) {
           await persistSigRainRoom(roomId);
+          const effectiveUserId =
+            String(body.userId || "").trim() ||
+            (roomId !== "default" ? roomId : "") ||
+            getCookieUserIdFromRequest(req) ||
+            "";
+          let contribution:
+            | {
+                applied: boolean;
+                reason?: string;
+                bonusAmount: number;
+                memberId?: string;
+                memberName?: string;
+              }
+            | undefined;
+          if (
+            res.item.multiplier > 1 &&
+            res.item.price > 0 &&
+            (body.targetMemberId || body.targetMemberName) &&
+            effectiveUserId
+          ) {
+            contribution = await applyMultiplierBonusContribution({
+              userId: effectiveUserId,
+              memberId: body.targetMemberId,
+              memberName: body.targetMemberName,
+              baseSigPrice: res.item.price,
+              multiplier: res.item.multiplier,
+              sigName: res.item.name,
+              sourceLabel: "시그 산성비",
+              donorName: body.soldBy,
+              logId: `sigrain_bonus_${res.item.id}`,
+              at: res.log.soldAt,
+            });
+          }
+          return NextResponse.json({ ...res, contribution });
         }
-        return NextResponse.json(res, { status: res.ok ? 200 : 409 });
+        return NextResponse.json(res, { status: 409 });
       }
 
       case "sigRain:expire": {

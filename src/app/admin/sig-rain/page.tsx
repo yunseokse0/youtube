@@ -10,6 +10,9 @@ import type { SigRainConfig, SigRainItem, SigRainPreset, SigRainSoldLog } from "
 
 export default function AdminSigRainPage() {
   const [roomId, setRoomId] = useState("default");
+  const [accountUserId, setAccountUserId] = useState("");
+  const [members, setMembers] = useState<Array<{ id: string; name: string }>>([]);
+  const [selectedMemberId, setSelectedMemberId] = useState("");
   const [sigs, setSigs] = useState<SigItem[]>(MOCK_SIGS);
   const [sigSource, setSigSource] = useState<"external" | "mock">("mock");
   const [sigSearch, setSigSearch] = useState("");
@@ -26,13 +29,40 @@ export default function AdminSigRainPage() {
     window.setTimeout(() => setToast(null), 2200);
   }, []);
 
-  const loadSigs = useCallback(async () => {
+  const loadSigs = useCallback(async (uParam?: string) => {
     try {
-      const stateRes = await fetch("/api/state", { cache: "no-store" });
+      let resolvedUid = uParam || "";
+      if (!resolvedUid) {
+        const meRes = await fetch("/api/auth/me", { cache: "no-store" });
+        if (meRes.ok) {
+          const meData = (await meRes.json()) as { user?: { id?: string } | null };
+          resolvedUid = String(meData?.user?.id || "").trim();
+        }
+      }
+      if (resolvedUid) {
+        setAccountUserId(resolvedUid);
+      }
+
+      const stateUrl = resolvedUid
+        ? `/api/state?u=${encodeURIComponent(resolvedUid)}`
+        : "/api/state";
+      const stateRes = await fetch(stateUrl, { cache: "no-store" });
       if (stateRes.ok) {
         const data = (await stateRes.json()) as {
+          members?: Array<{ id: string; name: string }>;
           sigInventory?: Array<{ id?: string; name?: string; price?: number; imageUrl?: string }>;
         };
+        if (Array.isArray(data.members)) {
+          const validMembers = data.members.filter(
+            (m) => m && String(m.name || "").trim() && !String(m.name).includes("운영비")
+          );
+          setMembers(validMembers);
+          setSelectedMemberId((prev) =>
+            prev && validMembers.some((m) => m.id === prev)
+              ? prev
+              : validMembers[0]?.id || ""
+          );
+        }
         if (Array.isArray(data.sigInventory)) {
           const mapped = data.sigInventory
             .map((it, idx) => ({
@@ -70,7 +100,7 @@ export default function AdminSigRainPage() {
     if (rParam || uParam) {
       setRoomId(rParam || uParam || "default");
     }
-    void loadSigs();
+    void loadSigs(uParam || undefined);
   }, [loadSigs]);
 
   useEffect(() => {
@@ -226,13 +256,33 @@ export default function AdminSigRainPage() {
   };
 
   const handleComplete = async (itemId: string) => {
-    const res = await postSigRainAction<{ ok?: boolean; reason?: string }>(roomId, {
+    const targetMember = members.find((m) => m.id === selectedMemberId);
+    const res = await postSigRainAction<{
+      ok?: boolean;
+      reason?: string;
+      contribution?: {
+        applied?: boolean;
+        bonusAmount?: number;
+        memberName?: string;
+      };
+    }>(roomId, {
       type: "sigRain:complete",
       itemId,
       soldBy: buyerNote.trim() || undefined,
+      userId: accountUserId || undefined,
+      targetMemberId: targetMember?.id,
+      targetMemberName: targetMember?.name,
     });
     if (res?.ok) {
-      showToast("판매 완료 처리되었습니다.");
+      if (res.contribution?.applied && (res.contribution.bonusAmount ?? 0) > 0) {
+        showToast(
+          `판매 완료! ${res.contribution.memberName || ""} 기여도 +${(
+            res.contribution.bonusAmount ?? 0
+          ).toLocaleString()} 반영`
+        );
+      } else {
+        showToast("판매 완료 처리되었습니다.");
+      }
     } else if (res?.reason === "already_completed") {
       showToast("이미 판매 완료된 시그입니다.");
     } else if (res?.reason === "already_expired" || res?.reason === "not_found") {
@@ -691,12 +741,27 @@ export default function AdminSigRainPage() {
               <h2 className="text-sm font-bold">
                 🌧️ 실시간 낙하 중 ({fallingItems.length}건)
               </h2>
-              <input
-                value={buyerNote}
-                onChange={(e) => setBuyerNote(e.target.value)}
-                placeholder="구매자/메모 (선택, 판매 완료 시 함께 표시)"
-                className="w-64 rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={selectedMemberId}
+                  onChange={(e) => setSelectedMemberId(e.target.value)}
+                  className="rounded-lg bg-neutral-950 border border-emerald-500/40 px-2.5 py-1.5 text-xs font-bold text-emerald-200"
+                  title="기여도 배수 보너스를 반영할 대상 멤버"
+                >
+                  <option value="">대상 멤버 (기여도 미반영)</option>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      대상: {m.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={buyerNote}
+                  onChange={(e) => setBuyerNote(e.target.value)}
+                  placeholder="구매자/메모 (선택, 판매 완료 시 함께 표시)"
+                  className="w-56 rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                />
+              </div>
             </div>
 
             {fallingItems.length === 0 ? (
