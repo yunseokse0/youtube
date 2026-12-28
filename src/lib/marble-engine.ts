@@ -101,6 +101,13 @@ export function subscribeMarbleHub(sub: Subscriber): () => void {
 
 export function setMarbleGameState(nextState: GameState): MarbleHubSnapshot {
   const store = getStore();
+  if (
+    typeof nextState.revision === "number" &&
+    typeof store.gameState.revision === "number" &&
+    nextState.revision < store.gameState.revision
+  ) {
+    return getMarbleHubSnapshot();
+  }
   store.gameState = nextState;
   notifySubscribers(store);
   return getMarbleHubSnapshot();

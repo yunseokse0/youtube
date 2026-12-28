@@ -896,7 +896,9 @@ export default function MarbleOverlayPage() {
         </div>
 
         <div className="rounded-xl bg-[#0f121d]/95 border border-white/25 px-4 py-2.5 shadow-xl max-w-[420px]">
-          <div className="text-xs font-extrabold text-white/80 text-center mb-1.5">진행 순서</div>
+          <div className="text-xs font-extrabold text-white/80 text-center mb-1.5">
+            진행 순서 · 목표 {gameState.targetLaps ?? 2}바퀴
+          </div>
           <div className="flex flex-wrap items-center justify-center gap-1.5 text-sm font-extrabold">
             {participatingCrew.map((m, idx) => {
               const isTurn = activeCrew?.id === m.id;
@@ -910,7 +912,7 @@ export default function MarbleOverlayPage() {
                     }`}
                   >
                     {m.name}
-                    {(m.laps || 0) > 0 ? `(${m.laps})` : ""}
+                    {(m.laps || 0) > 0 ? `(${m.laps}/${gameState.targetLaps ?? 2})` : ""}
                   </span>
                   {idx < participatingCrew.length - 1 ? (
                     <span className="text-white/40">→</span>

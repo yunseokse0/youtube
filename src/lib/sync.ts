@@ -64,17 +64,22 @@ export function connectSync(handlers: {
   };
 }
 
+let pushChain: Promise<void> = Promise.resolve();
+
 export async function pushGameState(gameState: GameState): Promise<void> {
   createBroadcastSyncAdapter().publish(gameState);
-  try {
-    await fetch("/api/marble/state", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "SET_STATE", gameState }),
+  pushChain = pushChain
+    .then(async () => {
+      await fetch("/api/marble/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "SET_STATE", gameState }),
+      });
+    })
+    .catch(() => {
+      // fallback to local BroadcastChannel already published
     });
-  } catch {
-    // fallback to local BroadcastChannel already published
-  }
+  return pushChain;
 }
 
 export async function updateMarbleSettings(patch: {

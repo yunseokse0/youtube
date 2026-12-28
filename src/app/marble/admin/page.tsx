@@ -389,7 +389,7 @@ export default function MarbleAdminPage() {
               const openedSig = pickSigForTile(landedTile, sigs);
               const suddenMission =
                 landedTile?.type === "DOUBLE_OR_NOTHING" ? pickSuddenMission() : null;
-              const banner =
+              const baseBanner =
                 landedTile?.type === "HELL"
                   ? "해당 시그 판매 실패 시 출발지로 이동"
                   : landedTile?.type === "MULTIPLIER_2X"
@@ -402,7 +402,15 @@ export default function MarbleAdminPage() {
                   ? "감옥 도착! 탈출 시그 필요"
                   : landedTile?.type === "CHANCE"
                   ? "행운의 찬스카드 오픈!"
-                  : "시그 판매 대기";
+                  : openedSig
+                  ? "시그 판매 대기"
+                  : "";
+              const banner =
+                isDouble && !openedSig && landedTile?.type !== "DOUBLE_OR_NOTHING"
+                  ? baseBanner
+                    ? `${baseBanner} · 🎲 더블! 한 번 더 굴리세요!`
+                    : "🎲 더블! 한 번 더 굴리세요!"
+                  : baseBanner || null;
 
               const shouldAutoStartTimer =
                 Boolean(openedSig) || landedTile?.type === "DOUBLE_OR_NOTHING";
@@ -420,6 +428,15 @@ export default function MarbleAdminPage() {
                 timerLastTickAt: shouldAutoStartTimer ? Date.now() : null,
               });
             });
+            if (stepIdx === path.length - 1 && isDouble) {
+              const landedType = stateRef.current.board[tileIdx]?.type;
+              if (landedType === "START" || landedType === "WORLD_TOUR") {
+                const doubleIdleId = window.setTimeout(() => {
+                  commitState((prev) => resetPhaseToIdle(prev, true));
+                }, 2200);
+                timersRef.current.push(doubleIdleId);
+              }
+            }
           }, (stepIdx + 1) * stepDurationMs);
           timersRef.current.push(stepId);
         });
@@ -1722,11 +1739,18 @@ export default function MarbleAdminPage() {
                     className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
                     value={gameState.targetLaps ?? 2}
                     onChange={(e) =>
-                      commitState((prev) =>
-                        stampState(prev, {
-                          targetLaps: Math.max(1, Math.min(10, Number(e.target.value) || 1)),
-                        })
-                      )
+                      commitState((prev) => {
+                        const nextLaps = Math.max(1, Math.min(10, Number(e.target.value) || 1));
+                        const prevLaps = prev.targetLaps ?? 2;
+                        const curRule = prev.raceRuleText ?? "";
+                        const nextRule = curRule.includes(`${prevLaps}바퀴`)
+                          ? curRule.replace(`${prevLaps}바퀴`, `${nextLaps}바퀴`)
+                          : curRule;
+                        return stampState(prev, {
+                          targetLaps: nextLaps,
+                          raceRuleText: nextRule,
+                        });
+                      })
                     }
                   />
                 </label>

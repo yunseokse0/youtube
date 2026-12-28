@@ -197,6 +197,7 @@ export function applyPhaseResult(state: GameState, resultType: ResultType): Game
     return stampState(state, {
       phase: "RESULT",
       resultType,
+      openedSig: null,
       statusBanner: "시그 방어 완료!",
       failPenalty: null,
       timerRunning: false,
@@ -235,12 +236,9 @@ export function applyPhaseResult(state: GameState, resultType: ResultType): Game
     nextCrew = state.crew.map((c) =>
       active && c.id === active.id ? { ...c, position: returnPos } : c
     );
-    const picked =
-      STUDIO_FAIL_PENALTIES[Math.floor(Math.random() * STUDIO_FAIL_PENALTIES.length)] ||
-      STUDIO_FAIL_PENALTIES[0];
     failPenalty = {
-      title: `원위치 복귀 (${picked.title})`,
-      description: picked.description,
+      title: "이전 칸으로 복귀",
+      description: `${active?.name ?? "크루원"}님이 주사위를 굴리기 전 위치(#${String(returnPos).padStart(2, "0")})로 돌아갑니다.`,
       autoShieldUsed: false,
     };
   }
@@ -249,6 +247,7 @@ export function applyPhaseResult(state: GameState, resultType: ResultType): Game
     crew: nextCrew,
     phase: "RESULT",
     resultType,
+    openedSig: null,
     statusBanner: banner,
     failPenalty,
     timerRunning: false,
@@ -355,9 +354,14 @@ export function applyGoldenKeyCardEffect(
 }
 
 export function resetPhaseToIdle(state: GameState, advanceTurn = false): GameState {
-  const nextTurn = advanceTurn
-    ? getNextActiveTurnIndex(state.crew, state.currentTurnIndex)
-    : state.currentTurnIndex;
+  const isDoubleBonus =
+    advanceTurn &&
+    state.resultType !== "FAIL" &&
+    Boolean(state.dicePair && state.dicePair[0] > 0 && state.dicePair[0] === state.dicePair[1]);
+  const nextTurn =
+    advanceTurn && !isDoubleBonus
+      ? getNextActiveTurnIndex(state.crew, state.currentTurnIndex)
+      : state.currentTurnIndex;
   return stampState(state, {
     phase: "IDLE",
     diceValue: null,
@@ -365,7 +369,7 @@ export function resetPhaseToIdle(state: GameState, advanceTurn = false): GameSta
     movingPath: [],
     activeTileIndex: null,
     openedSig: null,
-    statusBanner: null,
+    statusBanner: isDoubleBonus ? "🎲 더블! 한 번 더 굴리세요!" : null,
     goldenKeyCard: null,
     resultType: null,
     failPenalty: null,
