@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 
 const PIP_POSITIONS: Record<number, number[]> = {
@@ -85,6 +86,7 @@ export function Dice3D({
   tiltY = 18,
   isRolling = false,
   rollKey,
+  diceIndex = 0,
 }: {
   value: number;
   isGolden?: boolean;
@@ -92,10 +94,35 @@ export function Dice3D({
   tiltY?: number;
   isRolling?: boolean;
   rollKey?: string | number;
+  diceIndex?: number;
 }) {
   const safeValue = value >= 1 && value <= 6 ? value : 1;
   const target = FACE_TARGET_ROTATION[safeValue];
   const half = 48; // 96px cube -> 48px translateZ
+
+  // Only trigger a new roll animation when entering ROLLING (or rollKey changes while rolling).
+  // Never remount when isRolling turns false, so the settle finishes seamlessly without snapping.
+  const [rollEpoch, setRollEpoch] = useState(0);
+  const lastRollKeyRef = useRef<string | number | undefined>(undefined);
+  const wasRollingRef = useRef(false);
+
+  useEffect(() => {
+    if (isRolling) {
+      if (!wasRollingRef.current || (rollKey !== undefined && rollKey !== lastRollKeyRef.current)) {
+        lastRollKeyRef.current = rollKey;
+        setRollEpoch((n) => n + 1);
+      }
+    }
+    wasRollingRef.current = isRolling;
+  }, [isRolling, rollKey]);
+
+  const isSecond = diceIndex % 2 === 1;
+  const dirY = isSecond ? -1 : 1;
+  const dirZ = isSecond ? -1 : 1;
+  const delay = isSecond ? 0.045 : 0;
+
+  const finalX = 720 + target.x + tiltX;
+  const finalY = 720 * dirY + target.y + tiltY;
 
   return (
     <div
@@ -106,37 +133,67 @@ export function Dice3D({
       }}
     >
       <motion.div
-        key={`cube-${safeValue}-${isGolden ? "g" : "n"}-${rollKey ?? ""}`}
+        key={`dice-${diceIndex}-epoch-${rollEpoch}`}
         initial={
-          isRolling
-            ? { rotateX: 0, rotateY: 0, y: -60, scale: 0.72 }
-            : { rotateX: 270, rotateY: -270, scale: 0.8 }
+          rollEpoch > 0
+            ? {
+                rotateX: target.x + tiltX - 180,
+                rotateY: target.y + tiltY - 180 * dirY,
+                rotateZ: -360 * dirZ,
+                x: isSecond ? 10 : -10,
+                y: -38,
+                scale: 0.88,
+              }
+            : false
         }
         animate={
-          isRolling
+          rollEpoch > 0
             ? {
-                rotateX: [0, 540, 900, 1080 + target.x + tiltX],
-                rotateY: [0, -360, -720, -1080 + target.y + tiltY],
-                rotateZ: [0, 180, -90, 0],
-                y: [0, -42, 10, -16, 0],
-                scale: [0.85, 1.24, 0.92, 1.08, 1],
+                rotateX: finalX,
+                rotateY: finalY,
+                rotateZ: 0,
+                x: [isSecond ? 10 : -10, isSecond ? -4 : 4, 0],
+                y: [-38, 4, -18, 2, -6, 0],
+                scale: [0.88, 1.12, 0.96, 1.04, 0.99, 1],
               }
             : {
-                rotateX: 720 + target.x + tiltX,
-                rotateY: 720 + target.y + tiltY,
+                rotateX: finalX,
+                rotateY: finalY,
                 rotateZ: 0,
+                x: 0,
                 y: 0,
-                scale: [0.88, 1.08, 1],
+                scale: 1,
               }
         }
         transition={
-          isRolling
+          rollEpoch > 0
             ? {
-                duration: 0.92,
-                ease: [0.16, 1, 0.3, 1],
+                duration: 0.7,
+                delay,
+                rotateX: { duration: 0.7, delay, ease: [0.12, 0.88, 0.22, 1] },
+                rotateY: { duration: 0.7, delay, ease: [0.12, 0.88, 0.22, 1] },
+                rotateZ: { duration: 0.68, delay, ease: [0.15, 0.85, 0.25, 1] },
+                y: {
+                  duration: 0.7,
+                  delay,
+                  times: [0, 0.36, 0.56, 0.74, 0.88, 1],
+                  ease: "easeOut",
+                },
+                scale: {
+                  duration: 0.7,
+                  delay,
+                  times: [0, 0.36, 0.56, 0.74, 0.88, 1],
+                  ease: "easeOut",
+                },
+                x: {
+                  duration: 0.7,
+                  delay,
+                  times: [0, 0.55, 1],
+                  ease: "easeOut",
+                },
               }
             : {
-                duration: 0.65,
+                duration: 0.42,
                 ease: [0.22, 1, 0.36, 1],
               }
         }
@@ -144,6 +201,7 @@ export function Dice3D({
           width: "96px",
           height: "96px",
           transformStyle: "preserve-3d",
+          willChange: "transform",
         }}
         className="relative"
       >

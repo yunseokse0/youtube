@@ -555,6 +555,7 @@ export default function MarbleOverlayPage() {
                     tiltY={22}
                     isRolling={gameState.phase === "ROLLING"}
                     rollKey={gameState.phase === "ROLLING" ? `r1-${gameState.revision}` : undefined}
+                    diceIndex={0}
                   />
                 </div>
                 <div className="scale-[0.88] origin-center">
@@ -565,6 +566,7 @@ export default function MarbleOverlayPage() {
                     tiltY={-22}
                     isRolling={gameState.phase === "ROLLING"}
                     rollKey={gameState.phase === "ROLLING" ? `r2-${gameState.revision}` : undefined}
+                    diceIndex={1}
                   />
                 </div>
               </div>
