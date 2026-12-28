@@ -1801,8 +1801,10 @@ export default function MarbleAdminPage() {
               </div>
             </section>
 
+            {/* 보드 · 미션 편집: 좌측 22칸 보드 + 우측 고정 미션 편집기 */}
+            <div className={adminTab === "BOARD" ? "grid grid-cols-1 lg:grid-cols-12 gap-5 items-start" : "hidden"}>
             {/* 칸 클릭 강제 이동 */}
-            <section className={adminTab === "BOARD" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3" : "hidden"}>
+            <section className="lg:col-span-7 rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-bold">
@@ -1865,10 +1867,11 @@ export default function MarbleAdminPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                 {gameState.board.map((tile) => {
                   const crewHere = gameState.crew.filter((c) => c.position === tile.id);
                   const isEditing = editingTileId === tile.id;
+                  const linkedSig = tile.linkedSigId ? sigs.find((s) => s.id === tile.linkedSigId) : undefined;
                   return (
                     <div
                       key={tile.id}
@@ -1877,9 +1880,9 @@ export default function MarbleAdminPage() {
                           ? setEditingTileId(tile.id)
                           : handleForceMoveToTile(tile.id)
                       }
-                      className={`rounded-lg p-2.5 border transition cursor-pointer flex flex-col justify-between min-h-[84px] ${
+                      className={`rounded-lg p-2.5 border transition cursor-pointer flex flex-col justify-between min-h-[92px] ${
                         isEditing
-                          ? "border-sky-400/60 bg-sky-950/25"
+                          ? "border-sky-400 bg-sky-950/35 ring-1 ring-sky-400/40"
                           : "border-white/10 bg-neutral-950/60 hover:border-white/30"
                       }`}
                     >
@@ -1887,21 +1890,17 @@ export default function MarbleAdminPage() {
                         <span className="text-[10px] font-mono text-neutral-400">
                           #{String(tile.id).padStart(2, "0")}
                         </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setEditingTileId(tile.id);
-                          }}
-                          className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/15 text-neutral-300"
-                        >
-                          편집
-                        </button>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-neutral-400 tabular-nums">
+                          {tile.defaultTimerSec ?? 30}s
+                        </span>
                       </div>
-                      <div className="text-xs font-semibold text-white truncate my-1">
+                      <div className="text-xs font-bold text-white truncate mt-1">
                         {tile.title}
                       </div>
-                      <div className="flex items-center gap-1 flex-wrap min-h-[14px]">
+                      <div className="text-[10px] text-neutral-400 truncate">
+                        {linkedSig ? `🔗 ${linkedSig.name}` : tile.description}
+                      </div>
+                      <div className="flex items-center gap-1 flex-wrap min-h-[14px] mt-1">
                         {crewHere.map((c) => (
                           <span
                             key={c.id}
@@ -1918,26 +1917,48 @@ export default function MarbleAdminPage() {
               </div>
             </section>
 
-            {/* 선택된 칸 실시간 수정 + JSON 내보내기/불러오기 */}
-            <section className={adminTab === "BOARD" ? "rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3" : "hidden"}>
+            {/* 선택된 칸 실시간 수정 + 빠른 프리셋 + JSON 내보내기/불러오기 */}
+            <section className="lg:col-span-5 lg:sticky lg:top-4 rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-bold">
-                  칸 #{String(editingTile.id).padStart(2, "0")} 미션 실시간 수정
-                </h2>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingTileId((prev) => (prev <= 0 ? gameState.board.length - 1 : prev - 1))
+                    }
+                    className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-xs font-bold cursor-pointer"
+                    title="이전 칸"
+                  >
+                    ◀
+                  </button>
+                  <h2 className="text-sm font-bold">
+                    칸 #{String(editingTile.id).padStart(2, "0")} 미션 편집
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingTileId((prev) => (prev >= gameState.board.length - 1 ? 0 : prev + 1))
+                    }
+                    className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-xs font-bold cursor-pointer"
+                    title="다음 칸"
+                  >
+                    ▶
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handleExportJson}
-                    className="px-2.5 py-1 rounded text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10"
+                    className="px-2 py-1 rounded text-[11px] font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10"
                   >
-                    JSON 내보내기
+                    내보내기
                   </button>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-2.5 py-1 rounded text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10"
+                    className="px-2 py-1 rounded text-[11px] font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10"
                   >
-                    JSON 불러오기
+                    불러오기
                   </button>
                   <input
                     ref={fileInputRef}
@@ -1955,10 +1976,41 @@ export default function MarbleAdminPage() {
                       commitState((prev) => stampState(prev, { board: DEFAULT_BOARD }));
                       showToast("기본 22칸 보드로 복원했습니다.");
                     }}
-                    className="px-2.5 py-1 rounded text-xs font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-300"
+                    className="px-2 py-1 rounded text-[11px] font-semibold bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-neutral-300"
                   >
-                    기본 보드 복원
+                    기본 복원
                   </button>
+                </div>
+              </div>
+
+              {/* 원클릭 미션 / 칸 프리셋 */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-neutral-400">
+                  ⚡ 원클릭 빠른 적용 (클릭 즉시 반영)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: "🎲 랜덤 시그칸", patch: { type: "SIG_MYSTERY" as TileType, title: "시그칸", shortTitle: "시그칸", description: "오픈된 시그를 제한시간 내에 판매하세요!", linkedSigId: undefined, multiplier: undefined } },
+                    { label: "⚡ 돌발 미션", patch: { type: "DOUBLE_OR_NOTHING" as TileType, title: "돌발 미션", shortTitle: "돌발 미션", description: "30초 안에 돌발 미션을 수행하세요! 실패 시 이전 자리로 복귀.", defaultTimerSec: 30, linkedSigId: undefined, multiplier: undefined } },
+                    { label: "🔥 지옥칸", patch: { type: "HELL" as TileType, title: "지옥칸", shortTitle: "지옥칸", description: "해당 시그 판매 실패 시 #00 출발지로 강제 이동!", linkedSigId: undefined, multiplier: undefined } },
+                    { label: "✨ 기여도 2배", patch: { type: "MULTIPLIER_2X" as TileType, title: "기여도 2배", shortTitle: "기여도 2배", multiplier: 2, description: "시그 판매 성공 시 해당 시그 기여도 2배 획득!", linkedSigId: undefined } },
+                    { label: "✨ 기여도 3배", patch: { type: "MULTIPLIER_3X" as TileType, title: "기여도 3배", shortTitle: "기여도 3배", multiplier: 3, description: "시그 판매 성공 시 해당 시그 기여도 3배 획득!", linkedSigId: undefined } },
+                    { label: "💃 제로투 15초", patch: { type: "DOUBLE_OR_NOTHING" as TileType, title: "제로투 15초", shortTitle: "제로투", description: "15초간 풀파워 제로투 댄스! 실패 시 이전 자리 복귀.", defaultTimerSec: 15 } },
+                    { label: "🫶 애교 3종", patch: { type: "DOUBLE_OR_NOTHING" as TileType, title: "애교 3종", shortTitle: "애교 3종", description: "볼하트 · 윙크 · 뿌잉뿌잉 3종 세트! 실패 시 이전 자리 복귀.", defaultTimerSec: 20 } },
+                    { label: "🏋️ 스쿼트 15회", patch: { type: "DOUBLE_OR_NOTHING" as TileType, title: "스쿼트 15회", shortTitle: "스쿼트", description: "30초 안에 스쿼트 15회 성공하기! 실패 시 이전 자리 복귀.", defaultTimerSec: 30 } },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        handleUpdateTile(editingTile.id, preset.patch);
+                        showToast(`#${String(editingTile.id).padStart(2, "0")} → ${preset.label}`);
+                      }}
+                      className="px-2 py-1 rounded-md text-[11px] font-semibold bg-neutral-800/90 hover:bg-sky-900/60 border border-white/10 hover:border-sky-400/50 text-neutral-200 transition cursor-pointer"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -2018,72 +2070,81 @@ export default function MarbleAdminPage() {
                 />
               </label>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="text-xs text-neutral-300 space-y-1">
-                  <span className="font-semibold">방어 / 탈출 시그 안내</span>
-                  <input
-                    className="w-full rounded-lg bg-neutral-950 border border-white/15 px-3 py-2 text-sm text-white"
-                    value={editingTile.defenseSig || ""}
-                    onChange={(e) =>
-                      handleUpdateTile(editingTile.id, { defenseSig: e.target.value })
+              <div className="space-y-2 rounded-lg border border-white/10 bg-neutral-950/50 p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-neutral-300">
+                    고정 시그 연결 ({sigs.length}개 중 검색)
+                  </span>
+                  {editingTile.linkedSigId ? (
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateTile(editingTile.id, { linkedSigId: undefined })}
+                      className="text-[11px] px-2 py-0.5 rounded bg-rose-950/70 border border-rose-500/40 text-rose-200 cursor-pointer"
+                    >
+                      연결 해제
+                    </button>
+                  ) : null}
+                </div>
+                <input
+                  className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+                  placeholder="시그명 또는 코드로 빠른 검색..."
+                  value={sigSearch}
+                  onChange={(e) => setSigSearch(e.target.value)}
+                />
+                <select
+                  className="w-full rounded-lg bg-neutral-950 border border-white/15 px-3 py-2 text-xs text-white"
+                  value={editingTile.linkedSigId || ""}
+                  onChange={(e) => {
+                    const sigId = e.target.value;
+                    if (!sigId) {
+                      handleUpdateTile(editingTile.id, { linkedSigId: undefined });
+                      return;
                     }
-                    placeholder="예: 방어 시그 150개"
-                  />
-                </label>
-                <label className="text-xs text-neutral-300 space-y-1">
-                  <span className="font-semibold">기존 시그 연결 (선택 시 자동 채움)</span>
-                  <select
-                    className="w-full rounded-lg bg-neutral-950 border border-white/15 px-3 py-2 text-sm text-white"
-                    value={editingTile.linkedSigId || ""}
-                    onChange={(e) => {
-                      const sigId = e.target.value;
-                      if (!sigId) {
-                        handleUpdateTile(editingTile.id, { linkedSigId: undefined });
-                        return;
-                      }
-                      const matched = sigs.find((s) => s.id === sigId);
-                      if (!matched) return;
-                      handleUpdateTile(editingTile.id, {
-                        linkedSigId: matched.id,
-                        title: matched.name,
-                        shortTitle: matched.name.slice(0, 12),
-                        imageUrl: matched.imageUrl || editingTile.imageUrl,
-                      });
-                    }}
-                  >
-                    <option value="">연결 안 함 (직접 입력)</option>
-                    {sigs
-                      .filter((s) => {
-                        const q = sigSearch.trim().toLowerCase();
-                        if (!q) return true;
-                        return (
-                          s.name.toLowerCase().includes(q) ||
-                          s.sigCode.toLowerCase().includes(q)
-                        );
-                      })
-                      .map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({s.sigCode} · {s.price}개)
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                    const matched = sigs.find((s) => s.id === sigId);
+                    if (!matched) return;
+                    handleUpdateTile(editingTile.id, {
+                      linkedSigId: matched.id,
+                      title: matched.name,
+                      shortTitle: matched.name.slice(0, 12),
+                      imageUrl: matched.imageUrl || editingTile.imageUrl,
+                    });
+                  }}
+                >
+                  <option value="">연결 안 함 (랜덤 시그 또는 직접 입력)</option>
+                  {sigs
+                    .filter((s) => {
+                      const q = sigSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        s.name.toLowerCase().includes(q) ||
+                        s.sigCode.toLowerCase().includes(q)
+                      );
+                    })
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name} ({s.sigCode} · {s.price}개)
+                      </option>
+                    ))}
+                </select>
               </div>
+
+              <label className="block text-xs text-neutral-300 space-y-1">
+                <span className="font-semibold">방어 / 탈출 시그 안내</span>
+                <input
+                  className="w-full rounded-lg bg-neutral-950 border border-white/15 px-3 py-2 text-sm text-white"
+                  value={editingTile.defenseSig || ""}
+                  onChange={(e) =>
+                    handleUpdateTile(editingTile.id, { defenseSig: e.target.value })
+                  }
+                  placeholder="예: 방어 시그 150개"
+                />
+              </label>
 
               <details className="rounded-lg border border-white/10 bg-neutral-950/40 px-3 py-2">
                 <summary className="text-xs font-semibold text-neutral-400 cursor-pointer select-none">
-                  고급 설정 (시그 검색 · 짧은 제목 · 칸 이미지 URL)
+                  고급 설정 (세로 칸 짧은 제목 · 칸 이미지 URL)
                 </summary>
-                <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <label className="text-xs text-neutral-400 space-y-1">
-                    <span>시그 검색 필터</span>
-                    <input
-                      className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
-                      placeholder="시그명 또는 코드 검색..."
-                      value={sigSearch}
-                      onChange={(e) => setSigSearch(e.target.value)}
-                    />
-                  </label>
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <label className="text-xs text-neutral-400 space-y-1">
                     <span>세로 칸 짧은 제목</span>
                     <input
@@ -2124,6 +2185,7 @@ export default function MarbleAdminPage() {
                 </div>
               </details>
             </section>
+            </div>
           </div>
         </div>
       </div>
