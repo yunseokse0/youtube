@@ -1,0 +1,584 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { MOCK_SIGS } from "@/lib/sigClient";
+import { DEFAULT_SIG_RAIN_CONFIG } from "@/lib/sig-rain-engine";
+import { connectSigRainSync, postSigRainAction } from "@/lib/sig-rain-sync";
+import type { SigItem } from "@/types/sig";
+import type { SigRainConfig, SigRainItem, SigRainSoldLog } from "@/types/sig-rain";
+
+export default function AdminSigRainPage() {
+  const [roomId, setRoomId] = useState("default");
+  const [sigs, setSigs] = useState<SigItem[]>(MOCK_SIGS);
+  const [sigSource, setSigSource] = useState<"external" | "mock">("mock");
+  const [sigSearch, setSigSearch] = useState("");
+  const [config, setConfig] = useState<SigRainConfig>(DEFAULT_SIG_RAIN_CONFIG);
+  const [items, setItems] = useState<SigRainItem[]>([]);
+  const [soldLogs, setSoldLogs] = useState<SigRainSoldLog[]>([]);
+  const [buyerNote, setBuyerNote] = useState("");
+  const [toast, setToast] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const serverOffsetRef = useRef<number>(0);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2200);
+  }, []);
+
+  const loadSigs = useCallback(async () => {
+    try {
+      const stateRes = await fetch("/api/state", { cache: "no-store" });
+      if (stateRes.ok) {
+        const data = (await stateRes.json()) as {
+          sigInventory?: Array<{ id?: string; name?: string; price?: number; imageUrl?: string }>;
+        };
+        if (Array.isArray(data.sigInventory)) {
+          const mapped = data.sigInventory
+            .map((it, idx) => ({
+              id: String(it.id || `inv-${idx}`),
+              sigCode: String(it.name || it.id || `SIG_${idx}`),
+              name: String(it.name || `시그 ${idx + 1}`),
+              price: Math.max(0, Math.round(Number(it.price || 0))),
+              imageUrl: it.imageUrl ? String(it.imageUrl) : undefined,
+            }))
+            .filter((it) => it.price > 0);
+          if (mapped.length > 0) {
+            setSigs(mapped);
+            setSigSource("external");
+            return;
+          }
+        }
+      }
+      const res = await fetch("/api/sigs", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as { sigs?: SigItem[]; source?: "external" | "mock" };
+        if (Array.isArray(data.sigs) && data.sigs.length > 0) {
+          setSigs(data.sigs.filter((s) => s.price > 0));
+          setSigSource(data.source || "mock");
+        }
+      }
+    } catch {
+      setSigs(MOCK_SIGS);
+      setSigSource("mock");
+    }
+  }, []);
+
+  useEffect(() => {
+    const uParam = new URLSearchParams(window.location.search).get("u")?.trim();
+    const rParam = new URLSearchParams(window.location.search).get("roomId")?.trim();
+    if (rParam || uParam) {
+      setRoomId(rParam || uParam || "default");
+    }
+    void loadSigs();
+  }, [loadSigs]);
+
+  useEffect(() => {
+    const unsub = connectSigRainSync(roomId, (event) => {
+      if (event.type === "sigRain:sync") {
+        serverOffsetRef.current = event.payload.serverNow - Date.now();
+        setConfig(event.payload.config);
+        setItems(event.payload.items || []);
+        setSoldLogs(event.payload.soldLogs || []);
+      } else if (event.type === "sigRain:spawn") {
+        serverOffsetRef.current = event.payload.serverNow - Date.now();
+        setItems((prev) =>
+          prev.some((it) => it.id === event.payload.item.id) ? prev : [...prev, event.payload.item]
+        );
+      } else if (event.type === "sigRain:sold") {
+        serverOffsetRef.current = event.payload.serverNow - Date.now();
+        setItems((prev) =>
+          prev.map((it) => (it.id === event.payload.item.id ? event.payload.item : it))
+        );
+        setSoldLogs((prev) => [event.payload.log, ...prev].slice(0, 50));
+      } else if (event.type === "sigRain:expire") {
+        serverOffsetRef.current = event.payload.serverNow - Date.now();
+        setItems((prev) =>
+          prev.map((it) =>
+            it.id === event.payload.itemId
+              ? { ...it, status: "EXPIRED", expiredAt: event.payload.serverNow }
+              : it
+          )
+        );
+      } else if (event.type === "sigRain:config") {
+        serverOffsetRef.current = event.payload.serverNow - Date.now();
+        setConfig(event.payload.config);
+      } else if (event.type === "sigRain:clear") {
+        serverOffsetRef.current = event.payload.serverNow - Date.now();
+        setItems([]);
+      }
+    });
+    return unsub;
+  }, [roomId]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setNowMs(Date.now() + serverOffsetRef.current);
+    }, 150);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const fallingItems = useMemo(
+    () => items.filter((it) => it.status === "FALLING"),
+    [items]
+  );
+
+  const filteredSigs = useMemo(() => {
+    const q = sigSearch.trim().toLowerCase();
+    if (!q) return sigs.slice(0, 60);
+    return sigs
+      .filter((s) => s.name.toLowerCase().includes(q) || String(s.price).includes(q))
+      .slice(0, 60);
+  }, [sigSearch, sigs]);
+
+  const matchingRangeCount = useMemo(() => {
+    const minP = Math.max(0, config.minPrice || 0);
+    const maxP = Math.max(0, config.maxPrice || 0);
+    return sigs.filter((s) => {
+      if (minP > 0 && s.price < minP) return false;
+      if (maxP > 0 && s.price > maxP) return false;
+      return true;
+    }).length;
+  }, [config.maxPrice, config.minPrice, sigs]);
+
+  const weightSum =
+    config.weights.x1 + config.weights.x2 + config.weights.x3 + config.weights.x5;
+
+  const pushConfig = (next: SigRainConfig) => {
+    setConfig(next);
+    void postSigRainAction(roomId, {
+      type: "sigRain:config",
+      config: next,
+      catalog: sigs,
+    });
+  };
+
+  const handlePlayRound = async () => {
+    const res = await postSigRainAction<{ ok?: boolean; reason?: string; items?: SigRainItem[] }>(
+      roomId,
+      {
+        type: "sigRain:play",
+        catalog: sigs,
+      }
+    );
+    if (res?.ok) {
+      showToast(`▶ ${res.items?.length ?? config.spawnCount}개 시그 낙하 시작!`);
+    } else if (res?.reason === "no_matching_sigs") {
+      showToast("설정한 금액대에 해당하는 시그가 없습니다.");
+    }
+  };
+
+  const handleSpawn = (sig: SigItem) => {
+    void postSigRainAction(roomId, {
+      type: "sigRain:spawn",
+      sig,
+      catalog: sigs,
+    });
+  };
+
+  const handleRandomSpawn = () => {
+    const pool = sigs.length > 0 ? sigs : MOCK_SIGS;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    if (chosen) handleSpawn(chosen);
+  };
+
+  const handleComplete = async (itemId: string) => {
+    const res = await postSigRainAction<{ ok?: boolean; reason?: string }>(roomId, {
+      type: "sigRain:complete",
+      itemId,
+      soldBy: buyerNote.trim() || undefined,
+    });
+    if (res?.ok) {
+      showToast("판매 완료 처리되었습니다.");
+    } else if (res?.reason === "already_completed") {
+      showToast("이미 판매 완료된 시그입니다.");
+    } else if (res?.reason === "already_expired" || res?.reason === "not_found") {
+      showToast("이미 바닥에 닿아 만료된 시그입니다.");
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#070b14] text-white">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-black/70 px-5 py-3 backdrop-blur-md flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/admin#overlay-settings"
+            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold border border-white/10"
+          >
+            ← 관리자 대시보드
+          </Link>
+          <div>
+            <h1 className="text-base font-black">🌧️ 시그 낙하 (산성비) 제어 패널</h1>
+            <p className="text-[11px] text-neutral-400">
+              룸: <code className="text-sky-300">{roomId}</code> · 시그{" "}
+              {sigs.length}개 ({sigSource === "external" ? "방송 인벤토리" : "기본 목 데이터"})
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const url = `${window.location.origin}/overlay/sig-rain?roomId=${encodeURIComponent(roomId)}&orientation=horizontal`;
+              void navigator.clipboard?.writeText(url);
+              showToast("가로(1920×1080) 오버레이 URL 복사 완료");
+            }}
+            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500"
+          >
+            가로 오버레이 URL 복사
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const url = `${window.location.origin}/overlay/sig-rain?roomId=${encodeURIComponent(roomId)}&orientation=vertical`;
+              void navigator.clipboard?.writeText(url);
+              showToast("세로(1080×1920) 오버레이 URL 복사 완료");
+            }}
+            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500"
+          >
+            세로 오버레이 URL 복사
+          </button>
+          <Link
+            href={`/overlay/sig-rain?roomId=${encodeURIComponent(roomId)}`}
+            target="_blank"
+            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-neutral-800 hover:bg-neutral-700 border border-white/10"
+          >
+            오버레이 열기 ↗
+          </Link>
+        </div>
+      </header>
+
+      {toast ? (
+        <div className="fixed bottom-5 right-5 z-50 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xl">
+          {toast}
+        </div>
+      ) : null}
+
+      <main className="mx-auto max-w-7xl p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* 좌측: 자동 낙하 / 배수 확률 / 시그 투하 */}
+        <div className="lg:col-span-5 space-y-5">
+          <section className="rounded-xl border border-sky-400/30 bg-gradient-to-br from-sky-950/60 via-neutral-900/80 to-neutral-900/80 p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold">▶ 라운드 PLAY · 갯수 · 금액대 · 시간</h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handlePlayRound()}
+                  className="px-4 py-2 rounded-xl text-sm font-black bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg shadow-emerald-500/25 transition"
+                >
+                  ▶ PLAY ({config.spawnCount}개 낙하)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void postSigRainAction(roomId, { type: "sigRain:clear" });
+                    showToast("화면을 초기화했습니다.");
+                  }}
+                  className="px-3 py-2 rounded-xl text-xs font-bold bg-rose-950/80 hover:bg-rose-900 border border-rose-500/40 text-rose-200"
+                >
+                  초기화
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <label className="text-xs text-neutral-300 space-y-1">
+                <span>낙하 갯수 (개)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={config.spawnCount}
+                  onChange={(e) =>
+                    pushConfig({
+                      ...config,
+                      spawnCount: Math.max(1, Math.min(30, Math.round(Number(e.target.value) || 1))),
+                    })
+                  }
+                  className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                />
+              </label>
+              <label className="text-xs text-neutral-300 space-y-1">
+                <span>낙하 시간 (초)</span>
+                <input
+                  type="number"
+                  min={2}
+                  max={60}
+                  step={1}
+                  value={config.fallDurationSec}
+                  onChange={(e) =>
+                    pushConfig({
+                      ...config,
+                      fallDurationSec: Math.max(2, Math.min(60, Number(e.target.value) || 10)),
+                    })
+                  }
+                  className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                />
+              </label>
+              <label className="text-xs text-neutral-300 space-y-1">
+                <span>출발 분산 (초)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={30}
+                  step={0.5}
+                  value={config.spreadSec}
+                  onChange={(e) =>
+                    pushConfig({
+                      ...config,
+                      spreadSec: Math.max(0, Math.min(30, Number(e.target.value) || 0)),
+                    })
+                  }
+                  className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="text-xs text-neutral-300 space-y-1">
+                <span>최소 금액 (0 = 제한없음)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={10}
+                  value={config.minPrice}
+                  onChange={(e) =>
+                    pushConfig({
+                      ...config,
+                      minPrice: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                    })
+                  }
+                  className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                />
+              </label>
+              <label className="text-xs text-neutral-300 space-y-1">
+                <span>최대 금액 (0 = 제한없음)</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={10}
+                  value={config.maxPrice}
+                  onChange={(e) =>
+                    pushConfig({
+                      ...config,
+                      maxPrice: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                    })
+                  }
+                  className="w-full rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-sm text-white"
+                />
+              </label>
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-neutral-400">
+              <span>
+                현재 금액대 해당 시그:{" "}
+                <strong className={matchingRangeCount > 0 ? "text-sky-300" : "text-rose-400"}>
+                  {matchingRangeCount}개
+                </strong>
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  pushConfig({ ...config, autoSpawnEnabled: !config.autoSpawnEnabled })
+                }
+                className={`px-2.5 py-1 rounded-md font-bold border transition ${
+                  config.autoSpawnEnabled
+                    ? "bg-sky-600 border-sky-400 text-white"
+                    : "bg-neutral-800 border-white/10 text-neutral-400"
+                }`}
+              >
+                {config.autoSpawnEnabled ? "🔁 연속 자동낙하 ON" : "⏸ 연속 자동낙하 OFF"}
+              </button>
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-white/10">
+              <div className="flex items-center justify-between text-xs">
+                <label className="flex items-center gap-2 font-semibold text-neutral-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={config.randomMultiplierEnabled}
+                    onChange={(e) =>
+                      pushConfig({ ...config, randomMultiplierEnabled: e.target.checked })
+                    }
+                    className="accent-emerald-400"
+                  />
+                  <span>기여도 배수 랜덤 적용</span>
+                </label>
+                <span className={weightSum <= 0 ? "text-rose-400 font-bold" : "text-neutral-400"}>
+                  가중치 합계: {weightSum} {weightSum <= 0 ? "(0 이하 불가 · 기본값 적용)" : ""}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {(["x1", "x2", "x3", "x5"] as const).map((key) => (
+                  <label key={key} className="text-[11px] text-neutral-400 space-y-1">
+                    <span className="font-bold text-white uppercase">{key}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      disabled={!config.randomMultiplierEnabled}
+                      value={config.weights[key]}
+                      onChange={(e) =>
+                        pushConfig({
+                          ...config,
+                          weights: {
+                            ...config.weights,
+                            [key]: Math.max(0, Number(e.target.value) || 0),
+                          },
+                        })
+                      }
+                      className="w-full rounded bg-neutral-950 border border-white/10 px-2 py-1 text-xs text-white disabled:opacity-40"
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold">🎯 시그 투하</h2>
+              <button
+                type="button"
+                onClick={handleRandomSpawn}
+                className="px-3 py-1.5 rounded-lg text-xs font-black bg-amber-500 hover:bg-amber-400 text-slate-950"
+              >
+                🎲 랜덤 시그 투하
+              </button>
+            </div>
+            <input
+              value={sigSearch}
+              onChange={(e) => setSigSearch(e.target.value)}
+              placeholder="시그 이름 또는 가격 검색..."
+              className="w-full rounded-lg bg-neutral-950 border border-white/10 px-3 py-2 text-xs text-white"
+            />
+            <div className="max-h-72 overflow-y-auto grid grid-cols-2 gap-2 pr-1">
+              {filteredSigs.map((sig) => (
+                <button
+                  key={sig.id}
+                  type="button"
+                  onClick={() => handleSpawn(sig)}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-neutral-950/70 hover:border-sky-400/60 hover:bg-sky-950/30 px-2.5 py-2 text-left transition"
+                >
+                  <span className="text-xs font-bold text-white truncate">{sig.name}</span>
+                  <span className="text-[11px] font-bold text-amber-300 shrink-0">
+                    {sig.price.toLocaleString()}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        {/* 우측: 실시간 낙하 중 목록 + 판매 완료 로그 */}
+        <div className="lg:col-span-7 space-y-5">
+          <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold">
+                🌧️ 실시간 낙하 중 ({fallingItems.length}건)
+              </h2>
+              <input
+                value={buyerNote}
+                onChange={(e) => setBuyerNote(e.target.value)}
+                placeholder="구매자/메모 (선택, 판매 완료 시 함께 표시)"
+                className="w-64 rounded-lg bg-neutral-950 border border-white/10 px-2.5 py-1.5 text-xs text-white"
+              />
+            </div>
+
+            {fallingItems.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-white/10 py-10 text-center text-xs text-neutral-500">
+                현재 떨어지는 시그가 없습니다. 좌측에서 시그를 투하하거나 자동 낙하를 켜세요.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {fallingItems.map((item) => {
+                  const waitingSec = Math.max(0, (item.startedAt - nowMs) / 1000);
+                  const elapsedSec = Math.max(0, (nowMs - item.startedAt) / 1000);
+                  const pct =
+                    nowMs < item.startedAt
+                      ? 0
+                      : Math.min(
+                          100,
+                          Math.round(((elapsedSec * item.speedPxPerSec) / 1100) * 100)
+                        );
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-white/15 bg-neutral-950/80 p-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-sky-500/20 text-sky-300 border border-sky-400/40">
+                            x{item.multiplier}
+                          </span>
+                          <span className="text-sm font-black text-white truncate">
+                            {item.name}
+                          </span>
+                          <span className="text-xs font-bold text-amber-300">
+                            {item.price.toLocaleString()}개 →{" "}
+                            {(item.price * item.multiplier).toLocaleString()}
+                          </span>
+                          {waitingSec > 0.1 ? (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300">
+                              {waitingSec.toFixed(1)}초 후 출발
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-neutral-800 overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-150"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleComplete(item.id)}
+                        className="shrink-0 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-lg"
+                      >
+                        판매 완료
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
+            <h2 className="text-sm font-bold">🧾 판매 완료 로그 ({soldLogs.length}건)</h2>
+            {soldLogs.length === 0 ? (
+              <div className="text-xs text-neutral-500 py-4 text-center">
+                아직 판매 완료된 기록이 없습니다.
+              </div>
+            ) : (
+              <div className="max-h-64 overflow-y-auto divide-y divide-white/5">
+                {soldLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="py-2 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-neutral-500 tabular-nums">
+                        {new Date(log.soldAt).toLocaleTimeString("ko-KR")}
+                      </span>
+                      <span className="font-bold text-white truncate">{log.name}</span>
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">
+                        x{log.multiplier}
+                      </span>
+                      {log.soldBy ? (
+                        <span className="text-neutral-400 truncate">({log.soldBy})</span>
+                      ) : null}
+                    </div>
+                    <div className="shrink-0 font-bold text-amber-300 tabular-nums">
+                      {log.price.toLocaleString()} → {log.finalContribution.toLocaleString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}

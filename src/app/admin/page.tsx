@@ -14842,6 +14842,20 @@ function AdminPageInner() {
               </button>
               <button
                 type="button"
+                className="px-3 py-2 rounded-[10px] text-sm font-semibold whitespace-nowrap shrink-0 text-emerald-200 bg-[#071f1a] border border-emerald-500/35 hover:bg-[#0d332a] transition flex items-center gap-1.5"
+                onClick={() => {
+                  const uid = overlayUserId || user?.id;
+                  const url = uid
+                    ? `/admin/sig-rain?u=${encodeURIComponent(uid)}`
+                    : "/admin/sig-rain";
+                  window.open(url, "_blank", "noopener,noreferrer");
+                }}
+                title="시그 산성비 (낙하) 제어 페이지를 새 창으로 엽니다"
+              >
+                <span>🌧️</span> 시그 산성비
+              </button>
+              <button
+                type="button"
                 className="px-3.5 py-2 rounded-[10px] text-sm font-bold whitespace-nowrap shrink-0 text-white transition"
                 style={{ background: "linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%)", boxShadow: "0 3px 12px rgba(37,99,235,0.3)", border: "1px solid rgba(96,165,250,0.5)" }}
                 onClick={onFetchLatestFromServer}

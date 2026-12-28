@@ -1,0 +1,547 @@
+import type { SigItem } from "@/types/sig";
+import type {
+  SigRainConfig,
+  SigRainEvent,
+  SigRainItem,
+  SigRainMultiplier,
+  SigRainMultiplierWeights,
+  SigRainRoomSnapshot,
+  SigRainSoldLog,
+} from "@/types/sig-rain";
+
+export const DEFAULT_SIG_RAIN_WEIGHTS: SigRainMultiplierWeights = {
+  x1: 50,
+  x2: 30,
+  x3: 15,
+  x5: 5,
+};
+
+export const DEFAULT_SIG_RAIN_CONFIG: SigRainConfig = {
+  autoSpawnEnabled: false,
+  spawnIntervalSec: 4,
+  speedPxPerSec: 140,
+  spawnCount: 5,
+  minPrice: 0,
+  maxPrice: 0,
+  fallDurationSec: 10,
+  spreadSec: 4,
+  randomMultiplierEnabled: true,
+  weights: { ...DEFAULT_SIG_RAIN_WEIGHTS },
+};
+
+const MAX_ACTIVE_ITEMS = 60;
+const MAX_SOLD_LOGS = 50;
+const MAX_EXPIRE_MS = 90_000;
+
+export type OnSigRainSoldAdapter = (
+  log: SigRainSoldLog,
+  roomId: string
+) => void | Promise<void>;
+
+type RoomSubscriber = (event: SigRainEvent) => void;
+
+interface SigRainRoomState {
+  roomId: string;
+  config: SigRainConfig;
+  items: SigRainItem[];
+  soldLogs: SigRainSoldLog[];
+  catalog: SigItem[];
+  subscribers: Set<RoomSubscriber>;
+  autoTimer: ReturnType<typeof setInterval> | null;
+  lastLaneX: number | null;
+}
+
+interface SigRainGlobalStore {
+  rooms: Map<string, SigRainRoomState>;
+  soldAdapter: OnSigRainSoldAdapter | null;
+}
+
+const GLOBAL_KEY = "__sig_rain_hub_store_v1__";
+
+function getGlobalStore(): SigRainGlobalStore {
+  const g = globalThis as unknown as Record<string, SigRainGlobalStore | undefined>;
+  if (!g[GLOBAL_KEY]) {
+    g[GLOBAL_KEY] = {
+      rooms: new Map<string, SigRainRoomState>(),
+      soldAdapter: null,
+    };
+  }
+  return g[GLOBAL_KEY]!;
+}
+
+export function normalizeRoomId(raw?: string | null): string {
+  const cleaned = String(raw ?? "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 64);
+  return cleaned || "default";
+}
+
+export function registerSigRainSoldAdapter(adapter: OnSigRainSoldAdapter | null): void {
+  getGlobalStore().soldAdapter = adapter;
+}
+
+export function sanitizeMultiplierWeights(
+  input?: Partial<SigRainMultiplierWeights> | null
+): SigRainMultiplierWeights {
+  const x1 = Math.max(0, Number(input?.x1 ?? DEFAULT_SIG_RAIN_WEIGHTS.x1) || 0);
+  const x2 = Math.max(0, Number(input?.x2 ?? DEFAULT_SIG_RAIN_WEIGHTS.x2) || 0);
+  const x3 = Math.max(0, Number(input?.x3 ?? DEFAULT_SIG_RAIN_WEIGHTS.x3) || 0);
+  const x5 = Math.max(0, Number(input?.x5 ?? DEFAULT_SIG_RAIN_WEIGHTS.x5) || 0);
+  const total = x1 + x2 + x3 + x5;
+  if (total <= 0) {
+    return { ...DEFAULT_SIG_RAIN_WEIGHTS };
+  }
+  return { x1, x2, x3, x5 };
+}
+
+export function pickWeightedMultiplier(
+  weights: SigRainMultiplierWeights,
+  rand = Math.random()
+): SigRainMultiplier {
+  const safe = sanitizeMultiplierWeights(weights);
+  const entries: Array<[SigRainMultiplier, number]> = [
+    [1, safe.x1],
+    [2, safe.x2],
+    [3, safe.x3],
+    [5, safe.x5],
+  ];
+  const total = entries.reduce((sum, [, w]) => sum + w, 0);
+  if (total <= 0) return 1;
+  let roll = Math.max(0, Math.min(0.999999, rand)) * total;
+  for (const [mult, weight] of entries) {
+    roll -= weight;
+    if (roll < 0) return mult;
+  }
+  return 1;
+}
+
+function getOrCreateRoom(roomIdRaw?: string | null): SigRainRoomState {
+  const roomId = normalizeRoomId(roomIdRaw);
+  const store = getGlobalStore();
+  let room = store.rooms.get(roomId);
+  if (!room) {
+    room = {
+      roomId,
+      config: {
+        ...DEFAULT_SIG_RAIN_CONFIG,
+        weights: { ...DEFAULT_SIG_RAIN_WEIGHTS },
+      },
+      items: [],
+      soldLogs: [],
+      catalog: [],
+      subscribers: new Set<RoomSubscriber>(),
+      autoTimer: null,
+      lastLaneX: null,
+    };
+    store.rooms.set(roomId, room);
+  }
+  return room;
+}
+
+function emitRoomEvent(room: SigRainRoomState, event: SigRainEvent) {
+  for (const sub of room.subscribers) {
+    try {
+      sub(event);
+    } catch {
+      // ignore subscriber errors
+    }
+  }
+}
+
+function pruneOldItems(room: SigRainRoomState, now = Date.now()) {
+  room.items = room.items.filter((item) => {
+    if (item.status === "FALLING") {
+      return now - item.startedAt < MAX_EXPIRE_MS;
+    }
+    if (item.status === "SOLD") {
+      return now - (item.soldAt ?? item.startedAt) < 3_000;
+    }
+    return now - (item.expiredAt ?? item.startedAt) < 1_500;
+  });
+  if (room.items.length > MAX_ACTIVE_ITEMS) {
+    room.items = room.items.slice(-MAX_ACTIVE_ITEMS);
+  }
+}
+
+function pickNextLaneX(room: SigRainRoomState): number {
+  for (let i = 0; i < 6; i++) {
+    const candidate = Math.round((0.08 + Math.random() * 0.84) * 1000) / 1000;
+    if (room.lastLaneX === null || Math.abs(candidate - room.lastLaneX) >= 0.14) {
+      room.lastLaneX = candidate;
+      return candidate;
+    }
+  }
+  const fallback = Math.round((0.08 + Math.random() * 0.84) * 1000) / 1000;
+  room.lastLaneX = fallback;
+  return fallback;
+}
+
+function restartAutoTimer(room: SigRainRoomState) {
+  if (room.autoTimer) {
+    clearInterval(room.autoTimer);
+    room.autoTimer = null;
+  }
+  if (!room.config.autoSpawnEnabled) return;
+  const intervalMs = Math.max(800, Math.min(30_000, Math.round(room.config.spawnIntervalSec * 1000)));
+  room.autoTimer = setInterval(() => {
+    if (room.catalog.length === 0) return;
+    const chosen = room.catalog[Math.floor(Math.random() * room.catalog.length)];
+    if (chosen) {
+      spawnSigRainItem(room.roomId, chosen);
+    }
+  }, intervalMs);
+}
+
+export function getSigRainSnapshot(roomIdRaw?: string | null): SigRainRoomSnapshot {
+  const room = getOrCreateRoom(roomIdRaw);
+  const now = Date.now();
+  pruneOldItems(room, now);
+  return {
+    roomId: room.roomId,
+    serverNow: now,
+    config: {
+      ...room.config,
+      weights: { ...room.config.weights },
+    },
+    items: room.items.map((it) => ({ ...it })),
+    soldLogs: room.soldLogs.map((log) => ({ ...log })),
+  };
+}
+
+export function hydrateSigRainRoom(
+  roomIdRaw: string,
+  persisted: Partial<Pick<SigRainRoomSnapshot, "config" | "items" | "soldLogs">> & {
+    catalog?: SigItem[];
+  }
+): SigRainRoomSnapshot {
+  const room = getOrCreateRoom(roomIdRaw);
+  if (persisted.config) {
+    room.config = {
+      autoSpawnEnabled: Boolean(persisted.config.autoSpawnEnabled),
+      spawnIntervalSec: Math.max(0.8, Math.min(30, Number(persisted.config.spawnIntervalSec) || 4)),
+      speedPxPerSec: Math.max(40, Math.min(600, Number(persisted.config.speedPxPerSec) || 140)),
+      spawnCount: Math.max(1, Math.min(30, Math.round(Number(persisted.config.spawnCount) || 5))),
+      minPrice: Math.max(0, Math.round(Number(persisted.config.minPrice) || 0)),
+      maxPrice: Math.max(0, Math.round(Number(persisted.config.maxPrice) || 0)),
+      fallDurationSec: Math.max(2, Math.min(60, Number(persisted.config.fallDurationSec) || 10)),
+      spreadSec: Math.max(0, Math.min(30, Number(persisted.config.spreadSec) ?? 4)),
+      randomMultiplierEnabled:
+        typeof persisted.config.randomMultiplierEnabled === "boolean"
+          ? persisted.config.randomMultiplierEnabled
+          : true,
+      weights: sanitizeMultiplierWeights(persisted.config.weights),
+    };
+  }
+  if (Array.isArray(persisted.items)) {
+    room.items = persisted.items.map((it) => ({ ...it }));
+  }
+  if (Array.isArray(persisted.soldLogs)) {
+    room.soldLogs = persisted.soldLogs.slice(0, MAX_SOLD_LOGS).map((log) => ({ ...log }));
+  }
+  if (Array.isArray(persisted.catalog) && persisted.catalog.length > 0) {
+    room.catalog = persisted.catalog;
+  }
+  restartAutoTimer(room);
+  return getSigRainSnapshot(room.roomId);
+}
+
+export function setSigRainCatalog(roomIdRaw: string | null | undefined, catalog: SigItem[]): void {
+  const room = getOrCreateRoom(roomIdRaw);
+  if (Array.isArray(catalog) && catalog.length > 0) {
+    room.catalog = catalog;
+  }
+}
+
+export function subscribeSigRainRoom(
+  roomIdRaw: string | null | undefined,
+  sub: RoomSubscriber
+): () => void {
+  const room = getOrCreateRoom(roomIdRaw);
+  room.subscribers.add(sub);
+  return () => {
+    room.subscribers.delete(sub);
+  };
+}
+
+function computeItemSpeed(config: SigRainConfig): number {
+  const duration = Math.max(2, Math.min(60, Number(config.fallDurationSec) || 10));
+  const baseSpeed = 1150 / duration;
+  const variance = 0.78 + Math.random() * 0.44;
+  return Math.max(35, Math.min(700, Math.round(baseSpeed * variance)));
+}
+
+export function spawnSigRainItem(
+  roomIdRaw: string | null | undefined,
+  sig: Pick<SigItem, "id" | "name" | "price" | "imageUrl"> & { sigCode?: string },
+  options?: { delayMs?: number }
+): { ok: true; item: SigRainItem; snapshot: SigRainRoomSnapshot } {
+  const room = getOrCreateRoom(roomIdRaw);
+  const now = Date.now();
+  pruneOldItems(room, now);
+
+  const delayMs = Math.max(0, Math.round(options?.delayMs ?? 0));
+  const item: SigRainItem = {
+    id: `sr-${now}-${Math.random().toString(36).slice(2, 8)}`,
+    sigId: String(sig.id || sig.sigCode || sig.name),
+    name: String(sig.name || "시그"),
+    price: Math.max(0, Math.round(Number(sig.price) || 0)),
+    multiplier: room.config.randomMultiplierEnabled
+      ? pickWeightedMultiplier(room.config.weights)
+      : 1,
+    imageUrl: sig.imageUrl,
+    laneX: pickNextLaneX(room),
+    startedAt: now + delayMs,
+    speedPxPerSec: computeItemSpeed(room.config),
+    status: "FALLING",
+  };
+
+  room.items.push(item);
+  if (room.items.length > MAX_ACTIVE_ITEMS) {
+    room.items = room.items.slice(-MAX_ACTIVE_ITEMS);
+  }
+
+  emitRoomEvent(room, {
+    type: "sigRain:spawn",
+    payload: { roomId: room.roomId, item: { ...item }, serverNow: now },
+  });
+
+  return {
+    ok: true,
+    item,
+    snapshot: getSigRainSnapshot(room.roomId),
+  };
+}
+
+export function playSigRainRound(
+  roomIdRaw: string | null | undefined,
+  catalogOverride?: SigItem[]
+):
+  | { ok: true; items: SigRainItem[]; snapshot: SigRainRoomSnapshot }
+  | { ok: false; reason: "no_matching_sigs"; snapshot: SigRainRoomSnapshot } {
+  const room = getOrCreateRoom(roomIdRaw);
+  if (Array.isArray(catalogOverride) && catalogOverride.length > 0) {
+    room.catalog = catalogOverride;
+  }
+  const now = Date.now();
+  pruneOldItems(room, now);
+
+  const minP = Math.max(0, room.config.minPrice || 0);
+  const maxP = Math.max(0, room.config.maxPrice || 0);
+  const filtered = room.catalog.filter((s) => {
+    if (minP > 0 && s.price < minP) return false;
+    if (maxP > 0 && s.price > maxP) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    return {
+      ok: false,
+      reason: "no_matching_sigs",
+      snapshot: getSigRainSnapshot(room.roomId),
+    };
+  }
+
+  const count = Math.max(1, Math.min(30, Math.round(room.config.spawnCount || 5)));
+  const shuffled = [...filtered].sort(() => Math.random() - 0.5);
+  const picked: SigItem[] = [];
+  for (let i = 0; i < count; i++) {
+    picked.push(shuffled[i % shuffled.length]!);
+  }
+
+  const spreadMs = Math.max(0, Math.round((room.config.spreadSec ?? 4) * 1000));
+  const spawned: SigRainItem[] = [];
+
+  for (let i = 0; i < picked.length; i++) {
+    const sig = picked[i]!;
+    const delayMs = spreadMs > 0 ? Math.round(Math.random() * spreadMs) : 0;
+    const res = spawnSigRainItem(room.roomId, sig, { delayMs });
+    spawned.push(res.item);
+  }
+
+  return {
+    ok: true,
+    items: spawned,
+    snapshot: getSigRainSnapshot(room.roomId),
+  };
+}
+
+export function completeSigRainItem(
+  roomIdRaw: string | null | undefined,
+  itemId: string,
+  soldBy?: string
+):
+  | { ok: true; item: SigRainItem; log: SigRainSoldLog; snapshot: SigRainRoomSnapshot }
+  | { ok: false; reason: "not_found" | "already_completed" | "already_expired"; snapshot: SigRainRoomSnapshot } {
+  const room = getOrCreateRoom(roomIdRaw);
+  const now = Date.now();
+  const target = room.items.find((it) => it.id === itemId);
+
+  if (!target) {
+    return { ok: false, reason: "not_found", snapshot: getSigRainSnapshot(room.roomId) };
+  }
+  if (target.status === "SOLD") {
+    return { ok: false, reason: "already_completed", snapshot: getSigRainSnapshot(room.roomId) };
+  }
+  if (target.status === "EXPIRED") {
+    return { ok: false, reason: "already_expired", snapshot: getSigRainSnapshot(room.roomId) };
+  }
+
+  target.status = "SOLD";
+  target.soldAt = now;
+  if (soldBy?.trim()) {
+    target.soldBy = soldBy.trim().slice(0, 40);
+  }
+
+  const log: SigRainSoldLog = {
+    id: `sr-log-${now}-${Math.random().toString(36).slice(2, 7)}`,
+    itemId: target.id,
+    sigId: target.sigId,
+    name: target.name,
+    price: target.price,
+    multiplier: target.multiplier,
+    finalContribution: target.price * target.multiplier,
+    soldAt: now,
+    soldBy: target.soldBy,
+  };
+
+  room.soldLogs = [log, ...room.soldLogs].slice(0, MAX_SOLD_LOGS);
+
+  emitRoomEvent(room, {
+    type: "sigRain:sold",
+    payload: {
+      roomId: room.roomId,
+      item: { ...target },
+      log: { ...log },
+      serverNow: now,
+    },
+  });
+
+  const adapter = getGlobalStore().soldAdapter;
+  if (adapter) {
+    try {
+      void Promise.resolve(adapter({ ...log }, room.roomId)).catch(() => {
+        /* ignore adapter errors */
+      });
+    } catch {
+      /* ignore adapter errors */
+    }
+  }
+
+  return {
+    ok: true,
+    item: { ...target },
+    log,
+    snapshot: getSigRainSnapshot(room.roomId),
+  };
+}
+
+export function expireSigRainItem(
+  roomIdRaw: string | null | undefined,
+  itemId: string
+): { ok: boolean; snapshot: SigRainRoomSnapshot } {
+  const room = getOrCreateRoom(roomIdRaw);
+  const now = Date.now();
+  const target = room.items.find((it) => it.id === itemId);
+  if (!target || target.status !== "FALLING") {
+    return { ok: false, snapshot: getSigRainSnapshot(room.roomId) };
+  }
+  target.status = "EXPIRED";
+  target.expiredAt = now;
+
+  emitRoomEvent(room, {
+    type: "sigRain:expire",
+    payload: { roomId: room.roomId, itemId: target.id, serverNow: now },
+  });
+
+  return { ok: true, snapshot: getSigRainSnapshot(room.roomId) };
+}
+
+export function updateSigRainConfig(
+  roomIdRaw: string | null | undefined,
+  patch: Partial<SigRainConfig> & { catalog?: SigItem[] }
+): { ok: true; config: SigRainConfig; snapshot: SigRainRoomSnapshot } {
+  const room = getOrCreateRoom(roomIdRaw);
+  if (Array.isArray(patch.catalog) && patch.catalog.length > 0) {
+    room.catalog = patch.catalog;
+  }
+  room.config = {
+    autoSpawnEnabled:
+      typeof patch.autoSpawnEnabled === "boolean"
+        ? patch.autoSpawnEnabled
+        : room.config.autoSpawnEnabled,
+    spawnIntervalSec:
+      patch.spawnIntervalSec !== undefined
+        ? Math.max(0.8, Math.min(30, Number(patch.spawnIntervalSec) || 4))
+        : room.config.spawnIntervalSec,
+    speedPxPerSec:
+      patch.speedPxPerSec !== undefined
+        ? Math.max(40, Math.min(600, Number(patch.speedPxPerSec) || 140))
+        : room.config.speedPxPerSec,
+    spawnCount:
+      patch.spawnCount !== undefined
+        ? Math.max(1, Math.min(30, Math.round(Number(patch.spawnCount) || 5)))
+        : room.config.spawnCount,
+    minPrice:
+      patch.minPrice !== undefined
+        ? Math.max(0, Math.round(Number(patch.minPrice) || 0))
+        : room.config.minPrice,
+    maxPrice:
+      patch.maxPrice !== undefined
+        ? Math.max(0, Math.round(Number(patch.maxPrice) || 0))
+        : room.config.maxPrice,
+    fallDurationSec:
+      patch.fallDurationSec !== undefined
+        ? Math.max(2, Math.min(60, Number(patch.fallDurationSec) || 10))
+        : room.config.fallDurationSec,
+    spreadSec:
+      patch.spreadSec !== undefined
+        ? Math.max(0, Math.min(30, Number(patch.spreadSec) ?? 4))
+        : room.config.spreadSec,
+    randomMultiplierEnabled:
+      typeof patch.randomMultiplierEnabled === "boolean"
+        ? patch.randomMultiplierEnabled
+        : room.config.randomMultiplierEnabled,
+    weights: patch.weights
+      ? sanitizeMultiplierWeights(patch.weights)
+      : room.config.weights,
+  };
+
+  restartAutoTimer(room);
+
+  emitRoomEvent(room, {
+    type: "sigRain:config",
+    payload: {
+      roomId: room.roomId,
+      config: { ...room.config, weights: { ...room.config.weights } },
+      serverNow: Date.now(),
+    },
+  });
+
+  return {
+    ok: true,
+    config: { ...room.config, weights: { ...room.config.weights } },
+    snapshot: getSigRainSnapshot(room.roomId),
+  };
+}
+
+export function clearSigRainItems(
+  roomIdRaw: string | null | undefined
+): { ok: true; snapshot: SigRainRoomSnapshot } {
+  const room = getOrCreateRoom(roomIdRaw);
+  room.items = [];
+  emitRoomEvent(room, {
+    type: "sigRain:clear",
+    payload: { roomId: room.roomId, serverNow: Date.now() },
+  });
+  return { ok: true, snapshot: getSigRainSnapshot(room.roomId) };
+}
+
+export function resetSigRainForTests(): void {
+  const store = getGlobalStore();
+  for (const room of store.rooms.values()) {
+    if (room.autoTimer) clearInterval(room.autoTimer);
+  }
+  store.rooms.clear();
+  store.soldAdapter = null;
+}

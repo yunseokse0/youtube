@@ -83,6 +83,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
       { subKey: "ov-goal", label: "후원 목표바", targetId: "overlay-goal-shortcut", icon: "🎯" },
       { subKey: "ov-sig-inv", label: "시그 판매 관리", targetId: "sig-sales-inventory", icon: "🛒" },
       { subKey: "ov-sig", label: "수동 시그 판매", targetId: "sig-sales-manual-page", href: "/admin/sig-sales-manual", icon: "🎯" },
+      { subKey: "ov-sig-rain", label: "시그 낙하 (산성비)", targetId: "sig-rain-page", href: "/admin/sig-rain", icon: "🌧️" },
     ],
   },
   {
