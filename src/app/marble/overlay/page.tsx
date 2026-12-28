@@ -254,6 +254,87 @@ export default function MarbleOverlayPage() {
   const themeId: MarbleBoardTheme = gameState.boardTheme || "classicGlass";
   const isToonTheme = themeId === "toonPop";
 
+  const themeStyle = useMemo(() => {
+    switch (themeId) {
+      case "toonPop":
+        return {
+          border: "2.5px solid #0f172a",
+          shadow: "3px 3px 0px #0f172a",
+          mysteryCardBg: "radial-gradient(circle at 50% 25%, #ffffff 0%, #fef9c3 55%, #fde68a 100%)",
+          mysteryCardShadow: "inset 0 2px 6px rgba(255,255,255,0.95), inset 0 -4px 10px rgba(217,119,6,0.22)",
+          mysteryBadgeBg: "linear-gradient(180deg, #fbbf24 0%, #f59e0b 52%, #d97706 100%)",
+          mysteryBadgeBorder: "2px solid #0f172a",
+          mysteryBadgeText: "#ffffff",
+          mysteryTitleColor: "text-slate-900",
+          mysteryPriceBg: "linear-gradient(90deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)",
+          openedNameColor: "text-slate-950",
+          openedPriceBg: "bg-slate-950 text-amber-300",
+          specialOverlay: "linear-gradient(180deg, rgba(0,0,0,0.04) 0%, rgba(0,0,0,0.22) 50%, rgba(15,23,42,0.92) 100%)",
+        };
+      case "royalGold":
+        return {
+          border: "2px solid rgba(251, 191, 36, 0.78)",
+          shadow: "0 4px 18px rgba(217, 119, 6, 0.32), inset 0 0 12px rgba(251, 191, 36, 0.16)",
+          mysteryCardBg: "radial-gradient(circle at 50% 25%, #1e293b 0%, #0f172a 65%, #020617 100%)",
+          mysteryCardShadow: "inset 0 1px 8px rgba(251,191,36,0.35), inset 0 -6px 14px rgba(0,0,0,0.7)",
+          mysteryBadgeBg: "linear-gradient(180deg, #fef08a 0%, #f59e0b 52%, #b45309 100%)",
+          mysteryBadgeBorder: "1.5px solid rgba(254, 240, 138, 0.9)",
+          mysteryBadgeText: "#451a03",
+          mysteryTitleColor: "text-amber-200",
+          mysteryPriceBg: "linear-gradient(90deg, #451a03 0%, #92400e 50%, #451a03 100%)",
+          openedNameColor: "text-amber-100",
+          openedPriceBg: "bg-amber-950 text-amber-200 border border-amber-500/40",
+          specialOverlay: "linear-gradient(180deg, rgba(15,23,42,0.12) 0%, rgba(15,23,42,0.35) 50%, rgba(28,16,4,0.94) 100%)",
+        };
+      case "pastelCandy":
+        return {
+          border: "2px solid rgba(244, 114, 182, 0.72)",
+          shadow: "0 4px 16px rgba(236, 72, 153, 0.25)",
+          mysteryCardBg: "radial-gradient(circle at 50% 25%, #fff1f2 0%, #fce7f3 55%, #e0e7ff 100%)",
+          mysteryCardShadow: "inset 0 2px 8px rgba(255,255,255,0.95), inset 0 -4px 10px rgba(236,72,153,0.18)",
+          mysteryBadgeBg: "linear-gradient(180deg, #f9a8d4 0%, #ec4899 52%, #be185d 100%)",
+          mysteryBadgeBorder: "1px solid rgba(251, 207, 232, 0.95)",
+          mysteryBadgeText: "#fef08a",
+          mysteryTitleColor: "text-pink-950",
+          mysteryPriceBg: "linear-gradient(90deg, #831843 0%, #db2777 50%, #831843 100%)",
+          openedNameColor: "text-pink-950",
+          openedPriceBg: "bg-pink-900 text-pink-50",
+          specialOverlay: "linear-gradient(180deg, rgba(253,242,248,0.06) 0%, rgba(80,7,36,0.22) 50%, rgba(80,7,36,0.9) 100%)",
+        };
+      case "cyberArcade":
+        return {
+          border: "2px solid rgba(34, 211, 238, 0.82)",
+          shadow: "0 0 16px rgba(34, 211, 238, 0.34), 0 0 24px rgba(217, 70, 239, 0.22)",
+          mysteryCardBg: "radial-gradient(circle at 50% 25%, #1e1b4b 0%, #090d16 68%, #311042 100%)",
+          mysteryCardShadow: "inset 0 0 14px rgba(34,211,238,0.28), inset 0 -6px 14px rgba(217,70,239,0.25)",
+          mysteryBadgeBg: "linear-gradient(180deg, #22d3ee 0%, #a855f7 52%, #ec4899 100%)",
+          mysteryBadgeBorder: "1px solid rgba(103, 232, 249, 0.9)",
+          mysteryBadgeText: "#ffffff",
+          mysteryTitleColor: "text-cyan-200",
+          mysteryPriceBg: "linear-gradient(90deg, #083344 0%, #701a75 50%, #083344 100%)",
+          openedNameColor: "text-cyan-100",
+          openedPriceBg: "bg-slate-950 text-cyan-300 border border-cyan-400/50",
+          specialOverlay: "linear-gradient(180deg, rgba(8,51,68,0.12) 0%, rgba(15,23,42,0.32) 50%, rgba(9,13,22,0.95) 100%)",
+        };
+      case "classicGlass":
+      default:
+        return {
+          border: null as string | null,
+          shadow: "0 4px 14px rgba(0, 0, 0, 0.45)",
+          mysteryCardBg: "radial-gradient(circle at 50% 25%, #ffffff 0%, #f3e8ff 52%, #ddd6fe 100%)",
+          mysteryCardShadow: "inset 0 2px 6px rgba(255,255,255,0.9), inset 0 -4px 10px rgba(124,58,237,0.18)",
+          mysteryBadgeBg: "linear-gradient(180deg, #c084fc 0%, #9333ea 52%, #6b21a8 100%)",
+          mysteryBadgeBorder: "1px solid rgba(233, 213, 255, 0.9)",
+          mysteryBadgeText: "#fcd34d",
+          mysteryTitleColor: "text-purple-950",
+          mysteryPriceBg: "linear-gradient(90deg, #3b0764 0%, #6b21a8 50%, #3b0764 100%)",
+          openedNameColor: "text-purple-950",
+          openedPriceBg: "bg-purple-950 text-white",
+          specialOverlay: "linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.28) 50%, rgba(0,0,0,0.94) 100%)",
+        };
+    }
+  }, [themeId]);
+
   const safeTop = Math.max(0, Number(gameState.safeMargin?.top || 0));
   const rawSafeBottom = Math.max(0, Number(gameState.safeMargin?.bottom || 0));
   const safeBottom = gameState.noticeText ? Math.max(rawSafeBottom, 46) : rawSafeBottom;
@@ -343,18 +424,14 @@ export default function MarbleOverlayPage() {
               width: `${rect.w - gap * 2}px`,
               height: `${rect.h - gap * 2}px`,
               background: meta.bg,
-              border: isToonTheme
-                ? isCurrentTile
-                  ? "3px solid #facc15"
-                  : "2.5px solid #0f172a"
-                : meta.border,
+              border: isCurrentTile && isToonTheme
+                ? "3px solid #facc15"
+                : themeStyle.border ?? meta.border,
               boxShadow: isCurrentTile
                 ? `0 0 28px ${meta.glow}, inset 0 0 18px rgba(255, 255, 255, 0.2)`
                 : isHighlighted
                 ? `0 0 16px ${meta.glow}`
-                : isToonTheme
-                ? "3px 3px 0px #0f172a"
-                : "0 4px 14px rgba(0, 0, 0, 0.45)",
+                : themeStyle.shadow,
             }}
             className={`absolute rounded-2xl flex flex-col items-center justify-between overflow-hidden transition-all duration-300 ${
               isMystery ? "p-2" : "p-0"
@@ -373,21 +450,20 @@ export default function MarbleOverlayPage() {
                       <img src={meta.iconUrl} alt="" className="w-full h-full object-contain p-2 bg-purple-900" />
                     )}
                   </div>
-                  <div className="text-xs font-extrabold text-purple-950 truncate max-w-full px-1">
+                  <div className={`text-xs font-extrabold truncate max-w-full px-1 ${themeStyle.openedNameColor}`}>
                     {opened.name}
                   </div>
-                  <div className="w-full py-1 rounded-lg bg-purple-950 text-white text-center text-xs font-black tracking-tight tabular-nums">
+                  <div className={`w-full py-1 rounded-lg text-center text-xs font-black tracking-tight tabular-nums ${themeStyle.openedPriceBg}`}>
                     {opened.price.toLocaleString()}원
                   </div>
                 </div>
               ) : (
-                /* 미오픈 ??? 시그칸 (3D 글로시 라벤더·퍼플 카드) */
+                /* 미오픈 ??? 시그칸 */
                 <div
                   className="relative w-full h-full flex flex-col items-center justify-center gap-2.5 py-1.5 px-1 rounded-xl overflow-hidden"
                   style={{
-                    background:
-                      "radial-gradient(circle at 50% 25%, #ffffff 0%, #f3e8ff 52%, #ddd6fe 100%)",
-                    boxShadow: "inset 0 2px 6px rgba(255,255,255,0.9), inset 0 -4px 10px rgba(124,58,237,0.18)",
+                    background: themeStyle.mysteryCardBg,
+                    boxShadow: themeStyle.mysteryCardShadow,
                   }}
                 >
                   {/* 상단 유리광택 하이라이트 */}
@@ -402,33 +478,33 @@ export default function MarbleOverlayPage() {
                   <span className="absolute top-4 right-2 text-[11px] text-purple-400 drop-shadow">✦</span>
                   <span className="absolute bottom-11 left-2.5 text-[10px] text-amber-400/90">✦</span>
                   <div
-                    className="relative z-10 w-[86%] py-2 rounded-xl border border-purple-200/90 flex items-center justify-center"
+                    className="relative z-10 w-[86%] py-2 rounded-xl flex items-center justify-center"
                     style={{
-                      background:
-                        "linear-gradient(180deg, #c084fc 0%, #9333ea 52%, #6b21a8 100%)",
+                      background: themeStyle.mysteryBadgeBg,
+                      border: themeStyle.mysteryBadgeBorder,
                       boxShadow:
-                        "0 6px 14px rgba(107,33,168,0.4), inset 0 2px 4px rgba(255,255,255,0.5)",
+                        "0 6px 14px rgba(0,0,0,0.35), inset 0 2px 4px rgba(255,255,255,0.45)",
                     }}
                   >
                     <span
-                      className="text-3xl font-black tracking-wider text-amber-300"
+                      className="text-3xl font-black tracking-wider"
                       style={{
-                        textShadow: "0 2px 0 #581c87, 0 4px 10px rgba(0,0,0,0.45)",
+                        color: themeStyle.mysteryBadgeText,
+                        textShadow: "0 2px 0 rgba(0,0,0,0.35), 0 4px 10px rgba(0,0,0,0.45)",
                       }}
                     >
                       ???
                     </span>
                   </div>
-                  <div className="relative z-10 text-[18px] font-black text-purple-950 tracking-tight leading-none">
+                  <div className={`relative z-10 text-[18px] font-black tracking-tight leading-none ${themeStyle.mysteryTitleColor}`}>
                     시그칸
                   </div>
                   <div
                     className="relative z-10 w-[94%] py-1.5 rounded-lg text-white text-center text-[15px] font-black tracking-tight leading-none"
                     style={{
-                      background:
-                        "linear-gradient(90deg, #3b0764 0%, #6b21a8 50%, #3b0764 100%)",
+                      background: themeStyle.mysteryPriceBg,
                       boxShadow:
-                        "inset 0 1px 0 rgba(255,255,255,0.28), 0 3px 8px rgba(59,7,100,0.45)",
+                        "inset 0 1px 0 rgba(255,255,255,0.28), 0 3px 8px rgba(0,0,0,0.4)",
                     }}
                   >
                     가격 ???원
@@ -451,8 +527,7 @@ export default function MarbleOverlayPage() {
                 <div
                   className="absolute inset-0 pointer-events-none"
                   style={{
-                    background:
-                      "linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.28) 50%, rgba(0,0,0,0.94) 100%)",
+                    background: themeStyle.specialOverlay,
                   }}
                 />
                 <div className="relative z-10 w-full flex items-center justify-between px-0.5">
