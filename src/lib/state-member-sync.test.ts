@@ -770,5 +770,29 @@ describe("member sync helpers", () => {
       "zakiexcel"
     );
     expect(clearedFixed.fixedPositionMemberIds).toEqual([]);
+
+    // Full reset (직급 전체 초기화) clears memberPositions, fixedPositionMemberIds, and rankPositionLabels
+    const withAllPositions = {
+      ...saved,
+      memberPositions: { m1: "대표", m2: "황족" },
+      fixedPositionMemberIds: ["m2"],
+      rankPositionLabels: ["대표", "황족"],
+      memberPositionsUpdatedAt: 2000,
+    } as AppState;
+    const fullReset = mergePartialState(
+      withAllPositions,
+      {
+        memberPositions: {},
+        fixedPositionMemberIds: [],
+        rankPositionLabels: ["", ""],
+        memberPositionsUpdatedAt: 3000,
+        memberPositionsAuthoritative: true,
+        membersAuthoritative: true,
+      },
+      "zakiexcel"
+    );
+    expect(fullReset.memberPositions).toEqual({});
+    expect(fullReset.fixedPositionMemberIds).toEqual([]);
+    expect(fullReset.rankPositionLabels).toEqual(["", ""]);
   });
 });

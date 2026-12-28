@@ -324,7 +324,9 @@ export function mergePartialState(
   if ("fixedPositionMemberIds" in patch) {
     const patchFixed = Array.isArray(patch.fixedPositionMemberIds) ? patch.fixedPositionMemberIds : [];
     const baseFixed = Array.isArray(base.fixedPositionMemberIds) ? base.fixedPositionMemberIds : [];
-    if (!patchSettlementReset && !membersAuthoritative && patchFixed.length === 0 && baseFixed.length > 0) {
+    const positionsAuthoritative =
+      (patch as { memberPositionsAuthoritative?: boolean }).memberPositionsAuthoritative === true;
+    if (!patchSettlementReset && !membersAuthoritative && !positionsAuthoritative && patchFixed.length === 0 && baseFixed.length > 0) {
       next.fixedPositionMemberIds = baseFixed;
       logger.warn("fixedPositionMemberIds empty wipe blocked", { userId });
     } else {
@@ -366,9 +368,11 @@ export function mergePartialState(
   if ("rankPositionLabels" in patch) {
     const patchLabels = Array.isArray(patch.rankPositionLabels) ? patch.rankPositionLabels : [];
     const baseLabels = Array.isArray(base.rankPositionLabels) ? base.rankPositionLabels : [];
+    const positionsAuthoritative =
+      (patch as { memberPositionsAuthoritative?: boolean }).memberPositionsAuthoritative === true;
     const patchHasValues = patchLabels.some((x) => String(x || "").trim().length > 0);
     const baseHasValues = baseLabels.some((x) => String(x || "").trim().length > 0);
-    if (!patchSettlementReset && !patchHasValues && baseHasValues) {
+    if (!patchSettlementReset && !positionsAuthoritative && !patchHasValues && baseHasValues) {
       next.rankPositionLabels = baseLabels;
     } else {
       next.rankPositionLabels = patchLabels;

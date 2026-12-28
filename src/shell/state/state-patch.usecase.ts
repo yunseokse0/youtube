@@ -823,7 +823,15 @@ export async function POST(req: Request) {
           memNext = {
             ...next,
             members: memExisting.members,
-            memberPositions: mergeMemberPositions(memExisting.memberPositions, next.memberPositions),
+            memberPositions: mergeMemberPositions(memExisting.memberPositions, next.memberPositions, {
+              primaryUpdatedAt: memExisting.memberPositionsUpdatedAt,
+              fallbackUpdatedAt: next.memberPositionsUpdatedAt,
+            }),
+            memberPositionsUpdatedAt:
+              Math.max(
+                Number(memExisting.memberPositionsUpdatedAt || 0),
+                Number(next.memberPositionsUpdatedAt || 0)
+              ) || undefined,
             donors: memExisting.donors,
             settlementResetAt: memExisting.settlementResetAt,
           };
@@ -959,7 +967,15 @@ export async function POST(req: Request) {
         ? {
             ...next,
             members: memExisting.members,
-            memberPositions: mergeMemberPositions(memExisting.memberPositions, next.memberPositions),
+            memberPositions: mergeMemberPositions(memExisting.memberPositions, next.memberPositions, {
+              primaryUpdatedAt: memExisting.memberPositionsUpdatedAt,
+              fallbackUpdatedAt: next.memberPositionsUpdatedAt,
+            }),
+            memberPositionsUpdatedAt:
+              Math.max(
+                Number(memExisting.memberPositionsUpdatedAt || 0),
+                Number(next.memberPositionsUpdatedAt || 0)
+              ) || undefined,
             donors: memExisting.donors,
             settlementResetAt: memExisting.settlementResetAt,
           }

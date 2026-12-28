@@ -122,7 +122,7 @@ export function mergeRemoteTimerDisplayStyles(opts: {
     };
   };
   if (preferLastColors && last) {
-    return withIncomingDesign(last);
+    return last;
   }
   if (!opts.hasIncomingKey && last && !isHiddenTimerDisplayStyle(last.general)) return last;
   if (incoming && last && hasCustomTimerDisplayStyles(last)) {

@@ -2012,7 +2012,7 @@ export function mergeRemoteTimerDisplayStyles(opts: {
     };
   };
   if (preferLastColors && last) {
-    return withIncomingDesign(last);
+    return last;
   }
   if (!opts.hasIncomingKey && last && !isHiddenTimerDisplayStyle(last.general)) return last;
   if (incoming && last && hasCustomTimerDisplayStyles(last)) {
@@ -5452,9 +5452,17 @@ export function buildUiStateFromServerDonorPull(
       ...remote,
       members,
       memberPositions: normalizeMemberPositions(
-        mergeMemberPositions(local.memberPositions, remote.memberPositions),
+        mergeMemberPositions(local.memberPositions, remote.memberPositions, {
+          primaryUpdatedAt: local.memberPositionsUpdatedAt,
+          fallbackUpdatedAt: remote.memberPositionsUpdatedAt,
+        }),
         members
       ),
+      memberPositionsUpdatedAt:
+        Math.max(
+          Number(local.memberPositionsUpdatedAt || 0),
+          Number(remote.memberPositionsUpdatedAt || 0)
+        ) || undefined,
       donors: surviving,
       overlayPresets: pickOverlayPresetsPreferCustom(remote.overlayPresets, local.overlayPresets),
       settlementResetAt: Math.max(localReset, remoteReset) || local.settlementResetAt,
@@ -5498,9 +5506,17 @@ export function buildUiStateFromServerDonorPull(
     ...remote,
     members,
     memberPositions: normalizeMemberPositions(
-      mergeMemberPositions(local.memberPositions, remote.memberPositions),
+      mergeMemberPositions(local.memberPositions, remote.memberPositions, {
+        primaryUpdatedAt: local.memberPositionsUpdatedAt,
+        fallbackUpdatedAt: remote.memberPositionsUpdatedAt,
+      }),
       members
     ),
+    memberPositionsUpdatedAt:
+      Math.max(
+        Number(local.memberPositionsUpdatedAt || 0),
+        Number(remote.memberPositionsUpdatedAt || 0)
+      ) || undefined,
     donors,
     overlayPresets: pickOverlayPresetsPreferCustom(remote.overlayPresets, local.overlayPresets),
     settlementResetAt: resetAt || local.settlementResetAt || remote.settlementResetAt,
@@ -5542,7 +5558,18 @@ export function mergeBroadcastSessionPreservingDonations(
     return {
       ...patch,
       donors: normalizeDonorsArray(patch.donors),
-      memberPositions: mergeMemberPositions(patch.memberPositions, existing.memberPositions),
+      memberPositions: mergeMemberPositions(patch.memberPositions, existing.memberPositions, {
+        primaryUpdatedAt: patch.memberPositionsUpdatedAt,
+        fallbackUpdatedAt: existing.memberPositionsUpdatedAt,
+        primaryAuthoritative: Boolean(
+          (patch as { memberPositionsAuthoritative?: boolean }).memberPositionsAuthoritative
+        ),
+      }),
+      memberPositionsUpdatedAt:
+        Math.max(
+          Number(patch.memberPositionsUpdatedAt || 0),
+          Number(existing.memberPositionsUpdatedAt || 0)
+        ) || undefined,
       settlementResetAt: Math.max(patchResetAt, existingResetAt),
       highSocietySettings: patch.highSocietySettings ?? existing.highSocietySettings,
       territoryLogs: Array.isArray(patch.territoryLogs) ? patch.territoryLogs : existing.territoryLogs,
@@ -5552,7 +5579,15 @@ export function mergeBroadcastSessionPreservingDonations(
     ...patch,
     donors: normalizeDonorsArray(existing.donors),
     members: mergeMemberRosterPreservingAmounts(existing.members || [], patch.members || []),
-    memberPositions: mergeMemberPositions(existing.memberPositions, patch.memberPositions),
+    memberPositions: mergeMemberPositions(existing.memberPositions, patch.memberPositions, {
+      primaryUpdatedAt: existing.memberPositionsUpdatedAt,
+      fallbackUpdatedAt: patch.memberPositionsUpdatedAt,
+    }),
+    memberPositionsUpdatedAt:
+      Math.max(
+        Number(existing.memberPositionsUpdatedAt || 0),
+        Number(patch.memberPositionsUpdatedAt || 0)
+      ) || undefined,
     settlementResetAt: existing.settlementResetAt ?? patch.settlementResetAt,
     highSocietySettings: patch.highSocietySettings ?? existing.highSocietySettings,
     territoryLogs: Array.isArray(patch.territoryLogs) ? patch.territoryLogs : existing.territoryLogs,

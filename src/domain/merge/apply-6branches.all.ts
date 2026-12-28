@@ -213,7 +213,15 @@ export function mergeDonationApplyBase(
     contributionLogs: mergedContributionLogs,
     deletedContributionLogIds: deletedLogIdsList,
     members: rosterBase.members,
-    memberPositions: mergeMemberPositions(fresh.memberPositions, hint.memberPositions),
+    memberPositions: mergeMemberPositions(fresh.memberPositions, hint.memberPositions, {
+      primaryUpdatedAt: fresh.memberPositionsUpdatedAt,
+      fallbackUpdatedAt: hint.memberPositionsUpdatedAt,
+    }),
+    memberPositionsUpdatedAt:
+      Math.max(
+        Number(fresh.memberPositionsUpdatedAt || 0),
+        Number(hint.memberPositionsUpdatedAt || 0)
+      ) || undefined,
     memberPositionMode: fresh.memberPositionMode ?? hint.memberPositionMode,
     rankPositionLabels: fresh.rankPositionLabels !== undefined ? fresh.rankPositionLabels : hint.rankPositionLabels,
     memberCustomCells: fresh.memberCustomCells !== undefined ? fresh.memberCustomCells : hint.memberCustomCells,
@@ -341,7 +349,15 @@ export function mergeStatePreservingDonorsUntilSettlementReset(
       return {
         ...incoming,
         members: existing.members,
-        memberPositions: mergeMemberPositions(existing.memberPositions, incoming.memberPositions),
+        memberPositions: mergeMemberPositions(existing.memberPositions, incoming.memberPositions, {
+          primaryUpdatedAt: existing.memberPositionsUpdatedAt,
+          fallbackUpdatedAt: incoming.memberPositionsUpdatedAt,
+        }),
+        memberPositionsUpdatedAt:
+          Math.max(
+            Number(existing.memberPositionsUpdatedAt || 0),
+            Number(incoming.memberPositionsUpdatedAt || 0)
+          ) || undefined,
         donors: filteredDonors,
         contributionLogs: preservedLogs,
         ...(preservedDeletedIds.length > 0 ? { deletedContributionLogIds: preservedDeletedIds } : {}),
@@ -439,8 +455,19 @@ export function mergeDonationReplaceForPersist(
           settlementResetAt: wiped.settlementResetAt ?? shell.settlementResetAt,
           members: hasMeaningfulMemberRoster(incoming) ? incoming.members : shell.members,
           memberPositions: hasMeaningfulMemberRoster(incoming)
-            ? mergeMemberPositions(incoming.memberPositions, shell.memberPositions)
+            ? mergeMemberPositions(incoming.memberPositions, shell.memberPositions, {
+                primaryUpdatedAt: incoming.memberPositionsUpdatedAt,
+                fallbackUpdatedAt: shell.memberPositionsUpdatedAt,
+                primaryAuthoritative: Boolean(
+                  (incoming as { memberPositionsAuthoritative?: boolean }).memberPositionsAuthoritative
+                ),
+              })
             : shell.memberPositions,
+          memberPositionsUpdatedAt:
+            Math.max(
+              Number(incoming.memberPositionsUpdatedAt || 0),
+              Number(shell.memberPositionsUpdatedAt || 0)
+            ) || undefined,
         },
         existing,
         incoming
@@ -477,7 +504,15 @@ export function mergeDonationReplaceForPersist(
         {
           ...incoming,
           members: hasMeaningfulMemberRoster(existing) ? existing.members : incoming.members,
-          memberPositions: mergeMemberPositions(existing.memberPositions, incoming.memberPositions),
+          memberPositions: mergeMemberPositions(existing.memberPositions, incoming.memberPositions, {
+            primaryUpdatedAt: existing.memberPositionsUpdatedAt,
+            fallbackUpdatedAt: incoming.memberPositionsUpdatedAt,
+          }),
+          memberPositionsUpdatedAt:
+            Math.max(
+              Number(existing.memberPositionsUpdatedAt || 0),
+              Number(incoming.memberPositionsUpdatedAt || 0)
+            ) || undefined,
           donors: filteredDonors,
           contributionLogs: preservedLogs,
           ...(preservedDeletedIds.length > 0 ? { deletedContributionLogIds: preservedDeletedIds } : {}),
@@ -518,8 +553,19 @@ export function mergeDonationReplaceForPersist(
     donors: filteredDonors,
     members: useIncomingRoster ? incoming.members : shell.members,
     memberPositions: useIncomingRoster
-      ? mergeMemberPositions(incoming.memberPositions, shell.memberPositions)
+      ? mergeMemberPositions(incoming.memberPositions, shell.memberPositions, {
+          primaryUpdatedAt: incoming.memberPositionsUpdatedAt,
+          fallbackUpdatedAt: shell.memberPositionsUpdatedAt,
+          primaryAuthoritative: Boolean(
+            (incoming as { memberPositionsAuthoritative?: boolean }).memberPositionsAuthoritative
+          ),
+        })
       : shell.memberPositions,
+    memberPositionsUpdatedAt:
+      Math.max(
+        Number(incoming.memberPositionsUpdatedAt || 0),
+        Number(shell.memberPositionsUpdatedAt || 0)
+      ) || undefined,
     settlementResetAt: effReset || shell.settlementResetAt,
     updatedAt:
       Math.max(Number(incoming.updatedAt || 0), Number(existing.updatedAt || 0)) ||

@@ -4186,9 +4186,17 @@ function AdminPageInner() {
             ...local,
             members: local.members,
             memberPositions: normalizeMemberPositions(
-              mergeMemberPositions(local.memberPositions, incoming.memberPositions),
+              mergeMemberPositions(local.memberPositions, incoming.memberPositions, {
+                primaryUpdatedAt: local.memberPositionsUpdatedAt,
+                fallbackUpdatedAt: incoming.memberPositionsUpdatedAt,
+              }),
               local.members
             ),
+            memberPositionsUpdatedAt:
+              Math.max(
+                Number(local.memberPositionsUpdatedAt || 0),
+                Number(incoming.memberPositionsUpdatedAt || 0)
+              ) || undefined,
             donors: normalizeDonorsArray(local.donors),
             settlementResetAt: local.settlementResetAt,
             updatedAt: Math.max(incoming.updatedAt || 0, local.updatedAt || 0) || Date.now(),
@@ -4231,9 +4239,17 @@ function AdminPageInner() {
               ...local,
               members: local.members,
               memberPositions: normalizeMemberPositions(
-                mergeMemberPositions(local.memberPositions, incoming.memberPositions),
+                mergeMemberPositions(local.memberPositions, incoming.memberPositions, {
+                  primaryUpdatedAt: local.memberPositionsUpdatedAt,
+                  fallbackUpdatedAt: incoming.memberPositionsUpdatedAt,
+                }),
                 local.members
               ),
+              memberPositionsUpdatedAt:
+                Math.max(
+                  Number(local.memberPositionsUpdatedAt || 0),
+                  Number(incoming.memberPositionsUpdatedAt || 0)
+                ) || undefined,
               donors: [],
               settlementResetAt: Math.max(localResetAt, remoteResetAt) || local.settlementResetAt,
               mealBattle: local.mealBattle ?? incoming.mealBattle,
@@ -4253,9 +4269,17 @@ function AdminPageInner() {
             ...incoming,
             members: rosterMembers,
             memberPositions: normalizeMemberPositions(
-              mergeMemberPositions(local.memberPositions, incoming.memberPositions),
+              mergeMemberPositions(local.memberPositions, incoming.memberPositions, {
+                primaryUpdatedAt: local.memberPositionsUpdatedAt,
+                fallbackUpdatedAt: incoming.memberPositionsUpdatedAt,
+              }),
               rosterMembers
             ),
+            memberPositionsUpdatedAt:
+              Math.max(
+                Number(local.memberPositionsUpdatedAt || 0),
+                Number(incoming.memberPositionsUpdatedAt || 0)
+              ) || undefined,
             donors: incomingDonorsNorm,
             mealBattle: local.mealBattle ?? incoming.mealBattle,
             overlayPresets: local.overlayPresets ?? incoming.overlayPresets,
@@ -4278,9 +4302,17 @@ function AdminPageInner() {
         ...local,
         members: local.members,
         memberPositions: normalizeMemberPositions(
-          mergeMemberPositions(local.memberPositions, incoming.memberPositions),
+          mergeMemberPositions(local.memberPositions, incoming.memberPositions, {
+            primaryUpdatedAt: local.memberPositionsUpdatedAt,
+            fallbackUpdatedAt: incoming.memberPositionsUpdatedAt,
+          }),
           local.members
         ),
+        memberPositionsUpdatedAt:
+          Math.max(
+            Number(local.memberPositionsUpdatedAt || 0),
+            Number(incoming.memberPositionsUpdatedAt || 0)
+          ) || undefined,
         updatedAt: Math.max(incoming.updatedAt || 0, local.updatedAt || 0) || Date.now(),
       };
       if (localDonorsNorm.length === 0 && incomingDonorsNorm.length > 0) {
@@ -6305,7 +6337,15 @@ function AdminPageInner() {
               ...live,
               members: lsSnap.members,
               donors: lsDonorsFiltered,
-              memberPositions: mergeMemberPositions(lsSnap.memberPositions, live.memberPositions),
+              memberPositions: mergeMemberPositions(lsSnap.memberPositions, live.memberPositions, {
+                primaryUpdatedAt: lsSnap.memberPositionsUpdatedAt,
+                fallbackUpdatedAt: live.memberPositionsUpdatedAt,
+              }),
+              memberPositionsUpdatedAt:
+                Math.max(
+                  Number(lsSnap.memberPositionsUpdatedAt || 0),
+                  Number(live.memberPositionsUpdatedAt || 0)
+                ) || undefined,
               settlementResetAt: Math.max(liveResetAt, lsResetAt) || live.settlementResetAt || lsSnap.settlementResetAt,
             }
           : live;
@@ -11483,6 +11523,7 @@ function AdminPageInner() {
       const next: AppState = {
         ...prev,
         timerDisplayStyles,
+        timerDisplayStylesUpdatedAt: now,
         overlayPresets: nextPresets,
         updatedAt: now,
       };
