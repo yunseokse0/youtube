@@ -191,13 +191,14 @@ export function runServerDiceRoll(opts: {
   });
   notifySubscribers(store);
 
-  const rollDurationMs = 750;
-  const stepDurationMs = 280;
+  const rollDurationMs = 720;
+  const stepDurationMs = 250;
 
   const startMoveTimer = setTimeout(() => {
     store.gameState = stampState(store.gameState, { phase: "MOVING" });
     notifySubscribers(store);
 
+    const landDelayMs = Math.max(0, path.length - 1) * stepDurationMs + 120;
     const landTimer = setTimeout(() => {
       const cur = store.gameState;
       const target = cur.crew[cur.currentTurnIndex] ?? cur.crew[0];
@@ -268,7 +269,7 @@ export function runServerDiceRoll(opts: {
         }, 2200);
         store.pendingTimers.push(doubleIdleTimer);
       }
-    }, Math.max(1, path.length) * stepDurationMs);
+    }, landDelayMs);
     store.pendingTimers.push(landTimer);
   }, rollDurationMs);
   store.pendingTimers.push(startMoveTimer);

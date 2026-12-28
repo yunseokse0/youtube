@@ -79,10 +79,12 @@ export default function MarbleAdminPage() {
   const [sigSearch, setSigSearch] = useState("");
   const [memberSyncLoading, setMemberSyncLoading] = useState(false);
   const [swapTargetCrewId, setSwapTargetCrewId] = useState<string>("");
+  const [dragTileId, setDragTileId] = useState<number | null>(null);
 
   const adapterRef = useRef<ReturnType<typeof createBroadcastSyncAdapter> | null>(null);
   const stateRef = useRef<GameState>(INITIAL_GAME_STATE);
   const timersRef = useRef<number[]>([]);
+  const tileSyncTimerRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const clearScheduledAnimations = useCallback(() => {
@@ -594,13 +596,80 @@ export default function MarbleAdminPage() {
     });
   };
 
-  const handleUpdateTile = (tileId: number, patch: Partial<BoardTile>) => {
-    commitState((prev) =>
-      stampState(prev, {
-        board: prev.board.map((t) => (t.id === tileId ? { ...t, ...patch } : t)),
-      })
-    );
-  };
+  const handleUpdateTile = useCallback(
+    (tileId: number, patch: Partial<BoardTile>, immediate = false) => {
+      const next = stampState(stateRef.current, {
+        board: stateRef.current.board.map((t) => (t.id === tileId ? { ...t, ...patch } : t)),
+      });
+      stateRef.current = next;
+      setGameState(next);
+      adapterRef.current?.publish(next);
+
+      if (tileSyncTimerRef.current !== null) {
+        window.clearTimeout(tileSyncTimerRef.current);
+        tileSyncTimerRef.current = null;
+      }
+      if (immediate) {
+        void pushGameState(next);
+      } else {
+        tileSyncTimerRef.current = window.setTimeout(() => {
+          tileSyncTimerRef.current = null;
+          void pushGameState(stateRef.current);
+        }, 220);
+      }
+    },
+    []
+  );
+
+  const handleSwapTiles = useCallback(
+    (fromId: number, toId: number) => {
+      if (fromId === toId) return;
+      if (tileSyncTimerRef.current !== null) {
+        window.clearTimeout(tileSyncTimerRef.current);
+        tileSyncTimerRef.current = null;
+      }
+      commitState((prev) => {
+        const a = prev.board.find((t) => t.id === fromId);
+        const b = prev.board.find((t) => t.id === toId);
+        if (!a || !b) return prev;
+        return stampState(prev, {
+          board: prev.board.map((t) => {
+            if (t.id === fromId) return { ...b, id: fromId };
+            if (t.id === toId) return { ...a, id: toId };
+            return t;
+          }),
+        });
+      });
+      setEditingTileId(toId);
+      showToast(`#${String(fromId).padStart(2, "0")} ↔ #${String(toId).padStart(2, "0")} 칸 위치를 바꿨습니다.`);
+    },
+    [commitState, showToast]
+  );
+
+  const applyTileTypeDefaults = useCallback(
+    (tileId: number, nextType: TileType) => {
+      const template = DEFAULT_BOARD.find((t) => t.type === nextType);
+      if (!template) {
+        handleUpdateTile(tileId, { type: nextType }, true);
+        return;
+      }
+      handleUpdateTile(
+        tileId,
+        {
+          type: nextType,
+          title: template.title,
+          shortTitle: template.shortTitle,
+          description: template.description,
+          imageUrl: template.imageUrl,
+          multiplier: template.multiplier,
+          defenseSig: template.defenseSig,
+          linkedSigId: undefined,
+        },
+        true
+      );
+    },
+    [handleUpdateTile]
+  );
 
   const handleExportJson = () => {
     const blob = new Blob([JSON.stringify(gameState.board, null, 2)], {
@@ -1809,17 +1878,35 @@ export default function MarbleAdminPage() {
                 {gameState.board.map((tile) => {
                   const crewHere = gameState.crew.filter((c) => c.position === tile.id);
                   const isEditing = editingTileId === tile.id;
+                  const isDragSource = dragTileId === tile.id;
                   const linkedSig = tile.linkedSigId ? sigs.find((s) => s.id === tile.linkedSigId) : undefined;
                   return (
                     <div
                       key={tile.id}
+                      draggable={boardClickMode === "EDIT"}
+                      onDragStart={() => {
+                        if (boardClickMode === "EDIT") setDragTileId(tile.id);
+                      }}
+                      onDragOver={(e) => {
+                        if (boardClickMode === "EDIT" && dragTileId !== null) e.preventDefault();
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (boardClickMode === "EDIT" && dragTileId !== null && dragTileId !== tile.id) {
+                          handleSwapTiles(dragTileId, tile.id);
+                        }
+                        setDragTileId(null);
+                      }}
+                      onDragEnd={() => setDragTileId(null)}
                       onClick={() =>
                         boardClickMode === "EDIT"
                           ? setEditingTileId(tile.id)
                           : handleForceMoveToTile(tile.id)
                       }
-                      className={`rounded-lg p-2.5 border transition cursor-pointer flex flex-col justify-between min-h-[92px] ${
-                        isEditing
+                      className={`rounded-lg p-2.5 border transition cursor-pointer flex flex-col justify-between min-h-[96px] ${
+                        isDragSource
+                          ? "opacity-50 border-amber-400"
+                          : isEditing
                           ? "border-sky-400 bg-sky-950/35 ring-1 ring-sky-400/40"
                           : "border-white/10 bg-neutral-950/60 hover:border-white/30"
                       }`}
@@ -1828,9 +1915,39 @@ export default function MarbleAdminPage() {
                         <span className="text-[10px] font-mono text-neutral-400">
                           #{String(tile.id).padStart(2, "0")}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-neutral-400 tabular-nums">
-                          {tile.defaultTimerSec ?? 30}s
-                        </span>
+                        <div className="flex items-center gap-1">
+                          {boardClickMode === "EDIT" ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const prevId = tile.id <= 0 ? gameState.board.length - 1 : tile.id - 1;
+                                  handleSwapTiles(tile.id, prevId);
+                                }}
+                                className="text-[10px] px-1 rounded bg-white/5 hover:bg-white/15 text-neutral-300"
+                                title="앞 칸과 위치 교체"
+                              >
+                                ◀
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const nextId = tile.id >= gameState.board.length - 1 ? 0 : tile.id + 1;
+                                  handleSwapTiles(tile.id, nextId);
+                                }}
+                                className="text-[10px] px-1 rounded bg-white/5 hover:bg-white/15 text-neutral-300"
+                                title="뒤 칸과 위치 교체"
+                              >
+                                ▶
+                              </button>
+                            </>
+                          ) : null}
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 text-neutral-400 tabular-nums">
+                            {tile.defaultTimerSec ?? 30}s
+                          </span>
+                        </div>
                       </div>
                       <div className="text-xs font-bold text-white truncate mt-1">
                         {tile.title}
@@ -1921,6 +2038,52 @@ export default function MarbleAdminPage() {
                 </div>
               </div>
 
+              {/* 칸 위치 조정 바 */}
+              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-white/10 bg-neutral-950/50 px-2.5 py-2">
+                <span className="text-[11px] font-semibold text-neutral-400 mr-1">
+                  📍 칸 위치 이동:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prevId = editingTile.id <= 0 ? gameState.board.length - 1 : editingTile.id - 1;
+                    handleSwapTiles(editingTile.id, prevId);
+                  }}
+                  className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-[11px] font-semibold cursor-pointer"
+                >
+                  ⬅ 앞 칸과 교체
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextId = editingTile.id >= gameState.board.length - 1 ? 0 : editingTile.id + 1;
+                    handleSwapTiles(editingTile.id, nextId);
+                  }}
+                  className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-[11px] font-semibold cursor-pointer"
+                >
+                  ➡ 뒤 칸과 교체
+                </button>
+                <select
+                  className="ml-auto rounded bg-neutral-900 border border-white/15 px-2 py-1 text-[11px] text-neutral-200"
+                  value=""
+                  onChange={(e) => {
+                    const targetId = Number(e.target.value);
+                    if (Number.isFinite(targetId)) {
+                      handleSwapTiles(editingTile.id, targetId);
+                    }
+                  }}
+                >
+                  <option value="">다른 칸과 위치 바꾸기...</option>
+                  {gameState.board
+                    .filter((t) => t.id !== editingTile.id)
+                    .map((t) => (
+                      <option key={`swap-${t.id}`} value={t.id}>
+                        #{String(t.id).padStart(2, "0")} ({t.title})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
               {/* 원클릭 미션 / 칸 프리셋 */}
               <div className="space-y-1.5">
                 <div className="text-[11px] font-semibold text-neutral-400">
@@ -1941,7 +2104,7 @@ export default function MarbleAdminPage() {
                       key={preset.label}
                       type="button"
                       onClick={() => {
-                        handleUpdateTile(editingTile.id, preset.patch);
+                        handleUpdateTile(editingTile.id, preset.patch, true);
                         showToast(`#${String(editingTile.id).padStart(2, "0")} → ${preset.label}`);
                       }}
                       className="px-2 py-1 rounded-md text-[11px] font-semibold bg-neutral-800/90 hover:bg-sky-900/60 border border-white/10 hover:border-sky-400/50 text-neutral-200 transition cursor-pointer"
@@ -1968,7 +2131,7 @@ export default function MarbleAdminPage() {
                     className="w-full rounded-lg bg-neutral-950 border border-white/15 px-3 py-2 text-sm text-white"
                     value={editingTile.type}
                     onChange={(e) =>
-                      handleUpdateTile(editingTile.id, { type: e.target.value as TileType })
+                      applyTileTypeDefaults(editingTile.id, e.target.value as TileType)
                     }
                   >
                     {TILE_TYPES.map((t) => (
@@ -2016,7 +2179,7 @@ export default function MarbleAdminPage() {
                   {editingTile.linkedSigId ? (
                     <button
                       type="button"
-                      onClick={() => handleUpdateTile(editingTile.id, { linkedSigId: undefined })}
+                      onClick={() => handleUpdateTile(editingTile.id, { linkedSigId: undefined }, true)}
                       className="text-[11px] px-2 py-0.5 rounded bg-rose-950/70 border border-rose-500/40 text-rose-200 cursor-pointer"
                     >
                       연결 해제
@@ -2035,17 +2198,21 @@ export default function MarbleAdminPage() {
                   onChange={(e) => {
                     const sigId = e.target.value;
                     if (!sigId) {
-                      handleUpdateTile(editingTile.id, { linkedSigId: undefined });
+                      handleUpdateTile(editingTile.id, { linkedSigId: undefined }, true);
                       return;
                     }
                     const matched = sigs.find((s) => s.id === sigId);
                     if (!matched) return;
-                    handleUpdateTile(editingTile.id, {
-                      linkedSigId: matched.id,
-                      title: matched.name,
-                      shortTitle: matched.name.slice(0, 12),
-                      imageUrl: matched.imageUrl || editingTile.imageUrl,
-                    });
+                    handleUpdateTile(
+                      editingTile.id,
+                      {
+                        linkedSigId: matched.id,
+                        title: matched.name,
+                        shortTitle: matched.name.slice(0, 12),
+                        imageUrl: matched.imageUrl || editingTile.imageUrl,
+                      },
+                      true
+                    );
                   }}
                 >
                   <option value="">연결 안 함 (랜덤 시그 또는 직접 입력)</option>

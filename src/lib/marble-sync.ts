@@ -215,20 +215,11 @@ export function applyPhaseResult(state: GameState, resultType: ResultType): Game
 
   if (resultType === "CLEAR") {
     const mult = tile?.multiplier;
-    const nextBoard =
-      state.openedSig && tile
-        ? state.board.map((t) =>
-            t.id === tile.id
-              ? {
-                  ...t,
-                  openedSig: {
-                    ...state.openedSig!,
-                    ownerName: active?.name || state.openedSig?.ownerName,
-                  },
-                }
-              : t
-          )
-        : state.board;
+    const nextBoard = tile
+      ? state.board.map((t) =>
+          t.id === tile.id && t.openedSig ? { ...t, openedSig: undefined } : t
+        )
+      : state.board;
     const banner = mult
       ? `해당 시그 기여도 ${mult}배 획득!`
       : "판매 성공";

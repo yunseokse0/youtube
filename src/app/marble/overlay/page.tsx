@@ -374,7 +374,7 @@ export default function MarbleOverlayPage() {
         const next = prev + 1;
         return next < gameState.movingPath.length ? next : prev;
       });
-    }, 280);
+    }, 250);
     return () => window.clearInterval(id);
   }, [gameState.phase, gameState.movingPath]);
 
@@ -561,116 +561,73 @@ export default function MarbleOverlayPage() {
             }`}
           >
             {isMystery ? (
-              opened ? (
-                /* 오픈 완료된 시그칸 */
-                rect.h < 160 ? (
-                  <div className="w-full h-full flex items-center gap-2.5 px-2">
-                    <div className="relative w-14 h-14 shrink-0 rounded-xl overflow-hidden border-2 border-purple-500 shadow">
-                      {opened.imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={opened.imageUrl} alt={opened.name} className="w-full h-full object-cover" />
-                      ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={meta.iconUrl} alt="" className="w-full h-full object-contain p-1.5 bg-purple-900" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1 flex flex-col justify-center gap-1">
-                      <div className={`text-sm font-extrabold truncate ${themeStyle.openedNameColor}`}>
-                        {opened.name}
-                      </div>
-                      <div className={`w-full py-1 px-2 rounded-lg text-center text-xs font-black tracking-tight tabular-nums ${themeStyle.openedPriceBg}`}>
-                        {opened.price.toLocaleString()}원
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-between py-0.5">
-                    <div className="relative w-16 h-16 rounded-xl overflow-hidden border-2 border-purple-500 shadow">
-                      {opened.imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={opened.imageUrl} alt={opened.name} className="w-full h-full object-cover" />
-                      ) : (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={meta.iconUrl} alt="" className="w-full h-full object-contain p-2 bg-purple-900" />
-                      )}
-                    </div>
-                    <div className={`text-xs font-extrabold truncate max-w-full px-1 ${themeStyle.openedNameColor}`}>
-                      {opened.name}
-                    </div>
-                    <div className={`w-full py-1 rounded-lg text-center text-xs font-black tracking-tight tabular-nums ${themeStyle.openedPriceBg}`}>
-                      {opened.price.toLocaleString()}원
-                    </div>
-                  </div>
-                )
-              ) : (
-                /* 미오픈 ??? 시그칸 */
+              /* 미오픈 ??? 시그칸 */
+              <div
+                className={`relative w-full h-full flex items-center justify-center rounded-xl overflow-hidden ${
+                  rect.h < 160 ? "flex-row gap-2.5 px-2.5 py-1" : "flex-col gap-2.5 py-1.5 px-1"
+                }`}
+                style={{
+                  background: themeStyle.mysteryCardBg,
+                  boxShadow: themeStyle.mysteryCardShadow,
+                }}
+              >
+                {/* 상단 유리광택 하이라이트 */}
                 <div
-                  className={`relative w-full h-full flex items-center justify-center rounded-xl overflow-hidden ${
-                    rect.h < 160 ? "flex-row gap-2.5 px-2.5 py-1" : "flex-col gap-2.5 py-1.5 px-1"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-1/3 opacity-70"
+                  style={{
+                    background:
+                      "linear-gradient(180deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 100%)",
+                  }}
+                />
+                <span className="absolute top-1.5 left-2 text-xs text-amber-400 drop-shadow-[0_0_4px_rgba(251,191,36,0.9)]">✦</span>
+                <span className="absolute top-3 right-2 text-[11px] text-purple-400 drop-shadow">✦</span>
+                <div
+                  className={`relative z-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    rect.h < 160 ? "w-[74px] h-[68px]" : "w-[86%] py-2"
                   }`}
                   style={{
-                    background: themeStyle.mysteryCardBg,
-                    boxShadow: themeStyle.mysteryCardShadow,
+                    background: themeStyle.mysteryBadgeBg,
+                    border: themeStyle.mysteryBadgeBorder,
+                    boxShadow:
+                      "0 6px 14px rgba(0,0,0,0.35), inset 0 2px 4px rgba(255,255,255,0.45)",
                   }}
                 >
-                  {/* 상단 유리광택 하이라이트 */}
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 h-1/3 opacity-70"
+                  <span
+                    className={`${rect.h < 160 ? "text-2xl" : "text-3xl"} font-black tracking-wider`}
                     style={{
-                      background:
-                        "linear-gradient(180deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 100%)",
-                    }}
-                  />
-                  <span className="absolute top-1.5 left-2 text-xs text-amber-400 drop-shadow-[0_0_4px_rgba(251,191,36,0.9)]">✦</span>
-                  <span className="absolute top-3 right-2 text-[11px] text-purple-400 drop-shadow">✦</span>
-                  <div
-                    className={`relative z-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      rect.h < 160 ? "w-[74px] h-[68px]" : "w-[86%] py-2"
-                    }`}
-                    style={{
-                      background: themeStyle.mysteryBadgeBg,
-                      border: themeStyle.mysteryBadgeBorder,
-                      boxShadow:
-                        "0 6px 14px rgba(0,0,0,0.35), inset 0 2px 4px rgba(255,255,255,0.45)",
+                      color: themeStyle.mysteryBadgeText,
+                      textShadow: "0 2px 0 rgba(0,0,0,0.35), 0 4px 10px rgba(0,0,0,0.45)",
                     }}
                   >
-                    <span
-                      className={`${rect.h < 160 ? "text-2xl" : "text-3xl"} font-black tracking-wider`}
-                      style={{
-                        color: themeStyle.mysteryBadgeText,
-                        textShadow: "0 2px 0 rgba(0,0,0,0.35), 0 4px 10px rgba(0,0,0,0.45)",
-                      }}
-                    >
-                      ???
-                    </span>
+                    ???
+                  </span>
+                </div>
+                <div
+                  className={`relative z-10 flex flex-col items-center justify-center gap-1.5 ${
+                    rect.h < 160 ? "flex-1 min-w-0" : "w-full"
+                  }`}
+                >
+                  <div
+                    className={`font-black tracking-tight leading-none ${
+                      rect.h < 160 ? "text-[15px]" : "text-[18px]"
+                    } ${themeStyle.mysteryTitleColor}`}
+                  >
+                    시그칸
                   </div>
                   <div
-                    className={`relative z-10 flex flex-col items-center justify-center gap-1.5 ${
-                      rect.h < 160 ? "flex-1 min-w-0" : "w-full"
+                    className={`relative z-10 rounded-lg text-white text-center font-black tracking-tight leading-none ${
+                      rect.h < 160 ? "w-full py-1.5 text-[13px]" : "w-[94%] py-1.5 text-[15px]"
                     }`}
+                    style={{
+                      background: themeStyle.mysteryPriceBg,
+                      boxShadow:
+                        "inset 0 1px 0 rgba(255,255,255,0.28), 0 3px 8px rgba(0,0,0,0.4)",
+                    }}
                   >
-                    <div
-                      className={`font-black tracking-tight leading-none ${
-                        rect.h < 160 ? "text-[15px]" : "text-[18px]"
-                      } ${themeStyle.mysteryTitleColor}`}
-                    >
-                      시그칸
-                    </div>
-                    <div
-                      className={`relative z-10 rounded-lg text-white text-center font-black tracking-tight leading-none ${
-                        rect.h < 160 ? "w-full py-1.5 text-[13px]" : "w-[94%] py-1.5 text-[15px]"
-                      }`}
-                      style={{
-                        background: themeStyle.mysteryPriceBg,
-                        boxShadow:
-                          "inset 0 1px 0 rgba(255,255,255,0.28), 0 3px 8px rgba(0,0,0,0.4)",
-                      }}
-                    >
-                      가격 ???원
-                    </div>
+                    가격 ???원
                   </div>
                 </div>
-              )
+              </div>
             ) : (
               /* 특수 칸 (풀블리드 일러스트 + 하단 타이틀 오버레이) */
               <div className="relative w-full h-full flex flex-col items-center justify-between p-2 text-center">

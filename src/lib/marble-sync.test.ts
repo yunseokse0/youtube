@@ -242,7 +242,7 @@ describe("marble board & state sync helpers", () => {
     expect(jackpotState.crew[0].position).toBe(13);
   });
 
-  it("handles FAIL by returning to previousPosition (or #00 on HELL) and CLEAR by recording openedSig on tile", () => {
+  it("handles FAIL by returning to previousPosition (or #00 on HELL) and CLEAR without keeping openedSig on tile", () => {
     const openedSig = { name: "카와이", price: 57000, multiplier: 2 };
     const onSigTile = stampState(INITIAL_GAME_STATE, {
       phase: "CARD_POPUP",
@@ -257,7 +257,7 @@ describe("marble board & state sync helpers", () => {
 
     const cleared = applyPhaseResult(onSigTile, "CLEAR");
     expect(cleared.phase).toBe("RESULT");
-    expect(cleared.board[1].openedSig?.name).toBe("카와이");
+    expect(cleared.board[1].openedSig).toBeUndefined();
 
     const normalFail = applyPhaseResult(onSigTile, "FAIL");
     expect(normalFail.phase).toBe("RESULT");
