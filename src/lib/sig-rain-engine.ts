@@ -555,7 +555,8 @@ export function playSigRainRound(
 export function completeSigRainItem(
   roomIdRaw: string | null | undefined,
   itemId: string,
-  soldBy?: string
+  soldBy?: string,
+  soldMemberName?: string
 ):
   | { ok: true; item: SigRainItem; log: SigRainSoldLog; snapshot: SigRainRoomSnapshot }
   | { ok: false; reason: "not_found" | "already_completed" | "already_expired"; snapshot: SigRainRoomSnapshot } {
@@ -578,6 +579,9 @@ export function completeSigRainItem(
   if (soldBy?.trim()) {
     target.soldBy = soldBy.trim().slice(0, 40);
   }
+  if (soldMemberName?.trim()) {
+    target.soldMemberName = soldMemberName.trim().slice(0, 40);
+  }
 
   const log: SigRainSoldLog = {
     id: `sr-log-${now}-${Math.random().toString(36).slice(2, 7)}`,
@@ -589,6 +593,7 @@ export function completeSigRainItem(
     finalContribution: target.price * target.multiplier,
     soldAt: now,
     soldBy: target.soldBy,
+    soldMemberName: target.soldMemberName,
   };
 
   room.soldLogs = [log, ...room.soldLogs].slice(0, MAX_SOLD_LOGS);

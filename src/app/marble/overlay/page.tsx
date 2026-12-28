@@ -1037,6 +1037,11 @@ export default function MarbleOverlayPage() {
               </div>
               {gameState.resultType === "CLEAR" && gameState.openedSig ? (
                 <div className="mt-3 inline-flex items-center gap-2 rounded-xl px-4 py-2 bg-black/35 border border-emerald-300/30">
+                  {activeCrew ? (
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-200 text-xs font-black">
+                      {activeCrew.name}
+                    </span>
+                  ) : null}
                   <span className="text-sm font-extrabold text-white">{gameState.openedSig.name}</span>
                   <span className="text-sm font-black text-emerald-300 tabular-nums">
                     {gameState.openedSig.price.toLocaleString()}원

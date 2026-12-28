@@ -51,6 +51,7 @@ export interface SigRainItem {
   status: SigRainItemStatus;
   soldAt?: number;
   soldBy?: string;
+  soldMemberName?: string;
   expiredAt?: number;
 }
 
@@ -64,6 +65,7 @@ export interface SigRainSoldLog {
   finalContribution: number;
   soldAt: number;
   soldBy?: string;
+  soldMemberName?: string;
 }
 
 export interface SigRainRoomSnapshot {

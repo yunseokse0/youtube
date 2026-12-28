@@ -330,17 +330,24 @@ function SigRainOverlayInner() {
 
                 {/* 판매 완료 오버레이 연출 */}
                 {isSold ? (
-                  <div className="mt-2 pt-2 border-t border-emerald-400/35 flex items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 text-[11px] font-black tracking-wider">
-                      SOLD OUT · 판매 완료
-                    </span>
-                    <span className="text-sm font-black text-emerald-300 tabular-nums">
-                      +{(item.price * item.multiplier).toLocaleString()}
-                    </span>
+                  <div className="mt-2 pt-2 border-t border-emerald-400/35 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 text-[11px] font-black tracking-wider">
+                        SOLD OUT · 판매 완료
+                      </span>
+                      <span className="text-sm font-black text-emerald-300 tabular-nums">
+                        +{(item.price * item.multiplier).toLocaleString()}
+                      </span>
+                    </div>
+                    {item.soldMemberName ? (
+                      <div className="text-sm font-black text-white drop-shadow">
+                        👤 {item.soldMemberName}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
                 {isSold && item.soldBy ? (
-                  <div className="mt-1 text-[11px] font-bold text-emerald-100/90 truncate">
+                  <div className="mt-0.5 text-[11px] font-bold text-emerald-100/90 truncate">
                     구매: {item.soldBy}
                   </div>
                 ) : null}

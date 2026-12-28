@@ -946,6 +946,11 @@ export default function AdminSigRainPage() {
                       <span className="text-neutral-500 tabular-nums">
                         {new Date(log.soldAt).toLocaleTimeString("ko-KR")}
                       </span>
+                      {log.soldMemberName ? (
+                        <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200 font-bold shrink-0">
+                          {log.soldMemberName}
+                        </span>
+                      ) : null}
                       <span className="font-bold text-white truncate">{log.name}</span>
                       <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">
                         x{log.multiplier}

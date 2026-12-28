@@ -85,7 +85,12 @@ export async function POST(req: NextRequest) {
         if (!body.itemId) {
           return NextResponse.json({ ok: false, error: "itemId is required" }, { status: 400 });
         }
-        const res = completeSigRainItem(roomId, body.itemId, body.soldBy);
+        const res = completeSigRainItem(
+          roomId,
+          body.itemId,
+          body.soldBy,
+          body.targetMemberName
+        );
         if (res.ok) {
           await persistSigRainRoom(roomId);
           const effectiveUserId =
