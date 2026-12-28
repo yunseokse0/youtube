@@ -287,29 +287,51 @@ export default function MarbleAdminPage() {
     void syncSigs(false);
 
     let pushedLocalToServer = false;
+    const reconcileWithServer = (snap: {
+      gameState?: GameState;
+      rollQueue?: QueuedRoll[];
+      autoTriggerEnabled?: boolean;
+      sigRules?: SigRule[];
+    }) => {
+      if (snap.gameState) {
+        if (snap.gameState.revision > stateRef.current.revision) {
+          stateRef.current = snap.gameState;
+          setGameState(snap.gameState);
+          adapterRef.current?.publish(snap.gameState);
+        } else if (
+          !pushedLocalToServer &&
+          stateRef.current.revision > snap.gameState.revision
+        ) {
+          pushedLocalToServer = true;
+          void pushGameState(stateRef.current);
+        }
+      }
+      if (Array.isArray(snap.rollQueue)) setRollQueue(snap.rollQueue);
+      if (typeof snap.autoTriggerEnabled === "boolean") {
+        setAutoTriggerEnabled(snap.autoTriggerEnabled);
+      }
+      if (Array.isArray(snap.sigRules) && snap.sigRules.length > 0) {
+        setSigRules(snap.sigRules);
+      }
+    };
+
+    void fetch("/api/marble/state", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const snap = (await res.json()) as {
+          gameState?: GameState;
+          rollQueue?: QueuedRoll[];
+          autoTriggerEnabled?: boolean;
+          sigRules?: SigRule[];
+        };
+        reconcileWithServer(snap);
+      })
+      .catch(() => {
+        // ignore initial fetch error
+      });
+
     const unsubscribe = connectSync({
-      onStateSync: (snap) => {
-        if (snap.gameState) {
-          if (snap.gameState.revision > stateRef.current.revision) {
-            stateRef.current = snap.gameState;
-            setGameState(snap.gameState);
-            adapterRef.current?.publish(snap.gameState);
-          } else if (
-            !pushedLocalToServer &&
-            stateRef.current.revision > snap.gameState.revision
-          ) {
-            pushedLocalToServer = true;
-            void pushGameState(stateRef.current);
-          }
-        }
-        if (Array.isArray(snap.rollQueue)) setRollQueue(snap.rollQueue);
-        if (typeof snap.autoTriggerEnabled === "boolean") {
-          setAutoTriggerEnabled(snap.autoTriggerEnabled);
-        }
-        if (Array.isArray(snap.sigRules) && snap.sigRules.length > 0) {
-          setSigRules(snap.sigRules);
-        }
-      },
+      onStateSync: reconcileWithServer,
       onQueueUpdate: (q) => setRollQueue(q),
     });
 

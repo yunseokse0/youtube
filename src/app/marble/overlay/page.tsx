@@ -12,6 +12,7 @@ import {
   createBroadcastSyncAdapter,
   getHorizontalBoardTileRects,
   getVerticalBoardTileRects,
+  MARBLE_STORAGE_KEY,
   resolveEffectiveTimerSeconds,
   type TileRect,
 } from "@/lib/marble-sync";
@@ -216,26 +217,50 @@ export default function MarbleOverlayPage() {
     }
 
     let hasServerSync = false;
+    let disposed = false;
+
+    const applyServerSnapshot = (next?: GameState | null, nextRules?: SigRule[]) => {
+      if (disposed || !next || !Array.isArray(next.board) || next.board.length !== BOARD_SIZE) {
+        return;
+      }
+      const nextWithImages = { ...next, board: hydrateBoardImages(next.board) };
+      try {
+        window.localStorage.setItem(MARBLE_STORAGE_KEY, JSON.stringify(nextWithImages));
+      } catch {
+        // ignore quota errors
+      }
+      setGameState((prev) => {
+        if (!hasServerSync && nextWithImages.revision > 1) {
+          hasServerSync = true;
+          return nextWithImages;
+        }
+        hasServerSync = true;
+        return nextWithImages.revision >= prev.revision || nextWithImages.updatedAt >= prev.updatedAt
+          ? nextWithImages
+          : prev;
+      });
+      if (Array.isArray(nextRules) && nextRules.length > 0) {
+        setSigRules(nextRules);
+      }
+    };
+
+    void fetch("/api/marble/state", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const snap = (await res.json()) as { gameState?: GameState; sigRules?: SigRule[] };
+        applyServerSnapshot(snap.gameState, snap.sigRules);
+      })
+      .catch(() => {
+        // ignore initial fetch error; SSE will retry
+      });
+
     const unsubscribe = connectSync({
       onStateSync: ({ gameState: next, sigRules: nextRules }) => {
-        if (!next || !Array.isArray(next.board) || next.board.length !== BOARD_SIZE) return;
-        const nextWithImages = { ...next, board: hydrateBoardImages(next.board) };
-        setGameState((prev) => {
-          if (!hasServerSync && nextWithImages.revision > 1) {
-            hasServerSync = true;
-            return nextWithImages;
-          }
-          hasServerSync = true;
-          return nextWithImages.revision >= prev.revision || nextWithImages.updatedAt >= prev.updatedAt
-            ? nextWithImages
-            : prev;
-        });
-        if (Array.isArray(nextRules) && nextRules.length > 0) {
-          setSigRules(nextRules);
-        }
+        applyServerSnapshot(next, nextRules);
       },
     });
     return () => {
+      disposed = true;
       unsubscribe();
     };
   }, []);
