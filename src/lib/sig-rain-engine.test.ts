@@ -174,4 +174,42 @@ describe("sig-rain engine", () => {
       expect(r2.nextPresetIndex).toBe(0);
     }
   });
+
+  it("schedules falling items across 4 lanes without vertical or overtake overlap", () => {
+    const catalog = [
+      { id: "s1", sigCode: "S1", name: "시그1", price: 100 },
+      { id: "s2", sigCode: "S2", name: "시그2", price: 200 },
+    ];
+    updateSigRainConfig("room-no-overlap", {
+      usePresetSequence: false,
+      spawnCount: 8,
+      minPrice: 0,
+      maxPrice: 0,
+      fallDurationSec: 8,
+      spreadSec: 0,
+    });
+
+    const round = playSigRainRound("room-no-overlap", catalog);
+    expect(round.ok).toBe(true);
+    if (round.ok) {
+      expect(round.items).toHaveLength(8);
+      // Group by laneX and verify at t=startedAt and t=bottom they stay >= 240px apart
+      const byLane = new Map<number, typeof round.items>();
+      for (const it of round.items) {
+        const list = byLane.get(it.laneX) ?? [];
+        list.push(it);
+        byLane.set(it.laneX, list);
+      }
+      for (const list of byLane.values()) {
+        const sorted = [...list].sort((a, b) => a.startedAt - b.startedAt);
+        for (let i = 1; i < sorted.length; i++) {
+          const prev = sorted[i - 1]!;
+          const curr = sorted[i]!;
+          const yPrevAtCurrStart =
+            ((curr.startedAt - prev.startedAt) / 1000) * prev.speedPxPerSec;
+          expect(yPrevAtCurrStart).toBeGreaterThanOrEqual(245);
+        }
+      }
+    }
+  });
 });

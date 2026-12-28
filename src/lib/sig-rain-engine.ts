@@ -219,17 +219,60 @@ function pruneOldItems(room: SigRainRoomState, now = Date.now()) {
   }
 }
 
-function pickNextLaneX(room: SigRainRoomState): number {
-  for (let i = 0; i < 6; i++) {
-    const candidate = Math.round((0.08 + Math.random() * 0.84) * 1000) / 1000;
-    if (room.lastLaneX === null || Math.abs(candidate - room.lastLaneX) >= 0.14) {
-      room.lastLaneX = candidate;
-      return candidate;
+const LANE_POSITIONS = [0, 1 / 3, 2 / 3, 1] as const;
+const VERTICAL_CLEARANCE_PX = 250;
+const REFERENCE_STAGE_H = 1080;
+
+function pickNonOverlappingSlot(
+  room: SigRainRoomState,
+  desiredStartedAt: number,
+  newSpeedPxPerSec: number
+): { laneX: number; startedAt: number } {
+  const activeFalling = room.items.filter((it) => it.status === "FALLING");
+  const candidateOrder = [...LANE_POSITIONS].sort(() => Math.random() - 0.5);
+
+  let bestLane = candidateOrder[0]!;
+  let bestStartedAt = Infinity;
+
+  for (const laneX of candidateOrder) {
+    const inLane = activeFalling.filter((it) => Math.abs(it.laneX - laneX) < 0.12);
+    let safeStart = desiredStartedAt;
+
+    for (const prev of inLane) {
+      const clearTopMs = (VERTICAL_CLEARANCE_PX / Math.max(10, prev.speedPxPerSec)) * 1000;
+      let requiredStart = prev.startedAt + clearTopMs;
+
+      if (newSpeedPxPerSec > prev.speedPxPerSec) {
+        const prevBottomMs = (REFERENCE_STAGE_H / Math.max(10, prev.speedPxPerSec)) * 1000;
+        const newTravelBeforeClearMs =
+          ((REFERENCE_STAGE_H - VERTICAL_CLEARANCE_PX) / Math.max(10, newSpeedPxPerSec)) * 1000;
+        const noOvertakeStart = prev.startedAt + (prevBottomMs - newTravelBeforeClearMs);
+        if (noOvertakeStart > requiredStart) {
+          requiredStart = noOvertakeStart;
+        }
+      }
+
+      if (requiredStart > safeStart) {
+        safeStart = requiredStart;
+      }
+    }
+
+    if (safeStart <= desiredStartedAt) {
+      room.lastLaneX = laneX;
+      return { laneX: Math.round(laneX * 1000) / 1000, startedAt: desiredStartedAt };
+    }
+
+    if (safeStart < bestStartedAt) {
+      bestStartedAt = safeStart;
+      bestLane = laneX;
     }
   }
-  const fallback = Math.round((0.08 + Math.random() * 0.84) * 1000) / 1000;
-  room.lastLaneX = fallback;
-  return fallback;
+
+  room.lastLaneX = bestLane;
+  return {
+    laneX: Math.round(bestLane * 1000) / 1000,
+    startedAt: Math.round(bestStartedAt),
+  };
 }
 
 function restartAutoTimer(room: SigRainRoomState) {
@@ -357,6 +400,16 @@ export function spawnSigRainItem(
       ? { ...room.config, fallDurationSec: options.fallDurationSec }
       : room.config;
 
+  const speedPxPerSec = computeItemSpeed(effectiveConfig);
+  const desiredStartedAt = now + delayMs;
+  const slot =
+    options?.laneX !== undefined
+      ? {
+          laneX: Math.max(0, Math.min(1, options.laneX)),
+          startedAt: desiredStartedAt,
+        }
+      : pickNonOverlappingSlot(room, desiredStartedAt, speedPxPerSec);
+
   const item: SigRainItem = {
     id: `sr-${now}-${Math.random().toString(36).slice(2, 8)}`,
     sigId: String(sig.id || sig.sigCode || sig.name),
@@ -364,12 +417,9 @@ export function spawnSigRainItem(
     price: Math.max(0, Math.round(Number(sig.price) || 0)),
     multiplier: useRandomMult ? pickWeightedMultiplier(room.config.weights) : 1,
     imageUrl: sig.imageUrl,
-    laneX:
-      options?.laneX !== undefined
-        ? Math.max(0.02, Math.min(0.98, options.laneX))
-        : pickNextLaneX(room),
-    startedAt: now + delayMs,
-    speedPxPerSec: computeItemSpeed(effectiveConfig),
+    laneX: slot.laneX,
+    startedAt: slot.startedAt,
+    speedPxPerSec,
     status: "FALLING",
   };
 
@@ -460,21 +510,14 @@ export function playSigRainRound(
 
   const spreadMs = Math.max(0, Math.round(spreadSec * 1000));
   const spawned: SigRainItem[] = [];
-  const laneOrder = Array.from({ length: picked.length }, (_, idx) => idx).sort(
-    () => Math.random() - 0.5
-  );
 
   for (let i = 0; i < picked.length; i++) {
     const sig = picked[i]!;
     const delayMs = spreadMs > 0 ? Math.round(Math.random() * spreadMs) : 0;
-    const slot = laneOrder[i] ?? i;
-    const baseLane = picked.length > 1 ? slot / (picked.length - 1) : 0.5;
-    const jitter = (Math.random() - 0.5) * 0.08;
     const res = spawnSigRainItem(room.roomId, sig, {
       delayMs,
       fallDurationSec,
       randomMultiplierEnabled,
-      laneX: Math.max(0.03, Math.min(0.97, baseLane + jitter)),
     });
     spawned.push(res.item);
   }

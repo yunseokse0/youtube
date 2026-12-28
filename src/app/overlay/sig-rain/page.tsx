@@ -205,8 +205,9 @@ function SigRainOverlayInner() {
     return () => window.cancelAnimationFrame(rafId);
   }, [roomId, stageH]);
 
-  const cardW = Math.max(240, Math.min(320, Math.round(stageW * (isVertical ? 0.3 : 0.18))));
-  const safeSidePad = Math.max(24, Math.round(stageW * 0.04));
+  const safeSidePad = Math.max(20, Math.round(stageW * 0.03));
+  const maxLaneCardW = Math.max(180, Math.floor((stageW - safeSidePad * 2 - 48) / 4));
+  const cardW = Math.min(isVertical ? 250 : 320, maxLaneCardW);
   const usableW = Math.max(0, stageW - safeSidePad * 2 - cardW);
 
   return (
