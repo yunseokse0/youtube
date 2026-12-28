@@ -382,8 +382,8 @@ export default function MarbleOverlayPage() {
     }
   }, [themeId]);
 
-  const safeTop = Math.max(0, Number(gameState.safeMargin?.top || 0));
-  const rawSafeBottom = Math.max(0, Number(gameState.safeMargin?.bottom || 0));
+  const safeTop = isHorizontal ? 0 : Math.max(0, Number(gameState.safeMargin?.top || 0));
+  const rawSafeBottom = isHorizontal ? 0 : Math.max(0, Number(gameState.safeMargin?.bottom || 0));
   const safeBottom = gameState.noticeText ? Math.max(rawSafeBottom, 46) : rawSafeBottom;
   const tileRects = useMemo(
     () =>
