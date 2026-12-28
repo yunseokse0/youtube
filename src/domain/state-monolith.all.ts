@@ -3753,10 +3753,12 @@ export async function saveStateAsync(
         ...guarded,
         members: local.members,
         donors: normalizeDonorsArray(local.donors),
-        memberPositions: mergeMemberPositions(local.memberPositions, guarded.memberPositions, {
-          primaryUpdatedAt: local.memberPositionsUpdatedAt,
-          fallbackUpdatedAt: guarded.memberPositionsUpdatedAt,
-        }),
+        memberPositions: saveOpts?.memberPositionsAuthoritative
+          ? { ...(guarded.memberPositions || {}) }
+          : mergeMemberPositions(local.memberPositions, guarded.memberPositions, {
+              primaryUpdatedAt: local.memberPositionsUpdatedAt,
+              fallbackUpdatedAt: guarded.memberPositionsUpdatedAt,
+            }),
         settlementResetAt: local.settlementResetAt ?? guarded.settlementResetAt,
       };
       if (normalizeDonorsArray(guarded.donors).length > 0) {

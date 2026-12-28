@@ -7826,6 +7826,7 @@ function AdminPageInner() {
         memberPositionsUpdatedAt: now,
         updatedAt: now,
       };
+      stateRef.current = next;
       persistState(next, {
         omitDonationFields: true,
         membersAuthoritative: true,
