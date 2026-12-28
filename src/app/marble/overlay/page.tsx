@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import confetti from "canvas-confetti";
 import { AnimatePresence, motion } from "framer-motion";
 import { Dice3D } from "@/components/marble/Dice3D";
 import { DEFAULT_BOARD, INITIAL_GAME_STATE } from "@/data/defaultBoard";
@@ -442,14 +443,59 @@ export default function MarbleOverlayPage() {
     }
   }, [gameState.phase, gameState.revision, isRuleTile, gameState.openedSig]);
 
+  useEffect(() => {
+    if (gameState.phase !== "RESULT" || !gameState.resultType) return;
+    if (gameState.resultType === "CLEAR") {
+      const isBig =
+        activeTile?.type === "MULTIPLIER_2X" ||
+        activeTile?.type === "MULTIPLIER_3X" ||
+        activeTile?.type === "HELL";
+      const colors = isBig
+        ? ["#fbbf24", "#34d399", "#f472b6", "#38bdf8", "#ffffff"]
+        : ["#34d399", "#6ee7b7", "#fbbf24", "#ffffff"];
+      void confetti({
+        particleCount: isBig ? 90 : 55,
+        spread: 75,
+        origin: { x: 0.35, y: 0.55 },
+        colors,
+        disableForReducedMotion: true,
+      });
+      void confetti({
+        particleCount: isBig ? 90 : 55,
+        spread: 75,
+        origin: { x: 0.65, y: 0.55 },
+        colors,
+        disableForReducedMotion: true,
+      });
+    } else if (gameState.resultType === "DEFENSE") {
+      void confetti({
+        particleCount: 65,
+        spread: 85,
+        origin: { x: 0.5, y: 0.5 },
+        colors: ["#fbbf24", "#fde047", "#ffffff", "#38bdf8"],
+        disableForReducedMotion: true,
+      });
+    }
+  }, [gameState.phase, gameState.resultType, gameState.revision, activeTile?.type]);
+
   const showTopHud = true;
+
+  const isFailShake = gameState.phase === "RESULT" && gameState.resultType === "FAIL";
+  const isClearFlash = gameState.phase === "RESULT" && gameState.resultType === "CLEAR";
+  const isDefenseFlash = gameState.phase === "RESULT" && gameState.resultType === "DEFENSE";
 
   return (
     <div
       className="fixed inset-0 flex items-center justify-center overflow-hidden"
       style={{ background: "transparent" }}
     >
-      <div
+      <motion.div
+        animate={
+          isFailShake
+            ? { x: [0, -10, 10, -7, 7, -3, 0], y: [0, 4, -4, 3, -2, 0] }
+            : { x: 0, y: 0 }
+        }
+        transition={isFailShake ? { duration: 0.42, ease: "easeOut" } : { duration: 0.15 }}
         className="relative shrink-0 overflow-hidden select-none font-sans"
         style={{
           width: `${canvasW}px`,
@@ -461,6 +507,26 @@ export default function MarbleOverlayPage() {
           textRendering: "geometricPrecision",
         }}
       >
+      {/* 성공/실패/방어 화면 테두리 플래시 비네트 */}
+      <AnimatePresence>
+        {(isFailShake || isClearFlash || isDefenseFlash) && (
+          <motion.div
+            key={`vignette-${gameState.resultType}-${gameState.revision}`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 0.9, 0.35, 0] }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.85, ease: "easeOut" }}
+            className="pointer-events-none absolute inset-0 z-30"
+            style={{
+              boxShadow: isFailShake
+                ? "inset 0 0 110px rgba(244, 63, 94, 0.72)"
+                : isDefenseFlash
+                ? "inset 0 0 110px rgba(251, 191, 36, 0.65)"
+                : "inset 0 0 110px rgba(52, 211, 153, 0.65)",
+            }}
+          />
+        )}
+      </AnimatePresence>
       {/* 22칸 세로 액자형 보드 외곽 (좌하단 #00 출발 → 시계 방향) */}
       {tileRects.map((rect) => {
         const tile = gameState.board[rect.id];
@@ -920,35 +986,85 @@ export default function MarbleOverlayPage() {
           </motion.div>
         )}
 
-        {/* RESULT 스탬프 */}
+        {/* RESULT 스탬프 (성공 · 실패 · 방어 강화 연출) */}
         {gameState.phase === "RESULT" && gameState.resultType && (
           <motion.div
-            key={`result-${gameState.resultType}`}
-            initial={{ opacity: 0, scale: 1.3 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            transition={{ type: "spring", stiffness: 300, damping: 20 }}
+            key={`result-${gameState.resultType}-${gameState.revision}`}
+            initial={{ opacity: 0, scale: 1.55, rotate: gameState.resultType === "FAIL" ? -4 : 2 }}
+            animate={{ opacity: 1, scale: 1, rotate: 0 }}
+            exit={{ opacity: 0, scale: 0.88 }}
+            transition={{ type: "spring", stiffness: 360, damping: 20 }}
             className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none"
           >
+            {/* 확장 충격파 링 */}
+            <motion.div
+              initial={{ opacity: 0.85, scale: 0.6 }}
+              animate={{ opacity: 0, scale: 1.9 }}
+              transition={{ duration: 0.7, ease: "easeOut" }}
+              className="absolute w-72 h-72 rounded-full border-4"
+              style={{
+                borderColor:
+                  gameState.resultType === "CLEAR"
+                    ? "rgba(52, 211, 153, 0.85)"
+                    : gameState.resultType === "DEFENSE"
+                    ? "rgba(251, 191, 36, 0.9)"
+                    : "rgba(244, 63, 94, 0.85)",
+              }}
+            />
             <div
-              className={`rounded-2xl px-10 py-6 border-2 backdrop-blur-md text-center shadow-2xl max-w-[520px] ${
+              className={`relative rounded-3xl px-12 py-7 border-2 backdrop-blur-md text-center shadow-2xl max-w-[560px] overflow-hidden ${
                 RESULT_META[gameState.resultType].bg
               } ${RESULT_META[gameState.resultType].border}`}
+              style={{
+                boxShadow:
+                  gameState.resultType === "CLEAR"
+                    ? "0 0 60px rgba(16, 185, 129, 0.5), 0 20px 45px rgba(0,0,0,0.65)"
+                    : gameState.resultType === "DEFENSE"
+                    ? "0 0 60px rgba(245, 158, 11, 0.5), 0 20px 45px rgba(0,0,0,0.65)"
+                    : "0 0 60px rgba(244, 63, 94, 0.5), 0 20px 45px rgba(0,0,0,0.65)",
+              }}
             >
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-white/10 border border-white/20 text-white/95 mb-2">
+                {gameState.resultType === "CLEAR"
+                  ? activeTile?.type === "MULTIPLIER_3X"
+                    ? "✨ 기여도 3배 대성공!"
+                    : activeTile?.type === "MULTIPLIER_2X"
+                    ? "✨ 기여도 2배 대성공!"
+                    : activeTile?.type === "HELL"
+                    ? "🔥 지옥칸 생환 성공!"
+                    : activeTile?.type === "DOUBLE_OR_NOTHING"
+                    ? "⚡ 돌발 미션 클리어!"
+                    : "🎉 시그 판매 완료!"
+                  : gameState.resultType === "DEFENSE"
+                  ? "🛡️ 방어권 발동"
+                  : activeTile?.type === "HELL"
+                  ? "🔥 지옥칸 추락!"
+                  : activeTile?.type === "DOUBLE_OR_NOTHING"
+                  ? "⚡ 돌발 미션 실패"
+                  : "💥 판매 실패"}
+              </div>
               <div
-                className={`text-4xl font-black tracking-wider ${
+                className={`text-5xl font-black tracking-wider drop-shadow-lg ${
                   RESULT_META[gameState.resultType].text
                 }`}
               >
                 {RESULT_META[gameState.resultType].title}
               </div>
+              {gameState.resultType === "CLEAR" && gameState.openedSig ? (
+                <div className="mt-3 inline-flex items-center gap-2 rounded-xl px-4 py-2 bg-black/35 border border-emerald-300/30">
+                  <span className="text-sm font-extrabold text-white">{gameState.openedSig.name}</span>
+                  <span className="text-sm font-black text-emerald-300 tabular-nums">
+                    {gameState.openedSig.price.toLocaleString()}원
+                  </span>
+                </div>
+              ) : null}
               {gameState.resultType === "DEFENSE" && gameState.defenseDonorName ? (
-                <div className="mt-2 text-lg font-bold text-amber-200">
+                <div className="mt-2.5 text-lg font-bold text-amber-200">
                   {gameState.defenseDonorName}님의 흑기사 방어 성공!
                 </div>
               ) : null}
               {gameState.resultType === "FAIL" && gameState.failPenalty ? (
-                <div className="mt-3 rounded-xl px-4 py-2.5 bg-black/45 border border-white/15">
+                <div className="mt-3 rounded-xl px-4 py-2.5 bg-black/45 border border-rose-300/25">
                   <div className="text-lg font-extrabold text-white">
                     {gameState.failPenalty.title}
                   </div>
@@ -1037,7 +1153,7 @@ export default function MarbleOverlayPage() {
           </span>
         </div>
       ) : null}
-      </div>
+      </motion.div>
     </div>
   );
 }
