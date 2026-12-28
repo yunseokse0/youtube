@@ -794,5 +794,27 @@ describe("member sync helpers", () => {
     expect(fullReset.memberPositions).toEqual({});
     expect(fullReset.fixedPositionMemberIds).toEqual([]);
     expect(fullReset.rankPositionLabels).toEqual(["", ""]);
+
+    // Legacy member.role on members must be stripped when positions are removed/reset authoritatively
+    const withLegacyRole = {
+      ...saved,
+      members: [
+        { id: "m1", name: "자키", account: 0, toon: 0, contribution: 1000, role: "대표" },
+        { id: "m2", name: "진아", account: 0, toon: 0, contribution: 5000, role: "황족" },
+      ] as unknown as AppState["members"],
+      memberPositions: { m1: "대표", m2: "황족" },
+      memberPositionsUpdatedAt: 2000,
+    } as AppState;
+    const legacyRemoved = mergePartialState(
+      withLegacyRole,
+      {
+        memberPositions: { m2: "황족" },
+        memberPositionsUpdatedAt: 3000,
+        memberPositionsAuthoritative: true,
+      },
+      "zakiexcel"
+    );
+    expect(legacyRemoved.memberPositions).toEqual({ m2: "황족" });
+    expect((legacyRemoved.members[0] as unknown as { role?: string }).role).toBeUndefined();
   });
 });

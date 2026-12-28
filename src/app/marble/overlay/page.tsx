@@ -142,12 +142,12 @@ function getTokenCoordinates(
   if (slotCount <= 1) {
     return { x: centerX, y: Math.max(rect.y + 6, centerY - (rect.h > 200 ? 18 : 10)) };
   }
-  const cols = 2;
+  const cols = rect.h < 160 ? (rect.w > 320 ? 4 : 3) : 2;
   const col = slotIndex % cols;
   const row = Math.floor(slotIndex / cols);
   const rows = Math.ceil(slotCount / cols);
-  const spacingX = rect.w >= 200 ? 96 : 74;
-  const spacingY = rect.h >= 200 ? 88 : 68;
+  const spacingX = rect.h < 160 ? 64 : rect.w >= 200 ? 96 : 74;
+  const spacingY = rect.h < 160 ? 48 : rect.h >= 200 ? 88 : 68;
   const offsetX = (col - (cols - 1) / 2) * spacingX;
   const offsetY = (row - (rows - 1) / 2) * spacingY;
   return {
@@ -491,34 +491,56 @@ export default function MarbleOverlayPage() {
                 : themeStyle.shadow,
             }}
             className={`absolute rounded-2xl flex flex-col items-center justify-between overflow-hidden transition-all duration-300 ${
-              isMystery ? "p-2" : "p-0"
+              isMystery ? (rect.h < 160 ? "p-1.5" : "p-2") : "p-0"
             }`}
           >
             {isMystery ? (
               opened ? (
                 /* 오픈 완료된 시그칸 */
-                <div className="w-full h-full flex flex-col items-center justify-between py-0.5">
-                  <div className="relative w-16 h-16 rounded-xl overflow-hidden border-2 border-purple-500 shadow">
-                    {opened.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={opened.imageUrl} alt={opened.name} className="w-full h-full object-cover" />
-                    ) : (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={meta.iconUrl} alt="" className="w-full h-full object-contain p-2 bg-purple-900" />
-                    )}
+                rect.h < 160 ? (
+                  <div className="w-full h-full flex items-center gap-2.5 px-2">
+                    <div className="relative w-14 h-14 shrink-0 rounded-xl overflow-hidden border-2 border-purple-500 shadow">
+                      {opened.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={opened.imageUrl} alt={opened.name} className="w-full h-full object-cover" />
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={meta.iconUrl} alt="" className="w-full h-full object-contain p-1.5 bg-purple-900" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1 flex flex-col justify-center gap-1">
+                      <div className={`text-sm font-extrabold truncate ${themeStyle.openedNameColor}`}>
+                        {opened.name}
+                      </div>
+                      <div className={`w-full py-1 px-2 rounded-lg text-center text-xs font-black tracking-tight tabular-nums ${themeStyle.openedPriceBg}`}>
+                        {opened.price.toLocaleString()}원
+                      </div>
+                    </div>
                   </div>
-                  <div className={`text-xs font-extrabold truncate max-w-full px-1 ${themeStyle.openedNameColor}`}>
-                    {opened.name}
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-between py-0.5">
+                    <div className="relative w-16 h-16 rounded-xl overflow-hidden border-2 border-purple-500 shadow">
+                      {opened.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={opened.imageUrl} alt={opened.name} className="w-full h-full object-cover" />
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={meta.iconUrl} alt="" className="w-full h-full object-contain p-2 bg-purple-900" />
+                      )}
+                    </div>
+                    <div className={`text-xs font-extrabold truncate max-w-full px-1 ${themeStyle.openedNameColor}`}>
+                      {opened.name}
+                    </div>
+                    <div className={`w-full py-1 rounded-lg text-center text-xs font-black tracking-tight tabular-nums ${themeStyle.openedPriceBg}`}>
+                      {opened.price.toLocaleString()}원
+                    </div>
                   </div>
-                  <div className={`w-full py-1 rounded-lg text-center text-xs font-black tracking-tight tabular-nums ${themeStyle.openedPriceBg}`}>
-                    {opened.price.toLocaleString()}원
-                  </div>
-                </div>
+                )
               ) : (
                 /* 미오픈 ??? 시그칸 */
                 <div
-                  className={`relative w-full h-full flex flex-col items-center justify-center rounded-xl overflow-hidden ${
-                    rect.h < 160 ? "gap-1 py-1 px-1" : "gap-2.5 py-1.5 px-1"
+                  className={`relative w-full h-full flex items-center justify-center rounded-xl overflow-hidden ${
+                    rect.h < 160 ? "flex-row gap-2.5 px-2.5 py-1" : "flex-col gap-2.5 py-1.5 px-1"
                   }`}
                   style={{
                     background: themeStyle.mysteryCardBg,
@@ -533,12 +555,11 @@ export default function MarbleOverlayPage() {
                         "linear-gradient(180deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0) 100%)",
                     }}
                   />
-                  <span className="absolute top-2 left-2 text-xs text-amber-400 drop-shadow-[0_0_4px_rgba(251,191,36,0.9)]">✦</span>
-                  <span className="absolute top-4 right-2 text-[11px] text-purple-400 drop-shadow">✦</span>
-                  <span className="absolute bottom-11 left-2.5 text-[10px] text-amber-400/90">✦</span>
+                  <span className="absolute top-1.5 left-2 text-xs text-amber-400 drop-shadow-[0_0_4px_rgba(251,191,36,0.9)]">✦</span>
+                  <span className="absolute top-3 right-2 text-[11px] text-purple-400 drop-shadow">✦</span>
                   <div
-                    className={`relative z-10 w-[86%] rounded-xl flex items-center justify-center ${
-                      rect.h < 160 ? "py-1" : "py-2"
+                    className={`relative z-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      rect.h < 160 ? "w-[74px] h-[68px]" : "w-[86%] py-2"
                     }`}
                     style={{
                       background: themeStyle.mysteryBadgeBg,
@@ -548,7 +569,7 @@ export default function MarbleOverlayPage() {
                     }}
                   >
                     <span
-                      className={`${rect.h < 160 ? "text-xl" : "text-3xl"} font-black tracking-wider`}
+                      className={`${rect.h < 160 ? "text-2xl" : "text-3xl"} font-black tracking-wider`}
                       style={{
                         color: themeStyle.mysteryBadgeText,
                         textShadow: "0 2px 0 rgba(0,0,0,0.35), 0 4px 10px rgba(0,0,0,0.45)",
@@ -558,23 +579,29 @@ export default function MarbleOverlayPage() {
                     </span>
                   </div>
                   <div
-                    className={`relative z-10 font-black tracking-tight leading-none ${
-                      rect.h < 160 ? "text-[14px]" : "text-[18px]"
-                    } ${themeStyle.mysteryTitleColor}`}
-                  >
-                    시그칸
-                  </div>
-                  <div
-                    className={`relative z-10 w-[94%] rounded-lg text-white text-center font-black tracking-tight leading-none ${
-                      rect.h < 160 ? "py-1 text-[12px]" : "py-1.5 text-[15px]"
+                    className={`relative z-10 flex flex-col items-center justify-center gap-1.5 ${
+                      rect.h < 160 ? "flex-1 min-w-0" : "w-full"
                     }`}
-                    style={{
-                      background: themeStyle.mysteryPriceBg,
-                      boxShadow:
-                        "inset 0 1px 0 rgba(255,255,255,0.28), 0 3px 8px rgba(0,0,0,0.4)",
-                    }}
                   >
-                    가격 ???원
+                    <div
+                      className={`font-black tracking-tight leading-none ${
+                        rect.h < 160 ? "text-[15px]" : "text-[18px]"
+                      } ${themeStyle.mysteryTitleColor}`}
+                    >
+                      시그칸
+                    </div>
+                    <div
+                      className={`relative z-10 rounded-lg text-white text-center font-black tracking-tight leading-none ${
+                        rect.h < 160 ? "w-full py-1.5 text-[13px]" : "w-[94%] py-1.5 text-[15px]"
+                      }`}
+                      style={{
+                        background: themeStyle.mysteryPriceBg,
+                        boxShadow:
+                          "inset 0 1px 0 rgba(255,255,255,0.28), 0 3px 8px rgba(0,0,0,0.4)",
+                      }}
+                    >
+                      가격 ???원
+                    </div>
                   </div>
                 </div>
               )
@@ -609,7 +636,9 @@ export default function MarbleOverlayPage() {
                 </div>
                 <div className="relative z-10 mt-auto pb-0.5 w-full">
                   <div
-                    className={`text-[21px] font-black leading-tight break-keep px-1 ${meta.titleColor}`}
+                    className={`${
+                      rect.h < 160 ? "text-[17px]" : "text-[21px]"
+                    } font-black leading-tight break-keep px-1 ${meta.titleColor}`}
                     style={{ textShadow: "0 2px 3px rgba(0, 0, 0, 0.98), 0 1px 1px rgba(0,0,0,1)" }}
                   >
                     {tile.shortTitle || tile.title}

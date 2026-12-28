@@ -7759,9 +7759,16 @@ function AdminPageInner() {
         delete nextMap[actualId];
         if (actualName) delete nextMap[actualName];
       }
+      const nextMembers = (prev.members || []).map((m) => {
+        if (m.id !== actualId && (!actualName || m.name !== actualName)) return m;
+        if (cleaned) return { ...m, role: cleaned } as Member;
+        const { role: _dropRole, ...rest } = m as Member & { role?: string };
+        return rest as Member;
+      });
       const now = Date.now();
       const next: AppState = {
         ...prev,
+        members: nextMembers,
         memberPositions: nextMap,
         memberPositionsUpdatedAt: now,
         updatedAt: now,
@@ -7780,8 +7787,13 @@ function AdminPageInner() {
     setState((prev: AppState) => {
       const now = Date.now();
       const emptyRankLabels = Array.from({ length: (prev.members || []).length }, () => "");
+      const nextMembers = (prev.members || []).map((m) => {
+        const { role: _dropRole, ...rest } = m as Member & { role?: string };
+        return rest as Member;
+      });
       const next: AppState = {
         ...prev,
+        members: nextMembers,
         memberPositions: {},
         fixedPositionMemberIds: [],
         rankPositionLabels: emptyRankLabels,
@@ -7932,9 +7944,16 @@ function AdminPageInner() {
         nextMap[actualId] = "대표";
         if (actualName) nextMap[actualName] = "대표";
       }
+      const nextMembers = (prev.members || []).map((m) => {
+        if (m.id !== actualId && (!actualName || m.name !== actualName)) return m;
+        if (cleaned) return { ...m, role: cleaned } as Member;
+        const { role: _dropRole, ...rest } = m as Member & { role?: string };
+        return rest as Member;
+      });
       const now = Date.now();
       const next: AppState = {
         ...prev,
+        members: nextMembers,
         memberPositions: nextMap,
         memberPositionsUpdatedAt: now,
         updatedAt: now,

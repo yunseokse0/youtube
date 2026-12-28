@@ -293,6 +293,14 @@ export function mergePartialState(
       next.memberPositionsUpdatedAt =
         Number((patch as { memberPositionsUpdatedAt?: unknown }).memberPositionsUpdatedAt || 0) ||
         Date.now();
+      if (Array.isArray(next.members)) {
+        next.members = next.members.map((m) => {
+          const hasPos = Boolean(cleaned[m.id] || (m.name && cleaned[m.name]));
+          if (hasPos) return m;
+          const { role: _dropRole, ...rest } = m as Member & { role?: string };
+          return rest as Member;
+        });
+      }
     } else if (!patchSettlementReset && !patchHasKeys && baseHasKeys) {
       next.memberPositions = basePositions;
       logger.warn("memberPositions empty wipe blocked", { userId });
@@ -312,6 +320,14 @@ export function mergePartialState(
       next.memberPositionsUpdatedAt =
         Number((patch as { memberPositionsUpdatedAt?: unknown }).memberPositionsUpdatedAt || 0) ||
         Date.now();
+      if (Array.isArray(next.members)) {
+        next.members = next.members.map((m) => {
+          const hasPos = Boolean(cleaned[m.id] || (m.name && cleaned[m.name]));
+          if (hasPos) return m;
+          const { role: _dropRole, ...rest } = m as Member & { role?: string };
+          return rest as Member;
+        });
+      }
     }
   } else {
     next.memberPositions = base.memberPositions;
