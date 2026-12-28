@@ -343,9 +343,41 @@ export default function MarbleOverlayPage() {
     [safeTop, safeBottom]
   );
 
+  const [movingStepIdx, setMovingStepIdx] = useState<number>(-1);
+  useEffect(() => {
+    if (gameState.phase !== "MOVING" || !gameState.movingPath?.length) {
+      setMovingStepIdx(-1);
+      return;
+    }
+    setMovingStepIdx(0);
+    const id = window.setInterval(() => {
+      setMovingStepIdx((prev) => {
+        const next = prev + 1;
+        return next < gameState.movingPath.length ? next : prev;
+      });
+    }, 280);
+    return () => window.clearInterval(id);
+  }, [gameState.phase, gameState.movingPath]);
+
+  const displayCrew = useMemo(() => {
+    if (
+      gameState.phase !== "MOVING" ||
+      movingStepIdx < 0 ||
+      !gameState.movingPath?.length ||
+      !activeCrew
+    ) {
+      return participatingCrew;
+    }
+    const stepTile = gameState.movingPath[Math.min(movingStepIdx, gameState.movingPath.length - 1)];
+    if (typeof stepTile !== "number") return participatingCrew;
+    return participatingCrew.map((m) =>
+      m.id === activeCrew.id ? { ...m, position: stepTile } : m
+    );
+  }, [activeCrew, gameState.movingPath, gameState.phase, movingStepIdx, participatingCrew]);
+
   const crewPlacements = useMemo(() => {
     const byTile = new Map<number, CrewMember[]>();
-    for (const member of participatingCrew) {
+    for (const member of displayCrew) {
       const list = byTile.get(member.position) || [];
       list.push(member);
       byTile.set(member.position, list);
@@ -358,10 +390,14 @@ export default function MarbleOverlayPage() {
       });
     }
     return placements;
-  }, [participatingCrew, tileRects]);
+  }, [displayCrew, tileRects]);
 
   const effectiveTimerSeconds = resolveEffectiveTimerSeconds(gameState, nowMs);
-  useGameAudio(gameState, effectiveTimerSeconds);
+  const audioState = useMemo(
+    () => (displayCrew === participatingCrew ? gameState : { ...gameState, crew: displayCrew }),
+    [displayCrew, gameState, participatingCrew]
+  );
+  useGameAudio(audioState, effectiveTimerSeconds);
 
   const d1 = gameState.dicePair?.[0] ?? (gameState.diceValue ? Math.max(1, Math.min(6, Math.floor(gameState.diceValue / 2))) : 1);
   const d2 = gameState.dicePair?.[1] ?? (gameState.diceValue ? Math.max(1, Math.min(6, gameState.diceValue - d1)) : 1);

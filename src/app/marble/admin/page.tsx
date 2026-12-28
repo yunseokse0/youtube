@@ -98,12 +98,19 @@ export default function MarbleAdminPage() {
     timersRef.current.push(id);
   }, []);
 
-  const commitState = useCallback((updater: (prev: GameState) => GameState) => {
-    const next = updater(stateRef.current);
-    stateRef.current = next;
-    setGameState(next);
-    void pushGameState(next);
-  }, []);
+  const commitState = useCallback(
+    (updater: (prev: GameState) => GameState, opts?: { localOnly?: boolean }) => {
+      const next = updater(stateRef.current);
+      stateRef.current = next;
+      setGameState(next);
+      if (opts?.localOnly) {
+        adapterRef.current?.publish(next);
+      } else {
+        void pushGameState(next);
+      }
+    },
+    []
+  );
 
   const syncBroadcastMembers = useCallback(async () => {
     setMemberSyncLoading(true);
@@ -362,24 +369,26 @@ export default function MarbleAdminPage() {
         commitState((prev) => stampState(prev, { phase: "MOVING" }));
 
         path.forEach((tileIdx, stepIdx) => {
+          const isFinalStep = stepIdx === path.length - 1;
           const stepId = window.setTimeout(() => {
-            commitState((prev) => {
-              const target = prev.crew[prev.currentTurnIndex] ?? prev.crew[0];
-              if (!target) return prev;
-              const passedStart = prevPos + rolled >= BOARD_SIZE;
-              const isLast = stepIdx === path.length - 1;
-              const nextCrew = prev.crew.map((c) =>
-                c.id === target.id
-                  ? {
-                      ...c,
-                      position: tileIdx,
-                      laps: isLast && passedStart ? (c.laps || 0) + 1 : c.laps || 0,
-                    }
-                  : c
-              );
-              if (!isLast) {
-                return stampState(prev, { crew: nextCrew });
-              }
+            commitState(
+              (prev) => {
+                const target = prev.crew[prev.currentTurnIndex] ?? prev.crew[0];
+                if (!target) return prev;
+                const passedStart = prevPos + rolled >= BOARD_SIZE;
+                const isLast = stepIdx === path.length - 1;
+                const nextCrew = prev.crew.map((c) =>
+                  c.id === target.id
+                    ? {
+                        ...c,
+                        position: tileIdx,
+                        laps: isLast && passedStart ? (c.laps || 0) + 1 : c.laps || 0,
+                      }
+                    : c
+                );
+                if (!isLast) {
+                  return stampState(prev, { crew: nextCrew });
+                }
               const landedTile = prev.board[tileIdx];
               const dur = landedTile?.defaultTimerSec ?? 30;
               const drawnKey =
@@ -427,7 +436,9 @@ export default function MarbleAdminPage() {
                 timerRunning: shouldAutoStartTimer,
                 timerLastTickAt: shouldAutoStartTimer ? Date.now() : null,
               });
-            });
+              },
+              { localOnly: !isFinalStep }
+            );
             if (stepIdx === path.length - 1 && isDouble) {
               const landedType = stateRef.current.board[tileIdx]?.type;
               if (landedType === "START" || landedType === "WORLD_TOUR") {
