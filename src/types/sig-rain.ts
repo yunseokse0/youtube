@@ -19,6 +19,8 @@ export interface SigRainPreset {
   fallDurationSec: number;
   spreadSec: number;
   cardScalePct?: number;
+  soldSfxEnabled?: boolean;
+  soldSfxVolume?: number;
   randomMultiplierEnabled: boolean;
 }
 
@@ -32,6 +34,8 @@ export interface SigRainConfig {
   fallDurationSec: number;
   spreadSec: number;
   cardScalePct?: number;
+  soldSfxEnabled?: boolean;
+  soldSfxVolume?: number;
   randomMultiplierEnabled: boolean;
   weights: SigRainMultiplierWeights;
   usePresetSequence?: boolean;

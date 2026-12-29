@@ -61,6 +61,8 @@ export const DEFAULT_SIG_RAIN_CONFIG: SigRainConfig = {
   fallDurationSec: 10,
   spreadSec: 4,
   cardScalePct: 100,
+  soldSfxEnabled: true,
+  soldSfxVolume: 0.8,
   randomMultiplierEnabled: true,
   weights: { ...DEFAULT_SIG_RAIN_WEIGHTS },
   usePresetSequence: true,
@@ -341,6 +343,14 @@ export function hydrateSigRainRoom(
       fallDurationSec: Math.max(2, Math.min(600, Number(persisted.config.fallDurationSec) || 10)),
       spreadSec: Math.max(0, Math.min(300, Number(persisted.config.spreadSec) ?? 4)),
       cardScalePct: Math.max(50, Math.min(200, Math.round(Number(persisted.config.cardScalePct) || 100))),
+      soldSfxEnabled:
+        typeof persisted.config.soldSfxEnabled === "boolean"
+          ? persisted.config.soldSfxEnabled
+          : true,
+      soldSfxVolume:
+        persisted.config.soldSfxVolume !== undefined
+          ? Math.max(0, Math.min(1, Number(persisted.config.soldSfxVolume) || 0.8))
+          : 0.8,
       randomMultiplierEnabled:
         typeof persisted.config.randomMultiplierEnabled === "boolean"
           ? persisted.config.randomMultiplierEnabled
@@ -724,6 +734,14 @@ export function updateSigRainConfig(
       patch.cardScalePct !== undefined
         ? Math.max(50, Math.min(200, Math.round(Number(patch.cardScalePct) || 100)))
         : room.config.cardScalePct ?? 100,
+    soldSfxEnabled:
+      typeof patch.soldSfxEnabled === "boolean"
+        ? patch.soldSfxEnabled
+        : room.config.soldSfxEnabled ?? true,
+    soldSfxVolume:
+      patch.soldSfxVolume !== undefined
+        ? Math.max(0, Math.min(1, Number(patch.soldSfxVolume)))
+        : room.config.soldSfxVolume ?? 0.8,
     randomMultiplierEnabled:
       typeof patch.randomMultiplierEnabled === "boolean"
         ? patch.randomMultiplierEnabled

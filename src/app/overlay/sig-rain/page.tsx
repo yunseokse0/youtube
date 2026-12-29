@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
+import { audioManager } from "@/lib/audioManager";
 import { connectSigRainSync, postSigRainAction } from "@/lib/sig-rain-sync";
 import type { SigRainItem, SigRainMultiplier } from "@/types/sig-rain";
 
@@ -109,6 +110,8 @@ function SigRainOverlayInner() {
 
   const serverOffsetRef = useRef<number>(0);
   const expiredSentRef = useRef<Set<string>>(new Set());
+  const soldSfxEnabledRef = useRef<boolean>(true);
+  const soldSfxVolumeRef = useRef<number>(0.8);
 
   const isVertical =
     orientationQuery === "vertical" ||
@@ -124,12 +127,19 @@ function SigRainOverlayInner() {
     document.body.style.overflow = "hidden";
     document.body.style.cursor = "none";
 
+    void audioManager.preloadAll();
+    const unlock = () => {
+      void audioManager.preloadAll();
+    };
+    window.addEventListener("pointerdown", unlock, { once: true });
+
     const updateSize = () => {
       setViewport({ w: window.innerWidth || 1920, h: window.innerHeight || 1080 });
     };
     updateSize();
     window.addEventListener("resize", updateSize);
     return () => {
+      window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("resize", updateSize);
       document.body.style.cursor = "";
     };
@@ -143,12 +153,24 @@ function SigRainOverlayInner() {
         if (typeof event.payload.config?.cardScalePct === "number") {
           setCardScalePct(event.payload.config.cardScalePct);
         }
+        if (typeof event.payload.config?.soldSfxEnabled === "boolean") {
+          soldSfxEnabledRef.current = event.payload.config.soldSfxEnabled;
+        }
+        if (typeof event.payload.config?.soldSfxVolume === "number") {
+          soldSfxVolumeRef.current = event.payload.config.soldSfxVolume;
+        }
         return;
       }
       if (event.type === "sigRain:config") {
         serverOffsetRef.current = event.payload.serverNow - Date.now();
         if (typeof event.payload.config?.cardScalePct === "number") {
           setCardScalePct(event.payload.config.cardScalePct);
+        }
+        if (typeof event.payload.config?.soldSfxEnabled === "boolean") {
+          soldSfxEnabledRef.current = event.payload.config.soldSfxEnabled;
+        }
+        if (typeof event.payload.config?.soldSfxVolume === "number") {
+          soldSfxVolumeRef.current = event.payload.config.soldSfxVolume;
         }
         return;
       }
@@ -175,6 +197,11 @@ function SigRainOverlayInner() {
           soldBy: soldItem.soldBy,
           expiresAt: Date.now() + 2200,
         });
+        if (soldSfxEnabledRef.current) {
+          audioManager.setMuted(false);
+          audioManager.setVolume(soldSfxVolumeRef.current);
+          audioManager.play("CLEAR");
+        }
         try {
           void confetti({
             particleCount: 110,

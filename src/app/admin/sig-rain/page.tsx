@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { audioManager } from "@/lib/audioManager";
 import { MOCK_SIGS } from "@/lib/sigClient";
 import { DEFAULT_SIG_RAIN_CONFIG, DEFAULT_SIG_RAIN_PRESETS } from "@/lib/sig-rain-engine";
 import { connectSigRainSync, postSigRainAction } from "@/lib/sig-rain-sync";
@@ -727,6 +728,52 @@ export default function AdminSigRainPage() {
                     {config.cardScalePct ?? 100}%
                   </span>
                 </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    pushConfig({
+                      ...config,
+                      soldSfxEnabled: !(config.soldSfxEnabled ?? true),
+                    }, true)
+                  }
+                  className={`px-2.5 py-1 rounded-md font-bold border transition ${
+                    (config.soldSfxEnabled ?? true)
+                      ? "bg-emerald-700 border-emerald-400 text-white"
+                      : "bg-neutral-800 border-white/10 text-neutral-400"
+                  }`}
+                >
+                  {(config.soldSfxEnabled ?? true) ? "🔊 효과음 ON" : "🔇 효과음 OFF"}
+                </button>
+                {(config.soldSfxEnabled ?? true) ? (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={config.soldSfxVolume ?? 0.8}
+                      onChange={(e) =>
+                        pushConfig({
+                          ...config,
+                          soldSfxVolume: Number(e.target.value),
+                        })
+                      }
+                      className="w-16 accent-emerald-400"
+                      title="판매 완료 효과음 볼륨"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioManager.setMuted(false);
+                        audioManager.setVolume(config.soldSfxVolume ?? 0.8);
+                        audioManager.play("CLEAR");
+                      }}
+                      className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-[10px] font-bold text-emerald-200"
+                    >
+                      테스트
+                    </button>
+                  </div>
+                ) : null}
                 <button
                   type="button"
                   onClick={() =>
