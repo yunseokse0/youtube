@@ -1,3 +1,4 @@
+import { ONE_SHOT_SIG_ID } from "@/lib/sig-roulette";
 import type { SigItem } from "@/types/sig";
 import type {
   SigRainConfig,
@@ -190,6 +191,12 @@ function sanitizePresets(input?: SigRainPreset[] | null): SigRainPreset[] {
     randomMultiplierEnabled:
       typeof p.randomMultiplierEnabled === "boolean" ? p.randomMultiplierEnabled : true,
   }));
+}
+
+function isOneShotSig(sig: { id?: string; sigCode?: string; name?: string }): boolean {
+  if (sig.id === ONE_SHOT_SIG_ID) return true;
+  const label = String(sig.name || sig.sigCode || "").trim();
+  return label === "한방 시그" || label === "한방구매" || /^한방\s*(시그|구매)/.test(label);
 }
 
 function getOrCreateRoom(roomIdRaw?: string | null): SigRainRoomState {
@@ -414,7 +421,7 @@ export function hydrateSigRainRoom(
 export function setSigRainCatalog(roomIdRaw: string | null | undefined, catalog: SigItem[]): void {
   const room = getOrCreateRoom(roomIdRaw);
   if (Array.isArray(catalog) && catalog.length > 0) {
-    room.catalog = catalog;
+    room.catalog = catalog.filter((s) => !isOneShotSig(s));
   }
 }
 
@@ -543,6 +550,7 @@ export function playSigRainRound(
   const minP = Math.max(0, activePreset ? activePreset.minPrice : room.config.minPrice || 0);
   const maxP = Math.max(0, activePreset ? activePreset.maxPrice : room.config.maxPrice || 0);
   const filtered = room.catalog.filter((s) => {
+    if (isOneShotSig(s)) return false;
     if (minP > 0 && s.price < minP) return false;
     if (maxP > 0 && s.price > maxP) return false;
     return true;

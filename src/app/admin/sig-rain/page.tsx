@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { audioManager } from "@/lib/audioManager";
+import { ONE_SHOT_SIG_ID } from "@/lib/sig-roulette";
 import { MOCK_SIGS } from "@/lib/sigClient";
 import { DEFAULT_SIG_RAIN_CONFIG, DEFAULT_SIG_RAIN_PRESETS } from "@/lib/sig-rain-engine";
 import { connectSigRainSync, postSigRainAction } from "@/lib/sig-rain-sync";
@@ -80,7 +81,12 @@ export default function AdminSigRainPage() {
               price: Math.max(0, Math.round(Number(it.price || 0))),
               imageUrl: it.imageUrl ? String(it.imageUrl) : undefined,
             }))
-            .filter((it) => it.price > 0);
+            .filter(
+              (it) =>
+                it.price > 0 &&
+                it.id !== ONE_SHOT_SIG_ID &&
+                !/^한방\s*(시그|구매)/.test(it.name.trim())
+            );
           if (mapped.length > 0) {
             setSigs(mapped);
             setSigSource("external");

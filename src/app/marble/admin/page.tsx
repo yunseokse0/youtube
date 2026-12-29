@@ -19,6 +19,7 @@ import {
   stampState,
 } from "@/lib/marble-sync";
 import { isOperatingSettlementMember } from "@/lib/settlement-utils";
+import { ONE_SHOT_SIG_ID } from "@/lib/sig-roulette";
 import {
   connectSync,
   consumeMarbleQueue,
@@ -208,7 +209,12 @@ export default function MarbleAdminPage() {
                   category: "Toona",
                   imageUrl: it.imageUrl ? String(it.imageUrl) : undefined,
                 }))
-                .filter((it) => it.price > 0);
+                .filter(
+                (it) =>
+                  it.price > 0 &&
+                  it.id !== ONE_SHOT_SIG_ID &&
+                  !/^한방\s*(시그|구매)/.test(it.name.trim())
+              );
               if (mapped.length > 0) {
                 setSigs(mapped);
                 setSigSource("external");
@@ -237,7 +243,12 @@ export default function MarbleAdminPage() {
                 category: "방송 시그",
                 imageUrl: it.imageUrl ? String(it.imageUrl) : undefined,
               }))
-              .filter((it) => it.price > 0);
+              .filter(
+                (it) =>
+                  it.price > 0 &&
+                  it.id !== ONE_SHOT_SIG_ID &&
+                  !/^한방\s*(시그|구매)/.test(it.name.trim())
+              );
             if (mapped.length > 0) {
               setSigs(mapped);
               setSigSource("external");
