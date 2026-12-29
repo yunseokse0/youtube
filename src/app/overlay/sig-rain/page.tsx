@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
 import { audioManager } from "@/lib/audioManager";
 import { connectSigRainSync, postSigRainAction } from "@/lib/sig-rain-sync";
-import type { SigRainItem, SigRainMultiplier } from "@/types/sig-rain";
+import type { SigRainItem, SigRainMultiplier, SigRainSfxItem } from "@/types/sig-rain";
 
 const CARD_START_Y = -120;
 
@@ -27,6 +27,19 @@ const BURST_PARTICLES: BurstParticle[] = Array.from({ length: 28 }, (_, i) => {
     dy: Math.round(Math.sin(angle) * dist),
     color: colors[i % colors.length]!,
     size: 7 + (i % 4) * 3,
+  };
+});
+
+const EXPLODE_PARTICLES: BurstParticle[] = Array.from({ length: 24 }, (_, i) => {
+  const angle = (Math.PI * 2 * i) / 24;
+  const dist = 80 + (i % 3) * 44;
+  const colors = ["#ef4444", "#f97316", "#facc15", "#fb7185", "#ffffff"];
+  return {
+    id: i,
+    dx: Math.round(Math.cos(angle) * dist),
+    dy: Math.round(Math.sin(angle) * dist),
+    color: colors[i % colors.length]!,
+    size: 8 + (i % 4) * 3,
   };
 });
 
@@ -113,6 +126,32 @@ function SigRainOverlayInner() {
   const soldSfxEnabledRef = useRef<boolean>(true);
   const soldSfxVolumeRef = useRef<number>(0.8);
   const soldSfxUrlRef = useRef<string>("");
+  const expireSfxEnabledRef = useRef<boolean>(true);
+  const expireSfxVolumeRef = useRef<number>(0.8);
+  const expireSfxFilesRef = useRef<SigRainSfxItem[]>([]);
+  const playedExpireSfxRef = useRef<Set<string>>(new Set());
+
+  const playRandomExpireSfx = (itemId: string) => {
+    if (!expireSfxEnabledRef.current) return;
+    if (playedExpireSfxRef.current.has(itemId)) return;
+    playedExpireSfxRef.current.add(itemId);
+    const vol = Math.max(0, Math.min(1, expireSfxVolumeRef.current));
+    const list = expireSfxFilesRef.current;
+    const chosen = list.length > 0 ? list[Math.floor(Math.random() * list.length)] : undefined;
+    if (chosen?.url) {
+      const audio = new Audio(chosen.url);
+      audio.volume = vol;
+      void audio.play().catch(() => {
+        audioManager.setMuted(false);
+        audioManager.setVolume(vol);
+        audioManager.play("FAIL");
+      });
+      return;
+    }
+    audioManager.setMuted(false);
+    audioManager.setVolume(vol);
+    audioManager.play("FAIL");
+  };
 
   const isVertical =
     orientationQuery === "vertical" ||
@@ -161,6 +200,15 @@ function SigRainOverlayInner() {
           soldSfxVolumeRef.current = event.payload.config.soldSfxVolume;
         }
         soldSfxUrlRef.current = event.payload.config?.soldSfxUrl || "";
+        if (typeof event.payload.config?.expireSfxEnabled === "boolean") {
+          expireSfxEnabledRef.current = event.payload.config.expireSfxEnabled;
+        }
+        if (typeof event.payload.config?.expireSfxVolume === "number") {
+          expireSfxVolumeRef.current = event.payload.config.expireSfxVolume;
+        }
+        expireSfxFilesRef.current = Array.isArray(event.payload.config?.expireSfxFiles)
+          ? event.payload.config.expireSfxFiles
+          : [];
         return;
       }
       if (event.type === "sigRain:config") {
@@ -175,6 +223,15 @@ function SigRainOverlayInner() {
           soldSfxVolumeRef.current = event.payload.config.soldSfxVolume;
         }
         soldSfxUrlRef.current = event.payload.config?.soldSfxUrl || "";
+        if (typeof event.payload.config?.expireSfxEnabled === "boolean") {
+          expireSfxEnabledRef.current = event.payload.config.expireSfxEnabled;
+        }
+        if (typeof event.payload.config?.expireSfxVolume === "number") {
+          expireSfxVolumeRef.current = event.payload.config.expireSfxVolume;
+        }
+        expireSfxFilesRef.current = Array.isArray(event.payload.config?.expireSfxFiles)
+          ? event.payload.config.expireSfxFiles
+          : [];
         return;
       }
       if (event.type === "sigRain:spawn") {
@@ -249,6 +306,7 @@ function SigRainOverlayInner() {
       if (event.type === "sigRain:expire") {
         const { itemId, serverNow } = event.payload;
         serverOffsetRef.current = serverNow - Date.now();
+        playRandomExpireSfx(itemId);
         setItems((prev) =>
           prev.map((it) =>
             it.id === itemId ? { ...it, status: "EXPIRED", expiredAt: serverNow } : it
@@ -282,9 +340,10 @@ function SigRainOverlayInner() {
             const elapsedSec = (serverNow - it.startedAt) / 1000;
             const effectiveSpeed = it.speedPxPerSec * (stageH / 1080);
             const y = CARD_START_Y + elapsedSec * effectiveSpeed;
-            if (y >= stageH - 30) {
+            if (y >= stageH - 180) {
               if (!expiredSentRef.current.has(it.id)) {
                 expiredSentRef.current.add(it.id);
+                playRandomExpireSfx(it.id);
                 void postSigRainAction(roomId, { type: "sigRain:expire", itemId: it.id });
               }
               changed = true;
@@ -297,7 +356,7 @@ function SigRainOverlayInner() {
               continue;
             }
           } else if (it.status === "EXPIRED") {
-            if (serverNow - (it.expiredAt ?? serverNow) > 650) {
+            if (serverNow - (it.expiredAt ?? serverNow) > 1050) {
               changed = true;
               continue;
             }
@@ -342,6 +401,10 @@ function SigRainOverlayInner() {
           0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
           100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.2); opacity: 0; }
         }
+        @keyframes sigRainShockwave {
+          0% { transform: translate(-50%, -50%) scale(0.3); opacity: 0.95; }
+          100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+        }
       `}</style>
       <div
         className="relative w-full h-full overflow-hidden"
@@ -362,19 +425,22 @@ function SigRainOverlayInner() {
               : renderNowMs;
           const elapsedSec = Math.max(0, (freezeAt - item.startedAt) / 1000);
           const effectiveSpeed = item.speedPxPerSec * (stageH / 1080);
-          const y = Math.round(Math.min(stageH - 20, CARD_START_Y + elapsedSec * effectiveSpeed));
+          const y = Math.round(Math.min(stageH - 180, CARD_START_Y + elapsedSec * effectiveSpeed));
           const x = Math.round(safeSidePad + Math.max(0, Math.min(1, item.laneX)) * usableW);
           const theme = getMultiplierTheme(item.multiplier);
 
           const isSold = item.status === "SOLD";
           const isExpired = item.status === "EXPIRED";
           const soldAgeMs = isSold ? Math.max(0, renderNowMs - (item.soldAt ?? renderNowMs)) : 0;
+          const expiredAgeMs = isExpired ? Math.max(0, renderNowMs - (item.expiredAt ?? renderNowMs)) : 0;
           const opacity = isSold
             ? soldAgeMs > 1400
               ? Math.max(0, 1 - (soldAgeMs - 1400) / 500)
               : 1
             : isExpired
-            ? Math.max(0, 1 - (renderNowMs - (item.expiredAt ?? renderNowMs)) / 550)
+            ? expiredAgeMs > 650
+              ? Math.max(0, 1 - (expiredAgeMs - 650) / 400)
+              : 1
             : 1;
 
           return (
@@ -387,8 +453,8 @@ function SigRainOverlayInner() {
                 width: cardW,
                 zoom: scaleFactor,
                 opacity,
-                transform: isSold ? "scale(1.08)" : undefined,
-                transition: isSold ? "transform 180ms ease-out" : undefined,
+                transform: isSold ? "scale(1.08)" : isExpired ? "scale(1.12)" : undefined,
+                transition: isSold || isExpired ? "transform 160ms ease-out" : undefined,
               }}
             >
               {/* 낙하 트레일 (x2 이상) */}
@@ -406,10 +472,18 @@ function SigRainOverlayInner() {
                 style={{
                   background: isSold
                     ? "linear-gradient(145deg, rgba(6, 78, 59, 0.96), rgba(15, 23, 42, 0.98))"
+                    : isExpired
+                    ? "linear-gradient(145deg, rgba(127, 29, 29, 0.95), rgba(15, 23, 42, 0.96))"
                     : "rgba(10, 15, 28, 0.88)",
-                  border: isSold ? "2px solid #34d399" : theme.border,
+                  border: isSold
+                    ? "2px solid #34d399"
+                    : isExpired
+                    ? "2px solid #f97316"
+                    : theme.border,
                   boxShadow: isSold
                     ? "0 0 36px rgba(52, 211, 153, 0.75), 0 12px 28px rgba(0,0,0,0.8)"
+                    : isExpired
+                    ? "0 0 42px rgba(249, 115, 22, 0.85), 0 0 24px rgba(239, 68, 68, 0.8)"
                     : theme.shadow,
                 }}
               >
@@ -478,7 +552,7 @@ function SigRainOverlayInner() {
                 ) : null}
               </div>
 
-              {/* 파티클 버스트 */}
+              {/* 파티클 버스트 (판매 완료) */}
               {isSold && soldAgeMs < 1400 ? (
                 <div className="pointer-events-none absolute left-1/2 top-1/2">
                   {BURST_PARTICLES.map((p) => (
@@ -494,6 +568,41 @@ function SigRainOverlayInner() {
                           "--dx": `${p.dx}px`,
                           "--dy": `${p.dy}px`,
                           animation: "sigRainBurst 950ms ease-out forwards",
+                        } as React.CSSProperties
+                      }
+                    />
+                  ))}
+                </div>
+              ) : null}
+
+              {/* 타임오버 폭파 이펙트 */}
+              {isExpired && expiredAgeMs < 1000 ? (
+                <div className="pointer-events-none absolute left-1/2 top-1/2 z-20">
+                  <div
+                    className="absolute w-32 h-32 rounded-full border-4 border-orange-400/90"
+                    style={{
+                      boxShadow: "0 0 28px rgba(249,115,22,0.9)",
+                      animation: "sigRainShockwave 700ms ease-out forwards",
+                    }}
+                  />
+                  <div
+                    className="absolute -translate-x-1/2 -translate-y-1/2 text-5xl drop-shadow-[0_0_16px_rgba(249,115,22,0.95)]"
+                  >
+                    💥
+                  </div>
+                  {EXPLODE_PARTICLES.map((p) => (
+                    <span
+                      key={p.id}
+                      className="absolute rounded-full"
+                      style={
+                        {
+                          width: p.size,
+                          height: p.size,
+                          background: p.color,
+                          boxShadow: `0 0 14px ${p.color}`,
+                          "--dx": `${p.dx}px`,
+                          "--dy": `${p.dy}px`,
+                          animation: "sigRainBurst 750ms ease-out forwards",
                         } as React.CSSProperties
                       }
                     />

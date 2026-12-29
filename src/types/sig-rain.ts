@@ -2,6 +2,12 @@ export type SigRainMultiplier = 1 | 2 | 3 | 4 | 5;
 
 export type SigRainItemStatus = "FALLING" | "SOLD" | "EXPIRED";
 
+export interface SigRainSfxItem {
+  id: string;
+  url: string;
+  name: string;
+}
+
 export interface SigRainMultiplierWeights {
   x1: number;
   x2: number;
@@ -23,6 +29,9 @@ export interface SigRainPreset {
   soldSfxVolume?: number;
   soldSfxUrl?: string;
   soldSfxName?: string;
+  expireSfxEnabled?: boolean;
+  expireSfxVolume?: number;
+  expireSfxFiles?: SigRainSfxItem[];
   randomMultiplierEnabled: boolean;
 }
 
@@ -40,6 +49,9 @@ export interface SigRainConfig {
   soldSfxVolume?: number;
   soldSfxUrl?: string;
   soldSfxName?: string;
+  expireSfxEnabled?: boolean;
+  expireSfxVolume?: number;
+  expireSfxFiles?: SigRainSfxItem[];
   randomMultiplierEnabled: boolean;
   weights: SigRainMultiplierWeights;
   usePresetSequence?: boolean;

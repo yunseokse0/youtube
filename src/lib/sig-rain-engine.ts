@@ -7,6 +7,7 @@ import type {
   SigRainMultiplierWeights,
   SigRainPreset,
   SigRainRoomSnapshot,
+  SigRainSfxItem,
   SigRainSoldLog,
 } from "@/types/sig-rain";
 
@@ -63,6 +64,9 @@ export const DEFAULT_SIG_RAIN_CONFIG: SigRainConfig = {
   cardScalePct: 100,
   soldSfxEnabled: true,
   soldSfxVolume: 0.8,
+  expireSfxEnabled: true,
+  expireSfxVolume: 0.8,
+  expireSfxFiles: [],
   randomMultiplierEnabled: true,
   weights: { ...DEFAULT_SIG_RAIN_WEIGHTS },
   usePresetSequence: true,
@@ -157,6 +161,18 @@ export function pickWeightedMultiplier(
     if (roll < 0) return mult;
   }
   return 1;
+}
+
+function sanitizeSfxFiles(input?: SigRainSfxItem[] | null): SigRainSfxItem[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter((f) => f && typeof f.url === "string" && f.url.trim().length > 0)
+    .slice(0, 5)
+    .map((f, idx) => ({
+      id: String(f.id || `sfx-${idx + 1}`).slice(0, 64),
+      url: String(f.url).trim().slice(0, 300),
+      name: String(f.name || `폭파음 ${idx + 1}`).trim().slice(0, 80),
+    }));
 }
 
 function sanitizePresets(input?: SigRainPreset[] | null): SigRainPreset[] {
@@ -317,6 +333,7 @@ export function getSigRainSnapshot(roomIdRaw?: string | null): SigRainRoomSnapsh
       ...room.config,
       weights: { ...room.config.weights },
       presets: (room.config.presets ?? DEFAULT_SIG_RAIN_PRESETS).map((p) => ({ ...p })),
+      expireSfxFiles: (room.config.expireSfxFiles ?? []).map((f) => ({ ...f })),
     },
     items: room.items.map((it) => ({ ...it })),
     soldLogs: room.soldLogs.map((log) => ({ ...log })),
@@ -359,6 +376,15 @@ export function hydrateSigRainRoom(
         typeof persisted.config.soldSfxName === "string"
           ? persisted.config.soldSfxName.trim().slice(0, 80)
           : undefined,
+      expireSfxEnabled:
+        typeof persisted.config.expireSfxEnabled === "boolean"
+          ? persisted.config.expireSfxEnabled
+          : true,
+      expireSfxVolume:
+        persisted.config.expireSfxVolume !== undefined
+          ? Math.max(0, Math.min(1, Number(persisted.config.expireSfxVolume) || 0.8))
+          : 0.8,
+      expireSfxFiles: sanitizeSfxFiles(persisted.config.expireSfxFiles),
       randomMultiplierEnabled:
         typeof persisted.config.randomMultiplierEnabled === "boolean"
           ? persisted.config.randomMultiplierEnabled
@@ -758,6 +784,18 @@ export function updateSigRainConfig(
       patch.soldSfxName !== undefined
         ? String(patch.soldSfxName || "").trim().slice(0, 80) || undefined
         : room.config.soldSfxName,
+    expireSfxEnabled:
+      typeof patch.expireSfxEnabled === "boolean"
+        ? patch.expireSfxEnabled
+        : room.config.expireSfxEnabled ?? true,
+    expireSfxVolume:
+      patch.expireSfxVolume !== undefined
+        ? Math.max(0, Math.min(1, Number(patch.expireSfxVolume)))
+        : room.config.expireSfxVolume ?? 0.8,
+    expireSfxFiles:
+      patch.expireSfxFiles !== undefined
+        ? sanitizeSfxFiles(patch.expireSfxFiles)
+        : room.config.expireSfxFiles ?? [],
     randomMultiplierEnabled:
       typeof patch.randomMultiplierEnabled === "boolean"
         ? patch.randomMultiplierEnabled
@@ -783,6 +821,7 @@ export function updateSigRainConfig(
         ...room.config,
         weights: { ...room.config.weights },
         presets: nextPresets.map((p) => ({ ...p })),
+        expireSfxFiles: (room.config.expireSfxFiles ?? []).map((f) => ({ ...f })),
       },
       serverNow: Date.now(),
     },
@@ -794,6 +833,7 @@ export function updateSigRainConfig(
       ...room.config,
       weights: { ...room.config.weights },
       presets: nextPresets.map((p) => ({ ...p })),
+      expireSfxFiles: (room.config.expireSfxFiles ?? []).map((f) => ({ ...f })),
     },
     snapshot: getSigRainSnapshot(room.roomId),
   };

@@ -23,9 +23,11 @@ export default function AdminSigRainPage() {
   const [buyerNote, setBuyerNote] = useState("");
   const [fallingSearch, setFallingSearch] = useState("");
   const [sfxUploading, setSfxUploading] = useState(false);
+  const [expireSfxUploading, setExpireSfxUploading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const sfxInputRef = useRef<HTMLInputElement | null>(null);
+  const expireSfxInputRef = useRef<HTMLInputElement | null>(null);
   const serverOffsetRef = useRef<number>(0);
   const configTimerRef = useRef<number | null>(null);
   const ignoreConfigSyncUntilRef = useRef<number>(0);
@@ -303,6 +305,71 @@ export default function AdminSigRainPage() {
       showToast("효과음 업로드 중 오류가 발생했습니다.");
     } finally {
       setSfxUploading(false);
+    }
+  };
+
+  const playExpireSfxPreview = (specificUrl?: string) => {
+    const vol = Math.max(0, Math.min(1, config.expireSfxVolume ?? 0.8));
+    const list = config.expireSfxFiles ?? [];
+    const chosenUrl =
+      specificUrl ||
+      (list.length > 0 ? list[Math.floor(Math.random() * list.length)]?.url : undefined);
+    if (chosenUrl) {
+      const audio = new Audio(chosenUrl);
+      audio.volume = vol;
+      void audio.play().catch(() => {
+        audioManager.setMuted(false);
+        audioManager.setVolume(vol);
+        audioManager.play("FAIL");
+      });
+      return;
+    }
+    audioManager.setMuted(false);
+    audioManager.setVolume(vol);
+    audioManager.play("FAIL");
+  };
+
+  const handleUploadExpireSfxFile = async (file: File) => {
+    const currentList = config.expireSfxFiles ?? [];
+    if (currentList.length >= 5) {
+      showToast("폭파 효과음은 최대 5개까지 등록할 수 있습니다.");
+      return;
+    }
+    setExpireSfxUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const uid = accountUserId || roomId;
+      const url = uid
+        ? `/api/upload/nansa-sfx?u=${encodeURIComponent(uid)}`
+        : "/api/upload/nansa-sfx";
+      const res = await fetch(url, { method: "POST", body: form });
+      const data = (await res.json()) as { ok?: boolean; url?: string; name?: string; error?: string };
+      if (!res.ok || !data.ok || !data.url) {
+        showToast(data.error || "폭파 효과음 업로드에 실패했습니다.");
+        return;
+      }
+      const nextList = [
+        ...currentList,
+        {
+          id: `exp-sfx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          url: data.url,
+          name: data.name || file.name,
+        },
+      ].slice(0, 5);
+      pushConfig(
+        {
+          ...config,
+          expireSfxEnabled: true,
+          expireSfxFiles: nextList,
+        },
+        true
+      );
+      showToast(`폭파 효과음 등록 완료 (${nextList.length}/5): ${data.name || file.name}`);
+    } catch {
+      showToast("폭파 효과음 업로드 중 오류가 발생했습니다.");
+    } finally {
+      setExpireSfxUploading(false);
     }
   };
 
@@ -872,6 +939,115 @@ export default function AdminSigRainPage() {
                   {config.autoSpawnEnabled ? "🔁 연속 자동낙하 ON" : "⏸ 연속 자동낙하 OFF"}
                 </button>
               </div>
+            </div>
+
+            {/* 타임오버 폭파 효과음 (최대 5개 랜덤 재생) */}
+            <div className="space-y-2 pt-2 border-t border-white/10 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      pushConfig(
+                        { ...config, expireSfxEnabled: !(config.expireSfxEnabled ?? true) },
+                        true
+                      )
+                    }
+                    className={`px-2.5 py-1 rounded-md font-bold border transition ${
+                      (config.expireSfxEnabled ?? true)
+                        ? "bg-orange-700 border-orange-400 text-white"
+                        : "bg-neutral-800 border-white/10 text-neutral-400"
+                    }`}
+                  >
+                    {(config.expireSfxEnabled ?? true) ? "💥 폭파음 ON" : "🔇 폭파음 OFF"}
+                  </button>
+                  <span className="text-neutral-300 font-semibold">
+                    타임오버 폭파 효과음 ({(config.expireSfxFiles ?? []).length}/5)
+                  </span>
+                </div>
+                {(config.expireSfxEnabled ?? true) ? (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={config.expireSfxVolume ?? 0.8}
+                      onChange={(e) =>
+                        pushConfig({ ...config, expireSfxVolume: Number(e.target.value) })
+                      }
+                      className="w-16 accent-orange-400"
+                      title="폭파 효과음 볼륨"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => playExpireSfxPreview()}
+                      className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-[10px] font-bold text-orange-200 whitespace-nowrap"
+                    >
+                      🎲 랜덤 테스트
+                    </button>
+                    <input
+                      ref={expireSfxInputRef}
+                      type="file"
+                      accept=".mp3,.wav,.ogg,.m4a,audio/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) void handleUploadExpireSfxFile(file);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={expireSfxUploading || (config.expireSfxFiles ?? []).length >= 5}
+                      onClick={() => expireSfxInputRef.current?.click()}
+                      className="px-2 py-1 rounded bg-orange-900/70 hover:bg-orange-800 border border-orange-400/40 text-[10px] font-bold text-orange-200 whitespace-nowrap disabled:opacity-40"
+                    >
+                      {expireSfxUploading ? "업로드 중..." : "+ 폭파음 등록"}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+
+              {(config.expireSfxFiles ?? []).length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {(config.expireSfxFiles ?? []).map((sfx, sIdx) => (
+                    <div
+                      key={sfx.id}
+                      className="flex items-center justify-between gap-2 rounded-lg bg-neutral-950/70 border border-white/10 px-2.5 py-1"
+                    >
+                      <span className="truncate text-neutral-200">
+                        {sIdx + 1}. {sfx.name}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => playExpireSfxPreview(sfx.url)}
+                          className="px-1.5 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-[10px] text-orange-200"
+                        >
+                          재생
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextList = (config.expireSfxFiles ?? []).filter(
+                              (f) => f.id !== sfx.id
+                            );
+                            pushConfig({ ...config, expireSfxFiles: nextList }, true);
+                          }}
+                          className="px-1.5 py-0.5 rounded bg-rose-950/70 hover:bg-rose-900 text-[10px] text-rose-200"
+                        >
+                          삭제
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-[10px] text-neutral-500">
+                  등록된 폭파 효과음이 없으면 기본 실패음이 재생됩니다. (최대 5개 등록 시 랜덤 재생)
+                </div>
+              )}
             </div>
 
             <div className="space-y-2 pt-2 border-t border-white/10">
