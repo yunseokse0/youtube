@@ -22,8 +22,10 @@ export default function AdminSigRainPage() {
   const [soldLogs, setSoldLogs] = useState<SigRainSoldLog[]>([]);
   const [buyerNote, setBuyerNote] = useState("");
   const [fallingSearch, setFallingSearch] = useState("");
+  const [sfxUploading, setSfxUploading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const sfxInputRef = useRef<HTMLInputElement | null>(null);
   const serverOffsetRef = useRef<number>(0);
   const configTimerRef = useRef<number | null>(null);
   const ignoreConfigSyncUntilRef = useRef<number>(0);
@@ -139,6 +141,9 @@ export default function AdminSigRainPage() {
         if (Date.now() >= ignoreConfigSyncUntilRef.current) {
           setConfig(event.payload.config);
         }
+      } else if (event.type === "sigRain:logs") {
+        serverOffsetRef.current = event.payload.serverNow - Date.now();
+        setSoldLogs(event.payload.soldLogs || []);
       } else if (event.type === "sigRain:clear") {
         serverOffsetRef.current = event.payload.serverNow - Date.now();
         setItems([]);
@@ -250,6 +255,55 @@ export default function AdminSigRainPage() {
     const nextPresets = presets.filter((_, i) => i !== idx);
     const nextCurrent = Math.max(0, Math.min(nextPresets.length - 1, activePresetIdx));
     pushConfig({ ...config, presets: nextPresets, currentPresetIndex: nextCurrent });
+  };
+
+  const playSoldSfxPreview = () => {
+    const vol = config.soldSfxVolume ?? 0.8;
+    if (config.soldSfxUrl) {
+      const audio = new Audio(config.soldSfxUrl);
+      audio.volume = Math.max(0, Math.min(1, vol));
+      void audio.play().catch(() => {
+        audioManager.setMuted(false);
+        audioManager.setVolume(vol);
+        audioManager.play("CLEAR");
+      });
+      return;
+    }
+    audioManager.setMuted(false);
+    audioManager.setVolume(vol);
+    audioManager.play("CLEAR");
+  };
+
+  const handleUploadSfxFile = async (file: File) => {
+    setSfxUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const uid = accountUserId || roomId;
+      const url = uid
+        ? `/api/upload/nansa-sfx?u=${encodeURIComponent(uid)}`
+        : "/api/upload/nansa-sfx";
+      const res = await fetch(url, { method: "POST", body: form });
+      const data = (await res.json()) as { ok?: boolean; url?: string; name?: string; error?: string };
+      if (!res.ok || !data.ok || !data.url) {
+        showToast(data.error || "효과음 업로드에 실패했습니다.");
+        return;
+      }
+      pushConfig(
+        {
+          ...config,
+          soldSfxEnabled: true,
+          soldSfxUrl: data.url,
+          soldSfxName: data.name || file.name,
+        },
+        true
+      );
+      showToast(`효과음 적용 완료: ${data.name || file.name}`);
+    } catch {
+      showToast("효과음 업로드 중 오류가 발생했습니다.");
+    } finally {
+      setSfxUploading(false);
+    }
   };
 
   const handlePlayRound = async () => {
@@ -745,7 +799,7 @@ export default function AdminSigRainPage() {
                   {(config.soldSfxEnabled ?? true) ? "🔊 효과음 ON" : "🔇 효과음 OFF"}
                 </button>
                 {(config.soldSfxEnabled ?? true) ? (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <input
                       type="range"
                       min={0}
@@ -763,15 +817,45 @@ export default function AdminSigRainPage() {
                     />
                     <button
                       type="button"
-                      onClick={() => {
-                        audioManager.setMuted(false);
-                        audioManager.setVolume(config.soldSfxVolume ?? 0.8);
-                        audioManager.play("CLEAR");
-                      }}
-                      className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-[10px] font-bold text-emerald-200"
+                      onClick={playSoldSfxPreview}
+                      className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-[10px] font-bold text-emerald-200 whitespace-nowrap"
                     >
                       테스트
                     </button>
+                    <input
+                      ref={sfxInputRef}
+                      type="file"
+                      accept=".mp3,.wav,.ogg,.m4a,audio/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) void handleUploadSfxFile(file);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={sfxUploading}
+                      onClick={() => sfxInputRef.current?.click()}
+                      className="px-2 py-1 rounded bg-sky-900/70 hover:bg-sky-800 border border-sky-400/40 text-[10px] font-bold text-sky-200 whitespace-nowrap disabled:opacity-50"
+                    >
+                      {sfxUploading ? "업로드 중..." : "📁 효과음 파일"}
+                    </button>
+                    {config.soldSfxUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          pushConfig(
+                            { ...config, soldSfxUrl: "", soldSfxName: "" },
+                            true
+                          )
+                        }
+                        className="px-2 py-1 rounded bg-neutral-800 hover:bg-neutral-700 border border-white/10 text-[10px] text-neutral-300 whitespace-nowrap"
+                        title={`현재: ${config.soldSfxName || "커스텀 효과음"}`}
+                      >
+                        기본음({config.soldSfxName?.slice(0, 10) || "커스텀"}) ✕
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
                 <button
@@ -1003,7 +1087,24 @@ export default function AdminSigRainPage() {
           </section>
 
           <section className="rounded-xl border border-white/10 bg-neutral-900/70 p-4 space-y-3">
-            <h2 className="text-sm font-bold">🧾 판매 완료 로그 ({soldLogs.length}건)</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-bold">🧾 판매 완료 로그 ({soldLogs.length}건)</h2>
+              {soldLogs.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void postSigRainAction(roomId, {
+                      type: "sigRain:deleteLog",
+                      logId: "ALL",
+                    });
+                    showToast("판매 완료 내역을 전체 삭제했습니다.");
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-[11px] font-bold text-rose-200"
+                >
+                  전체 삭제
+                </button>
+              ) : null}
+            </div>
             {soldLogs.length === 0 ? (
               <div className="text-xs text-neutral-500 py-4 text-center">
                 아직 판매 완료된 기록이 없습니다.
@@ -1032,8 +1133,23 @@ export default function AdminSigRainPage() {
                         <span className="text-neutral-400 truncate">({log.soldBy})</span>
                       ) : null}
                     </div>
-                    <div className="shrink-0 font-bold text-amber-300 tabular-nums">
-                      {log.price.toLocaleString()} → {log.finalContribution.toLocaleString()}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-bold text-amber-300 tabular-nums">
+                        {log.price.toLocaleString()} → {log.finalContribution.toLocaleString()}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void postSigRainAction(roomId, {
+                            type: "sigRain:deleteLog",
+                            logId: log.id,
+                          });
+                        }}
+                        className="px-1.5 py-0.5 rounded bg-neutral-800 hover:bg-rose-900 text-neutral-400 hover:text-rose-200 text-[10px] font-bold"
+                        title="이 내역 삭제"
+                      >
+                        삭제
+                      </button>
                     </div>
                   </div>
                 ))}

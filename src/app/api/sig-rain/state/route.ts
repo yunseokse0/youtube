@@ -4,6 +4,7 @@ import { applyMultiplierBonusContribution } from "@/lib/bonus-contribution";
 import {
   clearSigRainItems,
   completeSigRainItem,
+  deleteSigRainSoldLog,
   expireSigRainItem,
   getSigRainSnapshot,
   normalizeRoomId,
@@ -41,11 +42,13 @@ export async function POST(req: NextRequest) {
         | "sigRain:complete"
         | "sigRain:expire"
         | "sigRain:config"
+        | "sigRain:deleteLog"
         | "sigRain:clear";
       roomId?: string;
       sig?: Pick<SigItem, "id" | "name" | "price" | "imageUrl"> & { sigCode?: string };
       catalog?: SigItem[];
       itemId?: string;
+      logId?: string;
       soldBy?: string;
       userId?: string;
       targetMemberId?: string;
@@ -153,6 +156,12 @@ export async function POST(req: NextRequest) {
 
       case "sigRain:clear": {
         const res = clearSigRainItems(roomId);
+        await persistSigRainRoom(roomId);
+        return NextResponse.json(res);
+      }
+
+      case "sigRain:deleteLog": {
+        const res = deleteSigRainSoldLog(roomId, body.logId);
         await persistSigRainRoom(roomId);
         return NextResponse.json(res);
       }

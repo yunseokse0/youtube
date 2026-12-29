@@ -21,6 +21,8 @@ export interface SigRainPreset {
   cardScalePct?: number;
   soldSfxEnabled?: boolean;
   soldSfxVolume?: number;
+  soldSfxUrl?: string;
+  soldSfxName?: string;
   randomMultiplierEnabled: boolean;
 }
 
@@ -36,6 +38,8 @@ export interface SigRainConfig {
   cardScalePct?: number;
   soldSfxEnabled?: boolean;
   soldSfxVolume?: number;
+  soldSfxUrl?: string;
+  soldSfxName?: string;
   randomMultiplierEnabled: boolean;
   weights: SigRainMultiplierWeights;
   usePresetSequence?: boolean;
@@ -92,4 +96,5 @@ export type SigRainEvent =
     }
   | { type: "sigRain:expire"; payload: { roomId: string; itemId: string; serverNow: number } }
   | { type: "sigRain:config"; payload: { roomId: string; config: SigRainConfig; serverNow: number } }
+  | { type: "sigRain:logs"; payload: { roomId: string; soldLogs: SigRainSoldLog[]; serverNow: number } }
   | { type: "sigRain:clear"; payload: { roomId: string; serverNow: number } };

@@ -65,6 +65,7 @@ export async function postSigRainAction<T = unknown>(
       }
     | { type: "sigRain:expire"; itemId: string }
     | { type: "sigRain:config"; config: Partial<SigRainConfig>; catalog?: SigItem[] }
+    | { type: "sigRain:deleteLog"; logId?: string }
     | { type: "sigRain:clear" }
 ): Promise<T | null> {
   try {

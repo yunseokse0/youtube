@@ -112,6 +112,7 @@ function SigRainOverlayInner() {
   const expiredSentRef = useRef<Set<string>>(new Set());
   const soldSfxEnabledRef = useRef<boolean>(true);
   const soldSfxVolumeRef = useRef<number>(0.8);
+  const soldSfxUrlRef = useRef<string>("");
 
   const isVertical =
     orientationQuery === "vertical" ||
@@ -159,6 +160,7 @@ function SigRainOverlayInner() {
         if (typeof event.payload.config?.soldSfxVolume === "number") {
           soldSfxVolumeRef.current = event.payload.config.soldSfxVolume;
         }
+        soldSfxUrlRef.current = event.payload.config?.soldSfxUrl || "";
         return;
       }
       if (event.type === "sigRain:config") {
@@ -172,6 +174,7 @@ function SigRainOverlayInner() {
         if (typeof event.payload.config?.soldSfxVolume === "number") {
           soldSfxVolumeRef.current = event.payload.config.soldSfxVolume;
         }
+        soldSfxUrlRef.current = event.payload.config?.soldSfxUrl || "";
         return;
       }
       if (event.type === "sigRain:spawn") {
@@ -198,9 +201,20 @@ function SigRainOverlayInner() {
           expiresAt: Date.now() + 2200,
         });
         if (soldSfxEnabledRef.current) {
-          audioManager.setMuted(false);
-          audioManager.setVolume(soldSfxVolumeRef.current);
-          audioManager.play("CLEAR");
+          const vol = Math.max(0, Math.min(1, soldSfxVolumeRef.current));
+          if (soldSfxUrlRef.current) {
+            const audio = new Audio(soldSfxUrlRef.current);
+            audio.volume = vol;
+            void audio.play().catch(() => {
+              audioManager.setMuted(false);
+              audioManager.setVolume(vol);
+              audioManager.play("CLEAR");
+            });
+          } else {
+            audioManager.setMuted(false);
+            audioManager.setVolume(vol);
+            audioManager.play("CLEAR");
+          }
         }
         try {
           void confetti({

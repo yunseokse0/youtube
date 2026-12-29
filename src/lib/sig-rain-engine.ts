@@ -351,6 +351,14 @@ export function hydrateSigRainRoom(
         persisted.config.soldSfxVolume !== undefined
           ? Math.max(0, Math.min(1, Number(persisted.config.soldSfxVolume) || 0.8))
           : 0.8,
+      soldSfxUrl:
+        typeof persisted.config.soldSfxUrl === "string"
+          ? persisted.config.soldSfxUrl.trim().slice(0, 300)
+          : undefined,
+      soldSfxName:
+        typeof persisted.config.soldSfxName === "string"
+          ? persisted.config.soldSfxName.trim().slice(0, 80)
+          : undefined,
       randomMultiplierEnabled:
         typeof persisted.config.randomMultiplierEnabled === "boolean"
           ? persisted.config.randomMultiplierEnabled
@@ -742,6 +750,14 @@ export function updateSigRainConfig(
       patch.soldSfxVolume !== undefined
         ? Math.max(0, Math.min(1, Number(patch.soldSfxVolume)))
         : room.config.soldSfxVolume ?? 0.8,
+    soldSfxUrl:
+      patch.soldSfxUrl !== undefined
+        ? String(patch.soldSfxUrl || "").trim().slice(0, 300) || undefined
+        : room.config.soldSfxUrl,
+    soldSfxName:
+      patch.soldSfxName !== undefined
+        ? String(patch.soldSfxName || "").trim().slice(0, 80) || undefined
+        : room.config.soldSfxName,
     randomMultiplierEnabled:
       typeof patch.randomMultiplierEnabled === "boolean"
         ? patch.randomMultiplierEnabled
@@ -793,6 +809,24 @@ export function clearSigRainItems(
     payload: { roomId: room.roomId, serverNow: Date.now() },
   });
   return { ok: true, snapshot: getSigRainSnapshot(room.roomId) };
+}
+
+export function deleteSigRainSoldLog(
+  roomIdRaw: string | null | undefined,
+  logId?: string
+): { ok: true; soldLogs: SigRainSoldLog[]; snapshot: SigRainRoomSnapshot } {
+  const room = getOrCreateRoom(roomIdRaw);
+  if (!logId || logId === "ALL") {
+    room.soldLogs = [];
+  } else {
+    room.soldLogs = room.soldLogs.filter((l) => l.id !== logId);
+  }
+  const soldLogs = room.soldLogs.map((l) => ({ ...l }));
+  emitRoomEvent(room, {
+    type: "sigRain:logs",
+    payload: { roomId: room.roomId, soldLogs, serverNow: Date.now() },
+  });
+  return { ok: true, soldLogs, snapshot: getSigRainSnapshot(room.roomId) };
 }
 
 export function resetSigRainForTests(): void {
