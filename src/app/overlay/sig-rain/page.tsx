@@ -317,6 +317,7 @@ function SigRainOverlayInner() {
       if (event.type === "sigRain:clear") {
         serverOffsetRef.current = event.payload.serverNow - Date.now();
         setItems([]);
+        setCelebrationBanner(null);
       }
     });
     return unsub;
@@ -450,13 +451,13 @@ function SigRainOverlayInner() {
               style={{
                 left: x,
                 top: y,
-                width: cardW,
-                zoom: scaleFactor,
+                width: effectiveCardW,
                 opacity,
                 transform: isSold ? "scale(1.08)" : isExpired ? "scale(1.12)" : undefined,
                 transition: isSold || isExpired ? "transform 160ms ease-out" : undefined,
               }}
             >
+              <div style={{ width: cardW, zoom: scaleFactor }}>
               {/* 낙하 트레일 (x2 이상) */}
               {!isSold && !isExpired && theme.trailColor !== "none" ? (
                 <div
@@ -609,6 +610,7 @@ function SigRainOverlayInner() {
                   ))}
                 </div>
               ) : null}
+              </div>
             </div>
           );
         })}
