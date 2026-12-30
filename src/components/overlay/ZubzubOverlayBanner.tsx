@@ -340,17 +340,13 @@ export function ZubzubOverlayBanner({
   const columnAlignClass =
     align === "center" ? "items-center" : align === "right" ? "items-end" : "items-start";
 
-  // 크기 배율 (1 = 원본). 위치/정렬에 맞춰 변환 기준점을 잡아 화면 밖으로 밀리지 않게 한다.
+  // 크기 배율 (1 = 원본). transform: scale() 대신 CSS zoom을 사용해 OBS CEF에서 비트맵 확대 블러 없이 선명하게 렌더링한다.
   const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
-  const hOrigin = align === "center" ? "center" : align === "right" ? "right" : "left";
-  const vOrigin = position === "bottom" ? "bottom" : position === "center" ? "center" : "top";
   const scaleStyle: React.CSSProperties =
     Math.abs(safeScale - 1) > 0.001
-      ? {
-          transform: `scale(${safeScale})`,
-          transformOrigin: `${hOrigin} ${vOrigin}`,
-          transition: "transform 200ms ease-out",
-        }
+      ? ({
+          zoom: safeScale,
+        } as React.CSSProperties)
       : {};
 
   // 아무것도 표시할 내용이 없고 alwaysShowWaiting도 꺼져 있으면 렌더링 생략
@@ -698,7 +694,14 @@ export function ZubzubOverlayBanner({
     : `pointer-events-none fixed inset-x-0 ${posClass} z-[9999] flex items-center ${alignClass} select-none transition-all duration-300 ${className}`;
 
   return (
-    <div className={outerContainerClass} style={{ fontFamily: ZUBZUB_FONT_FAMILY }}>
+    <div
+      className={outerContainerClass}
+      style={{
+        fontFamily: ZUBZUB_FONT_FAMILY,
+        WebkitFontSmoothing: "antialiased",
+        textRendering: "geometricPrecision",
+      }}
+    >
       <style>{ZUBZUB_CLAIM_FX_CSS}</style>
       <div className={isFullWidthBar ? "w-full" : "inline-flex"} style={scaleStyle}>
         {/* 1. 줍줍 성공 축하 연출 (파티클 버스트 + 글로우 + 쉬머 카드) */}
@@ -792,7 +795,7 @@ export function ZubzubOverlayBanner({
                 }}
               >
                 <div
-                  className="flex flex-col gap-1.5 will-change-transform"
+                  className="flex flex-col gap-1.5"
                   style={{
                     transform: `translateY(-${scrollIndex * measuredItemHeight}px)`,
                     transition: isTransitioning
