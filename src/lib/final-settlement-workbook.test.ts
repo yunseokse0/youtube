@@ -155,9 +155,54 @@ describe("final-settlement-workbook", () => {
     expect(wb.Sheets["회차별"]!["B8"]?.f).toBe("B7+C7");
     expect(wb.Sheets["회차별"]!["L6"]).toBeUndefined();
     expect(wb.Sheets["회차별"]!["M6"]).toBeUndefined();
-    expect(wb.Sheets["수린"]!["L7"]?.v).toBe(758_624);
-    expect(wb.Sheets["채영"]!["L7"]?.v).toBe(129_668);
-    expect(wb.Sheets["멤버별 지급내역"]!["K7"]?.v).toBe(758_624);
+    expect(wb.Sheets["수린"]!["I5"]?.v).toBe("유튜버명: 수린");
+    expect(wb.Sheets["수린"]!["J8"]?.f).toBe("SUM(J7:J7)");
+    expect(wb.Sheets["수린"]!["E11"]?.f).toBe("ROUNDDOWN((D11*2%),-1)");
+    expect(wb.Sheets["수린"]!["H11"]?.v).toBe(767_254);
+    expect(wb.Sheets["채영"]!["E14"]?.f).toBe("ROUNDDOWN(D14*0.10,0)");
+    expect(wb.Sheets["채영"]!["F14"]?.v).toBe(129_668);
+    expect(wb.Sheets["멤버별 지급내역"]!["K7"]?.v).toBe(767_254);
     expect(wb.Sheets["멤버별 지급내역"]!["K8"]?.v).toBe(129_668);
+  });
+
+  it("matches attached 유하 member sheet totals (5,243,259 -> 5,127,919 / 5,767,584)", () => {
+    const records: SettlementRecord[] = [
+      {
+        id: "r1",
+        title: "2026.11.25. 마에스트라 1화",
+        createdAt: Date.UTC(2026, 10, 25),
+        accountRatio: 70,
+        toonRatio: 70,
+        feeRate: 3.3,
+        totalGross: 0,
+        totalFee: 0,
+        totalNet: 0,
+        members: [
+          {
+            memberId: "m_yuha",
+            name: "유하",
+            account: 1_357_300,
+            toon: 7_836_000,
+            accountRatio: 70,
+            toonRatio: 70,
+            accountApplied: 0,
+            toonApplied: 0,
+            gross: 0,
+            fee: 0,
+            net: 0,
+            taxInvoiceIssued: false,
+          },
+        ],
+      },
+    ];
+    const data = buildFinalSettlementWorkbookData(records);
+    const yuha = data.memberSheets[0]!;
+    expect(yuha.totals.settlementAmount).toBe(5_243_259);
+    expect(yuha.totals.incomeTax).toBe(104_860);
+    expect(yuha.totals.localIncomeTax).toBe(10_480);
+    expect(yuha.totals.taxAmount).toBe(115_340);
+    expect(yuha.totals.withholdingDepositAmount).toBe(5_127_919);
+    expect(yuha.totals.vatAmount).toBe(524_325);
+    expect(yuha.totals.vatDepositAmount).toBe(5_767_584);
   });
 });

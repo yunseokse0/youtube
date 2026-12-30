@@ -39,6 +39,7 @@ function SheetTable({
   const isVat = sheet.taxMode === "vat";
   const borderClass = forPrint ? "border border-black" : "border border-neutral-500";
   const textBase = forPrint ? "text-[11px] text-black" : "text-[11px] text-neutral-950";
+  const whDeductionTotal = sheet.totals.incomeTax + sheet.totals.localIncomeTax;
 
   return (
     <div
@@ -49,14 +50,20 @@ function SheetTable({
         <thead>
           <tr>
             <th
-              colSpan={12}
+              colSpan={10}
               className="py-3 text-center text-lg font-extrabold tracking-tight text-black"
               style={{ backgroundColor: "#FFFFFF" }}
             >
               {title}
               <span className="ml-2 text-xs font-semibold text-neutral-600">
-                [{sheet.isSummary ? `${sheet.sheetName} 합산` : `${sheet.memberName} (${isVat ? "부가세" : "원천세"})`} · 지급비율 {payoutRatioPct}%]
+                [{sheet.memberName || sheet.sheetName} ({isVat ? "부가세" : "원천세"}) · 지급비율 {payoutRatioPct}%]
               </span>
+            </th>
+          </tr>
+          <tr>
+            <th colSpan={8} />
+            <th colSpan={2} className="py-1 text-center text-xs font-bold text-black" style={{ backgroundColor: "#FFFFFF" }}>
+              유튜버명: {sheet.memberName || sheet.sheetName}
             </th>
           </tr>
           <tr className="font-bold text-black">
@@ -70,8 +77,6 @@ function SheetTable({
             <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.subNetBlue}` }}>투네정산금</th>
             <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.combinedBlue}` }}>계좌+투네</th>
             <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.settlementYellow}` }}>정산금액</th>
-            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>{isVat ? "부가세" : "원천세"}</th>
-            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.depositGold}` }}>입금액</th>
           </tr>
         </thead>
         <tbody>
@@ -87,23 +92,58 @@ function SheetTable({
               <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.subNetBlue}` }}>{fmtWon(row.toonNet)}</td>
               <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.combinedBlue}` }}>{fmtWon(row.combinedNet)}</td>
               <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.settlementYellow}` }}>{fmtWon(row.settlementAmount)}</td>
-              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>{fmtWon(row.taxAmount)}</td>
-              <td className={`${borderClass} px-2 py-1 text-right font-bold tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.depositGold}` }}>{fmtWon(row.depositAmount)}</td>
             </tr>
           ))}
           <tr className="font-bold">
-            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>합계</td>
-            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(sheet.totals.account)}</td>
-            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(sheet.totals.toon)}</td>
-            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(sheet.totals.accountVat)}</td>
-            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(sheet.totals.accountNet)}</td>
-            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(sheet.totals.toonFee)}</td>
-            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(sheet.totals.toonVat)}</td>
-            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(sheet.totals.toonNet)}</td>
-            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.headerGray}` }}>{fmtWon(sheet.totals.combinedNet)}</td>
-            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.settlementYellow}` }}>{fmtWon(sheet.totals.settlementAmount)}</td>
-            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.taxCream}` }}>{fmtWon(sheet.totals.taxAmount)}</td>
-            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.depositGold}` }}>{fmtWon(sheet.totals.depositAmount)}</td>
+            <td colSpan={8} />
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: "#FFFFFF" }}>합계</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.settlementAmount)}</td>
+          </tr>
+          <tr>
+            <td colSpan={10} className="h-3" />
+          </tr>
+          {/* 원천세 정산 */}
+          <tr className="font-bold">
+            <td />
+            <td colSpan={2} rowSpan={2} className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.boxGray}` }}>
+              원천세 정산
+            </td>
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.boxGray}` }}>정산금액</td>
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.boxGray}` }}>소득세</td>
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.boxGray}` }}>지방소득세</td>
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.boxGray}` }}>공제총액</td>
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.boxGray}` }}>실지급액</td>
+            <td colSpan={2} />
+          </tr>
+          <tr>
+            <td />
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.settlementAmount)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.incomeTax)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.localIncomeTax)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(whDeductionTotal)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right font-bold tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.withholdingDepositAmount)}</td>
+            <td colSpan={2} />
+          </tr>
+          <tr>
+            <td colSpan={10} className="h-3" />
+          </tr>
+          {/* 부가세 정산 */}
+          <tr className="font-bold">
+            <td />
+            <td colSpan={2} rowSpan={2} className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.boxGray}` }}>
+              부가세 정산
+            </td>
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.boxGray}` }}>정산금액</td>
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.boxGray}` }}>부가세</td>
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.boxGray}` }}>실지급액</td>
+            <td colSpan={4} />
+          </tr>
+          <tr>
+            <td />
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.settlementAmount)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.vatAmount)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right font-bold tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.vatDepositAmount)}</td>
+            <td colSpan={4} />
           </tr>
         </tbody>
       </table>
