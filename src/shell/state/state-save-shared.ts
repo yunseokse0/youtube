@@ -11,7 +11,6 @@ import {
   hasExpandedSigInventory,
   hasMeaningfulMemberRoster,
   hasCustomTimerDisplayStyles,
-  isDefaultLikeTimerDisplayStyle,
   isDefaultLikeDonorRankingsTheme,
   isDefaultLikeOverlayPresets,
   isDefaultLikeTimerDisplayStyle,
