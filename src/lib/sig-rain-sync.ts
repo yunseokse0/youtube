@@ -7,22 +7,37 @@ export function connectSigRainSync(
 ): () => void {
   let disposed = false;
   const encodedRoom = encodeURIComponent(roomId || "default");
-
-  void fetch(`/api/sig-rain/state?roomId=${encodedRoom}`, { cache: "no-store" })
-    .then(async (res) => {
-      if (!res.ok || disposed) return;
-      const event = (await res.json()) as { type: "sigRain:sync"; payload: SigRainRoomSnapshot };
-      if (event?.type === "sigRain:sync" && event.payload && !disposed) {
-        onEvent(event);
-      }
-    })
-    .catch(() => {
-      // SSE will provide sync
-    });
-
   let es: EventSource | null = null;
-  if (typeof EventSource !== "undefined") {
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let fallbackPollTimer: ReturnType<typeof setInterval> | null = null;
+  let retryMs = 1000;
+
+  const fetchSyncOnce = () => {
+    if (disposed) return;
+    void fetch(`/api/sig-rain/state?roomId=${encodedRoom}`, { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok || disposed) return;
+        const event = (await res.json()) as { type: "sigRain:sync"; payload: SigRainRoomSnapshot };
+        if (event?.type === "sigRain:sync" && event.payload && !disposed) {
+          onEvent(event);
+        }
+      })
+      .catch(() => {
+        // ignore transient network/restart errors
+      });
+  };
+
+  const connectStream = () => {
+    if (disposed || typeof EventSource === "undefined") return;
+    try {
+      es?.close();
+    } catch {
+      /* ignore */
+    }
     es = new EventSource(`/api/sig-rain/stream?roomId=${encodedRoom}`);
+    es.onopen = () => {
+      retryMs = 1000;
+    };
     es.onmessage = (ev) => {
       if (disposed) return;
       try {
@@ -34,11 +49,48 @@ export function connectSigRainSync(
         // ignore parse errors
       }
     };
-  }
+    es.onerror = () => {
+      if (disposed) return;
+      if (es && es.readyState === EventSource.CLOSED) {
+        try {
+          es.close();
+        } catch {
+          /* ignore */
+        }
+        es = null;
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        const wait = retryMs;
+        retryMs = Math.min(5000, Math.round(retryMs * 1.5));
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          connectStream();
+        }, wait);
+      }
+    };
+  };
+
+  fetchSyncOnce();
+  connectStream();
+
+  fallbackPollTimer = setInterval(() => {
+    if (disposed) return;
+    if (!es || es.readyState !== EventSource.OPEN) {
+      fetchSyncOnce();
+      if (!es) {
+        connectStream();
+      }
+    }
+  }, 2500);
 
   return () => {
     disposed = true;
-    es?.close();
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    if (fallbackPollTimer) clearInterval(fallbackPollTimer);
+    try {
+      es?.close();
+    } catch {
+      /* ignore */
+    }
   };
 }
 
