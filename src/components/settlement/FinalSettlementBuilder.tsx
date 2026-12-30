@@ -9,6 +9,7 @@ import {
   buildFinalSettlementXlsxBlob,
   formatSettlementRoundLabel,
   type FinalSettlementMemberPayoutRow,
+  type FinalSettlementRoundSheetData,
   type FinalSettlementSheetData,
   type FinalSettlementTaxMode,
 } from "@/lib/final-settlement-workbook";
@@ -216,11 +217,101 @@ function MemberPayoutTable({
   );
 }
 
+function RoundSummaryTable({
+  sheet,
+  title,
+  payoutRatioPct,
+  forPrint = false,
+}: {
+  sheet: FinalSettlementRoundSheetData;
+  title: string;
+  payoutRatioPct: number;
+  forPrint?: boolean;
+}) {
+  const companyRatioPct = Math.max(0, 100 - payoutRatioPct);
+  const borderClass = forPrint ? "border border-black" : "border border-neutral-500";
+  const textBase = forPrint ? "text-[11px] text-black" : "text-[11px] text-neutral-950";
+
+  return (
+    <div
+      className={forPrint ? "bg-white p-5 text-black" : "overflow-x-auto rounded bg-white p-3 text-black"}
+      style={{ fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif" }}
+    >
+      <table className={`w-full border-collapse whitespace-nowrap ${textBase}`}>
+        <thead>
+          <tr>
+            <th
+              colSpan={11}
+              className="py-3 text-center text-lg font-extrabold tracking-tight text-black"
+              style={{ backgroundColor: "#FFFFFF" }}
+            >
+              {title}
+              <span className="ml-2 text-xs font-semibold text-neutral-600">
+                [회차별 · 배분 {payoutRatioPct}% / {companyRatioPct}%]
+              </span>
+            </th>
+          </tr>
+          <tr className="font-bold text-black">
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: "#FFFFFF" }}>회차</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.inputBlue}` }}>계좌후원</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.inputBlue}` }}>투네이션</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: "#FFFFFF" }}>계좌 부가세</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.subNetBlue}` }}>계좌정산금</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: "#FFFFFF" }}>투네수수료</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: "#FFFFFF" }}>투네부가세</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.subNetBlue}` }}>투네정산금</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.combinedBlue}` }}>정산금 총액</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.settlementYellow}` }}>정산금의 {payoutRatioPct}%</th>
+            <th className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.companyGreen}` }}>정산금의 {companyRatioPct}%</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sheet.rows.map((row) => (
+            <tr key={`round-${row.recordId}`}>
+              <td className={`${borderClass} px-2 py-1 text-left`} style={{ backgroundColor: "#FFFFFF" }}>{row.label}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.inputBlue}` }}>{fmtWon(row.account)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.inputBlue}` }}>{fmtWon(row.toon)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(row.accountVat)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.subNetBlue}` }}>{fmtWon(row.accountNet)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(row.toonFee)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(row.toonVat)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.subNetBlue}` }}>{fmtWon(row.toonNet)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.combinedBlue}` }}>{fmtWon(row.combinedNet)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.settlementYellow}` }}>{fmtWon(row.payoutShare)}</td>
+              <td className={`${borderClass} px-2 py-1 text-right tabular-nums`} style={{ backgroundColor: `#${FINAL_SETTLEMENT_COLORS.companyGreen}` }}>{fmtWon(row.companyShare)}</td>
+            </tr>
+          ))}
+          <tr className="font-bold">
+            <td className={`${borderClass} px-2 py-1.5 text-center`} style={{ backgroundColor: "#FFFFFF" }}>합계 금액</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.account)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.toon)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.accountVat)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.accountNet)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.toonFee)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.toonVat)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.toonNet)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.combinedNet)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.payoutShare)}</td>
+            <td className={`${borderClass} px-2 py-1.5 text-right tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>{fmtWon(sheet.totals.companyShare)}</td>
+          </tr>
+          <tr className="font-bold">
+            <td className="px-2 py-1.5" />
+            <td colSpan={2} className={`${borderClass} px-2 py-1.5 text-center tabular-nums`} style={{ backgroundColor: "#FFFFFF" }}>
+              {fmtWon(sheet.totals.grossTotal)}
+            </td>
+            <td colSpan={8} />
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function FinalSettlementBuilder({ selectedRecords, onRemoveRecord, onClearSelection }: Props) {
   const [title, setTitle] = useState("마에스트라 시즌 1 정산내역서");
   const [payoutRatioInput, setPayoutRatioInput] = useState("70");
   const [memberTaxOverrides, setMemberTaxOverrides] = useState<Record<string, FinalSettlementTaxMode>>({});
-  const [activeSheetName, setActiveSheetName] = useState<string>("원천세");
+  const [activeSheetName, setActiveSheetName] = useState<string>("회차별");
   const [showSelectedList, setShowSelectedList] = useState(true);
   const [exportingPdf, setExportingPdf] = useState(false);
 
@@ -240,14 +331,12 @@ export function FinalSettlementBuilder({ selectedRecords, onRemoveRecord, onClea
     [selectedRecords, title, payoutRatioPct, memberTaxOverrides]
   );
 
-  const allSheets = useMemo(
-    () => [workbookData.withholdingSummary, workbookData.vatSummary, ...workbookData.memberSheets],
-    [workbookData]
-  );
-
-  const activeSheet = useMemo(
-    () => allSheets.find((s) => s.sheetName === activeSheetName) ?? workbookData.withholdingSummary,
-    [allSheets, activeSheetName, workbookData.withholdingSummary]
+  const activeMemberSheet = useMemo(
+    () =>
+      workbookData.memberSheets.find((s) => s.sheetName === activeSheetName) ??
+      workbookData.memberSheets[0] ??
+      null,
+    [workbookData.memberSheets, activeSheetName]
   );
 
   const toggleMemberTaxMode = (memberName: string) => {
@@ -289,21 +378,10 @@ export function FinalSettlementBuilder({ selectedRecords, onRemoveRecord, onClea
       const { createRoot } = await import("react-dom/client");
       const pdfPages: Array<{ key: string; node: React.ReactNode }> = [
         {
-          key: workbookData.withholdingSummary.sheetName,
+          key: workbookData.roundSummary.sheetName,
           node: (
-            <SheetTable
-              sheet={workbookData.withholdingSummary}
-              title={workbookData.title}
-              payoutRatioPct={workbookData.payoutRatioPct}
-              forPrint
-            />
-          ),
-        },
-        {
-          key: workbookData.vatSummary.sheetName,
-          node: (
-            <SheetTable
-              sheet={workbookData.vatSummary}
+            <RoundSummaryTable
+              sheet={workbookData.roundSummary}
               title={workbookData.title}
               payoutRatioPct={workbookData.payoutRatioPct}
               forPrint
@@ -380,7 +458,7 @@ export function FinalSettlementBuilder({ selectedRecords, onRemoveRecord, onClea
       <section className="rounded-lg border border-dashed border-amber-400/35 bg-amber-950/15 p-4 text-sm text-amber-100/90">
         <div className="font-semibold text-amber-300">📊 최종 정산 내역서 만들기</div>
         <p className="mt-1 text-xs text-neutral-300">
-          아래 정산 기록 목록에서 합산할 회차들을 체크박스로 선택하면, 첨부 양식과 동일한 <strong>원천세 / 부가세 / 멤버별 시트</strong> 엑셀(`.xlsx`) 및 PDF를 바로 생성할 수 있습니다.
+          아래 정산 기록 목록에서 합산할 회차들을 체크박스로 선택하면, <strong>회차별 / 멤버별 지급내역 / 멤버별 시트</strong> 엑셀(`.xlsx`) 및 PDF를 바로 생성할 수 있습니다.
         </p>
       </section>
     );
@@ -394,7 +472,7 @@ export function FinalSettlementBuilder({ selectedRecords, onRemoveRecord, onClea
             📊 최종 정산 내역서 생성 ({selectedRecords.length}개 회차 선택됨)
           </h2>
           <p className="text-xs text-neutral-400">
-            선택한 정산 내역을 모아 원천세 · 부가세 · 멤버별 시트 엑셀(수식 포함)과 가로 PDF로 출력합니다.
+            선택한 정산 내역을 모아 회차별 · 멤버별 지급내역 · 멤버별 시트 엑셀(수식 포함)과 가로 PDF로 출력합니다.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -517,20 +595,17 @@ export function FinalSettlementBuilder({ selectedRecords, onRemoveRecord, onClea
       {/* 시트 미리보기 탭 */}
       <div className="space-y-2">
         <div className="flex flex-wrap gap-1.5">
-          {[workbookData.withholdingSummary, workbookData.vatSummary].map((s) => (
-            <button
-              key={`preview-tab-${s.sheetName}`}
-              type="button"
-              onClick={() => setActiveSheetName(s.sheetName)}
-              className={`rounded px-2.5 py-1 text-xs font-semibold cursor-pointer ${
-                activeSheetName === s.sheetName
-                  ? "bg-amber-500 text-neutral-950"
-                  : "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
-              }`}
-            >
-              {s.sheetName}
-            </button>
-          ))}
+          <button
+            type="button"
+            onClick={() => setActiveSheetName("회차별")}
+            className={`rounded px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+              activeSheetName === "회차별"
+                ? "bg-amber-500 text-neutral-950"
+                : "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
+            }`}
+          >
+            회차별
+          </button>
           <button
             type="button"
             onClick={() => setActiveSheetName("멤버별 지급내역")}
@@ -557,7 +632,13 @@ export function FinalSettlementBuilder({ selectedRecords, onRemoveRecord, onClea
             </button>
           ))}
         </div>
-        {activeSheetName === "멤버별 지급내역" ? (
+        {activeSheetName === "회차별" ? (
+          <RoundSummaryTable
+            sheet={workbookData.roundSummary}
+            title={workbookData.title}
+            payoutRatioPct={workbookData.payoutRatioPct}
+          />
+        ) : activeSheetName === "멤버별 지급내역" || !activeMemberSheet ? (
           <MemberPayoutTable
             rows={workbookData.memberPayoutSummary}
             title={workbookData.title}
@@ -565,7 +646,7 @@ export function FinalSettlementBuilder({ selectedRecords, onRemoveRecord, onClea
           />
         ) : (
           <SheetTable
-            sheet={activeSheet}
+            sheet={activeMemberSheet}
             title={workbookData.title}
             payoutRatioPct={workbookData.payoutRatioPct}
           />

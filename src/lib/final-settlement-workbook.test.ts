@@ -3,6 +3,7 @@ import type { SettlementRecord } from "@/types";
 import {
   buildFinalSettlementWorkbookData,
   buildFinalSettlementXlsxWorkbook,
+  computeFinalSettlementRoundRow,
   computeFinalSettlementRow,
 } from "./final-settlement-workbook";
 
@@ -66,7 +67,25 @@ describe("final-settlement-workbook", () => {
     expect(row.depositAmount).toBe(6_775_549);
   });
 
-  it("builds workbook with 원천세, 부가세, and per-member sheets with live Excel formulas", () => {
+  it("matches attached 회차별 1화 math exactly (6,826,900 / 17,172,800)", () => {
+    const row = computeFinalSettlementRoundRow(
+      "ep1",
+      "2026.11.25. 마에스트라 1화",
+      Date.UTC(2026, 10, 25),
+      6_826_900,
+      17_172_800
+    );
+    expect(row.accountVat).toBe(682_690);
+    expect(row.accountNet).toBe(6_144_210);
+    expect(row.toonFee).toBe(1_717_280);
+    expect(row.toonVat).toBe(1_717_280);
+    expect(row.toonNet).toBe(13_738_240);
+    expect(row.combinedNet).toBe(19_882_450);
+    expect(row.payoutShare).toBe(13_917_715);
+    expect(row.companyShare).toBe(5_964_735);
+  });
+
+  it("builds workbook with 회차별, 멤버별 지급내역, and per-member sheets (no 원천세/부가세 summary tabs)", () => {
     const records: SettlementRecord[] = [
       {
         id: "rec1",
@@ -112,27 +131,30 @@ describe("final-settlement-workbook", () => {
     ];
 
     const data = buildFinalSettlementWorkbookData(records, { title: "마에스트라 시즌 1 정산내역서" });
-    expect(data.withholdingSummary.sheetName).toBe("원천세");
-    expect(data.vatSummary.sheetName).toBe("부가세");
+    expect(data.roundSummary.sheetName).toBe("회차별");
     expect(data.memberSheets.map((s) => s.sheetName)).toEqual(["수린", "채영"]);
     expect(data.memberSheets[0]!.taxMode).toBe("withholding");
     expect(data.memberSheets[1]!.taxMode).toBe("vat");
-    // 원천세 합산에는 원천세 인원(수린 1,400,900)만 포함되고 부가세 인원(채영)은 제외됨
-    expect(data.withholdingSummary.rows[0]!.toon).toBe(1_400_900);
-    // 부가세 합산에는 부가세 인원(채영 210,500)만 포함됨
-    expect(data.vatSummary.rows[0]!.toon).toBe(210_500);
+    // 회차별 시트는 해당 회차 전체 멤버(수린 + 채영)의 계좌/투네 합계를 집계
+    expect(data.roundSummary.rows[0]!.toon).toBe(1_611_400);
+    expect(data.roundSummary.totals.grossTotal).toBe(1_611_400);
     expect(data.memberPayoutSummary).toHaveLength(2);
     expect(data.memberPayoutSummary[0]!.vatAmount).toBe(0);
     expect(data.memberPayoutSummary[1]!.withholdingTax).toBe(0);
 
     const wb = buildFinalSettlementXlsxWorkbook(data);
-    expect(wb.SheetNames).toEqual(["원천세", "부가세", "멤버별 지급내역", "수린", "채영"]);
-    expect(wb.Sheets["원천세"]!["J7"]?.f).toBe("I7*70%");
-    expect(wb.Sheets["원천세"]!["K7"]?.f).toBe("ROUNDDOWN((J7*3%),-1)+ROUNDDOWN((ROUNDDOWN((J7*3%),-1)*10%),-1)");
-    expect(wb.Sheets["원천세"]!["M7"]).toBeUndefined();
-    expect(wb.Sheets["원천세"]!["N7"]).toBeUndefined();
-    expect(wb.Sheets["부가세"]!["K7"]?.f).toBe("J7*10%");
-    expect(wb.Sheets["부가세"]!["L7"]?.f).toBe("J7+K7");
+    expect(wb.SheetNames).toEqual(["회차별", "멤버별 지급내역", "수린", "채영"]);
+    expect(wb.Sheets["회차별"]!["D6"]?.f).toBe("B6*10%");
+    expect(wb.Sheets["회차별"]!["E6"]?.f).toBe("B6-D6");
+    expect(wb.Sheets["회차별"]!["F6"]?.f).toBe("C6*10%");
+    expect(wb.Sheets["회차별"]!["G6"]?.f).toBe("C6*10%");
+    expect(wb.Sheets["회차별"]!["H6"]?.f).toBe("C6-F6-G6");
+    expect(wb.Sheets["회차별"]!["I6"]?.f).toBe("E6+H6");
+    expect(wb.Sheets["회차별"]!["J6"]?.f).toBe("I6*70%");
+    expect(wb.Sheets["회차별"]!["K6"]?.f).toBe("I6*30%");
+    expect(wb.Sheets["회차별"]!["B8"]?.f).toBe("B7+C7");
+    expect(wb.Sheets["회차별"]!["L6"]).toBeUndefined();
+    expect(wb.Sheets["회차별"]!["M6"]).toBeUndefined();
     expect(wb.Sheets["수린"]!["L7"]?.v).toBe(758_624);
     expect(wb.Sheets["채영"]!["L7"]?.v).toBe(129_668);
     expect(wb.Sheets["멤버별 지급내역"]!["K7"]?.v).toBe(758_624);

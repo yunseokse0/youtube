@@ -79,6 +79,42 @@ export type FinalSettlementMemberPayoutRow = {
   depositAmount: number;
 };
 
+export type FinalSettlementRoundRow = {
+  recordId: string;
+  label: string;
+  createdAt: number;
+  account: number;
+  toon: number;
+  accountVat: number;
+  accountNet: number;
+  toonFee: number;
+  toonVat: number;
+  toonNet: number;
+  combinedNet: number;
+  /** 정산금의 N% (기본 70%) */
+  payoutShare: number;
+  /** 정산금의 (100-N)% (기본 30%) */
+  companyShare: number;
+};
+
+export type FinalSettlementRoundSheetData = {
+  sheetName: "회차별";
+  rows: FinalSettlementRoundRow[];
+  totals: {
+    account: number;
+    toon: number;
+    accountVat: number;
+    accountNet: number;
+    toonFee: number;
+    toonVat: number;
+    toonNet: number;
+    combinedNet: number;
+    payoutShare: number;
+    companyShare: number;
+    grossTotal: number;
+  };
+};
+
 export type FinalSettlementWorkbookData = {
   title: string;
   payoutRatioPct: number;
@@ -87,20 +123,20 @@ export type FinalSettlementWorkbookData = {
   toonVatPct: number;
   vatPct: number;
   selectedRecords: SettlementRecord[];
-  withholdingSummary: FinalSettlementSheetData;
-  vatSummary: FinalSettlementSheetData;
+  roundSummary: FinalSettlementRoundSheetData;
   memberPayoutSummary: FinalSettlementMemberPayoutRow[];
   memberSheets: FinalSettlementSheetData[];
   defaultMemberTaxModes: Record<string, FinalSettlementTaxMode>;
 };
 
 export const FINAL_SETTLEMENT_COLORS = {
-  inputBlue: "B4C7E7", // B, C (계좌후원, 투네이션)
-  subNetBlue: "DEEBF7", // E, H (계좌정산금, 투네정산금)
-  combinedBlue: "9DC3E6", // I (계좌+투네)
-  settlementYellow: "FFE699", // J (정산금액)
-  taxCream: "FFF2CC", // K (원천세 / 부가세)
-  depositGold: "FFD966", // L (입금액)
+  inputBlue: "B4C6E7", // B, C (계좌후원, 투네이션)
+  subNetBlue: "DDEBF7", // E, H (계좌정산금, 투네정산금)
+  combinedBlue: "9BC2E6", // I (정산금 총액 / 계좌+투네)
+  settlementYellow: "FFE699", // J (정산금액 / 정산금의 70%)
+  companyGreen: "E2EFDA", // K (회차별 정산금의 30%)
+  taxCream: "FFF2CC", // K (멤버별 원천세 / 부가세)
+  depositGold: "FFD966", // L (멤버별 입금액)
   headerGray: "F2F2F2",
   titleBg: "FFFFFF",
 } as const;
@@ -143,6 +179,53 @@ export function sanitizeExcelSheetName(name: string, usedNames: Set<string>): st
   }
   usedNames.add(candidate);
   return candidate;
+}
+
+export function computeFinalSettlementRoundRow(
+  recordId: string,
+  label: string,
+  createdAt: number,
+  accountRaw: number,
+  toonRaw: number,
+  opts?: {
+    payoutRatioPct?: number;
+    accountVatPct?: number;
+    toonFeePct?: number;
+    toonVatPct?: number;
+  }
+): FinalSettlementRoundRow {
+  const payoutRatioPct = opts?.payoutRatioPct ?? 70;
+  const companyRatioPct = Math.max(0, 100 - payoutRatioPct);
+  const accountVatPct = opts?.accountVatPct ?? 10;
+  const toonFeePct = opts?.toonFeePct ?? 10;
+  const toonVatPct = opts?.toonVatPct ?? 10;
+
+  const account = Math.max(0, roundInt(accountRaw));
+  const toon = Math.max(0, roundInt(toonRaw));
+  const accountVat = roundInt((account * accountVatPct) / 100);
+  const accountNet = account - accountVat;
+  const toonFee = roundInt((toon * toonFeePct) / 100);
+  const toonVat = roundInt((toon * toonVatPct) / 100);
+  const toonNet = toon - toonFee - toonVat;
+  const combinedNet = accountNet + toonNet;
+  const payoutShare = roundInt((combinedNet * payoutRatioPct) / 100);
+  const companyShare = roundInt((combinedNet * companyRatioPct) / 100);
+
+  return {
+    recordId,
+    label,
+    createdAt,
+    account,
+    toon,
+    accountVat,
+    accountNet,
+    toonFee,
+    toonVat,
+    toonNet,
+    combinedNet,
+    payoutShare,
+    companyShare,
+  };
 }
 
 export function computeFinalSettlementRow(
@@ -307,42 +390,58 @@ export function buildFinalSettlementWorkbookData(
       options?.memberTaxModes?.[mName] ?? memberTaxSeen.get(mName) ?? "withholding";
   }
 
-  // 원천세 합산 시트는 원천세 대상 멤버만, 부가세 합산 시트는 부가세 대상 멤버만 집계 (부가세 인원은 원천세 제외)
-  const withholdingSummaryRows: FinalSettlementRow[] = [];
-  const vatSummaryRows: FinalSettlementRow[] = [];
+  // 회차별 시트: 각 회차의 전체 계좌후원·투네이션 합계 기준 정산금 총액 및 배분(70% / 30%)
+  const roundRows: FinalSettlementRoundRow[] = [];
 
   for (const rec of selectedRecords) {
     const label = formatSettlementRoundLabel(rec);
-    let whAccount = 0;
-    let whToon = 0;
-    let vatAccount = 0;
-    let vatToon = 0;
+    let roundAccount = 0;
+    let roundToon = 0;
     for (const m of rec.members || []) {
-      const mAccount = Math.max(0, Number(m.accountSource ?? m.account ?? 0));
-      const mToon = Math.max(0, Number(m.toonSource ?? m.toon ?? 0));
-      const mName = String(m.name || "").trim();
-      const mode = mName
-        ? defaultMemberTaxModes[mName] ?? "withholding"
-        : rec.taxInvoiceIssued
-          ? "vat"
-          : "withholding";
-      if (mode === "vat") {
-        vatAccount += mAccount;
-        vatToon += mToon;
-      } else {
-        whAccount += mAccount;
-        whToon += mToon;
-      }
+      roundAccount += Math.max(0, Number(m.accountSource ?? m.account ?? 0));
+      roundToon += Math.max(0, Number(m.toonSource ?? m.toon ?? 0));
     }
-    withholdingSummaryRows.push(
-      computeFinalSettlementRow(rec.id, label, rec.createdAt, whAccount, whToon, "withholding", calcOpts)
-    );
-    vatSummaryRows.push(
-      computeFinalSettlementRow(rec.id, label, rec.createdAt, vatAccount, vatToon, "vat", calcOpts)
+    roundRows.push(
+      computeFinalSettlementRoundRow(rec.id, label, rec.createdAt, roundAccount, roundToon, calcOpts)
     );
   }
 
-  const usedNames = new Set<string>(["원천세", "부가세", "멤버별 지급내역"]);
+  const roundTotalsBase = roundRows.reduce(
+    (acc, r) => ({
+      account: acc.account + r.account,
+      toon: acc.toon + r.toon,
+      accountVat: acc.accountVat + r.accountVat,
+      accountNet: acc.accountNet + r.accountNet,
+      toonFee: acc.toonFee + r.toonFee,
+      toonVat: acc.toonVat + r.toonVat,
+      toonNet: acc.toonNet + r.toonNet,
+      combinedNet: acc.combinedNet + r.combinedNet,
+      payoutShare: acc.payoutShare + r.payoutShare,
+      companyShare: acc.companyShare + r.companyShare,
+    }),
+    {
+      account: 0,
+      toon: 0,
+      accountVat: 0,
+      accountNet: 0,
+      toonFee: 0,
+      toonVat: 0,
+      toonNet: 0,
+      combinedNet: 0,
+      payoutShare: 0,
+      companyShare: 0,
+    }
+  );
+  const roundSummary: FinalSettlementRoundSheetData = {
+    sheetName: "회차별",
+    rows: roundRows,
+    totals: {
+      ...roundTotalsBase,
+      grossTotal: roundTotalsBase.account + roundTotalsBase.toon,
+    },
+  };
+
+  const usedNames = new Set<string>(["회차별", "멤버별 지급내역"]);
   const memberSheets: FinalSettlementSheetData[] = memberOrder.map((mName) => {
     const taxMode = defaultMemberTaxModes[mName] ?? "withholding";
     const rows = selectedRecords.map((rec) => {
@@ -390,20 +489,7 @@ export function buildFinalSettlementWorkbookData(
     toonVatPct,
     vatPct,
     selectedRecords,
-    withholdingSummary: {
-      sheetName: "원천세",
-      taxMode: "withholding",
-      isSummary: true,
-      rows: withholdingSummaryRows,
-      totals: summarizeRows(withholdingSummaryRows, "withholding"),
-    },
-    vatSummary: {
-      sheetName: "부가세",
-      taxMode: "vat",
-      isSummary: true,
-      rows: vatSummaryRows,
-      totals: summarizeRows(vatSummaryRows, "vat"),
-    },
+    roundSummary,
     memberPayoutSummary,
     memberSheets,
     defaultMemberTaxModes,
@@ -814,10 +900,161 @@ function buildMemberPayoutWorksheet(data: FinalSettlementWorkbookData): XLSX.Wor
   return ws;
 }
 
+function buildRoundSummaryWorksheet(data: FinalSettlementWorkbookData): XLSX.WorkSheet {
+  const ws: XLSX.WorkSheet = {};
+  const colCount = 11;
+  const setCell = (r: number, c: number, cell: XLSX.CellObject) => {
+    const addr = XLSX.utils.encode_cell({ r, c });
+    ws[addr] = cell;
+  };
+
+  setCell(1, 0, {
+    t: "s",
+    v: data.title,
+    s: makeCellStyle(FINAL_SETTLEMENT_COLORS.titleBg, { bold: true, align: "center", fontSize: 18, border: false }),
+  });
+
+  const payoutPct = data.payoutRatioPct;
+  const companyPct = Math.max(0, 100 - payoutPct);
+  const accVatPct = data.accountVatPct;
+  const toonFeePct = data.toonFeePct;
+  const toonVatPct = data.toonVatPct;
+
+  const headers = [
+    "회차",
+    "계좌후원",
+    "투네이션",
+    "계좌 부가세",
+    "계좌정산금",
+    "투네수수료",
+    "투네부가세",
+    "투네정산금",
+    "정산금 총액",
+    `정산금의 ${payoutPct}%`,
+    `정산금의 ${companyPct}%`,
+  ];
+  const headerFills: (string | null)[] = [
+    "FFFFFF",
+    FINAL_SETTLEMENT_COLORS.inputBlue,
+    FINAL_SETTLEMENT_COLORS.inputBlue,
+    "FFFFFF",
+    FINAL_SETTLEMENT_COLORS.subNetBlue,
+    "FFFFFF",
+    "FFFFFF",
+    FINAL_SETTLEMENT_COLORS.subNetBlue,
+    FINAL_SETTLEMENT_COLORS.combinedBlue,
+    FINAL_SETTLEMENT_COLORS.settlementYellow,
+    FINAL_SETTLEMENT_COLORS.companyGreen,
+  ];
+  for (let c = 0; c < headers.length; c++) {
+    setCell(4, c, {
+      t: "s",
+      v: headers[c]!,
+      s: makeCellStyle(headerFills[c] ?? null, { bold: true, align: "center", fontSize: 10 }),
+    });
+  }
+
+  const startR = 5;
+  const rows = data.roundSummary.rows;
+  rows.forEach((row, idx) => {
+    const r = startR + idx;
+    const rn = r + 1;
+    setCell(r, 0, { t: "s", v: row.label, s: makeCellStyle("FFFFFF", { align: "left" }) });
+    setCell(r, 1, { t: "n", v: row.account, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.inputBlue) });
+    setCell(r, 2, { t: "n", v: row.toon, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.inputBlue) });
+    setCell(r, 3, { t: "n", v: row.accountVat, f: `B${rn}*${accVatPct}%`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+    setCell(r, 4, { t: "n", v: row.accountNet, f: `B${rn}-D${rn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue) });
+    setCell(r, 5, { t: "n", v: row.toonFee, f: `C${rn}*${toonFeePct}%`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+    setCell(r, 6, { t: "n", v: row.toonVat, f: `C${rn}*${toonVatPct}%`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+    setCell(r, 7, { t: "n", v: row.toonNet, f: `C${rn}-F${rn}-G${rn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue) });
+    setCell(r, 8, { t: "n", v: row.combinedNet, f: `E${rn}+H${rn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.combinedBlue) });
+    setCell(r, 9, { t: "n", v: row.payoutShare, f: `I${rn}*${payoutPct}%`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.settlementYellow) });
+    setCell(r, 10, { t: "n", v: row.companyShare, f: `I${rn}*${companyPct}%`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.companyGreen) });
+  });
+
+  const totalR = startR + rows.length;
+  const totalRn = totalR + 1;
+  const firstRn = startR + 1;
+  const lastRn = Math.max(firstRn, totalR);
+  const totals = data.roundSummary.totals;
+
+  setCell(totalR, 0, {
+    t: "s",
+    v: "합계 금액",
+    s: makeCellStyle("FFFFFF", { bold: true, align: "center" }),
+  });
+  const totalKeys: Array<keyof FinalSettlementRoundSheetData["totals"]> = [
+    "account",
+    "toon",
+    "accountVat",
+    "accountNet",
+    "toonFee",
+    "toonVat",
+    "toonNet",
+    "combinedNet",
+    "payoutShare",
+    "companyShare",
+  ];
+  totalKeys.forEach((key, i) => {
+    const c = 1 + i;
+    const col = XLSX.utils.encode_col(c);
+    setCell(totalR, c, {
+      t: "n",
+      v: totals[key],
+      f: rows.length > 0 ? `SUM(${col}${firstRn}:${col}${lastRn})` : "0",
+      z: FINAL_SETTLEMENT_NUM_FMT,
+      s: makeCellStyle("FFFFFF", { bold: true }),
+    });
+  });
+
+  const grossR = totalR + 1;
+  setCell(grossR, 1, {
+    t: "n",
+    v: totals.grossTotal,
+    f: `B${totalRn}+C${totalRn}`,
+    z: FINAL_SETTLEMENT_NUM_FMT,
+    s: makeCellStyle("FFFFFF", { bold: true, align: "center" }),
+  });
+  setCell(grossR, 2, {
+    t: "s",
+    v: "",
+    s: makeCellStyle("FFFFFF", { bold: true, align: "center" }),
+  });
+
+  ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: grossR, c: colCount - 1 } });
+  ws["!merges"] = [
+    { s: { r: 1, c: 0 }, e: { r: 3, c: colCount - 1 } },
+    { s: { r: grossR, c: 1 }, e: { r: grossR, c: 2 } },
+  ];
+  ws["!cols"] = [
+    { wch: 28 },
+    { wch: 15 },
+    { wch: 15 },
+    { wch: 13 },
+    { wch: 15 },
+    { wch: 13 },
+    { wch: 13 },
+    { wch: 15 },
+    { wch: 15 },
+    { wch: 15 },
+    { wch: 15 },
+  ];
+  ws["!rows"] = [
+    { hpt: 10 },
+    { hpt: 18 },
+    { hpt: 18 },
+    { hpt: 18 },
+    { hpt: 24 },
+    ...rows.map(() => ({ hpt: 20 })),
+    { hpt: 22 },
+    { hpt: 22 },
+  ];
+  return ws;
+}
+
 export function buildFinalSettlementXlsxWorkbook(data: FinalSettlementWorkbookData): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, buildWorksheetForSheet(data.withholdingSummary, data), data.withholdingSummary.sheetName);
-  XLSX.utils.book_append_sheet(wb, buildWorksheetForSheet(data.vatSummary, data), data.vatSummary.sheetName);
+  XLSX.utils.book_append_sheet(wb, buildRoundSummaryWorksheet(data), data.roundSummary.sheetName);
   XLSX.utils.book_append_sheet(wb, buildMemberPayoutWorksheet(data), "멤버별 지급내역");
   for (const ms of data.memberSheets) {
     XLSX.utils.book_append_sheet(wb, buildWorksheetForSheet(ms, data), ms.sheetName);
