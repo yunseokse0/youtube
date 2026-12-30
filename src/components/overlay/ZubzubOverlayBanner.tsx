@@ -76,7 +76,7 @@ export const ZUBZUB_LAYOUT_THEME_OPTIONS: Array<{
   { id: "card-gold", label: "골드 카드형", desc: "골드 엑셀표와 어울리는 프리미엄 카드" },
   { id: "card-minimal", label: "미니멀 카드형", desc: "깔끔한 다크 슬레이트 카드" },
   { id: "banner-bar", label: "슬림 바형", desc: "엑셀표 하단 폭에 맞춘 1줄 바" },
-  { id: "high-visibility", label: "고시인성 강렬형", desc: "굵은 골드 테두리 + 큰 글씨 + 고대비 배지 (시인성 강화)" },
+  { id: "high-visibility", label: "고시인성 강렬형", desc: "네온 사이안 테두리 + 초고대비 블랙·화이트·에메랄드 (시인성 극대화)" },
 ];
 
 export type ZubzubClaimedEvent = {
@@ -195,12 +195,12 @@ export function ZubzubOverlayBanner({
   const renderMultBadge = (m: number | null) =>
     m != null ? (
       <span
-        className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-black leading-none tracking-tight ${
+        className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-black leading-none tracking-tight ${
           m >= 3
-            ? "border-rose-400/70 bg-rose-500/25 text-rose-200 shadow-[0_0_8px_rgba(244,63,94,0.45)]"
+            ? "border-rose-300 bg-rose-600 text-white shadow-[0_0_10px_rgba(244,63,94,0.65)]"
             : m === 2
-              ? "border-amber-400/70 bg-amber-500/25 text-amber-200 shadow-[0_0_8px_rgba(245,158,11,0.35)]"
-              : "border-white/25 bg-white/10 text-neutral-200"
+              ? "border-cyan-200 bg-cyan-400 text-slate-950 shadow-[0_0_10px_rgba(34,211,238,0.65)]"
+              : "border-white/50 bg-slate-800 text-white"
         }`}
         data-zubzub-mult-badge="true"
       >
@@ -386,10 +386,10 @@ export function ZubzubOverlayBanner({
         <div
           key={`${item.id}_${idx}`}
           ref={refProp}
-          className={`flex items-center justify-between gap-3 rounded-2xl border-[2.5px] border-amber-300 bg-slate-950/95 px-4 py-2.5 shadow-[0_0_26px_rgba(251,191,36,0.52),0_8px_24px_rgba(0,0,0,0.85)] ${isFullWidthBar ? "w-full" : "min-w-[290px]"}`}
+          className={`flex items-center justify-between gap-3 rounded-2xl border-[2.5px] border-cyan-300 bg-black/95 px-4 py-2.5 shadow-[0_0_24px_rgba(34,211,238,0.5),0_8px_24px_rgba(0,0,0,0.9)] ${isFullWidthBar ? "w-full" : "min-w-[290px]"}`}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 px-3 py-1.5 min-w-[82px] border border-amber-100 shadow-lg">
+            <div className="flex shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br from-cyan-300 via-sky-400 to-blue-500 px-3 py-1.5 min-w-[82px] border border-white/80 shadow-lg">
               <span className="text-[10px] font-black text-slate-950 uppercase leading-none">
                 {sortedWaitings.length > 1 ? `#${itemNumber} ` : ""}시그
               </span>
@@ -409,12 +409,12 @@ export function ZubzubOverlayBanner({
               </div>
               <div className="flex items-baseline gap-1.5 mt-0.5">
                 <span
-                  className="text-base sm:text-xl font-black text-amber-300 leading-tight tabular-nums"
+                  className="text-base sm:text-xl font-black text-emerald-300 leading-tight tabular-nums"
                   style={{ textShadow: "0 2px 6px rgba(0,0,0,0.98)" }}
                 >
                   +{bonusContrib.toLocaleString()}
                 </span>
-                <span className="text-xs font-black text-amber-100">기여도</span>
+                <span className="text-xs font-black text-white">기여도</span>
               </div>
             </div>
           </div>
@@ -582,13 +582,13 @@ export function ZubzubOverlayBanner({
       return (
         <div className="flex items-center justify-center gap-2 pb-1.5">
           <span
-            className="rounded-full bg-amber-400 px-3 py-0.5 text-xs font-black tracking-wider text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.75)]"
+            className="rounded-full bg-cyan-400 px-3 py-0.5 text-xs font-black tracking-wider text-slate-950 shadow-[0_0_14px_rgba(34,211,238,0.75)]"
           >
             🎁 대표 줍줍
           </span>
           {multBadge}
           {sortedWaitings.length > 1 && (
-            <span className="rounded-full bg-amber-500/30 border border-amber-300 px-2 py-0.5 text-xs font-black text-amber-200">
+            <span className="rounded-full bg-rose-600 border border-rose-300 px-2.5 py-0.5 text-xs font-black text-white shadow-md">
               {sortedWaitings.length}개 대기
             </span>
           )}
@@ -639,8 +639,8 @@ export function ZubzubOverlayBanner({
       return (
         <div className={`flex flex-col ${isFullWidthBar ? "w-full" : ""}`}>
           {renderCardHeader()}
-          <div className={`flex items-center justify-center gap-2.5 rounded-2xl border-2 border-amber-300/80 bg-slate-950/95 px-4 py-2.5 shadow-[0_0_22px_rgba(251,191,36,0.38)] ${isFullWidthBar ? "w-full" : "min-w-[240px]"}`}>
-            <span className="text-sm font-black text-amber-300">대표 줍줍 :</span>
+          <div className={`flex items-center justify-center gap-2.5 rounded-2xl border-2 border-cyan-300 bg-black/95 px-4 py-2.5 shadow-[0_0_20px_rgba(34,211,238,0.4)] ${isFullWidthBar ? "w-full" : "min-w-[240px]"}`}>
+            <span className="text-sm font-black text-cyan-300">대표 줍줍 :</span>
             <span className="text-sm font-bold text-white">{emptyText}</span>
           </div>
         </div>
@@ -780,8 +780,8 @@ export function ZubzubOverlayBanner({
             /* 2-A. 10개 이상 밀렸을 때: 자연스러운 순환 롤링 뷰포트 */
             <div className={`flex flex-col gap-1.5 ${isFullWidthBar ? "w-full" : columnAlignClass}`}>
               {renderCardHeader()}
-              <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-amber-400/50 bg-neutral-950/90 px-3 py-1 shadow-md text-[10px] font-bold text-amber-300 backdrop-blur-md animate-pulse">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+              <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-cyan-300/80 bg-black/95 px-3 py-1 shadow-[0_4px_16px_rgba(0,0,0,0.85)] text-[11px] font-black text-white backdrop-blur-md">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                 <span>🎁 대표 줍줍 대기열 ({sortedWaitings.length}개 밀림 · 순환 롤링 중)</span>
               </div>
 
