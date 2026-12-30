@@ -54,6 +54,11 @@ function getMultiplierTheme(mult: SigRainMultiplier) {
         badgeText: "#291200",
         trailColor: "linear-gradient(180deg, rgba(251,191,36,0) 0%, rgba(251,191,36,0.45) 100%)",
         glowClass: "sig-rain-shimmer",
+        soldBg: "linear-gradient(145deg, rgba(120, 53, 15, 0.94), rgba(15, 23, 42, 0.96))",
+        soldBorder: "2.5px solid #fbbf24",
+        soldShadow: "0 0 46px rgba(251, 191, 36, 0.85), 0 12px 30px rgba(0,0,0,0.85)",
+        soldAccent: "#fde047",
+        confettiColors: ["#fde047", "#fbbf24", "#f59e0b", "#ffffff"],
       };
     case 4:
       return {
@@ -64,6 +69,11 @@ function getMultiplierTheme(mult: SigRainMultiplier) {
         badgeText: "#ffffff",
         trailColor: "linear-gradient(180deg, rgba(56,189,248,0) 0%, rgba(56,189,248,0.4) 100%)",
         glowClass: "animate-pulse",
+        soldBg: "linear-gradient(145deg, rgba(12, 74, 110, 0.94), rgba(15, 23, 42, 0.96))",
+        soldBorder: "2.5px solid #38bdf8",
+        soldShadow: "0 0 42px rgba(56, 189, 248, 0.82), 0 12px 30px rgba(0,0,0,0.85)",
+        soldAccent: "#7dd3fc",
+        confettiColors: ["#38bdf8", "#60a5fa", "#2563eb", "#ffffff"],
       };
     case 3:
       return {
@@ -74,6 +84,11 @@ function getMultiplierTheme(mult: SigRainMultiplier) {
         badgeText: "#ffffff",
         trailColor: "linear-gradient(180deg, rgba(217,70,239,0) 0%, rgba(217,70,239,0.35) 100%)",
         glowClass: "animate-pulse",
+        soldBg: "linear-gradient(145deg, rgba(88, 28, 135, 0.94), rgba(15, 23, 42, 0.96))",
+        soldBorder: "2.5px solid #e879f9",
+        soldShadow: "0 0 42px rgba(232, 121, 249, 0.82), 0 12px 30px rgba(0,0,0,0.85)",
+        soldAccent: "#f5d0fe",
+        confettiColors: ["#f472b6", "#e879f9", "#a855f7", "#ffffff"],
       };
     case 2:
       return {
@@ -84,6 +99,11 @@ function getMultiplierTheme(mult: SigRainMultiplier) {
         badgeText: "#022c22",
         trailColor: "linear-gradient(180deg, rgba(62,207,142,0) 0%, rgba(62,207,142,0.28) 100%)",
         glowClass: "",
+        soldBg: "linear-gradient(145deg, rgba(6, 78, 59, 0.94), rgba(15, 23, 42, 0.96))",
+        soldBorder: "2.5px solid #34d399",
+        soldShadow: "0 0 38px rgba(52, 211, 153, 0.78), 0 12px 28px rgba(0,0,0,0.8)",
+        soldAccent: "#6ee7b7",
+        confettiColors: ["#34d399", "#6ee7b7", "#10b981", "#ffffff"],
       };
     case 1:
     default:
@@ -95,6 +115,11 @@ function getMultiplierTheme(mult: SigRainMultiplier) {
         badgeText: "#0f172a",
         trailColor: "none",
         glowClass: "",
+        soldBg: "linear-gradient(145deg, rgba(51, 65, 85, 0.94), rgba(15, 23, 42, 0.96))",
+        soldBorder: "2px solid #e2e8f0",
+        soldShadow: "0 0 32px rgba(226, 232, 240, 0.65), 0 12px 28px rgba(0,0,0,0.8)",
+        soldAccent: "#f1f5f9",
+        confettiColors: ["#f8fafc", "#cbd5e1", "#94a3b8", "#ffffff"],
       };
   }
 }
@@ -274,12 +299,13 @@ function SigRainOverlayInner() {
           }
         }
         try {
+          const soldTheme = getMultiplierTheme(soldItem.multiplier);
           void confetti({
             particleCount: 110,
             spread: 115,
             startVelocity: 48,
             origin: { x: 0.5, y: 0.55 },
-            colors: ["#34d399", "#fde047", "#38bdf8", "#f472b6", "#ffffff"],
+            colors: soldTheme.confettiColors,
             disableForReducedMotion: true,
           });
           window.setTimeout(() => {
@@ -288,6 +314,7 @@ function SigRainOverlayInner() {
               spread: 95,
               startVelocity: 38,
               origin: { x: 0.3, y: 0.5 },
+              colors: soldTheme.confettiColors,
               disableForReducedMotion: true,
             });
             void confetti({
@@ -295,6 +322,7 @@ function SigRainOverlayInner() {
               spread: 95,
               startVelocity: 38,
               origin: { x: 0.7, y: 0.5 },
+              colors: soldTheme.confettiColors,
               disableForReducedMotion: true,
             });
           }, 160);
@@ -472,17 +500,17 @@ function SigRainOverlayInner() {
                 }`}
                 style={{
                   background: isSold
-                    ? "linear-gradient(145deg, rgba(6, 78, 59, 0.96), rgba(15, 23, 42, 0.98))"
+                    ? theme.soldBg
                     : isExpired
                     ? "linear-gradient(145deg, rgba(127, 29, 29, 0.95), rgba(15, 23, 42, 0.96))"
                     : "rgba(10, 15, 28, 0.88)",
                   border: isSold
-                    ? "2px solid #34d399"
+                    ? theme.soldBorder
                     : isExpired
                     ? "2px solid #f97316"
                     : theme.border,
                   boxShadow: isSold
-                    ? "0 0 36px rgba(52, 211, 153, 0.75), 0 12px 28px rgba(0,0,0,0.8)"
+                    ? theme.soldShadow
                     : isExpired
                     ? "0 0 42px rgba(249, 115, 22, 0.85), 0 0 24px rgba(239, 68, 68, 0.8)"
                     : theme.shadow,
@@ -523,10 +551,21 @@ function SigRainOverlayInner() {
 
                 {/* 해당 카드 위에 직접 크게 판매 완료 오버레이 표시 */}
                 {isSold ? (
-                  <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-emerald-950/88 px-2 text-center border-2 border-emerald-300/90 shadow-[inset_0_0_28px_rgba(52,211,153,0.4)]">
+                  <div
+                    className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 rounded-2xl px-2 text-center"
+                    style={{
+                      background: theme.soldBg,
+                      border: theme.soldBorder,
+                      boxShadow: theme.soldShadow,
+                    }}
+                  >
                     <span
-                      className="px-3.5 py-1 rounded-full bg-emerald-400 text-slate-950 text-lg font-black tracking-wider shadow-lg -rotate-3"
-                      style={{ boxShadow: "0 4px 14px rgba(0,0,0,0.55)" }}
+                      className="px-3.5 py-1 rounded-full text-lg font-black tracking-wider shadow-lg -rotate-3"
+                      style={{
+                        background: theme.badgeBg,
+                        color: theme.badgeText,
+                        boxShadow: "0 4px 14px rgba(0,0,0,0.55)",
+                      }}
                     >
                       판매 완료!
                     </span>
@@ -539,13 +578,16 @@ function SigRainOverlayInner() {
                       </div>
                     ) : null}
                     <div
-                      className="text-lg font-black text-amber-300 tabular-nums leading-none"
-                      style={{ textShadow: "0 2px 5px rgba(0,0,0,0.98)" }}
+                      className="text-lg font-black tabular-nums leading-none"
+                      style={{
+                        color: theme.soldAccent,
+                        textShadow: "0 2px 5px rgba(0,0,0,0.98)",
+                      }}
                     >
                       +{(item.price * item.multiplier).toLocaleString()}
                     </div>
                     {item.soldBy ? (
-                      <div className="text-[11px] font-bold text-emerald-100 truncate max-w-full">
+                      <div className="text-[11px] font-bold text-white/90 truncate max-w-full">
                         구매: {item.soldBy}
                       </div>
                     ) : null}
@@ -553,26 +595,30 @@ function SigRainOverlayInner() {
                 ) : null}
               </div>
 
-              {/* 파티클 버스트 (판매 완료) */}
+              {/* 파티클 버스트 (판매 완료 — 카드 배수 컬러 연동) */}
               {isSold && soldAgeMs < 1400 ? (
                 <div className="pointer-events-none absolute left-1/2 top-1/2">
-                  {BURST_PARTICLES.map((p) => (
-                    <span
-                      key={p.id}
-                      className="absolute rounded-full"
-                      style={
-                        {
-                          width: p.size,
-                          height: p.size,
-                          background: p.color,
-                          boxShadow: `0 0 12px ${p.color}`,
-                          "--dx": `${p.dx}px`,
-                          "--dy": `${p.dy}px`,
-                          animation: "sigRainBurst 950ms ease-out forwards",
-                        } as React.CSSProperties
-                      }
-                    />
-                  ))}
+                  {BURST_PARTICLES.map((p, pIdx) => {
+                    const pColor =
+                      theme.confettiColors[pIdx % theme.confettiColors.length] ?? p.color;
+                    return (
+                      <span
+                        key={p.id}
+                        className="absolute rounded-full"
+                        style={
+                          {
+                            width: p.size,
+                            height: p.size,
+                            background: pColor,
+                            boxShadow: `0 0 12px ${pColor}`,
+                            "--dx": `${p.dx}px`,
+                            "--dy": `${p.dy}px`,
+                            animation: "sigRainBurst 950ms ease-out forwards",
+                          } as React.CSSProperties
+                        }
+                      />
+                    );
+                  })}
                 </div>
               ) : null}
 
@@ -615,32 +661,48 @@ function SigRainOverlayInner() {
           );
         })}
 
-        {/* 화면 중앙 대형 판매 완료 멤버 표시 */}
+        {/* 화면 중앙 대형 판매 완료 멤버 표시 (카드 배수 컬러 연동) */}
         {celebrationBanner && Date.now() < celebrationBanner.expiresAt ? (
-          <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
-            <div
-              key={celebrationBanner.id}
-              className="rounded-3xl border-2 border-emerald-400/90 bg-slate-950/90 px-10 py-6 text-center shadow-[0_0_70px_rgba(52,211,153,0.7)]"
-            >
-              <div className="inline-block px-4 py-1 rounded-full bg-emerald-400 text-slate-950 text-xs font-black tracking-widest mb-2">
-                🎉 판매 완료 · 기여도 x{celebrationBanner.multiplier}
-              </div>
-              <div
-                className="text-5xl font-black text-white tracking-tight"
-                style={{ textShadow: "0 4px 16px rgba(0,0,0,0.98)" }}
-              >
-                {celebrationBanner.memberName}
-              </div>
-              <div className="mt-2 text-lg font-extrabold text-amber-300 tabular-nums">
-                {celebrationBanner.sigName} · +{celebrationBanner.contribution.toLocaleString()}
-              </div>
-              {celebrationBanner.soldBy ? (
-                <div className="mt-1 text-sm font-bold text-emerald-200">
-                  구매: {celebrationBanner.soldBy}
+          (() => {
+            const bTheme = getMultiplierTheme(celebrationBanner.multiplier);
+            return (
+              <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
+                <div
+                  key={celebrationBanner.id}
+                  className="rounded-3xl px-10 py-6 text-center"
+                  style={{
+                    background: bTheme.soldBg,
+                    border: bTheme.soldBorder,
+                    boxShadow: bTheme.soldShadow,
+                  }}
+                >
+                  <div
+                    className="inline-block px-4 py-1 rounded-full text-xs font-black tracking-widest mb-2"
+                    style={{ background: bTheme.badgeBg, color: bTheme.badgeText }}
+                  >
+                    🎉 판매 완료 · 기여도 x{celebrationBanner.multiplier}
+                  </div>
+                  <div
+                    className="text-5xl font-black text-white tracking-tight"
+                    style={{ textShadow: "0 4px 16px rgba(0,0,0,0.98)" }}
+                  >
+                    {celebrationBanner.memberName}
+                  </div>
+                  <div
+                    className="mt-2 text-lg font-extrabold tabular-nums"
+                    style={{ color: bTheme.soldAccent }}
+                  >
+                    {celebrationBanner.sigName} · +{celebrationBanner.contribution.toLocaleString()}
+                  </div>
+                  {celebrationBanner.soldBy ? (
+                    <div className="mt-1 text-sm font-bold text-white/90">
+                      구매: {celebrationBanner.soldBy}
+                    </div>
+                  ) : null}
                 </div>
-              ) : null}
-            </div>
-          </div>
+              </div>
+            );
+          })()
         ) : null}
       </div>
     </div>
