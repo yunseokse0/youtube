@@ -155,7 +155,13 @@ export default function AdminTimerPopupPanel() {
       ...base,
       general: { ...base.general, ...normalizedPatch },
     };
-    const next = { ...state, timerDisplayStyles, updatedAt: Date.now() };
+    const now = Date.now();
+    const next = {
+      ...state,
+      timerDisplayStyles,
+      timerDisplayStylesUpdatedAt: now,
+      updatedAt: now,
+    };
     setState(next);
     void saveGeneralTimerPatchAsync(state.generalTimer, scopedUserId, { timerDisplayStyles });
   };

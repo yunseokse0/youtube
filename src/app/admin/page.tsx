@@ -6778,12 +6778,15 @@ function AdminPageInner() {
             },
           }
         : prev.timerDisplayStyles;
+      const nowTimerAt = Date.now();
       const merged: AppState = {
         ...prev,
         overlayPresets: nextPresets,
         overlaySettings: { ...(prev.overlaySettings || {}), ...settingsPatch },
-        ...(timerColorTouched ? { timerDisplayStyles } : {}),
-        updatedAt: Date.now(),
+        ...(timerColorTouched
+          ? { timerDisplayStyles, timerDisplayStylesUpdatedAt: nowTimerAt }
+          : {}),
+        updatedAt: nowTimerAt,
       };
       /** 테마 변경은 프리셋만 저장 — 전체 persist 시 placeholder 멤버로 Redis/LS가 덮일 수 있음 */
       persistOverlayPresetsOnly(nextPresets, merged, settingsPatch);

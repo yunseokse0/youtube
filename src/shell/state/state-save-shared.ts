@@ -11,6 +11,7 @@ import {
   hasExpandedSigInventory,
   hasMeaningfulMemberRoster,
   hasCustomTimerDisplayStyles,
+  isDefaultLikeTimerDisplayStyle,
   isDefaultLikeDonorRankingsTheme,
   isDefaultLikeOverlayPresets,
   isDefaultLikeTimerDisplayStyle,
@@ -441,13 +442,34 @@ export function mergePartialState(
     next.donorRankingsFullTheme = base.donorRankingsFullTheme;
     logger.warn("donorRankingsFullTheme default wipe blocked", { userId });
   }
+  const patchTimerStylesAt = Number(
+    (patch as { timerDisplayStylesUpdatedAt?: unknown }).timerDisplayStylesUpdatedAt || 0
+  );
+  const baseTimerStylesAt = Number(
+    (base as { timerDisplayStylesUpdatedAt?: unknown }).timerDisplayStylesUpdatedAt || 0
+  );
   if (
     "timerDisplayStyles" in patch &&
-    !("timerDisplayStylesUpdatedAt" in patch) &&
-    hasCustomTimerDisplayStyles(base.timerDisplayStyles)
+    hasCustomTimerDisplayStyles(base.timerDisplayStyles) &&
+    (patchTimerStylesAt <= 0 ||
+      (baseTimerStylesAt > 0 && patchTimerStylesAt < baseTimerStylesAt) ||
+      (isDefaultLikeTimerDisplayStyle((patch.timerDisplayStyles as AppState["timerDisplayStyles"])?.general) &&
+        patchTimerStylesAt <= baseTimerStylesAt))
   ) {
     next.timerDisplayStyles = base.timerDisplayStyles;
-    logger.warn("timerDisplayStyles stale overwrite blocked", { userId });
+    if (baseTimerStylesAt > 0) {
+      next.timerDisplayStylesUpdatedAt = baseTimerStylesAt;
+    }
+    logger.warn("timerDisplayStyles stale overwrite blocked", {
+      userId,
+      patchTimerStylesAt,
+      baseTimerStylesAt,
+    });
+  } else if ("timerDisplayStyles" in patch) {
+    const maxAt = Math.max(baseTimerStylesAt, patchTimerStylesAt);
+    if (maxAt > 0) next.timerDisplayStylesUpdatedAt = maxAt;
+  } else if (baseTimerStylesAt > 0) {
+    next.timerDisplayStylesUpdatedAt = baseTimerStylesAt;
   }
   if (!("donorRankingsPresets" in patch)) next.donorRankingsPresets = base.donorRankingsPresets;
   if (!("donorRankingsPresetId" in patch)) next.donorRankingsPresetId = base.donorRankingsPresetId;
