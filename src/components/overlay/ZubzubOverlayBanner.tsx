@@ -3,7 +3,11 @@
 import React, { useState, useEffect, useRef } from "react";
 import type { ZubzubLayoutTheme, ZubZubQueueItem } from "@/types";
 
+const ZUBZUB_FONT_FAMILY =
+  '"Pretendard Variable", Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+
 const ZUBZUB_CLAIM_FX_CSS = `
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
 @keyframes zubzub-claim-pop {
   0% { opacity: 0; transform: scale(0.65) translateY(10px); }
   55% { opacity: 1; transform: scale(1.06) translateY(-2px); }
@@ -389,7 +393,7 @@ export function ZubzubOverlayBanner({
               <span className="text-[10px] font-black text-slate-950 uppercase leading-none">
                 {sortedWaitings.length > 1 ? `#${itemNumber} ` : ""}시그
               </span>
-              <span className="text-sm font-black text-slate-950 font-mono leading-tight mt-0.5 tabular-nums">
+              <span className="text-sm font-black text-slate-950 leading-tight mt-0.5 tabular-nums">
                 {item.bonusAmount.toLocaleString()}
               </span>
             </div>
@@ -405,7 +409,7 @@ export function ZubzubOverlayBanner({
               </div>
               <div className="flex items-baseline gap-1.5 mt-0.5">
                 <span
-                  className="font-mono text-base sm:text-xl font-black text-amber-300 leading-tight tabular-nums"
+                  className="text-base sm:text-xl font-black text-amber-300 leading-tight tabular-nums"
                   style={{ textShadow: "0 2px 6px rgba(0,0,0,0.98)" }}
                 >
                   +{bonusContrib.toLocaleString()}
@@ -430,7 +434,7 @@ export function ZubzubOverlayBanner({
               <span className="text-[9px] font-black text-white/95 uppercase truncate max-w-full leading-tight">
                 {item.sigName}
               </span>
-              <span className="text-[11px] font-black text-amber-200 font-mono leading-tight mt-0.5">
+              <span className="text-[11px] font-black text-amber-200 tabular-nums leading-tight mt-0.5">
                 {item.bonusAmount.toLocaleString()}
               </span>
             </div>
@@ -447,7 +451,7 @@ export function ZubzubOverlayBanner({
                 {item.multiplier != null && itemMultBadge}
               </div>
               <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="font-mono text-sm sm:text-base font-black text-amber-300 leading-tight">
+                <span className="tabular-nums text-sm sm:text-base font-black text-amber-300 leading-tight">
                   + {bonusContrib.toLocaleString()}
                 </span>
                 <span className="text-[10px] font-bold text-neutral-300">기여도</span>
@@ -470,7 +474,7 @@ export function ZubzubOverlayBanner({
               <span className="text-[9px] font-black text-amber-200 truncate max-w-full leading-tight">
                 {sortedWaitings.length > 1 ? `#${itemNumber} ` : ""}🎁
               </span>
-              <span className="text-[11px] font-black text-amber-300 font-mono leading-tight mt-0.5">
+              <span className="text-[11px] font-black text-amber-300 tabular-nums leading-tight mt-0.5">
                 {item.bonusAmount.toLocaleString()}
               </span>
             </div>
@@ -482,7 +486,7 @@ export function ZubzubOverlayBanner({
                 {item.multiplier != null && itemMultBadge}
               </div>
               <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="font-mono text-sm font-black text-emerald-400 leading-tight">
+                <span className="tabular-nums text-sm font-black text-emerald-400 leading-tight">
                   +{bonusContrib.toLocaleString()}
                 </span>
                 <span className="text-[10px] font-bold text-amber-200/80">기여도</span>
@@ -513,7 +517,7 @@ export function ZubzubOverlayBanner({
             </div>
           </div>
           <div className="flex items-baseline gap-1 shrink-0">
-            <span className="font-mono text-xs sm:text-sm font-black text-emerald-400">
+            <span className="tabular-nums text-xs sm:text-sm font-black text-emerald-400">
               +{bonusContrib.toLocaleString()}
             </span>
             <span className="text-[10px] text-neutral-400">기여도</span>
@@ -540,7 +544,7 @@ export function ZubzubOverlayBanner({
             </span>
           </div>
           <div className="flex items-baseline gap-1 shrink-0">
-            <span className="font-mono text-xs font-black text-emerald-400">
+            <span className="tabular-nums text-xs font-black text-emerald-400">
               +{bonusContrib.toLocaleString()}
             </span>
             <span className="text-[10px] text-neutral-400">기여도</span>
@@ -566,7 +570,7 @@ export function ZubzubOverlayBanner({
         <span className="text-xs font-bold text-white">
           {waitingInfo.sigName}
         </span>
-        <span className="font-mono text-xs font-black text-emerald-400">
+        <span className="tabular-nums text-xs font-black text-emerald-400">
           {waitingInfo.bonusText}
         </span>
       </div>
@@ -694,7 +698,7 @@ export function ZubzubOverlayBanner({
     : `pointer-events-none fixed inset-x-0 ${posClass} z-[9999] flex items-center ${alignClass} select-none transition-all duration-300 ${className}`;
 
   return (
-    <div className={outerContainerClass}>
+    <div className={outerContainerClass} style={{ fontFamily: ZUBZUB_FONT_FAMILY }}>
       <style>{ZUBZUB_CLAIM_FX_CSS}</style>
       <div className={isFullWidthBar ? "w-full" : "inline-flex"} style={scaleStyle}>
         {/* 1. 줍줍 성공 축하 연출 (파티클 버스트 + 글로우 + 쉬머 카드) */}
@@ -763,7 +767,7 @@ export function ZubzubOverlayBanner({
                 </div>
 
                 <div className="flex flex-col items-end shrink-0">
-                  <span className="font-mono text-base sm:text-lg font-black text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.7)] leading-tight">
+                  <span className="tabular-nums text-base sm:text-lg font-black text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.7)] leading-tight">
                     {claimInfo.bonusText}
                   </span>
                   <span className="text-[10px] font-bold text-amber-200/80">기여도 보너스</span>
