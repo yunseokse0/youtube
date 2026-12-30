@@ -475,8 +475,8 @@ export const HARMONY_THEME_PALETTES: HarmonyThemePalette[] = [
     tagline: "24K 퓨어 골드 헤더·줄무늬 + 브라이트 골드 테두리 & 글로우",
     badgeBg: "linear-gradient(135deg, #eab308, #fef08a)",
     colors: {
-      tableHeaderBgColor: "#facc15",
-      tableHeaderTextColor: "#111115",
+      tableHeaderBgColor: "#eab308",
+      tableHeaderTextColor: "#ffffff",
       tableBgColor: "#0f0f12",
       tableLineColor: "rgba(253, 224, 71, 0.75)",
       tablePanelBorderColor: "#ffd700",

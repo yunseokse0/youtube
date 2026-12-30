@@ -5617,8 +5617,12 @@ function OverlayInner() {
             (tableTextIsLight ? TABLE_TEXT_OUTLINE_LIGHT_ON_DARK : TABLE_TEXT_OUTLINE_DARK_ON_LIGHT)
         );
     const tableHeaderOutlineDisabled = tableHeaderTextOutlineWidthPx === 0;
+    const headerTextIsLight = hasTableHeaderTextColorOverride
+      ? isLightTextHex(tableHeaderTextColorRaw)
+      : true;
     const resolvedTableHeaderOutlineColor =
-      tableHeaderTextOutlineColor || resolvedTableOutlineColor;
+      tableHeaderTextOutlineColor ||
+      (headerTextIsLight ? resolvedTableOutlineColor : "rgba(255, 255, 255, 0.85)");
     const tableHeaderBroadcastOutline = buildBroadcastTextOutlineStyle({
       fontSizePx: memberFontPx,
       outlineColor: resolvedTableHeaderOutlineColor,
