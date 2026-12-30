@@ -6677,20 +6677,30 @@ function AdminPageInner() {
       mergedPatch.totalTextColor = normalized || "";
     }
     if (patch.tableTextOutlineWidth !== undefined) {
-      const w = parseFloat(String(patch.tableTextOutlineWidth || "").replace(/[^\d.]/g, "") || "0");
-      mergedPatch.tableTextOutlineWidth = Number.isFinite(w)
-        ? String(Math.max(0, Math.min(3, w)))
-        : "";
+      const cleaned = String(patch.tableTextOutlineWidth || "").replace(/[^\d.]/g, "");
+      if (!cleaned) {
+        mergedPatch.tableTextOutlineWidth = "";
+      } else {
+        const w = parseFloat(cleaned);
+        mergedPatch.tableTextOutlineWidth = Number.isFinite(w)
+          ? String(Math.max(0, Math.min(3, w)))
+          : "";
+      }
     }
     if (patch.tableHeaderTextOutlineColor !== undefined) {
       const normalized = normalizeGoalHexColor(String(patch.tableHeaderTextOutlineColor || ""));
       mergedPatch.tableHeaderTextOutlineColor = normalized || "";
     }
     if (patch.tableHeaderTextOutlineWidth !== undefined) {
-      const w = parseFloat(String(patch.tableHeaderTextOutlineWidth || "").replace(/[^\d.]/g, "") || "0");
-      mergedPatch.tableHeaderTextOutlineWidth = Number.isFinite(w)
-        ? String(Math.max(0, Math.min(3, w)))
-        : "";
+      const cleaned = String(patch.tableHeaderTextOutlineWidth || "").replace(/[^\d.]/g, "");
+      if (!cleaned) {
+        mergedPatch.tableHeaderTextOutlineWidth = "";
+      } else {
+        const w = parseFloat(cleaned);
+        mergedPatch.tableHeaderTextOutlineWidth = Number.isFinite(w)
+          ? String(Math.max(0, Math.min(3, w)))
+          : "";
+      }
     }
     if (patch.tableFontWeight !== undefined) {
       const w = parseInt(String(patch.tableFontWeight || "").replace(/[^\d]/g, ""), 10);
@@ -25838,7 +25848,7 @@ function AdminPageInner() {
                                   step={0.1}
                                   value={(() => {
                                     const n = parseFloat(String(p.tableTextOutlineWidth ?? ""));
-                                    return Number.isFinite(n) ? Math.min(3, Math.max(0, n)) : 1.0;
+                                    return Number.isFinite(n) ? Math.min(3, Math.max(0, n)) : 1.5;
                                   })()}
                                   onChange={(e) => updatePreset(p.id, { tableTextOutlineWidth: e.target.value })}
                                   className="flex-1 accent-emerald-500"

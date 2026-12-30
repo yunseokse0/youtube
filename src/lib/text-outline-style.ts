@@ -4,7 +4,7 @@ const DEFAULT_OUTLINE_COLOR = "rgba(6, 12, 24, 0.95)";
 
 /** 텍스트 오버레이·방송 오버레이(엑셀표·후원순위·목표) 공통 기본값 */
 export const DEFAULT_OVERLAY_TEXT_OUTLINE_COLOR = DEFAULT_OUTLINE_COLOR;
-export const DEFAULT_OVERLAY_TEXT_OUTLINE_WIDTH_PX = 1.25;
+export const DEFAULT_OVERLAY_TEXT_OUTLINE_WIDTH_PX = 1.5;
 
 /** 방송 글자 외곽선 두께 상한(px). 후원순위 참고샷의 두꺼운 스트로크를 허용 */
 export const MAX_OVERLAY_TEXT_OUTLINE_WIDTH_PX = 6;
