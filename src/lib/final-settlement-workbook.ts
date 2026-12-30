@@ -598,15 +598,9 @@ function buildWorksheetForSheet(
 
   // Data rows start at row 7 (r=6)
   const startR = 6;
-  const payoutPct = data.payoutRatioPct;
-  const accVatPct = data.accountVatPct;
-  const toonFeePct = data.toonFeePct;
-  const toonVatPct = data.toonVatPct;
-  const vatPct = data.vatPct;
 
   sheet.rows.forEach((row, idx) => {
     const r = startR + idx;
-    const rn = r + 1; // 1-based Excel row
 
     setCell(r, 0, { t: "s", v: row.label, s: makeCellStyle("FFFFFF", { align: "left" }) });
     setCell(r, 1, {
@@ -624,60 +618,49 @@ function buildWorksheetForSheet(
     setCell(r, 3, {
       t: "n",
       v: row.accountVat,
-      f: `B${rn}*${accVatPct}%`,
       z: FINAL_SETTLEMENT_NUM_FMT,
       s: makeCellStyle("FFFFFF"),
     });
     setCell(r, 4, {
       t: "n",
       v: row.accountNet,
-      f: `B${rn}-D${rn}`,
       z: FINAL_SETTLEMENT_NUM_FMT,
       s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue),
     });
     setCell(r, 5, {
       t: "n",
       v: row.toonFee,
-      f: `C${rn}*${toonFeePct}%`,
       z: FINAL_SETTLEMENT_NUM_FMT,
       s: makeCellStyle("FFFFFF"),
     });
     setCell(r, 6, {
       t: "n",
       v: row.toonVat,
-      f: `C${rn}*${toonVatPct}%`,
       z: FINAL_SETTLEMENT_NUM_FMT,
       s: makeCellStyle("FFFFFF"),
     });
     setCell(r, 7, {
       t: "n",
       v: row.toonNet,
-      f: `C${rn}-F${rn}-G${rn}`,
       z: FINAL_SETTLEMENT_NUM_FMT,
       s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue),
     });
     setCell(r, 8, {
       t: "n",
       v: row.combinedNet,
-      f: `E${rn}+H${rn}`,
       z: FINAL_SETTLEMENT_NUM_FMT,
       s: makeCellStyle(FINAL_SETTLEMENT_COLORS.combinedBlue),
     });
     setCell(r, 9, {
       t: "n",
       v: row.settlementAmount,
-      f: `I${rn}*${payoutPct}%`,
       z: FINAL_SETTLEMENT_NUM_FMT,
       s: makeCellStyle(FINAL_SETTLEMENT_COLORS.settlementYellow),
     });
   });
 
-  // Total row: I{totalRn} = "합계", J{totalRn} = SUM(J7:J{last})
-  const endDataR = startR + sheet.rows.length - 1;
+  // Total row: I{totalRn} = "합계", J{totalRn} = 정산금액 합계
   const totalR = startR + sheet.rows.length;
-  const totalRn = totalR + 1;
-  const firstRn = startR + 1;
-  const lastRn = Math.max(firstRn, endDataR + 1);
 
   setCell(totalR, 8, {
     t: "s",
@@ -687,7 +670,6 @@ function buildWorksheetForSheet(
   setCell(totalR, 9, {
     t: "n",
     v: sheet.totals.settlementAmount,
-    f: sheet.rows.length > 0 ? `SUM(J${firstRn}:J${lastRn})` : "0",
     z: FINAL_SETTLEMENT_NUM_FMT,
     s: makeCellStyle("FFFFFF", { bold: true }),
   });
@@ -695,7 +677,6 @@ function buildWorksheetForSheet(
   // 원천세 정산 block (totalR + 2 .. totalR + 3)
   const whHeaderR = totalR + 2;
   const whValR = totalR + 3;
-  const whValRn = whValR + 1;
   setCell(whHeaderR, 1, { t: "s", v: "원천세 정산", s: makeCellStyle(FINAL_SETTLEMENT_COLORS.boxGray, { bold: true, align: "center" }) });
   setCell(whHeaderR, 2, { t: "s", v: "", s: makeCellStyle(FINAL_SETTLEMENT_COLORS.boxGray) });
   setCell(whValR, 1, { t: "s", v: "", s: makeCellStyle(FINAL_SETTLEMENT_COLORS.boxGray) });
@@ -708,16 +689,15 @@ function buildWorksheetForSheet(
       s: makeCellStyle(FINAL_SETTLEMENT_COLORS.boxGray, { bold: true, align: "center" }),
     });
   });
-  setCell(whValR, 3, { t: "n", v: sheet.totals.settlementAmount, f: `J${totalRn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
-  setCell(whValR, 4, { t: "n", v: sheet.totals.incomeTax, f: `ROUNDDOWN((D${whValRn}*2%),-1)`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
-  setCell(whValR, 5, { t: "n", v: sheet.totals.localIncomeTax, f: `ROUNDDOWN((E${whValRn}*10%),-1)`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
-  setCell(whValR, 6, { t: "n", v: sheet.totals.incomeTax + sheet.totals.localIncomeTax, f: `E${whValRn}+F${whValRn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
-  setCell(whValR, 7, { t: "n", v: sheet.totals.withholdingDepositAmount, f: `D${whValRn}-G${whValRn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF", { bold: true }) });
+  setCell(whValR, 3, { t: "n", v: sheet.totals.settlementAmount, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+  setCell(whValR, 4, { t: "n", v: sheet.totals.incomeTax, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+  setCell(whValR, 5, { t: "n", v: sheet.totals.localIncomeTax, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+  setCell(whValR, 6, { t: "n", v: sheet.totals.incomeTax + sheet.totals.localIncomeTax, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+  setCell(whValR, 7, { t: "n", v: sheet.totals.withholdingDepositAmount, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF", { bold: true }) });
 
   // 부가세 정산 block (totalR + 5 .. totalR + 6)
   const vatHeaderR = totalR + 5;
   const vatValR = totalR + 6;
-  const vatValRn = vatValR + 1;
   setCell(vatHeaderR, 1, { t: "s", v: "부가세 정산", s: makeCellStyle(FINAL_SETTLEMENT_COLORS.boxGray, { bold: true, align: "center" }) });
   setCell(vatHeaderR, 2, { t: "s", v: "", s: makeCellStyle(FINAL_SETTLEMENT_COLORS.boxGray) });
   setCell(vatValR, 1, { t: "s", v: "", s: makeCellStyle(FINAL_SETTLEMENT_COLORS.boxGray) });
@@ -730,9 +710,9 @@ function buildWorksheetForSheet(
       s: makeCellStyle(FINAL_SETTLEMENT_COLORS.boxGray, { bold: true, align: "center" }),
     });
   });
-  setCell(vatValR, 3, { t: "n", v: sheet.totals.settlementAmount, f: `J${totalRn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
-  setCell(vatValR, 4, { t: "n", v: sheet.totals.vatAmount, f: `ROUNDDOWN(D${vatValRn}*${(vatPct / 100).toFixed(2)},0)`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
-  setCell(vatValR, 5, { t: "n", v: sheet.totals.vatDepositAmount, f: `D${vatValRn}+E${vatValRn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF", { bold: true }) });
+  setCell(vatValR, 3, { t: "n", v: sheet.totals.settlementAmount, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+  setCell(vatValR, 4, { t: "n", v: sheet.totals.vatAmount, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+  setCell(vatValR, 5, { t: "n", v: sheet.totals.vatDepositAmount, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF", { bold: true }) });
 
   ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: vatValR, c: colCount - 1 } });
   ws["!merges"] = [
@@ -822,34 +802,25 @@ function buildMemberPayoutWorksheet(data: FinalSettlementWorkbookData): XLSX.Wor
 
   const startR = 6;
   const rows = data.memberPayoutSummary;
-  const lastDataRn = Math.max(7, 6 + data.selectedRecords.length);
-  const memberTotalExcelRow = 6 + data.selectedRecords.length + 1;
-  const whValRn = memberTotalExcelRow + 3;
-  const vatValRn = memberTotalExcelRow + 6;
-  const quoteSheet = (name: string) => `'${name.replace(/'/g, "''")}'`;
 
   rows.forEach((row, idx) => {
     const r = startR + idx;
-    const ref = quoteSheet(row.sheetName);
-    const trn = memberTotalExcelRow;
     const isVat = row.taxMode === "vat";
 
     setCell(r, 0, { t: "s", v: row.memberName, s: makeCellStyle("FFFFFF", { bold: true, align: "left" }) });
     setCell(r, 1, { t: "s", v: isVat ? "부가세" : "원천세", s: makeCellStyle("FFFFFF", { align: "center" }) });
-    setCell(r, 2, { t: "n", v: row.account, f: data.selectedRecords.length > 0 ? `SUM(${ref}!B7:B${lastDataRn})` : "0", z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.inputBlue) });
-    setCell(r, 3, { t: "n", v: row.toon, f: data.selectedRecords.length > 0 ? `SUM(${ref}!C7:C${lastDataRn})` : "0", z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.inputBlue) });
-    setCell(r, 4, { t: "n", v: row.accountNet, f: data.selectedRecords.length > 0 ? `SUM(${ref}!E7:E${lastDataRn})` : "0", z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue) });
-    setCell(r, 5, { t: "n", v: row.toonNet, f: data.selectedRecords.length > 0 ? `SUM(${ref}!H7:H${lastDataRn})` : "0", z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue) });
-    setCell(r, 6, { t: "n", v: row.combinedNet, f: data.selectedRecords.length > 0 ? `SUM(${ref}!I7:I${lastDataRn})` : "0", z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.combinedBlue) });
-    setCell(r, 7, { t: "n", v: row.settlementAmount, f: `${ref}!J${trn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.settlementYellow) });
-    setCell(r, 8, { t: "n", v: row.withholdingTax, ...(isVat ? {} : { f: `${ref}!G${whValRn}` }), z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.taxCream) });
-    setCell(r, 9, { t: "n", v: row.vatAmount, ...(isVat ? { f: `${ref}!E${vatValRn}` } : {}), z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.taxCream) });
-    setCell(r, 10, { t: "n", v: row.depositAmount, f: isVat ? `${ref}!F${vatValRn}` : `${ref}!H${whValRn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.depositGold, { bold: true }) });
+    setCell(r, 2, { t: "n", v: row.account, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.inputBlue) });
+    setCell(r, 3, { t: "n", v: row.toon, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.inputBlue) });
+    setCell(r, 4, { t: "n", v: row.accountNet, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue) });
+    setCell(r, 5, { t: "n", v: row.toonNet, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue) });
+    setCell(r, 6, { t: "n", v: row.combinedNet, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.combinedBlue) });
+    setCell(r, 7, { t: "n", v: row.settlementAmount, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.settlementYellow) });
+    setCell(r, 8, { t: "n", v: row.withholdingTax, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.taxCream) });
+    setCell(r, 9, { t: "n", v: row.vatAmount, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.taxCream) });
+    setCell(r, 10, { t: "n", v: row.depositAmount, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.depositGold, { bold: true }) });
   });
 
   const totalR = startR + rows.length;
-  const firstRn = startR + 1;
-  const lastRn = Math.max(firstRn, totalR);
   setCell(totalR, 0, { t: "s", v: "합계", s: makeCellStyle(FINAL_SETTLEMENT_COLORS.headerGray, { bold: true, align: "center" }) });
   setCell(totalR, 1, { t: "s", v: `${rows.length}명`, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.headerGray, { bold: true, align: "center" }) });
   const totalCols: Array<{ key: keyof FinalSettlementMemberPayoutRow; fill: string }> = [
@@ -865,12 +836,10 @@ function buildMemberPayoutWorksheet(data: FinalSettlementWorkbookData): XLSX.Wor
   ];
   totalCols.forEach((colInfo, i) => {
     const c = 2 + i;
-    const colLetter = XLSX.utils.encode_col(c);
     const val = rows.reduce((sum, r) => sum + Number(r[colInfo.key] || 0), 0);
     setCell(totalR, c, {
       t: "n",
       v: val,
-      f: rows.length > 0 ? `SUM(${colLetter}${firstRn}:${colLetter}${lastRn})` : "0",
       z: FINAL_SETTLEMENT_NUM_FMT,
       s: makeCellStyle(colInfo.fill, { bold: true }),
     });
@@ -962,24 +931,20 @@ function buildRoundSummaryWorksheet(data: FinalSettlementWorkbookData): XLSX.Wor
   const rows = data.roundSummary.rows;
   rows.forEach((row, idx) => {
     const r = startR + idx;
-    const rn = r + 1;
     setCell(r, 0, { t: "s", v: row.label, s: makeCellStyle("FFFFFF", { align: "left" }) });
     setCell(r, 1, { t: "n", v: row.account, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.inputBlue) });
     setCell(r, 2, { t: "n", v: row.toon, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.inputBlue) });
-    setCell(r, 3, { t: "n", v: row.accountVat, f: `B${rn}*${accVatPct}%`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
-    setCell(r, 4, { t: "n", v: row.accountNet, f: `B${rn}-D${rn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue) });
-    setCell(r, 5, { t: "n", v: row.toonFee, f: `C${rn}*${toonFeePct}%`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
-    setCell(r, 6, { t: "n", v: row.toonVat, f: `C${rn}*${toonVatPct}%`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
-    setCell(r, 7, { t: "n", v: row.toonNet, f: `C${rn}-F${rn}-G${rn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue) });
-    setCell(r, 8, { t: "n", v: row.combinedNet, f: `E${rn}+H${rn}`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.combinedBlue) });
-    setCell(r, 9, { t: "n", v: row.payoutShare, f: `I${rn}*${payoutPct}%`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.settlementYellow) });
-    setCell(r, 10, { t: "n", v: row.companyShare, f: `I${rn}*${companyPct}%`, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.companyGreen) });
+    setCell(r, 3, { t: "n", v: row.accountVat, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+    setCell(r, 4, { t: "n", v: row.accountNet, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue) });
+    setCell(r, 5, { t: "n", v: row.toonFee, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+    setCell(r, 6, { t: "n", v: row.toonVat, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle("FFFFFF") });
+    setCell(r, 7, { t: "n", v: row.toonNet, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.subNetBlue) });
+    setCell(r, 8, { t: "n", v: row.combinedNet, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.combinedBlue) });
+    setCell(r, 9, { t: "n", v: row.payoutShare, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.settlementYellow) });
+    setCell(r, 10, { t: "n", v: row.companyShare, z: FINAL_SETTLEMENT_NUM_FMT, s: makeCellStyle(FINAL_SETTLEMENT_COLORS.companyGreen) });
   });
 
   const totalR = startR + rows.length;
-  const totalRn = totalR + 1;
-  const firstRn = startR + 1;
-  const lastRn = Math.max(firstRn, totalR);
   const totals = data.roundSummary.totals;
 
   setCell(totalR, 0, {
@@ -1001,11 +966,9 @@ function buildRoundSummaryWorksheet(data: FinalSettlementWorkbookData): XLSX.Wor
   ];
   totalKeys.forEach((key, i) => {
     const c = 1 + i;
-    const col = XLSX.utils.encode_col(c);
     setCell(totalR, c, {
       t: "n",
       v: totals[key],
-      f: rows.length > 0 ? `SUM(${col}${firstRn}:${col}${lastRn})` : "0",
       z: FINAL_SETTLEMENT_NUM_FMT,
       s: makeCellStyle("FFFFFF", { bold: true }),
     });
@@ -1015,7 +978,6 @@ function buildRoundSummaryWorksheet(data: FinalSettlementWorkbookData): XLSX.Wor
   setCell(grossR, 1, {
     t: "n",
     v: totals.grossTotal,
-    f: `B${totalRn}+C${totalRn}`,
     z: FINAL_SETTLEMENT_NUM_FMT,
     s: makeCellStyle("FFFFFF", { bold: true, align: "center" }),
   });
