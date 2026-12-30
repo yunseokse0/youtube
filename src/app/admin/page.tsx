@@ -6585,8 +6585,13 @@ function AdminPageInner() {
       mergedPatch.tableHeaderTextColor = normalized || "";
     }
     if (patch.tableLineColor !== undefined) {
-      const normalized = normalizeGoalHexColor(String(patch.tableLineColor || ""));
-      mergedPatch.tableLineColor = normalized || "";
+      const raw = String(patch.tableLineColor || "").trim();
+      mergedPatch.tableLineColor =
+        !raw
+          ? ""
+          : /^rgba?\(/i.test(raw)
+            ? raw
+            : normalizeGoalHexColor(raw) || "";
     }
     for (const key of [
       "rankColor",

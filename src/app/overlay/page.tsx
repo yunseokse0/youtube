@@ -5360,11 +5360,13 @@ function OverlayInner() {
       isPillStyleExplicit !== undefined ? isPillStyleExplicit : isExcelGoldChrome;
     const tableHeaderLineColor =
       tableLineColorRaw ||
+      tablePanelBorderColorRaw ||
       excelMemberAccent?.headerBorder ||
       resolveTableThemePanelBorderCss(membersThemeId) ||
       TABLE_BROADCAST_PANEL_BORDER;
     const tableTotalLineColor =
       tableLineColorRaw ||
+      tablePanelBorderColorRaw ||
       excelMemberAccent?.totalRowBorder ||
       resolveTableThemeTotalBorderCss(membersThemeId);
     const tableGridLineWidthPx = overlayTableGridLineWidthPx(Boolean(externalHost));

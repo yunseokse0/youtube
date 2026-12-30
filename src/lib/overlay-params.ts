@@ -476,7 +476,9 @@ export function presetToParams(preset: OverlayPresetLike | null): URLSearchParam
   if (tableHeaderBgColor) q.set("tableHeaderBgColor", tableHeaderBgColor);
   const tableHeaderTextColor = normalizeGoalHexColor((preset.tableHeaderTextColor || "").trim());
   if (tableHeaderTextColor) q.set("tableHeaderTextColor", tableHeaderTextColor);
-  const tableLineColor = normalizeGoalHexColor((preset.tableLineColor || "").trim());
+  const tableLineRaw = (preset.tableLineColor || "").trim();
+  const tableLineColor =
+    normalizeGoalHexColor(tableLineRaw) || (/^rgba?\(/i.test(tableLineRaw) ? tableLineRaw : "");
   if (tableLineColor) q.set("tableLineColor", tableLineColor);
   if (preset.totalLineVisible) q.set("totalLineVisible", "true");
   if (preset.tableGridLines === false) q.set("tableGridLines", "false");
@@ -2392,13 +2394,7 @@ export function resolveTableLineColor(
   preset: OverlayPresetLike | null,
   opts: { ready: boolean }
 ): string {
-  const merged = resolveLivePresetStyleParam(
-    "tableLineColor",
-    rawSp,
-    presetToParams(preset),
-    opts
-  );
-  return normalizeGoalHexColor(merged || "") || "";
+  return resolveTableCssColorParam("tableLineColor", rawSp, preset, opts);
 }
 
 function resolveTableCssColorParam(

@@ -153,6 +153,7 @@ function NansaDayBoardInner() {
       "rgba(255,255,255,0.14)";
     const lineColor =
       (excelPreset?.tableLineColor || "").trim() ||
+      (excelPreset?.tablePanelBorderColor || "").trim() ||
       accent?.headerBorder ||
       "rgba(255,255,255,0.10)";
 
