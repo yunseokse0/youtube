@@ -782,7 +782,6 @@ export function ZubzubOverlayBanner({
           isRolling ? (
             /* 2-A. 10개 이상 밀렸을 때: 자연스러운 순환 롤링 뷰포트 */
             <div className={`flex flex-col gap-1.5 ${isFullWidthBar ? "w-full" : columnAlignClass}`}>
-              {renderCardHeader()}
               <div className="inline-flex items-center justify-center gap-1.5 rounded-full border border-cyan-300/80 bg-black/95 px-3 py-1 shadow-[0_4px_16px_rgba(0,0,0,0.85)] text-[11px] font-black text-white backdrop-blur-md">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                 <span>🎁 대표 줍줍 대기열 ({sortedWaitings.length}개 밀림 · 순환 롤링 중)</span>
@@ -816,7 +815,6 @@ export function ZubzubOverlayBanner({
           ) : (
             /* 2-B. 10개 미만 일반 대기 목록 */
             <div className={`flex flex-col gap-1.5 ${isFullWidthBar ? "w-full" : columnAlignClass}`}>
-              {renderCardHeader()}
               {displayItems.map((item, idx) =>
                 renderWaitingRow(item, idx, idx + 1, idx === 0 ? itemRef : undefined)
               )}
