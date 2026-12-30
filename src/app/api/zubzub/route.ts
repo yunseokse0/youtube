@@ -135,7 +135,14 @@ export async function POST(req: NextRequest) {
       const parsedRollInterval = Math.max(1, Math.min(10, Number(rollIntervalSec) || 2.5));
       const parsedAlign: "left" | "center" | "right" =
         align === "center" ? "center" : align === "right" ? "right" : "left";
-      const validThemes = ["pill", "card-neon", "card-gold", "card-minimal", "banner-bar"] as const;
+      const validThemes = [
+        "pill",
+        "card-neon",
+        "card-gold",
+        "card-minimal",
+        "banner-bar",
+        "high-visibility",
+      ] as const;
       const parsedLayoutTheme = validThemes.includes(layoutTheme)
         ? (layoutTheme as (typeof validThemes)[number])
         : "pill";
