@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { TickerSettings } from "@/types";
 
 type Props = {
@@ -24,12 +24,42 @@ export function MarqueeTickerOverlay({
   const textColor = settings?.textColor || "#ffffff";
   const bgColor = settings?.bgColor || "rgba(10, 10, 10, 0.85)";
 
+  const sampleSpanRef = useRef<HTMLSpanElement | null>(null);
+  const [segmentWidthPx, setSegmentWidthPx] = useState<number>(0);
+
   // 훅 호출 순서를 유지하기 위해 early return 전에 계산
   const formattedContent = useMemo(() => {
     const content = rawText.trim();
     if (!content) return "";
     return `${content} \u00A0\u00A0\u00A0✦\u00A0\u00A0\u00A0 `;
   }, [rawText]);
+
+  useEffect(() => {
+    const el = sampleSpanRef.current;
+    if (!el || !formattedContent) {
+      setSegmentWidthPx(0);
+      return;
+    }
+    const measure = () => {
+      const w = el.getBoundingClientRect().width;
+      if (Number.isFinite(w) && w > 0) {
+        setSegmentWidthPx(w);
+      }
+    };
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, [formattedContent, fontSizePx]);
+
+  // 기준 폭(1920px) 대비 문구가 길어져도 동일한 체감 속도(px/sec)로 스크롤되도록 시간 비례 보정
+  const effectiveDurationSec = useMemo(() => {
+    if (segmentWidthPx <= 1920) return speedSec;
+    const basePxPerSec = 1920 / speedSec;
+    return Math.max(speedSec, Math.round((segmentWidthPx / basePxPerSec) * 10) / 10);
+  }, [segmentWidthPx, speedSec]);
 
   if (!settings || !settings.enabled || !formattedContent) return null;
 
@@ -58,12 +88,13 @@ export function MarqueeTickerOverlay({
         <div
           className="ticker-track flex w-max whitespace-nowrap will-change-transform"
           style={{
-            animation: `marquee-ticker-scroll ${speedSec}s linear infinite`,
+            animation: `marquee-ticker-scroll ${effectiveDurationSec}s linear infinite`,
           }}
         >
           {[0, 1, 2, 3].map((idx) => (
             <span
               key={idx}
+              ref={idx === 0 ? sampleSpanRef : undefined}
               className="inline-block shrink-0 font-bold tracking-wide"
               style={{
                 fontSize: `${fontSizePx}px`,

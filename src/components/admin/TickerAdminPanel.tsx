@@ -343,7 +343,7 @@ export function TickerAdminPanel({ state, onUpdateState, userId }: Props) {
         {/* 스크롤 속도 및 글자 크기 */}
         <div className="space-y-2">
           <div className="flex justify-between text-[11px] text-neutral-400">
-            <span>⚡ 롤링 속도 (한 바퀴 도는 시간)</span>
+            <span>⚡ 롤링 속도 (글자 길이에 맞춰 체감 속도 자동 보정)</span>
             <span className="font-mono text-amber-400 font-bold">{speedSec}초 ({speedSec <= 20 ? "빠름" : speedSec <= 40 ? "보통" : "느림"})</span>
           </div>
           <input
