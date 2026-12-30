@@ -717,7 +717,7 @@ export function ZubzubOverlayBanner({
               {ZUBZUB_PARTICLES.map((p, i) => (
                 <span
                   key={i}
-                  className="zubzub-claim-particle absolute text-sm sm:text-base drop-shadow-[0_0_6px_rgba(255,255,255,0.8)]"
+                  className="zubzub-claim-particle absolute text-base sm:text-lg drop-shadow-[0_0_8px_rgba(255,255,255,0.9)]"
                   style={
                     {
                       "--tx": p.tx,
@@ -733,47 +733,59 @@ export function ZubzubOverlayBanner({
 
             {/* 축하 메인 카드 */}
             <div
-              className={`relative overflow-hidden border px-4 py-2.5 backdrop-blur-md ${
-                theme === "card-neon"
-                  ? "rounded-xl border-cyan-300/90 bg-gradient-to-r from-slate-950/95 via-fuchsia-950/65 to-slate-950/95 zubzub-claim-glow-neon"
-                  : isCardTheme || theme === "banner-bar"
-                    ? "rounded-xl border-amber-300/90 bg-gradient-to-r from-neutral-950/95 via-amber-950/60 to-neutral-950/95 zubzub-claim-glow-gold"
-                    : "rounded-2xl border-amber-300/90 bg-gradient-to-r from-neutral-950/95 via-amber-950/55 to-neutral-950/95 zubzub-claim-glow-gold"
-              } ${isFullWidthBar ? "w-full" : "min-w-[260px]"}`}
+              className={`relative overflow-hidden border-[2.5px] px-5 py-3.5 bg-black/95 ${
+                theme === "card-neon" || theme === "high-visibility"
+                  ? "rounded-2xl border-cyan-300 zubzub-claim-glow-neon"
+                  : "rounded-2xl border-emerald-300 zubzub-claim-glow-gold"
+              } ${isFullWidthBar ? "w-full" : "min-w-[310px]"}`}
             >
               {/* 대각선 빛 반사 쉬머 효과 */}
               <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                <div className="zubzub-claim-shimmer-bar h-full w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+                <div className="zubzub-claim-shimmer-bar h-full w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent" />
               </div>
 
-              <div className="relative z-10 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="zubzub-claim-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-400/20 border border-amber-300/50 text-base shadow-inner">
+              <div className="relative z-10 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="zubzub-claim-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-400/20 border-2 border-cyan-300 text-xl shadow-[0_0_12px_rgba(34,211,238,0.5)]">
                     {claimInfo.icon}
                   </span>
                   <div className="flex flex-col min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="rounded bg-amber-400/25 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-amber-200 border border-amber-300/40">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-emerald-400 px-2.5 py-0.5 text-[11px] font-black tracking-wide text-slate-950 shadow-[0_0_12px_rgba(52,211,153,0.75)]">
                         줍줍 성공!
                       </span>
-                      <span className="text-xs font-bold text-neutral-300 truncate">
+                      <span
+                        className="text-sm font-black text-cyan-200 truncate"
+                        style={{ textShadow: "0 2px 6px rgba(0,0,0,0.98)" }}
+                      >
                         {claimInfo.sigName}
                       </span>
                     </div>
-                    <div className="flex items-baseline gap-1.5 mt-0.5">
-                      <span className="text-sm sm:text-base font-black text-amber-300 drop-shadow-[0_1px_6px_rgba(251,191,36,0.6)] truncate">
+                    <div className="flex items-baseline gap-1.5 mt-1">
+                      <span
+                        className="text-lg sm:text-xl font-black text-white truncate"
+                        style={{ textShadow: "0 2px 6px rgba(0,0,0,0.98)" }}
+                      >
                         {claimInfo.memberName}
                       </span>
-                      <span className="text-xs font-bold text-white">획득!</span>
+                      <span
+                        className="text-sm font-black text-cyan-300"
+                        style={{ textShadow: "0 2px 6px rgba(0,0,0,0.98)" }}
+                      >
+                        획득!
+                      </span>
                     </div>
                   </div>
                 </div>
 
                 <div className="flex flex-col items-end shrink-0">
-                  <span className="tabular-nums text-base sm:text-lg font-black text-emerald-400 drop-shadow-[0_0_8px_rgba(52,211,153,0.7)] leading-tight">
+                  <span
+                    className="tabular-nums text-xl sm:text-2xl font-black text-emerald-300 leading-tight"
+                    style={{ textShadow: "0 2px 8px rgba(0,0,0,0.98), 0 0 14px rgba(52,211,153,0.85)" }}
+                  >
                     {claimInfo.bonusText}
                   </span>
-                  <span className="text-[10px] font-bold text-amber-200/80">기여도 보너스</span>
+                  <span className="text-[11px] font-black text-white">기여도 보너스</span>
                 </div>
               </div>
             </div>
