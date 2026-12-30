@@ -443,6 +443,11 @@ export type HarmonyThemePalette = {
     tableTextColor: string;
     contributionColor: string;
     totalTextColor: string;
+    tableTextOutlineWidth?: string;
+    tableHeaderTextOutlineWidth?: string;
+    tableGridLines?: boolean;
+    tableVerticalLines?: boolean;
+    tableBgOpacity?: string;
   };
 };
 
@@ -571,6 +576,32 @@ export const HARMONY_THEME_PALETTES: HarmonyThemePalette[] = [
       tableTextColor: "#f8fafc",
       contributionColor: "#38bdf8",
       totalTextColor: "#ffffff",
+    },
+  },
+  {
+    id: "classicCreamSheet",
+    name: "클래식 크림 시트",
+    emoji: "📊",
+    tagline: "연노랑 헤더 + 화이트·크림 교차 줄무늬 & 세로 격자선 (엑셀 시트풍)",
+    badgeBg: "linear-gradient(135deg, #f3df9b, #ffffff)",
+    colors: {
+      tableHeaderBgColor: "#f3df9b",
+      tableHeaderTextColor: "#111827",
+      tableBgColor: "#ffffff",
+      tableLineColor: "rgba(120, 113, 108, 0.55)",
+      tablePanelBorderColor: "#a8a29e",
+      tableBorderGlow: "none",
+      tableBorderRadius: "8",
+      tableRowEvenBg: "rgba(255, 255, 255, 0.96)",
+      tableRowOddBg: "rgba(254, 249, 224, 0.96)",
+      tableTextColor: "#111827",
+      contributionColor: "#b45309",
+      totalTextColor: "#111827",
+      tableTextOutlineWidth: "0",
+      tableHeaderTextOutlineWidth: "0",
+      tableGridLines: true,
+      tableVerticalLines: true,
+      tableBgOpacity: "96",
     },
   },
 ];

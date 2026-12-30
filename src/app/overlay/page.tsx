@@ -6170,7 +6170,7 @@ function OverlayInner() {
           line-height: 1.35 !important;
           font-weight: ${tableFontWeight} !important;
           -webkit-text-stroke: 0 !important;
-          text-shadow: ${tableOutlineShadowCss !== "none" ? tableOutlineShadowCss : "0 1px 2px rgba(0,0,0,0.85)"} !important;
+          text-shadow: ${tableOutlineShadowCss !== "none" ? tableOutlineShadowCss : tableTextIsLight ? "0 1px 2px rgba(0,0,0,0.85)" : "none"} !important;
           text-rendering: geometricPrecision !important;
         }
         .overlay-root .overlay-elegant-table tbody td span:not(.overlay-rank-fx-colorShift):not(.overlay-rank-fx-rainbow):not(.overlay-rank-fx-glow):not(.overlay-rank-fx-sparkle),

@@ -1059,10 +1059,10 @@ function TableHarmonyThemeSection({
         </div>
       </div>
 
-      {/* 6대 하모니 팔레트 프리셋 */}
+      {/* 하모니 팔레트 프리셋 */}
       <div className="space-y-1.5">
         <label className="text-xs font-semibold text-purple-300 flex items-center gap-1.5">
-          <span>🎨</span> 6대 테마 일관성 하모니 팔레트 (원클릭 일괄 적용)
+          <span>🎨</span> 테마 일관성 하모니 팔레트 (원클릭 일괄 적용)
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {HARMONY_THEME_PALETTES.map((pal) => (
