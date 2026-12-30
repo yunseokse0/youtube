@@ -254,6 +254,7 @@ function ZubzubOverlayInner() {
     themeParam === "card-gold" ||
     themeParam === "card-minimal" ||
     themeParam === "banner-bar" ||
+    themeParam === "high-visibility" ||
     themeParam === "pill"
       ? themeParam
       : overlaySettings?.layoutTheme || "pill";

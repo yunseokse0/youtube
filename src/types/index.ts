@@ -134,7 +134,8 @@ export type ZubzubLayoutTheme =
   | "card-neon"
   | "card-gold"
   | "card-minimal"
-  | "banner-bar";
+  | "banner-bar"
+  | "high-visibility";
 
 export type ZubZubSettings = {
   enabled: boolean;

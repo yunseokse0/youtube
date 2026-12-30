@@ -72,6 +72,7 @@ export const ZUBZUB_LAYOUT_THEME_OPTIONS: Array<{
   { id: "card-gold", label: "골드 카드형", desc: "골드 엑셀표와 어울리는 프리미엄 카드" },
   { id: "card-minimal", label: "미니멀 카드형", desc: "깔끔한 다크 슬레이트 카드" },
   { id: "banner-bar", label: "슬림 바형", desc: "엑셀표 하단 폭에 맞춘 1줄 바" },
+  { id: "high-visibility", label: "고시인성 강렬형", desc: "굵은 골드 테두리 + 큰 글씨 + 고대비 배지 (시인성 강화)" },
 ];
 
 export type ZubzubClaimedEvent = {
@@ -355,7 +356,11 @@ export function ZubzubOverlayBanner({
 
   const claimInfo = activeClaim ? formatZubzubSimpleClaimed(activeClaim) : null;
   const theme: ZubzubLayoutTheme = layoutTheme || "pill";
-  const isCardTheme = theme === "card-neon" || theme === "card-gold" || theme === "card-minimal";
+  const isCardTheme =
+    theme === "card-neon" ||
+    theme === "card-gold" ||
+    theme === "card-minimal" ||
+    theme === "high-visibility";
   const isFullWidthBar = embedded && (isCardTheme || theme === "banner-bar");
 
   const renderWaitingRow = (
@@ -371,6 +376,47 @@ export function ZubzubOverlayBanner({
         ? Math.max(0, Math.round(item.bonusAmount * Math.max(0, itemMult - 1)))
         : item.bonusAmount;
     const waitingInfo = formatZubzubSimpleWaiting(item, 1, itemMult);
+
+    if (theme === "high-visibility") {
+      return (
+        <div
+          key={`${item.id}_${idx}`}
+          ref={refProp}
+          className={`flex items-center justify-between gap-3 rounded-2xl border-[2.5px] border-amber-300 bg-slate-950/95 px-4 py-2.5 shadow-[0_0_26px_rgba(251,191,36,0.52),0_8px_24px_rgba(0,0,0,0.85)] ${isFullWidthBar ? "w-full" : "min-w-[290px]"}`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 px-3 py-1.5 min-w-[82px] border border-amber-100 shadow-lg">
+              <span className="text-[10px] font-black text-slate-950 uppercase leading-none">
+                {sortedWaitings.length > 1 ? `#${itemNumber} ` : ""}시그
+              </span>
+              <span className="text-sm font-black text-slate-950 font-mono leading-tight mt-0.5 tabular-nums">
+                {item.bonusAmount.toLocaleString()}
+              </span>
+            </div>
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-2">
+                <span
+                  className="text-base sm:text-lg font-black text-white truncate leading-tight"
+                  style={{ textShadow: "0 2px 6px rgba(0,0,0,0.98)" }}
+                >
+                  {item.sigName}
+                </span>
+                {item.multiplier != null && itemMultBadge}
+              </div>
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <span
+                  className="font-mono text-base sm:text-xl font-black text-amber-300 leading-tight tabular-nums"
+                  style={{ textShadow: "0 2px 6px rgba(0,0,0,0.98)" }}
+                >
+                  +{bonusContrib.toLocaleString()}
+                </span>
+                <span className="text-xs font-black text-amber-100">기여도</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     if (theme === "card-neon") {
       return (
@@ -528,6 +574,23 @@ export function ZubzubOverlayBanner({
   };
 
   const renderCardHeader = () => {
+    if (theme === "high-visibility") {
+      return (
+        <div className="flex items-center justify-center gap-2 pb-1.5">
+          <span
+            className="rounded-full bg-amber-400 px-3 py-0.5 text-xs font-black tracking-wider text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.75)]"
+          >
+            🎁 대표 줍줍
+          </span>
+          {multBadge}
+          {sortedWaitings.length > 1 && (
+            <span className="rounded-full bg-amber-500/30 border border-amber-300 px-2 py-0.5 text-xs font-black text-amber-200">
+              {sortedWaitings.length}개 대기
+            </span>
+          )}
+        </div>
+      );
+    }
     if (theme === "card-neon") {
       return (
         <div className="flex items-center justify-center gap-2 pb-1">
@@ -568,6 +631,17 @@ export function ZubzubOverlayBanner({
   };
 
   const renderEmptyState = () => {
+    if (theme === "high-visibility") {
+      return (
+        <div className={`flex flex-col ${isFullWidthBar ? "w-full" : ""}`}>
+          {renderCardHeader()}
+          <div className={`flex items-center justify-center gap-2.5 rounded-2xl border-2 border-amber-300/80 bg-slate-950/95 px-4 py-2.5 shadow-[0_0_22px_rgba(251,191,36,0.38)] ${isFullWidthBar ? "w-full" : "min-w-[240px]"}`}>
+            <span className="text-sm font-black text-amber-300">대표 줍줍 :</span>
+            <span className="text-sm font-bold text-white">{emptyText}</span>
+          </div>
+        </div>
+      );
+    }
     if (theme === "card-neon") {
       return (
         <div className={`flex flex-col ${isFullWidthBar ? "w-full" : ""}`}>
